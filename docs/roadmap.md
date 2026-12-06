@@ -427,7 +427,7 @@ subscription, adds what people without GitHub accounts need
 - [ ] **Hosted runner.** Agents run for a team, with customers bringing
       their own agent login at first.
 - [ ] **Phone and web.** Chat and approvals, as a thin client.
-- [x] Landing page (#223): sawmill.so, in `website/`. Going live: #225.
+- [x] Landing page (#223): sawmill.so, in its own repo, [sawmillhq/website](https://github.com/sawmillhq/website) (#256). Going live: sawmillhq/website#2.
 - [x] Product name and domain: Sawmill, at sawmill.so.
 
 ## Alongside

@@ -1,4 +1,0 @@
-# Short links. Cloudflare Pages reads this file; see README.md.
-/download  https://github.com/sawmillhq/sawmill/releases/latest/download/Sawmill_aarch64.dmg  302
-/install   https://raw.githubusercontent.com/sawmillhq/sawmill/main/scripts/install.sh  302
-/github    https://github.com/sawmillhq/sawmill  302

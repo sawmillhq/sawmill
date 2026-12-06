@@ -9,8 +9,7 @@ run this again (from the repository root):
 It writes the logo, mark and app-icon SVGs in brand/logo (and copies for the
 logo animation in brand/motion/assets), the spinner and
 its demo page in brand/spinner, the app's icon sources in assets/, the
-favicon, the website's logos and favicon (website/public), and the shapes
-the app draws from (apps/desktop/src/logoShapes.ts). The PNGs are rendered
+favicon, and the shapes the app draws from (apps/desktop/src/logoShapes.ts). The PNGs are rendered
 from these afterwards (README, "In the app").
 """
 
@@ -211,14 +210,11 @@ def main():
     dark_logo = logo(True)[0]
     write("brand/logo/sawmill-logo-light.svg", light_logo)
     write("brand/logo/sawmill-logo-dark.svg", dark_logo)
-    write("website/public/images/logo-light.svg", light_logo)
-    write("website/public/images/logo-dark.svg", dark_logo)
     write("brand/logo/sawmill-app-icon.svg", svg(512, 512, "Sawmill", "App icon: the mark on an Ink rounded square. Use only where the platform needs an icon shape.", icon(INK, False)))
     write("assets/icon.svg", svg(512, 512, "Sawmill", "The app icon (brand/logo/sawmill-app-icon.svg) in macOS's icon grid, an 824/1024 body, so it is as big as other apps' icons in the Dock.", icon(INK, True)))
     write("assets/icon-dev.svg", svg(512, 512, "Sawmill Dev", "Sawmill Dev: the app icon on Paper instead of Ink, so development builds (apps/desktop/src-tauri/icons-dev) are easy to tell apart.", icon(PAPER, True)))
     favicon = light_mark.replace("The mark for light backgrounds", "The favicon: brand/logo/sawmill-mark-light.svg")
     write("apps/desktop/public/favicon.svg", favicon)
-    write("website/public/favicon.svg", favicon)
     write("brand/spinner/saw-spinner.svg", svg(SIZE, SIZE, "Working", "The spinning saw: the mark in currentColor with a thicker ring and Ink ring and sparkles; on dark backgrounds spinner.css hides those, so they are cut out. Turn it clockwise.", spinner_body("cut")))
     write("brand/spinner/demo.html", demo())
     for name in ("mark-light", "mark-dark", "wordmark-light", "wordmark-dark"):

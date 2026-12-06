@@ -21,7 +21,7 @@ hand at [TMview](https://www.tmdn.org/tmview/).
 | `logo/png/` | PNG copies with a transparent background, at twice the SVG size |
 | `spinner/` | The spinning saw: the SVG, the CSS and a demo page |
 | `motion/` | The logo animation: its HyperFrames source and the rendered videos |
-| `build.py` | Draws the mark and writes the SVGs above, the app's icon sources, the favicon, the website's logos and `logoShapes.ts` |
+| `build.py` | Draws the mark and writes the SVGs above, the app's icon sources, the favicon and `logoShapes.ts` (the website, sawmillhq/website, keeps copies of the logos and favicon) |
 | `tokens.css` | Every colour and both fonts as CSS variables |
 | `images/` | The pictures in this document; `images/source/` holds the pages they are rendered from |
 
