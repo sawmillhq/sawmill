@@ -160,11 +160,11 @@ when", one label for its kind), and also:
 - **One issue, one PR.** Each issue is a piece of work one PR finishes:
   the patch and minor updates together, one major update, the stray UI
   values together, a module that needs splitting.
-- **Small or large, both are fine.** Say which way it goes: when it fits
-  one of the categories under "Merge without review" in the
-  `unattended-work` skill, name the category; otherwise say it needs
-  review and what makes it so, such as a choice to make or a visible
-  change. Never add the `automerge` label: that's the maintainer's.
+- **Small or large, both are fine.** Say which way it goes: when the
+  repo has the `unattended-work` skill and the work fits one of its
+  "Merge without review" categories, name the category; otherwise say it
+  needs review and what makes it so, such as a choice to make or a
+  visible change. Never add the `automerge` label: that's the maintainer's.
 - **No duplicates.** Before opening one, look for the same finding:
   `gh issue list --label housekeeping --state all --search "<words>"`.
   - Open already: comment only when something changed (a newer version,
