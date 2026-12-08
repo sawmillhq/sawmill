@@ -1,4 +1,4 @@
-// Typed wrappers for the Rust commands in src-tauri/src/commands.rs.
+// Typed wrappers for the Rust commands (src-tauri/src/commands/ and the feature modules beside it).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Place } from "./links.ts";

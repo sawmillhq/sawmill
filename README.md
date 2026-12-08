@@ -93,6 +93,9 @@ Sawmill is three parts:
   [apps/desktop/README.md](apps/desktop/README.md); run it with
   `cd apps/desktop && npm install && npm run tauri dev`.
 
+How the parts fit together, with diagrams:
+[docs/architecture.md](docs/architecture.md).
+
 Requires Rust 1.89+ and git 2.43+ (Rust 1.94+ and Node 24+ for the app and
 the editor). The desktop app ships with its own git.
 

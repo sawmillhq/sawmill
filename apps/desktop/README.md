@@ -267,7 +267,7 @@ change a workspace through tools rather than by editing its files:
 /Applications/Sawmill.app/Contents/MacOS/sawmill mcp [workspace folder]
 ```
 
-Without a folder it serves the workspace the app had open last. To use it
+Without a folder it serves the first workspace in the app's list. To use it
 from Claude Code:
 
 ```sh
@@ -276,7 +276,7 @@ claude mcp add sawmill -- /Applications/Sawmill.app/Contents/MacOS/sawmill mcp
 
 (In development: `src-tauri/target/debug/sawmill mcp <folder>`, after
 `npm run tauri dev` or `cargo build` in `src-tauri`. It reads the settings
-of Sawmill Dev, so name the folder unless it's the one that app had open.)
+of Sawmill Dev, so name the folder unless it's the first in that app's list.)
 
 The tools: `list_pages`, `search`, `read_page`, `create_page`,
 `update_page`, `show_page`, `list_databases`, `create_database`, `add_rows`,
