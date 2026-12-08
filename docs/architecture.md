@@ -1,0 +1,357 @@
+# Architecture
+
+How Sawmill is designed and built, as the code stands at commit `7f269da0`
+(2026-12-08). The architecture skill (`.agents/skills/architecture/`) keeps
+it up to date. Details live in the design docs this page links to; this one
+is the map.
+
+## In one paragraph
+
+Sawmill is a desktop app (Tauri 2: a Rust process and a web view with
+React) for a team's pages, databases and AI agents. Everything a team makes
+is plain files (Markdown and canonical JSON) in a git repository, one
+repository per **space**. The app owns sync: it commits a couple of seconds
+after an edit, syncs every 45 s with GitHub, any git URL or a folder in a
+cloud drive, and resolves every conflict itself, so people never see git.
+The app ships no AI of its own: it runs the person's own Claude Code, which
+reaches the space only through the app's own program started as an MCP
+server, and that server commits each change in the agent's name.
+
+## Concepts
+
+The code says **workspace** where the product says **space**; they are the
+same thing, one git repository. A **person** is who edits, a **device** is
+an install of the app, and **Sawyer** is the built-in assistant (a chat
+with no agent).
+
+```mermaid
+classDiagram
+    class Workspace {
+        workspace.json
+        id, name, format, kept_in
+    }
+    class Page {
+        pages/id/meta.json
+        pages/id/page.md
+        assets/
+    }
+    class Database {
+        databases/id/schema.json
+        columns
+    }
+    class Row {
+        a Page with meta.row
+        properties = cells
+    }
+    class DatabasePage {
+        a Page with meta.database
+        views: table, board
+    }
+    class Agent {
+        agents/id/agent.json
+        notes.md
+    }
+    class Skill {
+        skills/id/SKILL.md
+    }
+    class InboxItem {
+        agents/id/inbox/item.json
+        blocks, decision, answer
+    }
+    class RunRecord {
+        agents/id/runs/run.json
+        not written yet
+    }
+    class Person {
+        people/id/favorites.json
+        Person-Id commit trailer
+    }
+    class Chat {
+        .docsync/chats/ (device only)
+    }
+    Workspace "1" *-- "*" Page
+    Workspace "1" *-- "*" Database
+    Workspace "1" *-- "*" Agent
+    Workspace "1" *-- "*" Person
+    Page "0..1" --> "*" Page : parent
+    Row --|> Page
+    DatabasePage --|> Page
+    Database "1" *-- "*" Row : row.database
+    DatabasePage "*" --> "1" Database : shows
+    Agent "1" *-- "*" Skill
+    Agent "1" *-- "*" InboxItem
+    Agent "1" *-- "*" RunRecord
+    Agent "0..1" --> "*" Database : owns (schema.agent)
+    Chat "*" --> "0..1" Agent : with
+```
+
+| Concept | Where | Code |
+|---|---|---|
+| Workspace (space) | a git repository, `workspace.json` | `docsync::Workspace`, `SyncEngine`; `session::Session` in the app |
+| Page | `pages/<id>/meta.json` + `page.md` + `assets/` | `docsync::workspace`, `tree.rs` |
+| Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
+| Row | a page whose `meta.json` has `row` | `page_properties.rs` |
+| Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
+| Agent, skill, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
+| Inbox item | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
+| Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
+| Person | `people/<id>/`, and the author of each commit | `docsync::Person`, `person.rs` |
+| Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session.rs` |
+| Trash | read from the history, `trash.json` for "forgotten" | `docsync::trash`, `trash.rs` |
+| Chat | `.docsync/chats/`, device only | `chat.rs`, `chat.ts` |
+| AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
+
+The file format, its version and the merge rules are in
+[sync-design.md](sync-design.md#on-disk-format); agents in
+[agents-design.md](agents-design.md#the-format); the product's words in
+[product-design.md](product-design.md#the-model).
+
+## Parts
+
+```mermaid
+flowchart LR
+    subgraph Window["Window (web view, React)"]
+        UI["App.tsx and views"]
+        Editor["@sawmill/editor (Milkdown)"]
+        Api["api.ts"]
+    end
+    subgraph Backend["Tauri backend (src-tauri)"]
+        Cmd["commands and modules"]
+        Sess["Session per space"]
+        Worker["SyncWorker thread"]
+        Watch["folder watchers (notify)"]
+        AI["ai, chat, inbox"]
+    end
+    Docsync["docsync crate (SyncEngine)"]
+    Git["git (bundled CLI)"]
+    Remote[("GitHub, git URL or .docsync folder")]
+    Claude["claude (Claude Code)"]
+    MCP["sawmill mcp (same program)"]
+    Files[("space folder: files + .git")]
+
+    UI --> Editor
+    UI --> Api
+    Api -- "invoke (Tauri command)" --> Cmd
+    Cmd -- "emit (event), Channel" --> Api
+    Cmd --> Sess
+    Sess --> Worker
+    Sess --> Watch
+    Worker -- "commit_local, sync" --> Docsync
+    Cmd -- "write_page_body, edit" --> Docsync
+    Docsync -- "GitBackend" --> Git
+    Git --> Files
+    Git -- "fetch, push, publish_to_folder" --> Remote
+    Watch -- "file changed" --> Worker
+    AI -- "process, stream-json" --> Claude
+    Claude -- "MCP over stdio" --> MCP
+    MCP -- "SyncEngine::edit" --> Docsync
+    MCP -- ".docsync/show.json" --> Watch
+```
+
+- **The window** (`apps/desktop/src`): React, no router or state library.
+  `App.tsx` holds the open spaces, the open page and the panels;
+  `api.ts` wraps every command and event, and `spaceApi(path)` /
+  `useSpace()` scope them to one space. Logic sits in plain `.ts` files
+  beside the components and is unit-tested with Vitest.
+- **The editor** (`packages/editor`): Milkdown/ProseMirror, set up so a
+  saved page changes only the lines someone edited
+  ([markdown.md](markdown.md)). It knows nothing of Tauri: the app passes
+  it what it needs (saving, images, the AI for the writing commands).
+- **The backend** (`apps/desktop/src-tauri`): `AppState` holds one
+  `Session` per space on the device's list. A session is a `SyncEngine`, a
+  `SyncWorker` thread that decides when to commit and sync, a folder
+  watcher, and for a folder remote a second watcher on it. Commands run on
+  blocking threads, so the window never waits on git.
+- **docsync** (`crates/docsync`): the format and the sync engine, with no
+  Tauri in it. It talks to git only through the `GitBackend` trait
+  (`CliGit`), and merges inside git's object database
+  (`git merge-tree`) before touching the working tree.
+- **The MCP server**: the same program started as `sawmill mcp <folder>
+  [--agent <id>|new]` (`mcp.rs`, `mcp/tools*.rs`). A separate process with
+  no window: it opens its own `SyncEngine` and never syncs.
+- **AI providers** (`ai.rs`): a `Provider` trait with one implementation,
+  Claude Code, started per question (`ai/claude_code.rs`). The chat, the
+  Inbox answers and the writing commands all go through it.
+- **GitHub** (`github/`): sign-in (browser with PKCE, or device flow), the
+  token in the keychain, and the REST calls for repositories. Git gets the
+  token per command through the environment, never in `.git/config`.
+- **Updater** (`updater.rs`): Tauri's updater plugin, release builds only.
+
+## Where things live
+
+| To change… | Look in |
+|---|---|
+| The file format, merging, sync, the Trash | `crates/docsync/src` (`engine.rs`, `merge.rs`, `json_merge.rs`, `text_merge.rs`, `workspace.rs`, `trash.rs`) |
+| How git is run | `crates/docsync/src/git/cli.rs`, `apps/desktop/src-tauri/src/git.rs` (finding it) |
+| When the app commits and syncs | `src-tauri/src/worker.rs` |
+| Opening, creating, joining, moving a space | `src-tauri/src/session.rs`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
+| A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
+| What an agent can do in a space | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
+| How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device) |
+| The chat, agents' instructions, the Inbox | `chat.rs`, `agents.rs`, `inbox.rs` and the matching `.ts`/`.tsx` |
+| The page editor | `packages/editor/src` |
+| The window's layout and look | `apps/desktop/src/*.tsx`, `src/styles/`, `brand/` |
+| Who a commit is by | `src-tauri/src/person.rs`, `docsync::Person` |
+| Builds, CI and releases | `.github/workflows/`, `src-tauri/tauri*.conf.json`, `apps/desktop/git.json` |
+
+## Flows
+
+### Starting the app
+
+```mermaid
+sequenceDiagram
+    participant W as Window
+    participant B as Backend
+    participant S as Session
+    participant K as SyncWorker
+    participant D as docsync
+    B->>B: run(): not "mcp", so build Tauri, load identity, GitHub sign-in
+    W->>B: open_workspaces
+    loop each space on the device's list
+        B->>S: Session::open_or_create
+        S->>D: SyncEngine::open (migrate the format if needed)
+        S->>K: SyncWorker::start, watch the folder
+    end
+    B-->>W: WorkspaceInfo for each
+    W->>B: list_pages, read_page (first page)
+    W->>B: workspace_shown
+    B->>K: Shown: the first sync starts now (or after 5 s at most)
+```
+
+Nothing on the way to the first page waits for the keychain or the
+network (`github::known_user()`).
+
+### An edit, saved and synced
+
+```mermaid
+sequenceDiagram
+    participant E as Editor (pageSaver.ts)
+    participant B as write_page
+    participant D as SyncEngine
+    participant K as SyncWorker
+    participant R as Remote
+    E->>B: 0.6 s after typing: body + base version
+    B->>D: write_page_body (lock, merge if the file changed since base)
+    B->>K: Edited
+    Note over K: the watcher also sees page.md: FilesChanged, the window reloads
+    K->>D: 2 s later: commit_local
+    K->>D: every 45 s, on focus or ⌘S: sync()
+    D->>D: lock, commit, fetch
+    D->>R: fetch
+    alt both changed
+        D->>D: merge-tree (conflicts resolved), read-tree -m -u
+    end
+    D->>R: push (or publish this device's ref to a folder)
+    K-->>E: sync-status event
+```
+
+A clash on the same lines becomes a conflict block in the page, shown by
+the editor with "Keep this version" / "Keep both"
+([sync-design.md](sync-design.md#conflict-rules)).
+
+### A question to Sawyer or an agent
+
+```mermaid
+sequenceDiagram
+    participant P as ChatPanel
+    participant C as chat::ask
+    participant Q as claude
+    participant M as sawmill mcp
+    participant D as SyncEngine
+    participant B as Backend watcher
+    P->>C: chat_ask (Channel for events)
+    C->>Q: start claude --print, stream-json, --mcp-config, --resume
+    Q->>M: start the server (--agent id)
+    Q->>M: tools/call (read_page, update_row …)
+    M->>D: SyncEngine::edit: lock, change, commit as the agent
+    D-->>B: files change on disk
+    B-->>P: workspace-changed: reload
+    Q-->>C: text, tool calls, permission requests
+    C-->>P: Event over the Channel
+    P->>C: chat_answer (allow or not)
+    Q-->>C: result: the conversation's session id
+    C->>C: save the chat in .docsync/chats
+```
+
+`show_page` is the one tool that reaches the window: the server writes
+`.docsync/show.json`, the app's watcher takes it and emits `show-page`.
+Answering an Inbox item (`inbox_answer`) writes the answer on the item,
+then asks its agent through the same `chat::ask`.
+
+## State and data
+
+| What | Where | Synced | Written by |
+|---|---|---|---|
+| Pages, databases, agents, Inbox items, favorites, `trash.json` | the space's files | yes, through git | the window (through commands), the MCP server, other programs |
+| History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
+| Remote, device id for folder remotes | `.docsync/app.json` | no | `session.rs` |
+| Chats, AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
+| Spaces on this device, device and person name, connected AI, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs` |
+| Install id | `install-id` in the config folder | no | `session.rs` |
+| GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |
+| Theme, fonts, panel widths, open tabs | the window's local storage (`devicePref.ts`) | no | the window |
+| Open spaces, workers, answers in the making | memory (`AppState`, `AiState`) | no | the backend |
+
+## Concurrency
+
+- **Per space, one worker thread** (`worker.rs`) gets messages over a
+  channel: `Edited`, `FilesChanged`, `RemoteChanged`, `SyncNow`, `Focused`,
+  `Shown`, `Stop`. It is the only one that commits on a timer and syncs.
+- **The sync lock** (`.git/docsync.lock`, a file lock) serialises
+  everything that changes a space: the worker's commits and syncs, the
+  window's writes and every MCP tool call, across processes. It isn't
+  re-entrant (`_locked` variants).
+- **Changes reach the window through the file system.** Whatever wrote
+  (a sync, an agent, another program, the window itself) the watcher sees
+  it, the worker waits 300 ms for more and emits `workspace-changed`, and
+  the window lists that space's pages, agents and Inbox items again
+  (`reload` in `App.tsx`).
+- **The MCP server is another process**, started by Claude Code, which is
+  started by the app for each question. Several chats can answer at once,
+  each with its own `claude` and its own server.
+
+## Security boundaries
+
+- **The window** may call the app's commands, open web and mail links and
+  the file pickers, nothing more (`src-tauri/capabilities/default.json`,
+  the CSP in `tauri.conf.json`).
+- **An agent** reaches the space only through the MCP tools, and changes
+  only itself among agents. On the device it gets what the person allowed
+  per agent (commands, the web, folders), as Claude Code permission rules;
+  the rest asks first or is blocked (`ai/device.rs`).
+- **A repository** from someone else is distrusted: a folder not on the
+  device's list opens only after the person says so (`check_trust`), and
+  git never checks out symlinks (`core.symlinks`).
+- **Credentials** stay in the keychain and reach git only as environment
+  config for commands that talk to the remote.
+
+What counts as a security problem is in [SECURITY.md](../SECURITY.md).
+
+## Build and release
+
+- Two Rust workspaces: the root (`crates/docsync`, Rust 1.89+) and
+  `apps/desktop/src-tauri` (its own, Rust 1.94+).
+- CI on pull requests, filtered by path: `ci.yml` (docsync), `app.yml`
+  (the app, Rust and TypeScript), `editor.yml` (the editor, with WebKit
+  browser tests). `nightly.yml` runs a longer sync simulation and other
+  platforms.
+- A `v*` tag runs `release.yml`: a signed Apple Silicon build with a
+  bundled git (`git.json`), published as a GitHub Release with the
+  `CHANGELOG.md` section as notes; the app updates itself from there.
+- Dev builds are a separate app (`dev.sawmill.app.dev`) with their own
+  data, so they never touch the installed app's spaces.
+
+## Known limits
+
+- **Agents don't run on their own yet:** no run records written, no
+  schedules, no "asks first" for outside actions
+  ([roadmap step 5](roadmap.md#5-agents-as-files)).
+- **No drafts:** a space has one working copy, and an agent's changes go
+  straight in ([agents-design.md](agents-design.md#drafts)).
+- **One AI provider,** Claude Code, behind a trait made for more.
+- **Search and backlinks are a scan** of every page
+  ([roadmap step 6](roadmap.md#6-search-and-links)).
+- **Large files live in git** until the file store
+  ([product-design.md](product-design.md#what-stays-out-of-git)).
+- **An agent reads only its own space** until "Reading other spaces".
+- **Releases are macOS (Apple Silicon) only.**

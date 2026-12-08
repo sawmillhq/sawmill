@@ -5,7 +5,7 @@
 //! sawmill mcp [workspace folder] [--agent <agent id>|new]
 //! ```
 //!
-//! Without a folder it serves the workspace the app had open last. Started
+//! Without a folder it serves the first workspace in the app's list. Started
 //! for an agent, it also has the tools for that agent to change itself, or
 //! with `new` to make one (`tools/itself.rs`). It
 //! speaks the Model Context Protocol over stdin and stdout (one JSON-RPC

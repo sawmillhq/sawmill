@@ -854,10 +854,6 @@ Run them with `cargo test`. To use a specific git binary, set
 - **No drafts.** A workspace has one working copy. An agent's run needs its
   own, on a hidden branch, applied through the same merge as a sync; see
   [agents-design.md](agents-design.md#drafts).
-- **One workspace open at a time.** The app holds a single open workspace
-  and switches between them. A company's spaces need several open together,
-  each with its own engine and worker
-  ([roadmap step 5](roadmap.md#5-agents-as-files)).
 - **Large attachments live in the repo.** The direction is to keep large
   files such as video and audio out of git, with a pointer in the repo and
   the bytes in a file store
