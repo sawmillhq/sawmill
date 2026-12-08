@@ -1,66 +1,220 @@
 ---
-name: sawmill-guidelines
-description: Standard working guidelines for the Sawmill codebase. Use for any development work in this repo — writing or changing code, adding dependencies, restructuring files, and merging PRs.
+name: project
+description: What Sawmill is and how it's built — its commands (install, checks, updates, audit), security questions, the look of the window, how it's released, and its gotchas (Tauri, Milkdown and ProseMirror, the MCP server, Claude Code from the app, testing the editor). Read it with the guidelines skill before any work in this repo; the other skills point here for Sawmill's own details.
 ---
 
-# Sawmill working guidelines
+# Sawmill
 
-Follow these whenever you work in this repo.
+Sawmill is a workspace for humans and AI agents whose pages and databases
+are plain files in a git repository. The desktop app is Tauri: the Rust
+side in `apps/desktop/src-tauri`, the window (React, TypeScript) in
+`apps/desktop/src`. The editor is its own package, `packages/editor`
+(Milkdown), and syncing is the `crates/docsync` crate. The brand (colours,
+logo, type) is in `brand/`.
 
-## Work in a worktree
+This file is Sawmill's own. The `guidelines`, `housekeeping` and `release`
+skills are shared with other repos and come from ArjanCodes/agent-baseline
+(see "Shared skills" in `guidelines`): don't edit them here. Where this file
+says something different from them, it wins.
 
-Several development jobs run at the same time, so each one gets its own
-git worktree; nobody edits the main checkout directly.
+## Working here
 
-- **Before changing any file**, get a worktree on a new branch from the
-  latest `origin/main`, and do all the work there. Questions that only read
-  the code need none.
-  - **In T3 Code** (its `t3_*` tools are there): move the thread into one
-    with `t3_worktree_handoff` (`startFromOrigin: true`), so T3's own run
-    command starts the app from the same folder. A worktree made with
-    `git worktree add` is unknown to T3: its run command then starts the
-    main checkout, without the change. `t3_worktree_status` says whether
-    the thread has one.
-  - **Elsewhere:** `git fetch origin && git worktree add
-    .claude/worktrees/<name> -b <branch> origin/main` (or `EnterWorktree`).
-- A new worktree has no `target/` or `node_modules` (T3's setup script may
-  install them): run `npm install` in `apps/desktop` and `packages/editor`
-  before building or testing there. The first Cargo build there starts
-  from scratch.
-- **When the PR is merged**, clean up: leave the worktree, remove it (`git
-  worktree remove <path>`, the path `t3_worktree_status` or `git worktree
-  list` gives), delete the branch locally and on GitHub (`git branch -D
-  <branch>`, `git push origin --delete <branch>` if the merge didn't),
-  `git worktree prune`, and `git pull` on `main` in the main checkout. The
-  main checkout's `npm install` may be behind after a pull that added
-  packages: run it there too.
+- **Worktrees in T3 Code** (its `t3_*` tools are there): move the thread
+  into one with `t3_worktree_handoff` (`startFromOrigin: true`), so T3's
+  own run command starts the app from the same folder. A worktree made
+  with `git worktree add` is unknown to T3: its run command then starts
+  the main checkout, without the change. `t3_worktree_status` says whether
+  the thread has one, and gives its path for the cleanup. Elsewhere: `git
+  worktree add .claude/worktrees/<name>` (or `EnterWorktree`).
+- Issues are on `sawmillhq/sawmill`. Link an issue to the thread
+  (`link_issue`) when that tool is available. Add the `accessibility`
+  label where it applies. A failing property-test case goes in an issue
+  as the steps.
+- The design notes are `docs/*-design.md` and `docs/markdown.md`.
+- **The repository is public**: no private details in issues or PRs.
+- The maintainer tries the work in the app before asking for a PR.
+- Don't use GitHub's auto-merge: `main` has no required status checks
+  (the workflows are path-filtered), so it would merge before CI
+  finishes.
+- After merging, clean up **before** settling or organizing the thread.
+- There is no unattended work here: every PR waits for the maintainer.
 
-## Code quality: the housekeeping skill
+## Setup
 
-- The rules for simple, well-designed code (shortest solution, KISS, YAGNI,
-  DRY, cohesion, coupling, structure, unused code and dependencies,
-  security, one consistent look in the UI) are in the `housekeeping`
-  skill. Write code with them in mind from the start.
-- Updating dependencies and checking for known vulnerabilities happen in
-  that skill's full pass ("Upkeep"), by hand: there are no automatic
-  update PRs.
-- **Before finishing any development work** (saying it's done, committing,
-  opening a PR), run the housekeeping skill's short pass.
-
-## Prefer existing dependencies
-
-- Before adding a dependency, check what's already in use:
-  - Rust: `Cargo.toml` (workspace) and the crate's own `Cargo.toml` (`crates/*`, `apps/desktop/src-tauri`).
+- A new worktree has no `target/` or `node_modules` (T3's setup script
+  may install them): run `npm install` in `apps/desktop` and
+  `packages/editor`. The first Cargo build there starts from scratch.
+- The dependency manifests:
+  - Rust: `Cargo.toml` (workspace) and the crate's own `Cargo.toml`
+    (`crates/*`, `apps/desktop/src-tauri`).
   - Frontend: `apps/desktop/package.json`, `packages/*/package.json`.
-- Use an existing dependency (or the standard library) when it can do the job reasonably.
-- Only add a new dependency when nothing in place fits, and say why in your summary.
 
-## Capture lessons as skills
+## Checks
 
-- When you learn something during development that would make the work go better next time (a gotcha, a working command, a pattern that fits this codebase, a mistake to avoid), record it as a skill in `.agents/skills/`.
-- Skills live only in `.agents/skills/` (the open Agent Skills format), so every coding agent can read them: `.claude/skills` is a symlink to that folder because Claude Code only looks there, and the root `AGENTS.md` points other agents at it (don't list the skills there).
-- Add it to an existing skill when it fits one (including this file); otherwise create a new skill with a focused name and a clear `description` saying when to use it.
-- Keep entries short and concrete. Update or remove ones that turn out to be wrong.
+- Rust, root workspace: `cargo fmt --all --check`, `cargo clippy
+  --all-targets --locked -- -D warnings`, `cargo test --locked`.
+- Rust, app (`apps/desktop/src-tauri`, not in the root workspace): the same
+  three in that folder.
+- Frontend (`apps/desktop`, `packages/editor`): `npm run typecheck` and
+  `npm test </dev/null`.
+
+## Upkeep
+
+For the housekeeping full pass:
+
+- **Updates:**
+  - Frontend: `npm outdated </dev/null` in `apps/desktop` and
+    `packages/editor`.
+  - Rust: `cargo update --dry-run --verbose` at the root and in
+    `apps/desktop/src-tauri`. It lists what a plain `cargo update` would
+    take and what is behind a newer major version. When cargo keeps a
+    crate back without saying why, ask for it by name: `cargo update -p
+    <crate> --precise <version>` prints what stands in the way.
+  - What no tool reports: the Git that ships with the app
+    (`apps/desktop/git.json`, which says how to update it), the actions
+    in `.github/workflows/`, and the Rust and Node versions CI uses.
+    `@types/node` follows that Node version, not the newest.
+  - The Playwright image of the browser tests (`editor.yml`) follows
+    `playwright-core`: CI fails until both say the same version. The
+    version is in `editor.yml` twice, the image tag and the step that
+    checks it: change both.
+  - `release.yml` pins its actions to a commit: `gh api
+    repos/<owner>/<action>/commits/<tag> --jq .sha` gives a tag's.
+- **Known vulnerabilities:** `npm audit </dev/null` in the frontend
+  folders; the Dependabot alerts cover the Rust side. An alert that can't
+  be fixed yet may be one whose fixed version a dependency of ours can't
+  use, or whose code isn't in what ships: say so in its issue.
+- **Suppressions** here include `#[allow(...)]` and `@ts-expect-error`.
+
+## Security
+
+The places in housekeeping question 7, as they are in Sawmill:
+
+- **A path or content from a page, a file or a repository:** can it read
+  or write outside the workspace, or end up being run?
+- **A command the app starts** (git, `claude`, `codex`): can anything from
+  a page or a repository get into its arguments, its environment or its
+  config?
+- **The GitHub token or another credential:** can it reach a page, the
+  log, a commit or another program?
+- **What an agent or an MCP tool may reach:** still no more than it was
+  started with?
+- **The window's rights:** are the Tauri capabilities
+  (`src-tauri/capabilities/`) and the CSP (`tauri.conf.json`) still no
+  wider than what the window uses?
+- **Updates and releases:** the update files, their signing, and the
+  secrets and actions in `.github/workflows/`.
+
+`SECURITY.md` says what counts as a security problem here.
+
+## The look of the window
+
+Housekeeping question 8, as it is in Sawmill. To look at a part of the
+window, mount it alone ("Testing the editor" below).
+
+- **A control that exists already:** `.button`, `.button.primary`,
+  `.input`, `.icon-button`, `.link`, `.muted`, `.small`, `.row` and
+  `kbd` (styles/base.css), `.menu` and `.menu-item` (styles/window.css),
+  `.dialog` (styles/dialogs.css), `.page-menu` in the editor. Does new
+  CSS style again what one of these does? Use the class.
+- **Colours:** a variable from styles/base.css (in the editor a
+  `--page-*` one), never a hex or `rgb()` value in a rule. A shadow is
+  a colour too: take `--shadow-control`, `-soft`, `-menu`, `-lifted` or
+  `-dialog` by how far the thing is off the page, and `--scrim` behind
+  a dialog. `brand/README.md` says which colour is for what.
+- **The same kind of thing, the same values:** corner radius, font
+  size and weight, padding and gaps, shadow, how long a transition
+  takes, icon size. `brand/README.md` ("Typography", "Sizes in the
+  app") lists the weights, heading sizes, corners and icon sizes. For
+  what it doesn't list, the value most used for that kind of thing is
+  the standard, and a value of its own (0.15s beside 0.12s) needs a
+  reason.
+- **States:** hover, keyboard focus, disabled and selected, as its
+  neighbours have them. The focus ring comes from one rule in
+  styles/base.css (`:where(:focus-visible)`): a control only writes its
+  own when it shows focus another way, and then `outline: none` needs
+  something in its place. The editor has no such rule of its own, so
+  its controls set `outline: 2px solid var(--page-accent)`.
+- **Motion:** a panel that shows and hides slides, in the time
+  `--slide` gives (220ms), never pops. One beside the page keeps its
+  column in `.layout`'s grid and the column's width goes to 0, with
+  its content at a fixed width inside a clip (the sidebar, the AI
+  chat). One over the window takes the class `slides-up` and
+  `useSlide` (slide.ts), which keeps it in the page while it leaves
+  (the developer panel; the side peek does the same from the right). A
+  window over the page (a dialog, the floating chat) rises in
+  `--rise` (160ms), a menu in `--pop`, and a control changing state
+  takes 0.12s. Whatever floats over the page goes in the raised-surface
+  rule in styles/base.css. Hover and press ease by one rule there too
+  (buttons, links, rows that light up); a new kind of row that lights up
+  goes in its list, and menu rows stay instant.
+- **Waiting:** a spinner or "…ing" label for something that's usually
+  quick waits for `useLongWait` (Waiting.tsx), so it never flashes; a
+  view still reading its page shows `<Waiting />`.
+- **Both themes:** does it read in light and in dark? A value that
+  only suits one of them is a variable missing.
+- **Words:** labels in sentence case, "…" as one character, and the
+  same word for the same thing everywhere. Where the app runs is
+  "this device", never "this computer".
+- **Small states:** an error in the window's banner, away from what
+  caused it, says what couldn't be done, then why: `failed("move the
+  page", e)` (api.ts), not the bare `errorText(e)`. Next to its control
+  (a settings row, a dialog) the place says what it was about.
+  Waiting says what it's waiting for ("Joining “Notes”…"), never
+  "Working…".
+
+In the full pass, count what the stylesheets use and read the tail of
+each list, where the odd ones are:
+
+```sh
+for p in font-size font-weight border-radius box-shadow transition outline z-index; do
+  echo "== $p"
+  grep -ohE "$p: [^;]+" apps/desktop/src/styles/*.css packages/editor/src/style.css |
+    sort | uniq -c | sort -rn
+done
+# Colours outside a variable's definition
+grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(' apps/desktop/src/styles/*.css packages/editor/src/style.css |
+  grep -vE ':[0-9]+:\s*--'
+# Icon sizes
+grep -rohE 'size=\{[0-9]+\}' apps/desktop/src packages/editor/src --include='*.tsx' |
+  sort | uniq -c | sort -rn
+```
+
+Look at where a value is used before changing it: some are meant (a
+chat bubble's corners, a round avatar). Bring a stray one in line as
+part of the pass. Moving a whole kind of value to a shared variable,
+or anything that changes how a screen looks at a glance, is an issue,
+for the maintainer to look at first.
+
+## Release
+
+What the `release` skill needs to know here, and what it does differently:
+
+- `.github/workflows/release.yml` builds, signs and publishes the release,
+  and installed apps update themselves. How that works (signing, update
+  keys, secrets): `apps/desktop/README.md`, "Releases".
+- Check main with `gh run list --workflow ci.yml --branch main -L 1`.
+- Only a website change? That's not released here: the site is in
+  sawmillhq/website, and a merge to its `main` deploys it.
+- The release notes' last line: `- Plus smaller improvements to style,
+  wording and security, and fixes.` The kinds here: style, motion,
+  wording, keyboard shortcuts, performance, security, fixes.
+- One line per item (the app reads `- ` lines; it doesn't join wrapped
+  ones). `**bold**` and `` `code` `` are the only formatting it shows.
+- Heading exactly `## X.Y.Z — <day> <Month> <year>` (an em dash): the
+  workflow finds the section by the version and fails without one.
+- The app shows `CHANGELOG.md` under "What's New…" and points out the
+  running version's section once after an update, so the section must be
+  in the tagged commit.
+- The release run takes about 10–15 minutes. `gh release view` should
+  list `Sawmill_aarch64.dmg`, `Sawmill_aarch64.app.tar.gz`, its `.sig`,
+  and `latest.json` (without that one, installed apps don't update).
+- The names come from the workflow's `releaseAssetNamePattern`;
+  tauri-action v1 would otherwise put the version in them. Its
+  `latest.json` links to `api.github.com/.../releases/assets/<id>`, not the
+  download page: the updater asks for `application/octet-stream`, which
+  GitHub redirects to the file. `curl -sSIL -H 'Accept:
+  application/octet-stream' <url>` ends in a 200 with the file's size.
 
 ## Gotchas
 
@@ -84,8 +238,6 @@ git worktree; nobody edits the main checkout directly.
   lib.rs); tauri.conf.json's `0.1.0` is a placeholder, and releases take
   the tag's. A build script's output is under
   `target/debug/build/sawmill/<hash>/`, not `build/sawmill-<hash>/`.
-- Run interactive-looking commands (`npx vitest`, `cat >`) with
-  `</dev/null`, or a stray stdin read hangs the shell.
 
 - Milkdown's presets are flat arrays of plugins, and `$nodeSchema` /
   `$useKeymap` / `$remark` return pairs. To replace a piece (as lists.ts
@@ -409,54 +561,3 @@ git worktree; nobody edits the main checkout directly.
   until a blank line. An empty item's line is written that way too (a bare
   `-` under a line reads as a heading underline, and `- [ ]` as text), so
   what's nested under it needs a blank line before it (lists.ts).
-
-## Tracking work in GitHub issues
-
-Bugs, features and chores are tracked as issues on `sawmillhq/sawmill`.
-`docs/roadmap.md` is the plan: the order of the work. The reasons for that
-order, and changes to it, go in `docs/decisions.md` as a dated entry.
-Issues hold the concrete work.
-
-- **Before starting work**, look for its issue (`gh issue list --search
-  "<words>"`, or `--state all`). If there is none, open one, unless the
-  change is trivial (a typo, a one-line fix). Link the issue to the thread
-  (`link_issue`) when that tool is available.
-- **One label per issue for its kind:** `bug` (something broken),
-  `enhancement` (a feature or a change in behaviour), `chore` (upkeep:
-  dependencies, CI, refactoring, tests, tooling) or `documentation`. Add
-  `accessibility` where it applies.
-- **Keep issues short:** what and why in a few lines, then "Done when" with
-  what has to be true. For a bug: the steps, what happens, what should
-  happen. A failing property-test case goes in as the steps.
-- **Found something you won't fix now?** A bug the tests turned up that is
-  out of scope, a follow-up, a "still to do" in a PR: open an issue for it
-  instead of leaving it only in a PR description, and mention its number
-  in the PR.
-- **PRs close their issue:** put `Closes #N` in the PR description (one
-  line per issue) so merging closes it.
-- **Roadmap items and issues:** when an issue is opened for a roadmap item,
-  add its number to the item (`- [ ] **Trash.** (#61) …`). Tick the item
-  when the issue closes. Only open issues for roadmap items that are about
-  to be worked on, not the whole list in advance.
-- **Finishing a roadmap item:** tick it in the PR that finishes it and
-  shrink it to one line with the PR numbers. The details belong in the PR
-  and the design notes (`docs/*-design.md`, `docs/markdown.md`); a
-  follow-up the item mentioned becomes an open item or an issue.
-- **The repository is public.** Issues must not contain private details:
-  no real email contents, names of customers, tokens or paths with personal
-  data. Describe the case in general terms instead.
-
-## Merging PRs
-
-- **The maintainer approves the work first.** When the work is done, say
-  so and stop: the maintainer reviews it and tries it in the app. Open a
-  PR only when asked for one. Never open a PR and merge it on your own.
-- **Then merge it yourself once CI passes:** after opening a PR you were
-  asked for, watch it and merge it as soon as all its CI jobs pass,
-  without asking again. A PR that triggers no workflow merges right away.
-  Failed checks get fixed, not merged. Don't use GitHub's auto-merge
-  (`gh pr merge --auto`): `main` has no required status checks (the
-  workflows are path-filtered), so it would merge before CI finishes.
-- After merging a PR, clean up its worktree and branch and pull `main` in
-  the main checkout (see "Work in a worktree") **before** settling/organizing
-  the thread.
