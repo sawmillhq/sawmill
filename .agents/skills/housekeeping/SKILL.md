@@ -1,6 +1,6 @@
 ---
 name: housekeeping
-description: Review and tidy code before finishing development work in this repo — simplicity, performance, unused code and dependencies, design (coupling, cohesion, DRY, KISS, YAGNI, single responsibility), security, one consistent look in the UI (shared controls, colours, sizes, states, wording). Run the short pass before finishing any change (before saying it's done, committing or opening a PR); run the full pass when asked for housekeeping or a cleanup: it also checks for updates, known vulnerabilities, stale suppressions and stale skills.
+description: Review and tidy code before finishing development work in this repo — simplicity, performance, unused code and dependencies, design, security, and (through ui-consistency) the look of the UI. Run the short pass before finishing any change (before saying it's done, committing or opening a PR); run the full pass when asked for housekeeping or a cleanup, or on a weekly schedule: it changes nothing and files issues, and also checks for updates, known vulnerabilities, stale suppressions and stale skills.
 ---
 
 # Housekeeping
@@ -11,21 +11,34 @@ skill instead of keeping their own.
 ## When
 
 - **Short pass:** before finishing any development work: before saying it's
-  done, committing, or opening a PR. Look at the change (`git diff main`)
-  and the code right around it, not the whole repo.
-- **Full pass:** when asked for housekeeping or a cleanup. Same questions,
-  over a folder, a module or the whole repo, and then "Upkeep" below. For
-  a website (the `project` skill has a "Website" section), a full pass
-  over the whole repo runs the `site-audit` skill too.
+  done, committing, or opening a PR. Look at the change and the code
+  right around it, not the whole repo: `git diff $(git merge-base HEAD
+  origin/main)` (local `main` is often behind, and would show other
+  people's work too). Then run the checks: the commands under "Checks" in
+  the `project` skill, for the parts you touched.
+- **Full pass:** when asked for housekeeping or a cleanup, and on a
+  schedule (see "Running it on a schedule"). Same questions, over a
+  folder, a module or the whole repo, and then "Upkeep" below. For a
+  website (the `project` skill has a "Website" section), a full pass over
+  the whole repo runs the `site-audit` skill too.
 
 The project's own commands and questions are in the `project` skill
 ("Checks", "Upkeep", "Security"); where it says more than this file, it
 wins.
 
-Fix what you find as part of the work when it's small and clearly better.
-Something bigger or out of scope becomes an issue (see "Tracking work in
-GitHub issues" in the `guidelines` skill). Don't make changes just to have
-something to show: "nothing to tidy" is a fine answer.
+**In the short pass**, fix what you find as part of the work when it's
+small and clearly better. Something bigger or out of scope becomes an
+issue (see "Tracking work in GitHub issues" in the `guidelines` skill).
+
+**The full pass changes nothing.** No commits, branches, PRs, merges or
+deleted branches, and no edits it keeps. What it finds becomes issues (see
+"Filing issues"), small and large; the maintainer or an `unattended-work`
+run does the work from there. To try something, such as taking out a
+suppression to see whether the checks still pass, use a throwaway
+worktree and remove it afterwards.
+
+Don't make changes or issues just to have something to show: "nothing to
+tidy" is a fine answer.
 
 ## The questions
 
@@ -64,6 +77,10 @@ something to show: "nothing to tidy" is a fine answer.
 6. **Easier to work on.** Would a better name, a short comment saying _why_,
    a test for the case just fixed, or a gotcha added to a skill save the
    next person time? Do the docs (READMEs, `docs/`) still match the code?
+   Does the change add, remove or rename a part, a boundary between
+   parts, a stored format or one of the main flows? Then update
+   `docs/architecture.md` in the same change, as the `architecture` skill
+   says (job 1, "Updating").
 7. **Security.** Does the code touch one of these? Then read it as someone
    who wants to misuse it would. Otherwise there is nothing to do here.
 
@@ -82,61 +99,27 @@ something to show: "nothing to tidy" is a fine answer.
    - **Updates and releases:** the workflows in `.github/workflows/`, and
      their secrets and permissions.
 
-   One you can't fix in this change does not get a public issue: describe
-   it in your summary, so the maintainer decides where it goes.
+   One you can't fix in this change, and every one the full pass finds,
+   goes only in your summary ("Security problems" in the `guidelines`
+   skill).
 8. **One look.** Does the change touch what a person sees (a stylesheet,
-   a component, a label)? Then compare it with the nearest thing of the
-   same kind: another menu, dialog, row or button. Otherwise there is
-   nothing to do here.
-   - **A control that exists already:** does the new code style again what
-     a shared control or class does? Use that.
-   - **Colours:** a variable or token of the theme, never a colour written
-     out in a rule. A shadow is a colour too.
-   - **The same kind of thing, the same values:** corner radius, font size
-     and weight, padding and gaps, shadow, how long a transition takes,
-     icon size. The value most used for that kind of thing is the
-     standard, and a value of its own (0.15s beside 0.12s) needs a reason.
-   - **States:** hover, keyboard focus, disabled and selected, as its
-     neighbours have them.
-   - **Motion:** the same kind of thing appears and leaves the same way,
-     in the same time.
-   - **Waiting:** something that's usually quick doesn't flash a spinner;
-     something that takes long says what it's waiting for, never just
-     "Working…".
-   - **Both themes:** does it read in light and in dark? A value that
-     only suits one of them is a variable missing.
-   - **Words:** labels in sentence case, "…" as one character, and the
-     same word for the same thing everywhere.
-   - **Errors:** a message says what couldn't be done, then why.
-
-   A diff shows values, not how they look together. When the change is
-   about looks, look at it, in both themes.
-
-   In the full pass, count what the stylesheets and components use (font
-   sizes and weights, radii, shadows, transitions, icon sizes, colours
-   written out) and read the tail of each list, where the odd ones are.
-   Look at where a value is used before changing it: some are meant (a
-   round avatar). Bring a stray one in line as part of the pass. Moving a
-   whole kind of value to a shared variable, or anything that changes how
-   a screen looks at a glance, is an issue, for the maintainer to look at
-   first.
+   a component, a label)? Then ask the questions of the `ui-consistency`
+   skill. Otherwise there is nothing to do here.
 
 ## Upkeep
 
 Only in the full pass, and always for the whole repo, even when the pass
 is about one folder: these checks need the network and aren't about one
-piece of code.
+piece of code. Each finding becomes an issue, as "Filing issues" says.
 
 1. **Updates.** What has a newer version?
    - The dependencies: the command under "Upkeep" in the `project` skill.
    - What no tool reports: the actions in `.github/workflows/`, and the
      language and runtime versions CI uses.
-   - An update also moves what the package itself depends on, so run the
-     checks even for a patch.
 
-   Updates are done by hand, here: take the patch and minor ones together
-   in one PR, with every check under "Checks" run. A major version, or an
-   update that breaks something, gets its own issue.
+   The patch and minor updates go in one issue together, listing each
+   package with its current and newest version. Each major version gets
+   its own issue, with what its release notes say breaks.
 2. **Known vulnerabilities.** The audit command under "Upkeep" in the
    `project` skill, and the open Dependabot alerts:
 
@@ -145,28 +128,80 @@ piece of code.
      "\(.security_advisory.severity)  \(.dependency.package.name)  \(.dependency.manifest_path)  \(.security_advisory.summary)"'
    ```
 
-   Fix each one by updating. One that can't be fixed yet gets an issue that
-   says so. These advisories are public already, so an issue is fine.
+   Name each one in the issue for the update that fixes it. One that no
+   update fixes yet gets an issue that says so. These advisories are
+   public already, so an issue is fine.
 3. **Suppressions.** Is every lint-disable comment, type-check ignore and
-   skipped or ignored test still needed? Take it out and run the checks:
-   if they pass, it stays out.
+   skipped or ignored test still needed? Take each out in the throwaway
+   worktree and run the checks: the ones that pass without it go in one
+   issue together.
 4. **Skills.** Is every gotcha in `.agents/skills/` still true? Does the
-   file, function or setting it names still exist? Fix or remove the ones
-   that aren't, and merge the ones that say the same thing. A shared skill
-   (see "Shared skills" in the `guidelines` skill) is fixed in the
-   baseline repo, not here.
-5. **The repo.** Close issues whose work is done and tick their roadmap
-   items. Delete branches that are merged.
+   file, function or setting it names still exist? The ones that aren't,
+   and the ones that say the same thing, go in an issue. One in a shared
+   skill (see "Shared skills" in the `guidelines` skill) belongs to the
+   baseline repo: name it in the summary instead. And does every section
+   one skill sends the reader to still exist?
+   `sh .agents/skills/housekeeping/check-skill-refs.sh` lists the ones
+   that don't.
+5. **Architecture.** When `docs/architecture.md` exists and the code
+   changed since the commit it names, open an issue to bring it up to
+   date with the `architecture` skill (job 1, "Updating").
+6. **The repo.** Which open issues look done (a merged PR did the work)
+   and which merged branches still exist? Name them in the summary.
 
-## Checks
+## Filing issues
 
-The commands are under "Checks" in the `project` skill. Run the ones for
-the parts you touched. CI runs them too.
+Only the full pass files issues this way. Each one follows "Tracking work
+in GitHub issues" in the `guidelines` skill (what and why, then "Done
+when", one label for its kind), and also:
+
+- **The `housekeeping` label**, so the next pass and the maintainer can
+  find it (`gh label create housekeeping` if the repo has none yet).
+- **One issue, one PR.** Each issue is a piece of work one PR finishes:
+  the patch and minor updates together, one major update, the stray UI
+  values together, a module that needs splitting.
+- **Small or large, both are fine.** Say which way it goes: when it fits
+  one of the categories under "Merge without review" in the
+  `unattended-work` skill, name the category; otherwise say it needs
+  review and what makes it so, such as a choice to make or a visible
+  change. Never add the `automerge` label: that's the maintainer's.
+- **No duplicates.** Before opening one, look for the same finding:
+  `gh issue list --label housekeeping --state all --search "<words>"`.
+  - Open already: comment only when something changed (a newer version,
+    more places), and open no new one.
+  - Closed as done but back: open a new one that names the old one.
+  - Closed as not planned, or labelled `wontfix`: leave it. Only when it
+    got worse (a vulnerability appeared) name it in the summary.
+- **At most ten new issues a run**, the most important first. The rest
+  go in the summary; the next pass finds them again.
+- **No security problems and no private details** in an issue (question
+  7, and "No private details" in `guidelines`).
+
+## Running it on a schedule
+
+The full pass can run unattended, once a week at night, before the
+nightly `unattended-work` run, so that run picks up the new issues.
+
+- It needs to read the code and the Dependabot alerts and to write
+  issues, nothing more: give the run no right to push or merge.
+- `unattended-work` only takes issues opened by a collaborator, so the
+  account the run files issues as must be one.
+- With nobody watching, the summary is the only place for security
+  problems and the other things meant for the maintainer: send it where
+  they'll read it.
 
 ## Report
 
-In the summary of the work, say in a line or two what housekeeping changed,
-or that it found nothing. Mention anything left for later with its issue.
-After a full pass, also say what upkeep found: what was updated, what is
-waiting for a major version, and which alerts are open. And say which
-differences in the UI's look were brought in line and which are left.
+After the short pass, say in a line or two in the summary of the work
+what housekeeping changed, or that it found nothing. Mention anything left
+for later with its issue.
+
+After a full pass, list:
+
+- the issues opened and the ones commented on, each with its link and
+  whether it can go unattended or needs review;
+- what it found but filed no issue for: past the limit of ten, closed
+  as not planned but worse now, or stale gotchas in a shared skill;
+- security problems, described only here;
+- issues that look done and merged branches still there;
+- or that it found nothing.
