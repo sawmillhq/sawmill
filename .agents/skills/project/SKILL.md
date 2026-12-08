@@ -58,6 +58,16 @@ says something different from them, it wins.
 - Frontend (`apps/desktop`, `packages/editor`): `npm run typecheck` and
   `npm test </dev/null`.
 
+## Run
+
+- The app: `npm run tauri dev` in `apps/desktop` (after `npm install`).
+  In T3 Code, its run command does this from the thread's worktree (see
+  "Working here").
+- The editor on its own: `npm run dev` in `packages/editor`.
+- Reaching the MCP server, Claude Code from the app and the editor's
+  browser tests: "Trying the MCP server", "Trying Claude Code from the
+  app" and "Testing the editor" below.
+
 ## Upkeep
 
 For the housekeeping full pass:
