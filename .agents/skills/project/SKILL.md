@@ -1,6 +1,6 @@
 ---
 name: project
-description: What Sawmill is and how it's built — its commands (install, checks, updates, audit), security questions, the look of the window, how it's released, and its gotchas (Tauri, Milkdown and ProseMirror, the MCP server, Claude Code from the app, testing the editor). Read it with the guidelines skill before any work in this repo; the other skills point here for Sawmill's own details.
+description: What Sawmill is and how it's built — its commands (install, checks, run, updates, audit), security questions, its architecture, the look of the window, how it's released, and its gotchas (Tauri, Milkdown and ProseMirror, the MCP server, Claude Code from the app, testing the editor). Read it with the guidelines skill before any work in this repo; the other skills point here for Sawmill's own details.
 ---
 
 # Sawmill
@@ -12,10 +12,11 @@ side in `apps/desktop/src-tauri`, the window (React, TypeScript) in
 (Milkdown), and syncing is the `crates/docsync` crate. The brand (colours,
 logo, type) is in `brand/`.
 
-This file is Sawmill's own. The `guidelines`, `housekeeping` and `release`
-skills are shared with other repos and come from ArjanCodes/agent-baseline
-(see "Shared skills" in `guidelines`): don't edit them here. Where this file
-says something different from them, it wins.
+This file is Sawmill's own. The `guidelines`, `housekeeping`,
+`architecture` and `release` skills are shared with other repos and come
+from ArjanCodes/agent-baseline (see "Shared skills" in `guidelines`): don't
+edit them here. Where this file says something different from them, it
+wins.
 
 ## Working here
 
@@ -225,6 +226,45 @@ What the `release` skill needs to know here, and what it does differently:
   download page: the updater asks for `application/octet-stream`, which
   GitHub redirects to the file. `curl -sSIL -H 'Accept:
   application/octet-stream' <url>` ends in a 200 with the file's size.
+
+## Architecture
+
+For the `architecture` skill:
+
+- The parts and where they live: the root `Cargo.toml` (the workspace),
+  `crates/*` (`docsync` is sync), `apps/desktop` (the window, in React),
+  `apps/desktop/src-tauri` (the app's Rust side, outside the root
+  workspace), `packages/*` (the editor), `brand/`, `scripts/`.
+- Entry points: `src-tauri/src/main.rs` and `lib.rs` (setup, the commands
+  registered with Tauri, `sawmill mcp`), `apps/desktop/src/main.tsx` and
+  `App.tsx`, `packages/editor/src` (what it exports).
+- The boundaries: the Tauri commands and events (`src-tauri/src/commands/`,
+  `api.ts` in the window), the MCP tools (`src-tauri/src/mcp/`), the AI
+  programs the app starts (`src-tauri/src/ai/`), git
+  (`crates/docsync/src/git/cli.rs`), GitHub, the updater.
+- The data: the files in a workspace ("On-disk format" in
+  `docs/sync-design.md`) and on the device (settings, `.docsync/`).
+- The dependencies that shape the design: Tauri, Milkdown/ProseMirror,
+  git as a program. Build and release also read `tauri.conf.json` and
+  `apps/desktop/git.json`.
+- The ideas everything rests on: plain files in git, one repository per
+  space, the app owns sync, agents through Claude Code or Codex over MCP.
+- The concepts, in the product's words: space (workspace in the code),
+  page, database, row, view, agent, run, inbox item, chat, person, device,
+  remote. Show which are files and which live only on the device.
+- The parts for the component diagram: the window, the editor package,
+  the Tauri backend, `docsync`, the MCP server, the AI providers, git,
+  GitHub, the cloud folder or remote. Over: Tauri command, event, MCP over
+  stdio, a process, a file, HTTPS.
+- The flows that matter most: opening the app to the first page; an edit
+  being saved and synced, and a conflict; an agent run (the app starting
+  `claude`, the MCP server writing through `SyncEngine::edit`, the window
+  hearing of it).
+- Concurrency: the sync worker, the folder watcher, the MCP server as
+  another process, and the sync lock.
+- For a review, also read `docs/product-design.md` and the other
+  `docs/*-design.md`.
+- Link `docs/architecture.md` from `README.md`, under "Building it".
 
 ## Gotchas
 
