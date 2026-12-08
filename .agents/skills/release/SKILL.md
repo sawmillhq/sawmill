@@ -22,7 +22,11 @@ Release only when the maintainer asks for one.
 ## 2. Pick the version
 
 - `git describe --tags --abbrev=0` is the last release; `git log
-  <tag>..HEAD --merges --format='%s%n%b'` lists the PRs since.
+  <tag>..HEAD --merges --format='%s%n%b'` lists the PRs since (PRs merge
+  with a merge commit, as "Merging PRs" in `guidelines` says).
+- From 1.0 on: **major** (1.4.2 → 2.0.0) when something people rely on
+  stops working the way it did, **minor** for a new feature or change in
+  behaviour, **patch** for fixes and upkeep only.
 - Before 1.0: **minor** (0.3.0 → 0.4.0) when any new feature or change in
   behaviour went in, **patch** (0.3.0 → 0.3.1) for fixes and upkeep only.
 - Nothing users would notice (docs, chores only)? Don't release.
@@ -52,6 +56,9 @@ Add a section at the top of `CHANGELOG.md` (under the comment):
   X.Y.Z"). Show the maintainer the notes before opening it.
 
 ## 4. Tag
+
+Once the notes PR is merged, its CI run on `main` must pass too (as in
+step 1):
 
 ```sh
 git switch main && git pull
