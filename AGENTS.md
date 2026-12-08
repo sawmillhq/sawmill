@@ -15,6 +15,7 @@ If your agent loads skills by itself, it already has them. Otherwise:
 3. Paths in the skills are relative to the root of the repo.
 
 `.claude/skills` is a symlink to `.agents/skills` for Claude Code; edit the
-skills in `.agents/skills/`. The `guidelines`, `housekeeping` and `release`
-skills are shared with other repos and come from ArjanCodes/agent-baseline:
-change them there ("Shared skills" in `guidelines`).
+skills in `.agents/skills/`. The `guidelines`, `housekeeping`,
+`architecture` and `release` skills are shared with other repos and come
+from ArjanCodes/agent-baseline: change them there ("Shared skills" in
+`guidelines`).

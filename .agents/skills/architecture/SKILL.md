@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Write or update docs/architecture.md, the description of how the Sawmill app is designed and built (text and Mermaid diagrams, from the code and the other docs), and review that design to suggest improvements. Use when asked to describe, document, explain or map the architecture or design of the app, to bring that document up to date, or to evaluate or review the design or architecture.
+description: Write or update docs/architecture.md, the description of how the project is designed and built (text and Mermaid diagrams, from the code and the other docs), and review that design to suggest improvements. Use when asked to describe, document, explain or map the architecture or design of the project, to bring that document up to date, or to evaluate or review the design or architecture.
 ---
 
 # Architecture
@@ -17,78 +17,80 @@ picture of how the system is set up **now**. It is not a plan and not a
 wish list. The plan is in `docs/roadmap.md`, and the reasons for choices are
 in `docs/decisions.md`.
 
+The project's own details (where its parts live, its concepts, the flows
+that matter most, where to link the document from) are under
+"Architecture" in the `project` skill. Where it says more than this file,
+it wins.
+
 ## Job 1: describe
 
 ### Sources
 
 Read the code and its assets, not only the docs. The docs say what was meant;
-the code says what is there. Where they differ, the code wins. Write down
-the difference at the end of your summary, so the docs can be fixed.
+the code says what is there. Where they differ, the code wins: fix a small
+difference in the other doc (or a stale comment) in the same change, and
+open an issue for one that needs more than a few lines. Mention both in
+your summary.
 
-- **The layout:** the root `Cargo.toml` (the workspace), `crates/*`,
-  `apps/desktop` (the window, in React) and `apps/desktop/src-tauri` (the
-  app's Rust side, outside the root workspace), `packages/*`, `brand/`,
-  `scripts/`.
-- **Entry points:** `src-tauri/src/main.rs` and `lib.rs` (setup, the
-  commands registered with Tauri, `sawmill mcp`), `apps/desktop/src/main.tsx`
-  and `App.tsx`, `packages/editor/src` (what it exports).
-- **The boundaries:** the Tauri commands and events (`src-tauri/src/commands/`,
-  `api.ts` in the window), the MCP tools (`src-tauri/src/mcp/`), the
-  AI programs the app starts (`src-tauri/src/ai/`), git
-  (`crates/docsync/src/git/cli.rs`), GitHub, the updater.
-- **The data:** the files in a workspace ("On-disk format" in
-  `docs/sync-design.md`) and on the device (settings, `.docsync/`).
-- **Dependencies:** each `Cargo.toml` and `package.json`. Name the ones that
-  shape the design (Tauri, Milkdown/ProseMirror, git as a program), not
-  every crate.
-- **Build and release:** `.github/workflows/`, `tauri.conf.json`,
-  `apps/desktop/git.json`.
-- **The docs:** `README.md`, `apps/desktop/README.md`, `docs/*-design.md`,
-  `docs/markdown.md`, `docs/decisions.md`, `SECURITY.md`, the gotchas in
-  `.agents/skills/sawmill-guidelines/SKILL.md`.
+Start from the places the `project` skill names. Without them, look for:
 
-For a whole-repo read, fan the reading out (an Explore agent per part)
-only when asked to use agents; otherwise read it yourself, part by part.
-`ls`, `grep -n "pub fn\|pub struct\|pub enum"` and the `mod` lines show a
-module's shape faster than reading every file.
+- **The layout:** the top-level folders, the workspace or monorepo
+  manifest, the packages or crates or apps inside it.
+- **Entry points:** `main` files, the app's setup, the routes or commands
+  it registers, what each package exports.
+- **The boundaries:** where one part talks to another or to the outside:
+  an API, IPC or events, a CLI, a database, a queue, programs it starts,
+  outside services.
+- **The data:** what is stored where (files, a database and its schema or
+  migrations, settings, caches), and its format.
+- **Dependencies:** the manifests (under "Setup" in the `project` skill).
+  Name the ones that shape the design, not every package.
+- **Build and release:** `.github/workflows/`, build configuration, the
+  "Release" section of the `project` skill.
+- **The docs:** `README.md`, the other files in `docs/`, `SECURITY.md` if any,
+  the gotchas in the `project` skill.
+
+For a whole-repo read, fan the reading out (an agent per part) only when
+asked to use agents; otherwise read it yourself, part by part. `ls`, a
+`grep -n` for the public functions and types, and the module or import
+lines show a module's shape faster than reading every file.
 
 ### What the document holds
 
-In this order. Keep each part as short as it can be while still true;
-link to a design doc for detail instead of repeating it.
+**As big as the system, no bigger.** A large app gets every section below.
+A small one gets a page: a library may need only the paragraph, the
+concepts, the parts and its public API; a CLI or a small site, the
+paragraph, one diagram and the table. One diagram that shows the whole
+thing beats three that repeat each other. Leave out a section the project
+doesn't have (a single process has no concurrency), without a heading
+for it.
 
-1. **In one paragraph:** what the app is and the few ideas everything
-   rests on (plain files in git, one repository per space, the app owns
-   sync, agents through Claude Code or Codex over MCP).
-2. **Concepts:** the things the code is about (space/workspace, page,
-   database, row, view, agent, run, inbox item, chat, person, device,
-   remote …), one line each, and a **class diagram** of how they relate:
-   what holds what, what refers to what, which are files and which only
-   live on the device. Use the code's names, and the product's word
-   beside it where they differ.
-3. **Parts:** the processes and modules (the window, the editor package,
-   the Tauri backend, `docsync`, the MCP server, the AI providers, git,
-   GitHub, the cloud folder or remote) and what each is responsible for,
+The sections, in this order. Keep each as short as it can be while still
+true; link to a design doc for detail instead of repeating it.
+
+1. **In one paragraph:** what the project is and the few ideas everything
+   rests on.
+2. **Concepts:** the things the code is about, one line each, and a
+   **class diagram** of how they relate: what holds what, what refers to
+   what, which are stored and which only live in memory. Use the code's
+   names, and the product's word beside it where they differ.
+3. **Parts:** the processes and modules and what each is responsible for,
    with a **component diagram** (a Mermaid `flowchart`) showing who calls
-   whom and over what (Tauri command, event, MCP over stdio, a process, a
-   file, HTTPS).
+   whom and over what (a function call, HTTP, an event, a process, a file,
+   a database).
 4. **Where things live:** a table from responsibility to folder or file,
    so a reader knows where to look for a change.
 5. **Flows:** a **sequence diagram** for each of the few paths that matter
-   most, as they run now. At least: opening the app to the first page,
-   an edit being saved and synced (and a conflict), an agent run (the app
-   starting `claude`, the MCP server writing through `SyncEngine::edit`,
-   the window hearing of it). Add one for any other path that crosses
-   three or more parts.
-6. **State and data:** what is in the workspace's files, what is on the
-   device only, what is in memory, and who may write each (the window,
-   the sync worker, the MCP server).
-7. **Concurrency:** the processes and threads (the sync worker, the folder
-   watcher, the MCP server as another process), the sync lock, and how
+   most, as they run now: the ones the `project` skill lists, the start
+   of the app or a request from end to end, and any other path that
+   crosses three or more parts.
+6. **State and data:** what is stored, where, what is only in memory, and
+   who may write each.
+7. **Concurrency:** the processes, threads or workers, the locks, and how
    they hear of each other's changes.
-8. **Security boundaries:** what the window, an agent and a repository may
-   reach, briefly, pointing to `SECURITY.md` and the housekeeping skill's
-   security questions.
+8. **Security boundaries:** what each part, user or outside program may
+   reach, briefly, pointing to `SECURITY.md` if there is one and to the
+   security questions in the `housekeeping` and `project` skills.
 9. **Build and release:** how it is built, tested in CI and shipped.
 10. **Known limits:** what the design doesn't do yet or does on purpose
     in a simple way, as facts, with a link to the roadmap item or decision.
@@ -107,10 +109,30 @@ keeps it up to date.
 - Label every arrow with what goes over it. Use the code's names, so a
   reader can grep for them.
 - Check each one parses: `npx -y @mermaid-js/mermaid-cli -i
-  docs/architecture.md -o <scratchpad>/out.md </dev/null` renders every
+  docs/architecture.md -o <temp folder>/out.md </dev/null` renders every
   block, and fails on one that doesn't parse. If that can't run, keep to
   plain syntax (no HTML in labels, quote labels with brackets or
   parentheses: `A["sync (git)"]`).
+
+### Checking names
+
+Every name in the document should be one a reader can grep for. Before
+finishing, check that each path in it matches a file in the repo (a
+short path like `commands/user.rs` or a glob like `src/*.tsx` counts when
+some file's path contains it):
+
+```sh
+grep -o '`[^` <>]*/[^` <>]*`' docs/architecture.md | tr -d '`' | sort -u |
+  while read -r p; do
+    re=$(printf '%s' "${p%/}" | sed 's/[.]/\\./g; s/\*/[^\/]*/g')
+    git ls-files | grep -q -- "$re" || echo "missing: $p"
+  done
+```
+
+What it lists is either wrong or a file the app writes at runtime (in a
+data folder, under `.git/`): those are expected. And grep for the types, functions and commands the diagrams and the text
+name (`git grep -n -w <name>`), at least the ones you wrote from memory.
+Fix or remove each one that isn't there.
 
 ### Updating
 
@@ -118,62 +140,65 @@ When `docs/architecture.md` exists, don't rewrite it from scratch. Find
 what changed since the commit it names (`git log --stat <commit>..HEAD`,
 `git diff --stat <commit>..HEAD`), check each part of the document against
 the code it describes, and change only what is no longer true or is
-missing. Then update the commit and date at the top.
+missing. Check the names again (above), then update the commit and date
+at the top.
 
 ### Style
 
-The repo's docs are plain and short: short sentences, the product's words
-("space", "this device"), no marketing. Link to code as
-`` `path/file.rs` `` and to other docs with relative links. Link the
-document once from `README.md`, under "Building it".
+Plain and short: short sentences, the product's words, no marketing. Link
+to code as `` `path/file` `` and to other docs with relative links. Link
+the document once from `README.md` (where, the `project` skill says).
 
 ## Job 2: review
 
 Review the design as it is in `docs/architecture.md` and the code, the
-whole system, not one change (the housekeeping skill covers a change).
-Know what the app is for before judging it: `docs/product-design.md`,
-`docs/roadmap.md` (what comes next, so a suggestion doesn't fight it) and
-`docs/decisions.md` (what was chosen on purpose, and why: don't suggest
-undoing a decision without saying why its reason no longer holds).
+whole system, not one change. The `housekeeping` skill's questions
+(simplicity, performance, design, security) apply here too, at the scale
+of parts instead of functions; the questions below are what only shows
+when you look at the whole.
+Know what the project is for before judging it: `README.md` and any
+product doc, `docs/roadmap.md` (what comes next, so a suggestion doesn't
+fight it) and `docs/decisions.md` (what was chosen on purpose, and why:
+don't suggest undoing a decision without saying why its reason no longer
+holds).
 
 ### The questions
 
-1. **As simple as it can be?** Can parts, layers, concepts, file formats,
-   processes or code paths be combined or removed without losing what they
-   do? Are there two ways of doing the same thing (two kinds of storage,
-   two event mechanisms, two places that know a format)? Is there
-   machinery for a case that doesn't happen?
+1. **Fewer parts?** Can parts, layers, processes or file formats be
+   combined or removed without losing what they do? Are there two ways of
+   doing the same thing (two kinds of storage, two event mechanisms, two
+   places that know a format)? Is there machinery for a case that doesn't
+   happen?
 2. **Concepts clear?** Is every concept the product needs represented
    once, under one name, with clear relationships? Look for a concept that
    lives only implicitly (spread over flags or conventions), one with two
-   names (workspace/space, task/agent), a relationship nobody owns, and
-   code whose names don't match the product's words.
-3. **Flexible, cheaply?** Are there small changes that make likely next
-   steps (the roadmap's) easier without building for them now: a seam
-   between two parts, a format with room for a field, a hard-coded choice
-   that could be a setting? Only suggest what costs little today. KISS
-   and YAGNI win over "for later".
-4. **Faster or cheaper?** Work done more often than needed: git or file
-   calls repeated, whole-workspace scans, rereading what's cached, waking
-   on every file change. AI cost: tokens sent each turn (instructions,
-   tool lists, page contents), model choice, sessions not reused. Startup
-   time. Size of the app and of a workspace's history. Say how you know
-   (a measurement, a log line, the code path), and how big the win is.
-5. **Easier to change?** Modules too big or with mixed concerns, coupling
-   through internals, knowledge kept in two places (the window and the
-   backend both knowing a format), missing tests around a boundary, a
-   gotcha that keeps biting (the sawmill-guidelines list is a good source:
-   a gotcha the design could remove is worth more than one to remember).
-6. **Anything else** you notice: security boundaries that are wider than
-   needed, failure handling (what happens offline, on a full disk, when
-   `claude` is missing), docs that disagree with the code.
+   names, a relationship nobody owns, and code whose names don't match the
+   product's words.
+3. **Seams in the right places?** Does each boundary between parts sit
+   where the system actually changes, and is it small? Look for parts
+   that reach into each other's data, a boundary nobody tests, and a
+   gotcha that keeps biting (the `project` skill's list is a good source:
+   one the design could remove is worth more than one to remember). For
+   the roadmap's next steps: is there a small change that makes them
+   easier without building for them now? Only what costs little today;
+   KISS and YAGNI win over "for later".
+4. **Cost across the whole?** What only shows end to end: the same work
+   done in several parts, whole scans, waking on every change, startup
+   time, cost per use of paid services and AI (tokens sent each time,
+   model choice, sessions not reused), the size of the build and of the
+   stored data. Say how you know (a measurement, a log line, the code
+   path), and how big the win is.
+5. **Anything else** you notice: security boundaries that are wider than
+   needed, failure handling (offline, a full disk, a service or program
+   that's missing).
 
 ### What to report
 
 Report to the maintainer in the conversation. Change no code, and open no
 issues, until the maintainer says which suggestions to take. Then each
-taken one becomes an issue (sawmill-guidelines, "Tracking work in GitHub
-issues"), and a change of direction a dated entry in `docs/decisions.md`.
+taken one becomes an issue ("Tracking work in GitHub issues" in the
+`guidelines` skill), and a change of direction a dated entry in
+`docs/decisions.md`.
 
 For each suggestion:
 
@@ -189,5 +214,5 @@ answers by the questions above, and say for each question with nothing to
 suggest that you found nothing. When the design holds up, say so plainly:
 "no changes needed" is a good result, not a failure.
 
-Security problems follow `SECURITY.md`: describe them to the maintainer,
-never in a public issue.
+A security problem goes only to the maintainer, never in a public issue
+("Security problems" in the `guidelines` skill).
