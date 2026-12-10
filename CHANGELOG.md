@@ -7,6 +7,16 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.7.0 — 10 December 2026
+
+- **The sidebar leads with your work.** The Inbox comes first, with its count on the app's icon. "New chat" starts with the agent you talked to last, and Activity lists every conversation, with those waiting for you first. Agents now sit below the spaces.
+- **A conversation can fill the window.** "Fill the window" (⌘⇧↩) gives a conversation the whole window, with the page it changed beside it. "Ask" in the bar over a page, or ⌘L, opens a conversation beside the page, in place of the round chat button.
+- **Embeds.** Paste a YouTube, Vimeo, Loom, Figma or Google Docs link to show the video, design or document in the page, or pick "Video" in the slash menu. Resize embeds as you resize images.
+- **Sawyer and agents can use your device.** On an agent's page, or for Sawyer in Settings › AI, choose whether they may run commands, use the web and change files in folders you pick: Block, Ask first or Allow. When one asks, answer with Allow or Don't allow in the conversation.
+- A database's row opens beside the database, in its own pane.
+- Typing right after a pasted link no longer adds to the link.
+- Plus smaller improvements to security, and fixes.
+
 ## 0.6.1 — 3 December 2026
 
 - **Join a space in a GitHub organization.** When you join a space from GitHub, choose your account or one of your organizations, and see that one's spaces.
