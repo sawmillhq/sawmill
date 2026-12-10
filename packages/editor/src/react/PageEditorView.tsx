@@ -6,6 +6,7 @@ import type { Writer } from "../writing.ts";
 import { BlockHandle } from "./BlockHandle.tsx";
 import { CalloutIconPicker, type RenderIconPicker } from "./CalloutIconPicker.tsx";
 import { ConflictFrames } from "./ConflictFrames.tsx";
+import { EmbedPrompt } from "./EmbedPrompt.tsx";
 import { type FindEmoji, PageEmojiMenu } from "./EmojiMenu.tsx";
 import { FileDrop } from "./FileDrop.tsx";
 import { ImageDialogs } from "./ImageDialogs.tsx";
@@ -69,7 +70,8 @@ export type KeyHandler = (event: KeyboardEvent) => boolean;
 
 /**
  * The page editor with its toolbar (on selection, with the writing commands
- * and the bar over what they suggest), slash menu, emoji menu, page link
+ * and the bar over what they suggest), slash menu, emoji menu, the question
+ * after pasting a link that can be embedded, page link
  * menu, block handle (drag to move, click for the block menu), table handles (insert
  * and delete rows and columns), the frames around conflict blocks and the
  * dialogs to crop or expand an image. Styles:
@@ -107,10 +109,11 @@ export function PageEditorView({
     callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, iconPicture };
   });
   const [dropImage] = useState(() => (file: File) => (callbacks.current.addImage ?? addImage!)(file));
-  // The slash, emoji and page link menus take over arrow keys, Enter and Escape while they're open.
+  // The slash, emoji, page link and embed menus take over arrow keys, Enter and Escape while they're open.
   const slashKeys = useRef<KeyHandler>(() => false);
   const emojiKeys = useRef<KeyHandler>(() => false);
   const pageLinkKeys = useRef<KeyHandler>(() => false);
+  const embedKeys = useRef<KeyHandler>(() => false);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,7 +126,7 @@ export function PageEditorView({
         rerender();
         if (created) callbacks.current.onChange?.(created);
       },
-      handleKeyDown: (event) => slashKeys.current(event) || emojiKeys.current(event) || pageLinkKeys.current(event),
+      handleKeyDown: (event) => slashKeys.current(event) || emojiKeys.current(event) || pageLinkKeys.current(event) || embedKeys.current(event),
       reader,
       openToggles,
       onTogglesChange: (open) => callbacks.current.onTogglesChange?.(open),
@@ -217,6 +220,7 @@ export function PageEditorView({
       )}
       {editor && findEmoji && <PageEmojiMenu editor={editor} find={findEmoji} keyHandler={emojiKeys} />}
       {editor && pageLinks && <PageLinkMenu editor={editor} links={pageLinks} keyHandler={pageLinkKeys} />}
+      {editor && <EmbedPrompt editor={editor} keyHandler={embedKeys} />}
       {editor && renderIconPicker && <CalloutIconPicker editor={editor} render={renderIconPicker} />}
       {editor && <BlockHandle editor={editor} container={container} />}
       {editor && <TableHandles editor={editor} container={container} />}

@@ -6,8 +6,13 @@
 // its close, minimise and zoom buttons sit over the bar's top left corner,
 // so the styles leave room for them, except in full screen, where macOS
 // hides them. Elsewhere the system title bar stays.
+//
+// A video in a page can fill the screen (the editor's embeds). The way out
+// is then the player's, inside a frame the window doesn't control, so while
+// it lasts Escape goes to the app's menu, and the window leaves full screen
+// itself.
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { errorText } from "./api.ts";
+import { api, errorText, events } from "./api.ts";
 import { log } from "./devlog.ts";
 
 /** Spread on an element to make it, and its empty parts, move the window (double-click zooms it). */
@@ -57,6 +62,7 @@ export function setUpWindowChrome() {
   });
 
   if (!/Mac/i.test(navigator.userAgent)) return;
+  exitVideoFullscreenWithEscape();
   const root = document.documentElement;
   root.classList.add("overlay-titlebar");
   const update = () =>
@@ -66,4 +72,16 @@ export function setUpWindowChrome() {
       .catch(() => {});
   void update();
   void window_.onResized(() => void update());
+}
+
+function exitVideoFullscreenWithEscape() {
+  let on = false;
+  document.addEventListener("fullscreenchange", () => {
+    if (!!document.fullscreenElement === on) return;
+    on = !on;
+    api.videoFullscreen(on).catch((e) => log("warn", "ui", `Couldn't give Escape to "Exit Video Full Screen": ${errorText(e)}`));
+  });
+  void events.onExitVideoFullscreen(() => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch((e) => log("warn", "ui", `Couldn't leave full screen: ${errorText(e)}`));
+  });
 }

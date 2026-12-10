@@ -4,10 +4,13 @@
 //! Cargo binary's when the app runs unbundled with `tauri dev`. The About
 //! panel also shows the app icon, which an unbundled app doesn't have.
 //! The app menu also has "What's New…", "Check for Updates…" and
-//! "Settings…" (⌘,).
+//! "Settings…" (⌘,). The View menu has "Exit Video Full Screen", which
+//! takes Escape while a video in a page fills the screen.
 
 #[cfg(target_os = "macos")]
-use tauri::menu::{AboutMetadata, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::Manager;
+#[cfg(target_os = "macos")]
+use tauri::menu::{AboutMetadata, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
 use tauri::menu::{Menu, MenuEvent};
 use tauri::{AppHandle, Emitter, Runtime};
 
@@ -16,6 +19,12 @@ use crate::updater;
 const WHATS_NEW: &str = "whats-new";
 const CHECK_FOR_UPDATES: &str = "check-for-updates";
 const SETTINGS: &str = "settings";
+const EXIT_VIDEO_FULLSCREEN: &str = "exit-video-fullscreen";
+
+/// "Exit Video Full Screen" in the View menu, kept to turn its Escape on and
+/// off (`video_fullscreen`).
+#[cfg(target_os = "macos")]
+struct ExitVideoFullscreen<R: Runtime>(MenuItem<R>);
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let menu = Menu::default(app)?;
@@ -52,8 +61,40 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         // The default menu's first submenu is the app menu: swap it.
         menu.remove_at(0)?;
         menu.insert(&app_menu, 0)?;
+
+        let exit = MenuItem::with_id(
+            app,
+            EXIT_VIDEO_FULLSCREEN,
+            "Exit Video Full Screen",
+            false,
+            None::<&str>,
+        )?;
+        for item in menu.items()? {
+            if let MenuItemKind::Submenu(view) = item
+                && view.text()? == "View"
+            {
+                view.append(&PredefinedMenuItem::separator(app)?)?;
+                view.append(&exit)?;
+            }
+        }
+        app.manage(ExitVideoFullscreen(exit));
     }
     Ok(menu)
+}
+
+/// A video in a page (an embed's frame) started or stopped filling the
+/// screen. While it does, Escape belongs to "Exit Video Full Screen", and
+/// the window leaves full screen itself ("exit-video-fullscreen"): WebKit's
+/// own way out is the player's, and the window can't count on it.
+#[tauri::command]
+pub fn video_fullscreen<R: Runtime>(app: AppHandle<R>, on: bool) {
+    #[cfg(target_os = "macos")]
+    if let Some(exit) = app.try_state::<ExitVideoFullscreen<R>>() {
+        let _ = exit.0.set_enabled(on);
+        let _ = exit.0.set_accelerator(on.then_some("Escape"));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, on);
 }
 
 /// The window opens Settings on "open-settings" (the menu's ⌘, takes the
@@ -66,6 +107,9 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         CHECK_FOR_UPDATES => updater::check_now(app),
         SETTINGS => {
             let _ = app.emit("open-settings", ());
+        }
+        EXIT_VIDEO_FULLSCREEN => {
+            let _ = app.emit("exit-video-fullscreen", ());
         }
         _ => {}
     }

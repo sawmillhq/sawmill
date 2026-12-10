@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import type { BlockFormat } from "../commands.ts";
-import { ImageIcon, LinkIcon, PageIcon } from "./icons.tsx";
+import { ImageIcon, LinkIcon, PageIcon, VideoIcon } from "./icons.tsx";
 
 export interface BlockOption {
   format: BlockFormat;
@@ -33,6 +33,7 @@ export const BLOCKS: BlockOption[] = [
   { format: "divider", label: "Divider", icon: "—", keywords: "rule hr line separator", shortcut: "---", turnInto: false },
   { format: "table", label: "Table", icon: "▦", keywords: "grid", turnInto: false },
   { format: "image", label: "Image", icon: createElement(ImageIcon, { size: 14 }), keywords: "picture photo upload file", turnInto: false },
+  { format: "video", label: "Video", icon: createElement(VideoIcon, { size: 14 }), keywords: "embed youtube vimeo loom movie", turnInto: false },
 ];
 
 /** What the slash menu offers: a block, "emoji" for the emoji menu, or one of the page options below. */

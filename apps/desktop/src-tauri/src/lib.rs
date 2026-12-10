@@ -15,6 +15,7 @@ mod inbox;
 mod locations;
 mod mcp;
 mod menu;
+mod new_windows;
 mod page_assets;
 mod page_properties;
 mod person;
@@ -67,6 +68,20 @@ pub fn run() {
         .manage(ai::AiState::default())
         .manage(updater::UpdateState::default())
         .setup(move |app| {
+            // The main window is made here, not by the config, to answer the
+            // windows its pages ask for (new_windows.rs).
+            let main = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .expect("the config has the main window")
+                .clone();
+            let handle = app.handle().clone();
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?
+                .on_new_window(move |url, _| new_windows::handle(&handle, url))
+                .build()?;
             if let Ok(dir) = app.path().app_log_dir()
                 && let Err(e) = devlog::set_file(&dir.join("sawmill.log"))
             {
@@ -129,6 +144,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_workspaces,
+            menu::video_fullscreen,
             commands::workspace_asks_trust,
             commands::open_workspace,
             commands::clone_workspace,
