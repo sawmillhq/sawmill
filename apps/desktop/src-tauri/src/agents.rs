@@ -206,8 +206,17 @@ pub const MAKING: &str = concat!(
      to do and what to give back. Start with the few skills they need, not every one they \
      might. What it should know about how the person likes things done goes in its notes, \
      with update_notes.\n\n\
-     Agents can't connect to outside services (email, calendars) or run on a schedule yet. If \
-     this one would need that, say it comes later, and make what works now.\n\n\
+     To learn what it should do, you can read what the person points you to on this device, \
+     such as a folder with their own scripts, when you may (below). If you may not, say they \
+     can give you that folder in Settings › AI.\n\n\
+     An agent can work on this device as well: read and write files in folders the person \
+     gives it, run commands (and so programs and scripts) and use the web, each as the person \
+     allows on its page, under “On this device”. A new agent may use none of them until \
+     they're allowed there. When this one needs them, write its skills to use them, and say \
+     what to allow on its page once it's made. Agents can't run on a schedule yet, and the \
+     app has no connections of its own to services such as email or calendars: a job that \
+     needs one goes through what the device has, such as a script the person already uses, \
+     and the person starts it. If it needs a schedule, say that comes later.\n\n\
      When it's made, say in a few lines who it is and what each skill does, and that from now \
      on they talk to it here, also to change how it works.\n\n",
     ai::rules!()

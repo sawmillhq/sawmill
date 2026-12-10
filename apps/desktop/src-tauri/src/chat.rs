@@ -236,7 +236,7 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 /// with `agent` (`None`: Sawyer), and keep what came of it. A chat
 /// stays with the agent it started with; one that's gone from the space
 /// isn't asked. `sawyer` is what Sawyer may use on this device, for a chat
-/// with Sawyer; an agent's is beside it in the space.
+/// with Sawyer or one making an agent; an agent's is beside it in the space.
 // Each is something else the question needs.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn ask(
@@ -259,17 +259,18 @@ pub(crate) fn ask(
     } else {
         chat.agent
     };
+    // Making an agent is Sawyer's work, with what Sawyer may use.
     let device = match agent.as_deref() {
-        None => sawyer,
-        Some(NEW_AGENT) => None,
+        None | Some(NEW_AGENT) => sawyer,
         Some(agent) => Some(agents::device::on_device(&ws, agent)),
     };
+    let with_device = |text: &str| match &device {
+        Some(device) => format!("{text}\n\n{}", device::instructions(device)),
+        None => text.to_string(),
+    };
     let instructions = match agent.as_deref() {
-        None => match &device {
-            Some(device) => format!("{}\n\n{}", ai::INSTRUCTIONS, device::instructions(device)).into(),
-            None => ai::INSTRUCTIONS.into(),
-        },
-        Some(NEW_AGENT) => agents::MAKING.into(),
+        None => with_device(ai::INSTRUCTIONS).into(),
+        Some(NEW_AGENT) => with_device(agents::MAKING).into(),
         Some(agent) => agents::instructions(&ws, agent)
             .ok_or("This agent isn't in the space any more.")?
             .into(),
@@ -839,21 +840,28 @@ mod tests {
         let dir = workspace();
         let provider = Scripted::default();
         let sawyer = device::Access::default().on_device("/sawyer-work".into());
-        ask(
-            &provider,
-            dir.path(),
-            "100",
-            None,
-            Some(sawyer),
-            "Hi".into(),
-            With::Page(None),
-            &Stop::default(),
-            &mut |_| {},
-        )
-        .unwrap();
-        let instructions = &provider.asked.lock().unwrap()[0].3;
-        assert!(instructions.starts_with(ai::INSTRUCTIONS));
-        assert!(instructions.contains("/sawyer-work"), "{instructions}");
+        // Talking to Sawyer, and making an agent with it.
+        for (chat, agent, starts) in [
+            ("100", None, ai::INSTRUCTIONS),
+            ("200", Some(NEW_AGENT), agents::MAKING),
+        ] {
+            ask(
+                &provider,
+                dir.path(),
+                chat,
+                agent,
+                Some(sawyer.clone()),
+                "Hi".into(),
+                With::Page(None),
+                &Stop::default(),
+                &mut |_| {},
+            )
+            .unwrap();
+            let asked = provider.asked.lock().unwrap();
+            let instructions = &asked.last().unwrap().3;
+            assert!(instructions.starts_with(starts), "{instructions}");
+            assert!(instructions.contains("/sawyer-work"), "{instructions}");
+        }
     }
 
     #[test]
