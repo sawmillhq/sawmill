@@ -1,0 +1,502 @@
+use super::*;
+use crate::ai::INSTRUCTIONS;
+
+fn read(lines: &[&str]) -> (Vec<Event>, Stream) {
+    let mut events = Vec::new();
+    let mut stream = Stream::default();
+    for line in lines {
+        stream.line(line, &mut |event| events.push(event));
+    }
+    (events, stream)
+}
+
+fn text(text: &str) -> Event {
+    Event::Text { text: text.into() }
+}
+
+const DONE: Finished = Finished {
+    success: true,
+    stderr: String::new(),
+};
+
+#[test]
+fn a_signed_in_account_is_ready() {
+    let status = status_from(
+        "2.1.332".into(),
+        r#"{"loggedIn": true, "authMethod": "claude.ai", "email": "ada@example.com", "subscriptionType": "pro"}"#,
+    );
+    assert_eq!(
+        status,
+        Status::Ready {
+            version: "2.1.332".into(),
+            account: Some("ada@example.com".into()),
+            plan: Some("Claude Pro".into()),
+        }
+    );
+    // An API key has no plan and no name.
+    let status = status_from("2.1.332".into(), r#"{"loggedIn": true, "authMethod": "apiKey"}"#);
+    assert_eq!(
+        status,
+        Status::Ready {
+            version: "2.1.332".into(),
+            account: None,
+            plan: None,
+        }
+    );
+}
+
+#[test]
+fn signed_out_or_too_old_to_say() {
+    assert_eq!(
+        status_from("2.1.332".into(), r#"{"loggedIn": false, "authMethod": "none"}"#),
+        Status::SignedOut {
+            version: "2.1.332".into()
+        }
+    );
+    let status = status_from("1.0.0".into(), "error: unknown command 'auth'");
+    assert!(matches!(status, Status::Broken { problem } if problem.contains("1.0.0")));
+}
+
+/// The lines Claude Code 2.1 printed for a question that took a tool,
+/// shortened.
+#[test]
+fn an_answer_arrives_in_pieces_with_its_tools() {
+    let (events, stream) = read(&[
+        r#"{"type":"system","subtype":"init","session_id":"session-1","tools":["mcp__sawmill__list_pages"],"mcp_servers":[{"name":"sawmill","status":"connected"}]}"#,
+        r#"{"type":"stream_event","event":{"type":"message_start","message":{"role":"assistant","content":[]}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me look."}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"mcp__sawmill__list_pages","input":{}}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}}}"#,
+        r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Let me look."}]}}"#,
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"mcp__sawmill__read_page","input":{"id":"abc"}}]}}"#,
+        r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":[{"type":"text","text":"{\"id\":\"abc\"}"},{"type":"text","text":"Its text."}]}]}}"#,
+        r#"{"type":"stream_event","event":{"type":"message_start","message":{"role":"assistant","content":[]}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"It has "}}}"#,
+        r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"3 pages."}}}"#,
+        r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"#,
+        r#"{"type":"result","subtype":"success","is_error":false,"result":"It has 3 pages.","num_turns":2}"#,
+    ]);
+    assert_eq!(
+        events,
+        [
+            Event::Conversation {
+                id: "session-1".into()
+            },
+            text("Let me look."),
+            Event::Tool {
+                id: "toolu_1".into(),
+                name: "read_page".into(),
+                input: json!({"id": "abc"}),
+            },
+            Event::ToolDone {
+                id: "toolu_1".into(),
+                failed: false,
+                result: "{\"id\":\"abc\"}\nIts text.".into(),
+            },
+            text("\n\n"),
+            text("It has "),
+            text("3 pages."),
+        ]
+    );
+    assert_eq!(stream.finish(&DONE).unwrap().text, "It has 3 pages.");
+}
+
+#[test]
+fn a_signed_out_claude_says_where_to_sign_in() {
+    let (events, stream) = read(&[
+        r#"{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Not logged in · Please run /login"}]},"error":"authentication_failed"}"#,
+        r#"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}"#,
+    ]);
+    assert!(events.is_empty());
+    assert_eq!(stream.finish(&DONE).unwrap_err(), SIGNED_OUT);
+}
+
+#[test]
+fn a_tool_that_failed_says_so() {
+    let (events, _) = read(&[
+        r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_2","type":"tool_result","is_error":true,"content":"No page has the id “x”."}]}}"#,
+    ]);
+    assert_eq!(
+        events,
+        [Event::ToolDone {
+            id: "toolu_2".into(),
+            failed: true,
+            result: "No page has the id “x”.".into(),
+        }]
+    );
+}
+
+#[test]
+fn a_failure_gives_claudes_own_reason() {
+    let (_, stream) =
+        read(&[r#"{"type":"result","subtype":"success","is_error":true,"result":"Usage limit reached"}"#]);
+    assert_eq!(stream.finish(&DONE).unwrap_err(), "Usage limit reached");
+}
+
+#[test]
+fn ending_without_a_result_gives_what_it_printed_last() {
+    let (_, stream) = read(&["Warning: something", "not json at all"]);
+    let ended = Finished {
+        success: false,
+        stderr: "first\nerror: unknown option '--tools'\n\n".into(),
+    };
+    assert_eq!(
+        stream.finish(&ended).unwrap_err(),
+        "Claude Code stopped without an answer: error: unknown option '--tools'"
+    );
+}
+
+/// A stand-in for `claude` that answers like the real one, to check
+/// what the app starts it with.
+#[cfg(unix)]
+mod with_a_program {
+    use super::*;
+    use crate::ai::device::{Access, Folder};
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    const SCRIPT: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+case "$1 $2" in
+  "--version ") echo "9.9.9 (Claude Code)" ;;
+  "auth status") cat "$here/auth.json"; [ -f "$here/signed-in" ] ;;
+  "auth login") touch "$here/signed-in"; echo '{"loggedIn": true, "email": "ada@example.com", "subscriptionType": "max"}' > "$here/auth.json" ;;
+  *)
+    printf '%s\n' "$@" > "$here/arguments"
+    echo run >> "$here/runs"
+    pwd > "$here/folder"
+    read -r question
+    printf '%s' "$question" > "$here/question"
+    case " $* " in *" --resume gone "*)
+      echo "No conversation found with session ID: gone" >&2
+      echo '{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"gone"}'
+      exit 1 ;;
+    esac
+    echo '{"type":"system","subtype":"init","session_id":"session-1"}'
+    case " $* " in *" --permission-prompt-tool "*)
+      echo '{"type":"control_request","request_id":"req-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"},"description":"List the files"}}'
+      read -r reply
+      printf '%s' "$reply" > "$here/reply" ;;
+    esac
+    echo '{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello!"}}}'
+    echo '{"type":"result","subtype":"success","is_error":false,"result":"Hello!"}'
+    # Like Claude Code, it waits for another question until stdin closes.
+    read -r more || true
+    ;;
+esac
+"#;
+
+    struct Installed {
+        dir: tempfile::TempDir,
+        claude: ClaudeCode,
+    }
+
+    fn install() -> Installed {
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("claude");
+        fs::write(&program, SCRIPT).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(dir.path().join("auth.json"), r#"{"loggedIn": false}"#).unwrap();
+        Installed {
+            claude: ClaudeCode {
+                program: Some(program),
+            },
+            dir,
+        }
+    }
+
+    #[test]
+    fn missing_when_the_program_is_not_there() {
+        let claude = ClaudeCode {
+            program: Some("/no/such/claude".into()),
+        };
+        assert_eq!(claude.status(), Status::Missing);
+        assert_eq!(claude.sign_in(&Stop::default()).unwrap_err(), NOT_FOUND);
+    }
+
+    #[test]
+    fn signing_in_makes_it_ready() {
+        let installed = install();
+        assert_eq!(
+            installed.claude.status(),
+            Status::SignedOut {
+                version: "9.9.9".into()
+            }
+        );
+        installed.claude.sign_in(&Stop::default()).unwrap();
+        assert_eq!(
+            installed.claude.status(),
+            Status::Ready {
+                version: "9.9.9".into(),
+                account: Some("ada@example.com".into()),
+                plan: Some("Claude Max".into()),
+            }
+        );
+    }
+
+    impl Installed {
+        fn saved(&self, name: &str) -> String {
+            fs::read_to_string(self.dir.path().join(name)).unwrap()
+        }
+
+        /// What the program was last started with.
+        fn arguments(&self) -> Vec<String> {
+            self.saved("arguments").lines().map(str::to_string).collect()
+        }
+
+        fn ask(&self, request: &Request) -> (Answer, Vec<Event>) {
+            let mut events = Vec::new();
+            let answer = self
+                .claude
+                .ask(request, &Stop::default(), &mut |event| events.push(event))
+                .unwrap();
+            (answer, events)
+        }
+    }
+
+    fn request(workspace: &Path, conversation: Conversation) -> Request {
+        Request {
+            prompt: "How many pages are there?".into(),
+            instructions: INSTRUCTIONS.into(),
+            tools: true,
+            agent: None,
+            workspace: workspace.to_path_buf(),
+            device: None,
+            conversation,
+            record: None,
+        }
+    }
+
+    fn after<'a>(arguments: &'a [String], flag: &str) -> &'a str {
+        &arguments[arguments.iter().position(|a| a == flag).unwrap() + 1]
+    }
+
+    #[test]
+    fn a_question_goes_in_with_only_the_workspaces_tools() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        let (answer, events) = installed.ask(&request(workspace.path(), Conversation::Once));
+        assert_eq!(answer.text, "Hello!");
+        assert_eq!(
+            events,
+            [
+                Event::Conversation {
+                    id: "session-1".into()
+                },
+                text("Hello!")
+            ]
+        );
+
+        let question: Value = serde_json::from_str(&installed.saved("question")).unwrap();
+        assert_eq!(
+            question,
+            json!({"type": "user", "message": {"role": "user", "content": "How many pages are there?"}})
+        );
+        assert_eq!(
+            fs::canonicalize(installed.saved("folder").trim()).unwrap(),
+            fs::canonicalize(workspace.path()).unwrap()
+        );
+
+        let arguments = installed.arguments();
+        // No built-in tools, and no servers but the app's own.
+        assert_eq!(after(&arguments, "--tools"), "");
+        assert_eq!(after(&arguments, "--permission-mode"), "dontAsk");
+        assert!(!arguments.iter().any(|a| a == "--permission-prompt-tool"));
+        assert!(arguments.iter().any(|a| a == "--strict-mcp-config"));
+        assert_eq!(after(&arguments, "--allowedTools"), "mcp__sawmill");
+        let servers: Value = serde_json::from_str(after(&arguments, "--mcp-config")).unwrap();
+        let server = &servers["mcpServers"]["sawmill"];
+        assert_eq!(
+            server["command"],
+            std::env::current_exe().unwrap().to_str().unwrap()
+        );
+        assert_eq!(server["args"], json!(["mcp", workspace.path()]));
+        assert_eq!(after(&arguments, "--system-prompt"), INSTRUCTIONS);
+        // A question on its own leaves no session behind.
+        assert!(arguments.iter().any(|a| a == "--no-session-persistence"));
+
+        // An agent's server, which has its own tools too.
+        let mut request = request(workspace.path(), Conversation::Once);
+        request.agent = Some("abc".into());
+        installed.ask(&request);
+        let arguments = installed.arguments();
+        let servers: Value = serde_json::from_str(after(&arguments, "--mcp-config")).unwrap();
+        assert_eq!(
+            servers["mcpServers"]["sawmill"]["args"],
+            json!(["mcp", workspace.path(), "--agent", "abc"])
+        );
+    }
+
+    #[test]
+    fn without_tools_it_gets_no_server_and_its_own_instructions() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        let mut request = request(workspace.path(), Conversation::Once);
+        request.tools = false;
+        request.instructions = "Rewrite the text.".into();
+        let (answer, _) = installed.ask(&request);
+        assert_eq!(answer.text, "Hello!");
+
+        let arguments = installed.arguments();
+        assert_eq!(after(&arguments, "--tools"), "");
+        assert!(arguments.iter().any(|a| a == "--strict-mcp-config"));
+        assert!(!arguments.iter().any(|a| a == "--mcp-config"));
+        assert!(!arguments.iter().any(|a| a == "--allowedTools"));
+        assert_eq!(after(&arguments, "--system-prompt"), "Rewrite the text.");
+    }
+
+    #[test]
+    fn a_conversation_is_kept_and_continued() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        installed.ask(&request(workspace.path(), Conversation::New));
+        let arguments = installed.arguments();
+        assert!(!arguments.iter().any(|a| a == "--no-session-persistence"));
+        assert!(!arguments.iter().any(|a| a == "--resume"));
+
+        installed.ask(&request(
+            workspace.path(),
+            Conversation::Continue("session-1".into()),
+        ));
+        let arguments = installed.arguments();
+        assert_eq!(after(&arguments, "--resume"), "session-1");
+        assert!(!arguments.iter().any(|a| a == "--no-session-persistence"));
+    }
+
+    #[test]
+    fn a_conversation_that_is_gone_starts_again() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        let (answer, events) =
+            installed.ask(&request(workspace.path(), Conversation::Continue("gone".into())));
+        assert_eq!(answer.text, "Hello!");
+        assert_eq!(
+            events[0],
+            Event::Conversation {
+                id: "session-1".into()
+            }
+        );
+        assert_eq!(installed.saved("runs").lines().count(), 2);
+        assert!(!installed.arguments().iter().any(|a| a == "--resume"));
+    }
+
+    #[test]
+    fn an_agent_uses_the_device_and_asks_the_person_first() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        let videos = tempfile::tempdir().unwrap();
+        let sounds = tempfile::tempdir().unwrap();
+        let home = workspace
+            .path()
+            .join(".docsync")
+            .join("agents")
+            .join("abc")
+            .join("work");
+        let mut request = request(workspace.path(), Conversation::New);
+        let folder = |path: &Path, always| Folder {
+            path: fs::canonicalize(path).unwrap(),
+            always,
+        };
+        request.device = Some(OnDevice {
+            access: Access {
+                commands: Allow::Ask,
+                web: Allow::Always,
+                folders: vec![folder(videos.path(), true), folder(sounds.path(), false)],
+            },
+            home: home.clone(),
+        });
+        for yes in [true, false] {
+            let stop = Stop::default();
+            let mut events = Vec::new();
+            let answer = installed
+                .claude
+                .ask(&request, &stop, &mut |event| {
+                    if let Event::Permission { id, .. } = &event {
+                        stop.answer(id, yes);
+                    }
+                    events.push(event);
+                })
+                .unwrap();
+            assert_eq!(answer.text, "Hello!");
+            assert!(events.contains(&Event::Permission {
+                id: "req-1".into(),
+                tool: "Bash".into(),
+                input: json!({"command": "ls"}),
+                description: Some("List the files".into()),
+            }));
+            let reply: Value = serde_json::from_str(&installed.saved("reply")).unwrap();
+            assert_eq!(reply["type"], "control_response");
+            assert_eq!(reply["response"]["request_id"], "req-1");
+            let response = &reply["response"]["response"];
+            if yes {
+                assert_eq!(
+                    *response,
+                    json!({"behavior": "allow", "updatedInput": {"command": "ls"}})
+                );
+            } else {
+                assert_eq!(response["behavior"], "deny");
+            }
+        }
+
+        // Its own folder, made for it, and only the tools it was given.
+        let home = fs::canonicalize(&home).unwrap();
+        assert_eq!(fs::canonicalize(installed.saved("folder").trim()).unwrap(), home);
+        let arguments = installed.arguments();
+        assert_eq!(
+            after(&arguments, "--tools"),
+            "Read,Write,Edit,Glob,Grep,Bash,WebFetch,WebSearch"
+        );
+        assert_eq!(after(&arguments, "--permission-mode"), "default");
+        assert_eq!(after(&arguments, "--permission-prompt-tool"), "stdio");
+        for given in [videos.path(), sounds.path()] {
+            let given = fs::canonicalize(given).unwrap();
+            assert!(arguments.contains(&format!("--add-dir={}", given.display())));
+        }
+        // Without asking: changing files in its own folder and the one
+        // allowed always, the web, and the workspace's tools.
+        let at = arguments.iter().position(|a| a == "--allowedTools").unwrap();
+        let rules: Vec<&str> = arguments[at + 1..]
+            .iter()
+            .take_while(|a| !a.starts_with("--"))
+            .map(String::as_str)
+            .collect();
+        let videos = fs::canonicalize(videos.path()).unwrap();
+        assert_eq!(
+            rules,
+            [
+                changing_files_in(&home).as_str(),
+                "WebFetch",
+                "WebSearch",
+                changing_files_in(&videos).as_str(),
+                "mcp__sawmill",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_rule_for_a_folder_names_it_whole() {
+        assert_eq!(
+            changing_files_in(Path::new("/Users/ada/Raw footage")),
+            "Edit(//Users/ada/Raw footage/**)"
+        );
+    }
+
+    #[test]
+    fn a_run_is_kept_when_asked() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        let record = workspace.path().join("kept").join("run.jsonl");
+        let mut request = request(workspace.path(), Conversation::New);
+        request.record = Some(record.clone());
+        installed.ask(&request);
+        let kept = fs::read_to_string(record).unwrap();
+        assert_eq!(kept.lines().count(), 3);
+        assert!(
+            kept.lines()
+                .all(|line| serde_json::from_str::<Value>(line).is_ok())
+        );
+    }
+}

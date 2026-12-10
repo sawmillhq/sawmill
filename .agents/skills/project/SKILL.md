@@ -58,6 +58,9 @@ wins.
   three in that folder.
 - Frontend (`apps/desktop`, `packages/editor`): `npm run typecheck` and
   `npm test </dev/null`.
+- File length: `scripts/check-file-length.sh` (CI, `size.yml`) fails any
+  Rust or TypeScript file over 1,000 lines. Split well before that, by
+  what the parts do (a module or folder per part).
 
 ## Run
 

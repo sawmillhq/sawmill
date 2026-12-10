@@ -2,6 +2,7 @@
 // page, an agent's page or one of its skills, the Inbox, the conversation),
 // in the order they were visited. Kept only while the window is open.
 
+import { useEffect, useRef, useState } from "react";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import type { ItemRef } from "./inbox.ts";
 
@@ -48,4 +49,37 @@ export function step(history: History, by: -1 | 1, shown: Place | null, exists: 
     if (exists(history.places[i])) return i;
   }
   return null;
+}
+
+/**
+ * The window's history: `shown` is visited as it changes; `goTo` steps to
+ * one of its places (`backTo`, `forwardTo`), which `go` then shows. The
+ * mouse's back and forward buttons step too.
+ */
+export function useHistory(shown: Place | null, exists: (place: Place) => boolean, go: (place: Place) => void) {
+  const [history, setHistory] = useState(NO_HISTORY);
+  const shownKey = JSON.stringify(shown);
+  useEffect(() => {
+    if (shown) setHistory((now) => visit(now, shown));
+  }, [shownKey]);
+  const backTo = step(history, -1, shown, exists);
+  const forwardTo = step(history, 1, shown, exists);
+  const goTo = (at: number | null) => {
+    if (at === null) return;
+    const place = history.places[at];
+    setHistory((now) => ({ ...now, at }));
+    go(place);
+  };
+  const goBy = useRef((_by: -1 | 1) => {});
+  goBy.current = (by) => goTo(by < 0 ? backTo : forwardTo);
+  useEffect(() => {
+    const onMouse = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      goBy.current(event.button === 3 ? -1 : 1);
+    };
+    window.addEventListener("mouseup", onMouse);
+    return () => window.removeEventListener("mouseup", onMouse);
+  }, []);
+  return { backTo, forwardTo, goTo };
 }
