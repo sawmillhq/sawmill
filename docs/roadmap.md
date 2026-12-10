@@ -464,6 +464,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       plain text. Pasting a link over selected text makes it a link.
 - [x] **Side peek.** (#162, PR #164)
 - [x] **Trash.** (#241, PR #242)
+- [x] **Embeds.** (#268, PR #271) Next: a menu for an embed's link (#270).
 - [ ] **Navigation rules.** Decide, in one place, where the window goes when
       what it shows goes away: a page, skill or agent deleted here, by an
       agent or on another device, a workspace closed, an Inbox item
@@ -575,9 +576,6 @@ Ideas we want, in roughly this order, once the steps above are done.
 - **Docs in code repos.** Edit a code repo's `docs/` folder or README in the
   app, working on a branch and opening a pull request instead of syncing to
   `main`.
-- **Embeds.** (#268) Pasting a link to a video, design or document (YouTube,
-  Loom, Figma, Google Docs) shows it in the page. Stored as the plain link
-  on its own line, so the Markdown stays readable elsewhere.
 - **Admin basics.** For whoever runs a company's spaces:
   - **Activity log export.** Who changed what and when, across a space,
     read from the history and saved as a CSV file.
