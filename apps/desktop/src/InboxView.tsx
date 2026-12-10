@@ -9,8 +9,8 @@
 // button sends all that's chosen in the cards, and the list works from the
 // keyboard (`keyAction` in inbox.ts). An answer or "Done" takes the item
 // out of the Inbox, on every device.
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, Inbox, MessageSquare, Send } from "lucide-react";
+import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowDownNarrowWide, ArrowUpNarrowWide, Check, ChevronLeft, Inbox, MessageSquare, Send } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { answerHtml } from "./chat.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
@@ -28,6 +28,7 @@ import {
   chosenIn,
   decisionOf,
   grouped,
+  inboxOrder,
   itemKey,
   itemWhen,
   keyAction,
@@ -78,7 +79,21 @@ export function InboxView(props: InboxViewProps) {
     if (open && !item) onOpen(null);
   }, [open, item, onOpen]);
 
-  const groups = grouped(items);
+  // An item opens at its top, and the list comes back where it was left.
+  const listAt = useRef(0);
+  const openKey = item ? itemKey(item) : null;
+  useLayoutEffect(() => {
+    const scroller = document.querySelector<HTMLElement>(".main-scroll");
+    if (!scroller) return;
+    scroller.scrollTop = openKey ? 0 : listAt.current;
+    if (openKey) return;
+    const keep = () => (listAt.current = scroller.scrollTop);
+    scroller.addEventListener("scroll", keep);
+    return () => scroller.removeEventListener("scroll", keep);
+  }, [openKey]);
+
+  const order = inboxOrder.use();
+  const groups = grouped(items, order);
   // The cards in the order they show, and the one the keyboard is on.
   const listed = groups.flatMap((group) => group.items);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -162,8 +177,16 @@ export function InboxView(props: InboxViewProps) {
   }
   return (
     <article className="page inbox-page">
-      <header className="page-header">
+      <header className="page-header inbox-header">
         <h1 className="page-title">Inbox</h1>
+        <button
+          className="button inbox-order"
+          title={order === "oldest" ? "Show the newest first" : "Show the oldest first"}
+          onClick={() => inboxOrder.set(order === "oldest" ? "newest" : "oldest")}
+        >
+          {order === "oldest" ? <ArrowDownNarrowWide size={14} aria-hidden /> : <ArrowUpNarrowWide size={14} aria-hidden />}
+          <span>{order === "oldest" ? "Oldest first" : "Newest first"}</span>
+        </button>
       </header>
       {groups.map((group) => {
         const all = answersFor(group.items, picks);

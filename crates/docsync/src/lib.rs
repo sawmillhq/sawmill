@@ -23,6 +23,8 @@ pub mod json_merge;
 pub mod layout;
 pub mod links;
 mod merge;
+pub mod scripts;
+pub mod skill_pages;
 pub mod text_merge;
 pub mod trash;
 pub mod workspace;

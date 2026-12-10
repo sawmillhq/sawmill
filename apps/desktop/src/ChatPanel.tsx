@@ -11,8 +11,8 @@
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Check, ChevronDown, Clock, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type ChatAsking, type ChatReply, type ChatSaid, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
+import { type AgentSummary, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -20,12 +20,15 @@ import {
   ASSISTANT,
   Answers,
   NEW_AGENT,
+  type TurnPart,
   answerHtml,
-  answerParts,
   changedPages,
+  messageWhen,
   newChatId,
   stepLabel,
   stepsLabel,
+  tookLabel,
+  turnParts,
 } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import { Popover } from "./Popover.tsx";
@@ -592,12 +595,12 @@ function Turn({
   asking: ChatAsking[];
   onAnswer: (id: string, reply: ChatReply) => void;
 } & Pick<ChatPanelProps, "pages" | "onOpenLink" | "onOpenPage">) {
-  // The answer, with what the person said while it was written where they said it.
-  const parts = useMemo(
-    () => answerParts(turn).map((part) => ("said" in part ? part : { html: answerHtml(part.markdown) })),
-    [turn],
-  );
+  // What it said and did on the way, and its answer, with what the person said meanwhile where they said it.
+  const { work, answer } = useMemo(() => turnParts(turn, writing), [turn, writing]);
+  const answerText = answer.flatMap((part) => ("markdown" in part ? [part.markdown] : [])).join("").trim();
   const changed = changedPages(turn.steps, pages);
+  // How long it's been at it, counting up while it's written.
+  const now = useNow(writing);
 
   // Links in the answer open here (a page) or in the browser, never in the window itself.
   const openLink = (e: MouseEvent) => {
@@ -607,24 +610,57 @@ function Turn({
     const href = link.getAttribute("href");
     if (href) onOpenLink(href);
   };
+  const show = (part: TurnPart, i: number) =>
+    "said" in part ? (
+      <SaidMeanwhile key={i} said={part.said} writing={writing} />
+    ) : "step" in part ? (
+      <StepLine key={i} step={part.step} pages={pages} onOpenPage={onOpenPage} />
+    ) : (
+      <Markdown key={i} markdown={part.markdown} onClick={openLink} />
+    );
+  const took = turn.answered ? tookLabel(turn.answered - turn.asked) : null;
 
   return (
     <div className="chat-turn">
-      <div className="chat-question">{turn.question}</div>
-      {parts.map((part, i) =>
-        "said" in part ? (
-          <SaidMeanwhile key={i} said={part.said} writing={writing} />
-        ) : (
-          <div key={i} className="chat-answer" onClick={openLink} dangerouslySetInnerHTML={{ __html: part.html }} />
-        ),
-      )}
+      <div className="chat-message chat-message-question">
+        <div className="chat-question">{turn.question}</div>
+        <div className="chat-meta muted">
+          <CopyButton text={turn.question} what="your message" />
+          <time dateTime={new Date(turn.asked).toISOString()}>{messageWhen(turn.asked)}</time>
+        </div>
+      </div>
+      {/* While it works everything shows as it comes; once it's done, what came on the way folds away. */}
+      {writing ? (
+        work.map(show)
+      ) : work.length > 0 ? (
+        <details className="chat-work">
+          <summary>
+            {took ? `${turn.stopped || turn.problem ? "Ran" : "Worked"} for ${took}` : stepsLabel(turn.steps)}
+          </summary>
+          <div className="chat-work-parts">{work.map(show)}</div>
+        </details>
+      ) : null}
+      <div className="chat-message chat-message-answer">
+        {answer.map(show)}
+        {!writing && (answerText || turn.answered) && (
+          <div className="chat-meta muted">
+            {answerText && <CopyButton text={answerText} what="the answer" />}
+            {turn.answered && (
+              <time dateTime={new Date(turn.answered).toISOString()}>{messageWhen(turn.answered)}</time>
+            )}
+          </div>
+        )}
+      </div>
       {asking.map((one) => (
         <AskingCard key={one.id} asking={one} onAnswer={(reply) => onAnswer(one.id, reply)} />
       ))}
       {writing && !asking.length && (
         <div className="chat-working muted">
           <SawSpinner size={14} />
-          {!turn.answer.trim() && (turn.steps.length ? `${stepLabel(turn.steps[turn.steps.length - 1])}…` : "Thinking…")}
+          {turn.answer.trim() || turn.steps.length ? "Working…" : "Thinking…"}
+          <span className="chat-took" title="How long it's been working">
+            {tookLabel(now - turn.asked)}
+          </span>
         </div>
       )}
       {turn.problem && (
@@ -643,26 +679,66 @@ function Turn({
           ))}
         </div>
       )}
-      {turn.steps.length > 0 && (
-        <details className="chat-steps">
-          <summary>{stepsLabel(turn.steps)}</summary>
-          <ul>
-            {turn.steps.map((step, i) => (
-              <li key={i} className={step.failed ? "chat-step-failed" : undefined}>
-                {step.page && pages.some((p) => p.id === step.page) ? (
-                  <button className="link" onClick={() => onOpenPage(step.page!)}>
-                    {stepLabel(step)}
-                  </button>
-                ) : (
-                  stepLabel(step)
-                )}
-                {step.failed && " (didn't work)"}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </div>
+  );
+}
+
+/** Part of an answer's Markdown, drawn. */
+function Markdown({ markdown, onClick }: { markdown: string; onClick: (e: MouseEvent) => void }) {
+  const html = useMemo(() => answerHtml(markdown), [markdown]);
+  return <div className="chat-answer" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** A step it took, on a line of its own; a page it read or changed opens from it. */
+function StepLine({
+  step,
+  pages,
+  onOpenPage,
+}: { step: ChatStep } & Pick<ChatPanelProps, "pages" | "onOpenPage">) {
+  return (
+    <p className={"chat-step muted" + (step.failed ? " chat-step-failed" : "")}>
+      {step.page && pages.some((p) => p.id === step.page) ? (
+        <button className="link" onClick={() => onOpenPage(step.page!)}>
+          {stepLabel(step)}
+        </button>
+      ) : (
+        stepLabel(step)
+      )}
+      {step.failed && " (didn't work)"}
+    </p>
+  );
+}
+
+/** The time now, a second at a time while `ticking`. */
+function useNow(ticking: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [ticking]);
+  return now;
+}
+
+/** Puts `text` on the clipboard, with a check for a moment when it's there. */
+function CopyButton({ text, what }: { text: string; what: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const label = copied ? "Copied" : `Copy ${what}`;
+  return (
+    <button
+      className="icon-button chat-copy"
+      title={label}
+      aria-label={label}
+      onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
+    >
+      {copied ? <Check size={13} /> : <Copy size={13} />}
+    </button>
   );
 }
 

@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use docsync::Workspace;
+use docsync::skill_pages::SkillPage;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -30,6 +31,10 @@ pub struct Step {
     /// The tool refused: nothing was read or changed.
     #[serde(default)]
     pub failed: bool,
+    /// How much of the answer was written by then, in UTF-16 code units,
+    /// as the window counts: what came before it was said on the way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<usize>,
 }
 
 /// Something the AI asks to do on this device, in words for the chat:
@@ -134,6 +139,17 @@ fn shown_path(path: &str, device: Option<&OnDevice>, home: Option<&Path>) -> Str
                 && !inside.as_os_str().is_empty()
             {
                 return slashed(inside);
+            }
+        }
+        // Its code in the space (`agents/<id>/scripts/`).
+        if let Some(scripts) = &device.scripts {
+            let real = fs::canonicalize(scripts).unwrap_or_else(|_| scripts.clone());
+            for scripts in [scripts, &real] {
+                if let Ok(inside) = path.strip_prefix(scripts) {
+                    return slashed(&Path::new("scripts").join(inside))
+                        .trim_end_matches('/')
+                        .to_string();
+                }
             }
         }
         for folder in &device.access.folders {
@@ -297,6 +313,31 @@ pub fn step(
             })
         },
         "list_reports" => only("Looked through its Inbox items"),
+        // A built-in skill is how Sawmill works, which the person never
+        // sees by name; its own are by title.
+        "read_skill" => match input["id"].as_str().unwrap_or_default() {
+            "sawmill/scripts" => only("Looked up how to write scripts"),
+            "sawmill/tidy" => only("Looked up how to tidy up"),
+            "sawmill/skills" => only("Looked up how skills work"),
+            id if id.starts_with("sawmill/") => only("Looked up how to work"),
+            id => match input["page"].as_str() {
+                Some(page) => Step {
+                    what: Some(SkillPage::at(page.to_string()).title),
+                    ..only("Read the page")
+                },
+                None => Step {
+                    what: skill_title(ws, id),
+                    ..only("Read the skill")
+                },
+            },
+        },
+        "write_skill_page" => Step {
+            what: input["page"]
+                .as_str()
+                .map(|page| SkillPage::at(page.to_string()).title),
+            changed: true,
+            ..only("Wrote the page")
+        },
         "withdraw" => Step {
             changed: true,
             ..only("Took an item out of the Inbox")
@@ -315,7 +356,8 @@ pub fn step(
                     ..only(did)
                 }
             }
-            None => only(other),
+            // Never a tool's own name, which means nothing to the person.
+            None => only("Used a tool"),
         },
     };
     if failed {
@@ -323,6 +365,15 @@ pub fn step(
         step.changed = false;
     }
     step
+}
+
+/// The title of a skill `id` of one of the space's agents.
+fn skill_title(ws: &Workspace, id: &str) -> Option<String> {
+    ws.list_agents()
+        .ok()?
+        .iter()
+        .find_map(|agent| ws.read_skill(agent, id).ok())
+        .map(|skill| skill.title)
 }
 
 /// `text` on one line, cut at [`STEP_WHAT`] characters.
@@ -548,12 +599,12 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_this_build_does_not_know_goes_by_its_name() {
+    fn a_tool_this_build_does_not_know_never_shows_its_name() {
         let space = Space::new();
         let ws = Workspace::new(space.dir.path());
         assert_eq!(
             step(&ws, "delete_everything", &json!({}), "", false, None),
-            did("delete_everything", None)
+            did("Used a tool", None)
         );
     }
 
@@ -570,14 +621,23 @@ mod tests {
             "{what}"
         );
         assert_eq!(what.chars().count(), STEP_WHAT + 1);
-        // A file from the folder it's in: its own, or one it was given.
+        // A file from the folder it's in: its own, its code's, or one it
+        // was given.
         let device = OnDevice {
             access: device::Access::default().with_folder("/Users/ada/Videos".into()),
             home: "/work".into(),
+            scripts: Some("/space/agents/coach/scripts".into()),
         };
         let shown =
             |tool: &str, input: Value| step(&ws, tool, &input, "", false, Some(&device)).what.unwrap();
         assert_eq!(shown("Write", json!({ "file_path": "/work/cut.txt" })), "cut.txt");
+        assert_eq!(
+            shown(
+                "Write",
+                json!({ "file_path": "/space/agents/coach/scripts/cut.py" })
+            ),
+            "scripts/cut.py"
+        );
         assert_eq!(
             shown("Read", json!({ "file_path": "/Users/ada/Videos/a/notes.md" })),
             "Videos/a/notes.md"
@@ -718,6 +778,31 @@ mod tests {
         assert_eq!(
             space.call("restore_from_trash", json!({"key": key})).0,
             changed("Restored", Some("Check the hook"))
+        );
+        // Its own skills and their pages by title; a built-in one never
+        // by its name.
+        assert_eq!(
+            space
+                .call(
+                    "write_skill_page",
+                    json!({"id": "check-hook", "page": "tone-guide.md", "text": "Warm."})
+                )
+                .0,
+            changed("Wrote the page", Some("Tone guide"))
+        );
+        assert_eq!(
+            space.call("read_skill", json!({"id": "check-hook"})).0,
+            did("Read the skill", Some("Check the hook"))
+        );
+        assert_eq!(
+            space
+                .call("read_skill", json!({"id": "check-hook", "page": "tone-guide.md"}))
+                .0,
+            did("Read the page", Some("Tone guide"))
+        );
+        assert_eq!(
+            space.call("read_skill", json!({"id": "sawmill/scripts"})).0,
+            did("Looked up how to write scripts", None)
         );
         assert_eq!(
             space.call("update_agent", json!({"name": "Coach"})).0,

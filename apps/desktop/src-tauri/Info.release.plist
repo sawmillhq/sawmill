@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the release build's Info.plist (tauri.release.conf.json): the
+     name macOS shows in the menu bar and the Dock says it's a beta. The app's
+     file stays Sawmill.app, so updates and scripts/install.sh find it. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Sawmill Beta</string>
+	<key>CFBundleDisplayName</key>
+	<string>Sawmill Beta</string>
+</dict>
+</plist>

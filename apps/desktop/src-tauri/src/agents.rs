@@ -3,6 +3,7 @@
 //! (`docsync::agent`); this is what the window needs of them.
 
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use docsync::Workspace;
 use docsync::agent::{AGENT_ICON, Skill};
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
 
+use crate::ai::skills;
 use crate::commands::{self, AppState, CmdResult, Conflict, text};
 use crate::{ai, devlog, inbox};
 
@@ -29,10 +31,20 @@ pub struct AgentSummary {
     pub skills: Vec<SkillSummary>,
 }
 
-/// A skill as the sidebar lists it under its agent.
+/// A skill as the sidebar lists it under its agent, with the pages beside
+/// it under it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SkillSummary {
     pub id: String,
+    pub title: String,
+    pub pages: Vec<SkillPage>,
+}
+
+/// A page beside a skill (`docsync::skill_pages`): its path in the skill's
+/// folder and the title it shows with.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SkillPage {
+    pub path: String,
     pub title: String,
 }
 
@@ -55,7 +67,18 @@ pub struct SkillDetails {
     pub description: String,
     /// Its `SKILL.md` without the front matter, as Markdown, as written.
     pub instructions: String,
+    /// The pages beside it, with their text.
+    pub pages: Vec<SkillPageText>,
+    /// The other files in its folder: scripts, templates, pictures.
     pub files: Vec<SkillFile>,
+}
+
+/// A page beside a skill, whole.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SkillPageText {
+    #[serde(flatten)]
+    pub page: SkillPage,
+    pub text: String,
 }
 
 /// A file beside a skill's `SKILL.md`; `text` is null when it isn't text,
@@ -139,6 +162,7 @@ fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
         .unwrap_or_default()
         .into_iter()
         .map(|skill| SkillSummary {
+            pages: pages(ws, &agent.id, &skill.id),
             id: skill.id,
             title: skill.title,
         })
@@ -151,6 +175,18 @@ fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
         description: agent.description,
         icon: agent.icon,
     }
+}
+
+/// The pages beside skill `skill` of `agent`, by path.
+fn pages(ws: &Workspace, agent: &str, skill: &str) -> Vec<SkillPage> {
+    ws.list_skill_pages(agent, skill)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|page| SkillPage {
+            path: page.path,
+            title: page.title,
+        })
+        .collect()
 }
 
 /// The agent `id`, if the space has it. The id comes from the window, so it
@@ -169,20 +205,32 @@ pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
         .list_skills(id)
         .unwrap_or_default()
         .into_iter()
-        .map(|skill| SkillDetails {
-            files: ws
+        .map(|skill| {
+            let pages = pages(ws, id, &skill.id);
+            let files = ws
                 .skill_files(id, &skill.id)
                 .unwrap_or_default()
                 .into_iter()
+                .filter(|file| !pages.iter().any(|page| page.path == file.path))
                 .map(|file| SkillFile {
                     path: file.path,
                     text: file.text,
                 })
-                .collect(),
-            instructions: skill.instructions,
-            id: skill.id,
-            title: skill.title,
-            description: skill.description,
+                .collect();
+            SkillDetails {
+                pages: pages
+                    .into_iter()
+                    .filter_map(|page| {
+                        let text = ws.read_skill_page(id, &skill.id, &page.path).ok()?;
+                        Some(SkillPageText { page, text })
+                    })
+                    .collect(),
+                files,
+                instructions: skill.instructions,
+                id: skill.id,
+                title: skill.title,
+                description: skill.description,
+            }
         })
         .collect();
     Some(AgentDetails {
@@ -194,46 +242,15 @@ pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
 
 /// Who Sawyer is in a chat that makes a new agent ("New agent" in the
 /// panel's picker). Once it's made, the chat is with the agent.
-pub const MAKING: &str = concat!(
-    "You are Sawyer, the built-in assistant in Sawmill, an app where a team keeps its pages and \
-     databases. The person wants a new agent: a teammate that lives in this space and does a \
-     kind of work for them, again and again, when they ask. You make it with them.\n\n\
-     Find out what it should do. Ask only what you need, a question or two at a time, in plain \
-     words; when they've said enough, don't ask. Then make it with create_agent: a short name \
-     for what it is (“Script coach”, “Email”) and one line on what it does. Then write its \
-     first skills with write_skill: each one job the person will ask for by name, such as \
-     “Check the hook”, with instructions written to the agent, step by step: what to read, what \
-     to do and what to give back. Start with the few skills they need, not every one they \
-     might. What it should know about how the person likes things done goes in its notes, \
-     with update_notes.\n\n\
-     To learn what it should do, you can read what the person points you to on this device, \
-     such as a folder with their own scripts (below). In a folder that isn't yours or given to \
-     you, the first file you read asks them, and they can allow the whole folder there.\n\n\
-     An agent can work on this device as well: read and write files in folders the person \
-     gives it, run commands (and so programs and scripts) and use the web, each as the person \
-     allows on its page, under “On this device”. A new agent may use none of them until \
-     they're allowed there. When this one needs them, write its skills to use them, and say \
-     what to allow on its page once it's made. Agents can't run on a schedule yet, and the \
-     app has no connections of its own to services such as email or calendars: a job that \
-     needs one goes through what the device has, such as a script the person already uses, \
-     and the person starts it. If it needs a schedule, say that comes later.\n\n\
-     When it's made, say in a few lines who it is and what each skill does, and that from now \
-     on they talk to it here, also to change how it works.\n\n",
-    ai::rules!()
-);
-
-/// How an agent changes itself, when asked (`mcp/tools/itself.rs`).
-const IMPROVING: &str = "You can also change how you work, when the person asks: your name and the \
-     line on what you do (update_agent), your skills (write_skill, for a new job or a change to \
-     one) and your notes (update_notes). Feedback on how you work, such as “keep it shorter”, \
-     goes in your notes, unless it's about a skill's steps: then change that skill. Change \
-     yourself only when they ask for that or say something should be different from now on; a \
-     request for a piece of work is just work. Say what you changed.";
-
-/// Pages that the notes and skills link to (with "[[" in the app) are part
-/// of them: a handbook page the agent follows.
-const LINKED_PAGES: &str = "A link in them to a page (`…/<page id>/page.md`) is part of \
-     what to follow: read that page (read_page) when it applies.";
+pub static MAKING: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "You are Sawyer, the built-in assistant in Sawmill, an app where a team keeps its pages and \
+         databases. {}\n\n{}\n\n{}",
+        skills::MAKING_AGENTS.instructions(),
+        skills::WORKING.instructions(),
+        skills::listed(&["sawmill/skills", "sawmill/scripts"])
+    )
+});
 
 /// Who the agent `id` is, as the AI gets it: its name and what it does,
 /// its skills, its notes and its items in the Inbox, with the rules every
@@ -248,22 +265,24 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     if !agent.description.is_empty() {
         text.push_str(&format!(" What you do: {}", agent.description));
     }
-    text.push_str(&format!(
-        "\n\n{}\n\n{IMPROVING}\n\n{}",
-        ai::RULES,
-        inbox::REPORTING
-    ));
+    for skill in [skills::WORKING, skills::SKILLS, skills::INBOX] {
+        text.push_str(&format!("\n\n{}", skill.instructions()));
+    }
     text.push_str(&format!(
         "\n\n{}",
         ai::device::instructions(&device::on_device(ws, id))
     ));
-    let skills = ws.list_skills(id).unwrap_or_default();
-    if !skills.is_empty() {
-        text.push_str(&format!(
+    text.push_str(&format!(
+        "\n\n{}",
+        skills::listed(&["sawmill/scripts", "sawmill/tidy"])
+    ));
+    let own = ws.list_skills(id).unwrap_or_default();
+    if !own.is_empty() {
+        text.push_str(
             "\n\nYour skills, the jobs you do. When you're asked for one, or the request fits \
-             one, follow its instructions. {LINKED_PAGES}"
-        ));
-        for skill in skills {
+             one, follow its instructions.",
+        );
+        for skill in own {
             text.push_str(&format!(
                 "\n\n<skill id=\"{}\" title=\"{}\">\n",
                 skill.id, skill.title
@@ -271,13 +290,21 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
             if !skill.description.is_empty() {
                 text.push_str(&format!("{}\n\n", skill.description));
             }
-            text.push_str(&format!("{}\n</skill>", skill.instructions.trim()));
+            text.push_str(skill.instructions.trim());
+            let pages = pages(ws, id, &skill.id);
+            if !pages.is_empty() {
+                text.push_str("\n\nPages beside it, to read with read_skill when the steps need them:");
+                for page in pages {
+                    text.push_str(&format!("\n- {} ({})", page.path, page.title));
+                }
+            }
+            text.push_str("\n</skill>");
         }
     }
     let notes = ws.read_notes(id).unwrap_or_default();
     if !notes.trim().is_empty() {
         text.push_str(&format!(
-            "\n\nWhat people told you about your work before. Keep to it. {LINKED_PAGES}\n\n<notes>\n{}\n</notes>",
+            "\n\nWhat people told you about your work before. Keep to it.\n\n<notes>\n{}\n</notes>",
             notes.trim()
         ));
     }
@@ -393,6 +420,36 @@ pub async fn agent_write_notes(
     .await
 }
 
+/// Save the page `page` beside skill `skill` of agent `id`, edited by hand
+/// from `base`; merged with what changed on disk meanwhile, as a page is.
+#[tauri::command]
+pub async fn agent_write_skill_page(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    skill: String,
+    page: String,
+    base: String,
+    body: String,
+) -> CmdResult<TextWrite> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_write_skill_page", move || {
+        let write = engine
+            .write_skill_page_text(&id, &skill, &page, &base, &body)
+            .map_err(text)?;
+        devlog::debug(
+            "save",
+            format!(
+                "Agent {id}: wrote page {page} of skill {skill} ({} chars)",
+                body.len()
+            ),
+        );
+        edited();
+        Ok(TextWrite::from(write, &body))
+    })
+    .await
+}
+
 /// Give skill `skill` of agent `id` a new title, as its button says it.
 pub fn set_skill_title(ws: &Workspace, id: &str, skill: &str, title: &str) -> CmdResult<()> {
     read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
@@ -426,6 +483,12 @@ pub async fn agent_set_skill_title(
 /// hyphens between, as the open format wants a `name`, and a number after
 /// when the agent has one by that id. It never changes after.
 fn new_skill_id(ws: &Workspace, agent: &str, title: &str) -> String {
+    id_from(title, "skill", |id| ws.read_skill(agent, id).is_ok())
+}
+
+/// `title`'s words in lowercase with hyphens between, `fallback` when it
+/// has none, and a number after while it's `taken`.
+fn id_from(title: &str, fallback: &str, taken: impl Fn(&str) -> bool) -> String {
     let words: Vec<String> = title
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -438,9 +501,8 @@ fn new_skill_id(ws: &Workspace, agent: &str, title: &str) -> String {
         base = base.trim_end_matches('-').to_string();
     }
     if base.is_empty() {
-        base = "skill".into();
+        base = fallback.into();
     }
-    let taken = |id: &str| ws.read_skill(agent, id).is_ok();
     let mut id = base.clone();
     let mut n = 2;
     while taken(&id) {
@@ -466,6 +528,48 @@ pub fn new_skill(ws: &Workspace, id: &str, title: &str) -> CmdResult<String> {
     };
     ws.write_skill(id, &skill).map_err(text)?;
     Ok(skill.id)
+}
+
+/// Make a page beside skill `skill` of agent `id`, titled `title`, with no
+/// text yet; returns its path. Its file is named from the title, as a
+/// skill's id is, and its title comes from that.
+pub fn new_skill_page(ws: &Workspace, id: &str, skill: &str, title: &str) -> CmdResult<String> {
+    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    if title.trim().is_empty() {
+        return Err("The page needs a title.".into());
+    }
+    let pages = ws.list_skill_pages(id, skill).map_err(text)?;
+    let name = id_from(title, "page", |name| {
+        pages
+            .iter()
+            .any(|page| page.path.eq_ignore_ascii_case(&format!("{name}.md")))
+    });
+    let path = format!("{name}.md");
+    ws.write_skill_page(id, skill, &path, "").map_err(text)?;
+    Ok(path)
+}
+
+/// A new page beside skill `skill` of agent `id` ("+" beside the skill in
+/// the sidebar).
+#[tauri::command]
+pub async fn agent_new_skill_page(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    skill: String,
+    title: String,
+) -> CmdResult<String> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_new_skill_page", move || {
+        let page = new_skill_page(&Workspace::new(engine.root()), &id, &skill, &title)?;
+        devlog::debug(
+            "app",
+            format!("Agent {id}: made page {page} beside skill {skill}"),
+        );
+        edited();
+        Ok(page)
+    })
+    .await
 }
 
 /// A new skill for agent `id` ("+" beside it in the sidebar).
@@ -558,7 +662,13 @@ mod tests {
         let plain = instructions(&ws, &id).unwrap();
         assert!(plain.starts_with("You are “Script coach”, an agent in Sawmill"));
         assert!(plain.contains("What you do: Helps write video scripts."));
-        assert!(plain.contains(ai::RULES) && plain.contains(IMPROVING) && plain.contains(inbox::REPORTING));
+        for skill in [skills::WORKING, skills::SKILLS, skills::INBOX] {
+            assert!(plain.contains(skill.instructions()));
+        }
+        // Read when the work calls for them.
+        assert!(plain.contains("\n- sawmill/scripts: ") && plain.contains("\n- sawmill/tidy: "));
+        assert!(!plain.contains(skills::SCRIPTS.instructions()));
+        assert!(plain.contains(&format!("agents/{id}/scripts, which is part of the space")));
         assert!(!plain.contains("<skill") && !plain.contains("<notes>") && !plain.contains("<item"));
 
         ws.write_skill(
@@ -572,9 +682,11 @@ mod tests {
         )
         .unwrap();
         ws.add_note(&id, "Keep it short.").unwrap();
+        ws.write_skill_page(&id, "check-hook", "reference/openings.md", "Ask a question.")
+            .unwrap();
         let full = instructions(&ws, &id).unwrap();
         assert!(full.contains(
-            "<skill id=\"check-hook\" title=\"Check the hook\">\nChecks a script's first lines.\n\nRead the first lines.\n</skill>"
+            "<skill id=\"check-hook\" title=\"Check the hook\">\nChecks a script's first lines.\n\nRead the first lines.\n\nPages beside it, to read with read_skill when the steps need them:\n- reference/openings.md (Openings)\n</skill>"
         ));
         assert!(full.contains("<notes>\n- Keep it short.\n</notes>"));
 
@@ -603,6 +715,10 @@ mod tests {
         )
         .unwrap();
         ws.add_note(&id, "Keep it short.").unwrap();
+        ws.write_skill_page(&id, "check-hook", "openings.md", "Ask a question.")
+            .unwrap();
+        let skill_dir = dir.path().join("agents").join(&id).join("skills/check-hook");
+        std::fs::write(skill_dir.join("words.txt"), "hook").unwrap();
         let agent = details(&ws, &id).unwrap();
         assert_eq!(agent.summary.name, "Untitled agent");
         assert_eq!(agent.summary.description, "Helps write video scripts.");
@@ -613,10 +729,27 @@ mod tests {
                 title: "Check the hook".into(),
                 description: "Checks a script's first lines.".into(),
                 instructions: "Read the first lines.".into(),
-                files: vec![],
+                pages: vec![SkillPageText {
+                    page: SkillPage {
+                        path: "openings.md".into(),
+                        title: "Openings".into(),
+                    },
+                    text: "Ask a question.".into(),
+                }],
+                files: vec![SkillFile {
+                    path: "words.txt".into(),
+                    text: Some("hook".into()),
+                }],
             }]
         );
         assert_eq!(agent.notes, "- Keep it short.\n");
+        assert_eq!(
+            list(&ws)[0].skills[0].pages,
+            [SkillPage {
+                path: "openings.md".into(),
+                title: "Openings".into(),
+            }]
+        );
     }
 
     #[test]
@@ -736,5 +869,30 @@ mod tests {
         }
         assert!(new_skill(&ws, &id, "  ").is_err());
         assert!(new_skill(&ws, "nobody", "X").is_err());
+    }
+
+    #[test]
+    fn a_new_page_beside_a_skill_is_named_from_its_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let id = ws.create_agent("Coach", "").unwrap();
+        let skill = new_skill(&ws, &id, "Check the hook").unwrap();
+        assert_eq!(
+            new_skill_page(&ws, &id, &skill, "Tone guide").unwrap(),
+            "tone-guide.md"
+        );
+        assert_eq!(
+            new_skill_page(&ws, &id, &skill, "Tone guide").unwrap(),
+            "tone-guide-2.md"
+        );
+        assert_eq!(new_skill_page(&ws, &id, &skill, "日本語").unwrap(), "page.md");
+        let pages = ws.list_skill_pages(&id, &skill).unwrap();
+        assert_eq!(
+            pages.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(),
+            ["Page", "Tone guide 2", "Tone guide"]
+        );
+        assert_eq!(ws.read_skill_page(&id, &skill, "tone-guide.md").unwrap(), "");
+        assert!(new_skill_page(&ws, &id, &skill, " ").is_err());
+        assert!(new_skill_page(&ws, &id, "nothing", "X").is_err());
     }
 }

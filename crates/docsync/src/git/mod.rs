@@ -161,6 +161,9 @@ pub trait GitBackend: Send + Sync {
 
     /// Stage every change in the working tree, including deletions.
     fn stage_all(&self, repo: &Path) -> Result<()>;
+    /// Put `paths` in the index back as the current commit has them (or
+    /// out of it, when it hasn't), leaving the files as they are.
+    fn unstage(&self, repo: &Path, paths: &[String]) -> Result<()>;
     /// Write the index as a tree object.
     fn write_index_tree(&self, repo: &Path) -> Result<Oid>;
     fn commit_tree(

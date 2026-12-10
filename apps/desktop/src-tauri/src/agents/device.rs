@@ -1,9 +1,9 @@
 //! What an agent may use on this device besides the space's tools
 //! (`ai::device`), kept beside it on this device only:
 //! `.docsync/agents/<id>/device.json`, which never syncs. The agent works
-//! in a folder of its own there (`work/`), not in the space: pages and
-//! databases it still changes only through the space's tools, which commit
-//! as they go.
+//! in a folder of its own there (`work/`), and writes its code in the
+//! space, in its `scripts/` (`docsync::scripts`): pages and databases it
+//! still changes only through the space's tools, which commit as they go.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -40,7 +40,10 @@ fn write(ws: &Workspace, id: &str, access: &Access) -> std::io::Result<()> {
 
 /// What a request for agent `id` gets on this device.
 pub fn on_device(ws: &Workspace, id: &str) -> OnDevice {
-    read(ws, id).on_device(ws.agent_device_dir(id).join(HOME))
+    OnDevice {
+        scripts: Some(ws.agent_scripts_dir(id)),
+        ..read(ws, id).on_device(ws.agent_device_dir(id).join(HOME))
+    }
 }
 
 /// What agent `id` may use on this device, for its page.

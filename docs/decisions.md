@@ -9,6 +9,29 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-10: Built-in skills for every agent, hidden
+
+Agents were told how to work in Sawmill in a few strings in the code, and
+nothing told them where their code goes: they wrote it in a folder on the
+device, which never syncs. The agent baseline already says how a coding
+agent should work in a repo, as skills; agents in Sawmill need the same
+([agents-design.md](agents-design.md#built-in-skills), #284).
+
+Decided:
+
+- **Built-in skills, shipped with the app:** `sawmill`, `working`,
+  `scripts`, `skills`, `making-agents`, `inbox` and `tidy`, adapted from
+  the baseline's shared skills rather than synced from it.
+- **Hidden and always on.** People never see them or turn them off. A few
+  settings that change the behaviour on a high level may come later; the
+  details stay hidden. People aren't developers, and how an agent works is
+  the app's job.
+- **Code in the space,** in `agents/<id>/scripts/<name>/`.
+- **The order:** move what agents are told now into the skill files; a
+  tool to read a skill and the pages beside it, which show under the skill
+  in the sidebar; scripts in the space; then the new skills. It goes in
+  before "Running an agent", which needs agents that write scripts.
+
 ## 2026-12-10: The window in panes, with the work first
 
 The window of 2026-11-30 gave each of three columns one job: where things

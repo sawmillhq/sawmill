@@ -112,6 +112,7 @@ Right after step 4 and in this order, so both can be used daily.
       the lines on what they do always the AI's.
 - [x] **Tools and files on the device** (#253, #255).
 - [x] **Panes.** (#273, PR #274) Next: "Anything beside anything", below.
+- [x] **Built-in skills.** (#284, PR #286) Next: #285.
 - [ ] **Running an agent.** Start an agent from a conversation: a skill's button
       on the pages the agent works on, "Run" on the skill's page, or a
       message to it. Its changes go

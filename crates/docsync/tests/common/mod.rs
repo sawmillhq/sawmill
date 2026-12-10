@@ -178,6 +178,9 @@ impl GitBackend for FaultyGit {
     fn stage_all(&self, repo: &Path) -> Result<()> {
         wrap!(self, Op::StageAll, self.inner.stage_all(repo))
     }
+    fn unstage(&self, repo: &Path, paths: &[String]) -> Result<()> {
+        self.inner.unstage(repo, paths)
+    }
     fn write_index_tree(&self, repo: &Path) -> Result<Oid> {
         wrap!(self, Op::WriteIndexTree, self.inner.write_index_tree(repo))
     }

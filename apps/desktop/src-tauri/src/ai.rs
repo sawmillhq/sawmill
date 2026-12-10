@@ -16,12 +16,13 @@
 mod claude_code;
 pub mod device;
 mod process;
+pub mod skills;
 pub mod writing;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Instant;
 
 use serde::Serialize;
@@ -154,29 +155,15 @@ pub struct Answer {
     pub text: String,
 }
 
-/// How every agent answers, Sawyer included, for every provider.
-/// The rules for a page's text come with the MCP server
-/// (`mcp::instructions`).
-macro_rules! rules {
-    () => {
-        "You're talking with someone who is using the app and who may not be technical. Read \
-         and change the workspace only with the sawmill tools; what you change shows in the app \
-         right away. Answer briefly and in plain words, as Markdown, without mentioning tools, \
-         ids or file names. When you name a page, make it a link the person can click: \
-         [Title](../<page id>/page.md). When you created or changed a page, say which one."
-    };
-}
-
-pub(crate) use rules;
-
-pub const RULES: &str = rules!();
-
 /// Who Sawyer is: the built-in assistant, which belongs to no
-/// space.
-pub const INSTRUCTIONS: &str = concat!(
-    "You are Sawyer, the built-in AI assistant in Sawmill, an app where a team keeps its pages and databases. ",
-    rules!()
-);
+/// space. The rules for a page's text come with the MCP server
+/// (`mcp::instructions`).
+pub static INSTRUCTIONS: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "You are Sawyer, the built-in AI assistant in Sawmill, an app where a team keeps its pages and databases. {}",
+        skills::WORKING.instructions()
+    )
+});
 
 pub trait Provider: Send + Sync {
     fn about(&self) -> About;
@@ -479,7 +466,7 @@ pub async fn ai_ask(
     let answering = ai.begin(ONCE)?;
     let request = Request {
         prompt,
-        instructions: INSTRUCTIONS.into(),
+        instructions: INSTRUCTIONS.as_str().into(),
         tools: true,
         agent: None,
         workspace,

@@ -321,6 +321,57 @@ fn a_skill_edited_by_hand_merges_with_the_agents_own_change() {
 }
 
 #[test]
+fn a_page_beside_a_skill_edited_by_hand_merges_with_the_agents_own_change() {
+    use docsync::agent::Skill;
+    let net = Net::new();
+    let a = net.device("laptop");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    let skill = Skill {
+        id: "reply".into(),
+        title: "Reply".into(),
+        description: "".into(),
+        instructions: "Follow the tone page.\n".into(),
+    };
+    a.ws.write_skill(&agent, &skill).unwrap();
+    let base = "Be kind.\n\nBe brief.\n\nSign off.\n";
+    a.ws.write_skill_page(&agent, "reply", "tone.md", base).unwrap();
+    // Meanwhile the agent changed the last line.
+    a.ws.write_skill_page(
+        &agent,
+        "reply",
+        "tone.md",
+        "Be kind.\n\nBe brief.\n\nSign off as Anna.\n",
+    )
+    .unwrap();
+
+    let write = a
+        .engine
+        .write_skill_page_text(
+            &agent,
+            "reply",
+            "tone.md",
+            base,
+            "Be warm.\n\nBe brief.\n\nSign off.\n",
+        )
+        .unwrap();
+    let merged = "Be warm.\n\nBe brief.\n\nSign off as Anna.\n";
+    assert_eq!(
+        write,
+        PageWrite::Merged {
+            body: merged.into(),
+            conflicts: 0
+        }
+    );
+    assert_eq!(a.ws.read_skill_page(&agent, "reply", "tone.md").unwrap(), merged);
+    assert_eq!(
+        a.engine
+            .write_skill_page_text(&agent, "reply", "gone.md", "", "x")
+            .unwrap(),
+        PageWrite::PageGone
+    );
+}
+
+#[test]
 fn notes_edited_by_hand_are_written_as_they_are() {
     let net = Net::new();
     let a = net.device("laptop");

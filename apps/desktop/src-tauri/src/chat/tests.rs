@@ -145,12 +145,16 @@ fn a_question_is_answered_kept_and_continued() {
         did: "Read".into(),
         what: Some("Roadmap".into()),
         page: Some("roadmap00001".into()),
+        // After “Let me look.”: what it said on the way.
+        after: Some(12),
         ..Step::default()
     };
     // Everything it wrote, in the order it wrote it.
     assert_eq!(turn.answer, "Let me look.\n\nIt says soon.");
     assert_eq!(turn.steps, std::slice::from_ref(&read));
     assert_eq!((turn.problem.as_ref(), turn.stopped), (None, false));
+    // When it ended, for how long it took.
+    assert!(turn.answered.is_some_and(|answered| answered >= turn.asked));
     assert_eq!(
         progress,
         [
@@ -267,7 +271,7 @@ fn a_chat_with_an_agent_stays_with_it() {
     let instructions = asked.iter().map(|a| a.3.as_str()).collect::<Vec<_>>();
     assert_eq!(instructions[0], agents::instructions(&ws, &coach).unwrap());
     assert_eq!(instructions[1], instructions[0]);
-    assert_eq!(instructions[2], ai::INSTRUCTIONS);
+    assert_eq!(instructions[2], *ai::INSTRUCTIONS);
     let listed = list(root);
     let agent_of = |id: &str| listed.iter().find(|c| c.id == id).unwrap().agent.clone();
     assert_eq!(agent_of("100"), Some(coach.clone()));
@@ -324,7 +328,7 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
     // Until it's made, the chat is for making one.
     let refused = made(true);
     ask_in(&refused, "100", Some(NEW_AGENT));
-    assert_eq!(refused.asked.lock().unwrap()[0].3, agents::MAKING);
+    assert_eq!(refused.asked.lock().unwrap()[0].3, *agents::MAKING);
     assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(NEW_AGENT));
 
     let provider = made(false);
@@ -343,8 +347,8 @@ fn sawyer_is_told_what_it_has_on_this_device() {
     let sawyer = device::Access::default().on_device("/sawyer-work".into());
     // Talking to Sawyer, and making an agent with it.
     for (chat, agent, starts) in [
-        ("100", None, ai::INSTRUCTIONS),
-        ("200", Some(NEW_AGENT), agents::MAKING),
+        ("100", None, ai::INSTRUCTIONS.as_str()),
+        ("200", Some(NEW_AGENT), agents::MAKING.as_str()),
     ] {
         ask(
             &provider,

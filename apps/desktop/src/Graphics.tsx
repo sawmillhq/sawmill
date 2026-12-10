@@ -84,25 +84,27 @@ function Mark({ sparkleClass }: { sparkleClass?: string }) {
   );
 }
 
-/** The full logo, mark and "sawmill", for the welcome screen. */
+/** The full logo, mark and "sawmill", for the welcome screen and About, with "Beta" beside it for now. */
 export function Wordmark({ height = 32 }: { height?: number }) {
   return (
-    <svg
-      className="wordmark"
-      height={height}
-      viewBox={`0 0 ${LOGO.width} ${LOGO.height}`}
-      role="img"
-      aria-label="Sawmill"
-    >
-      <svg width={LOGO.height} height={LOGO.height} viewBox="0 0 400 400">
-        <Mark />
+    <span className="wordmark-row" role="img" aria-label="Sawmill Beta">
+      <svg
+        className="wordmark"
+        height={height}
+        viewBox={`0 0 ${LOGO.width} ${LOGO.height}`}
+        aria-hidden
+      >
+        <svg width={LOGO.height} height={LOGO.height} viewBox="0 0 400 400">
+          <Mark />
+        </svg>
+        <path
+          className="wordmark-text"
+          transform={`translate(${LOGO.wordX},${LOGO.wordBaseline})`}
+          d={WORDMARK}
+        />
       </svg>
-      <path
-        className="wordmark-text"
-        transform={`translate(${LOGO.wordX},${LOGO.wordBaseline})`}
-        d={WORDMARK}
-      />
-    </svg>
+      <span className="beta-badge">Beta</span>
+    </span>
   );
 }
 

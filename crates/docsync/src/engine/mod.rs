@@ -9,7 +9,7 @@ use crate::error::IoContext;
 use crate::git::{GitBackend, Oid, Signature, TreeEdit};
 use crate::text_merge::{VersionLabel, Writer};
 use crate::trash::{self, Deleted};
-use crate::{Clock, Error, Result, Workspace, conflicts, json_merge, layout, text_merge};
+use crate::{Clock, Error, Result, Workspace, conflicts, json_merge, layout, scripts, text_merge};
 
 mod remote;
 mod sync;
@@ -458,8 +458,47 @@ impl SyncEngine {
 
     /// The working tree as a tree object, staged on the way.
     fn working_tree(&self) -> Result<Oid> {
-        self.git.stage_all(&self.root)?;
+        self.stage()?;
         self.git.write_index_tree(&self.root)
+    }
+
+    /// Stage every change, but what stays on this device: the runtime and
+    /// the files held back in agents' scripts ([`crate::scripts`]). The
+    /// rules go in `.git/info/exclude`, which never syncs, so `git add`
+    /// doesn't even read them; one held back that was committed before
+    /// keeps the version committed.
+    fn stage(&self) -> Result<()> {
+        let held = Workspace::new(&self.root).held_back_scripts()?;
+        self.write_exclude(&scripts::exclude_rules(&held))?;
+        self.git.stage_all(&self.root)?;
+        if !held.is_empty() && self.head()?.is_some() {
+            let paths: Vec<String> = held.into_iter().map(|file| file.path).collect();
+            self.git.unstage(&self.root, &paths)?;
+        }
+        Ok(())
+    }
+
+    /// Put `rules` in `.git/info/exclude`, between our markers, keeping
+    /// any other lines there. Written only when they changed.
+    fn write_exclude(&self, rules: &str) -> Result<()> {
+        const START: &str = "# Sawmill: an agent's scripts that stay on this device\n";
+        const END: &str = "# End of Sawmill's\n";
+        let path = self.git_dir().join("info").join("exclude");
+        let now = fs::read_to_string(&path).unwrap_or_default();
+        let others = match (now.find(START), now.find(END)) {
+            (Some(start), Some(end)) if start < end => {
+                format!("{}{}", &now[..start], &now[end + END.len()..])
+            }
+            _ => now.clone(),
+        };
+        let wanted = format!("{others}{START}{rules}{END}");
+        if wanted != now {
+            if let Some(dir) = path.parent() {
+                fs::create_dir_all(dir).at(dir)?;
+            }
+            fs::write(&path, wanted).at(&path)?;
+        }
+        Ok(())
     }
 
     /// Commit what changed between the working trees `before` and `after`
@@ -560,6 +599,31 @@ impl SyncEngine {
         let on_disk = workspace.read_notes(agent)?;
         self.write_merged(&format!("notes of agent {agent}"), &on_disk, base, body, |text| {
             workspace.write_notes_as_is(agent, text)
+        })
+    }
+
+    /// Write the page `page` beside an agent's skill, edited from `base`, as
+    /// [`SyncEngine::write_page_body`] writes a page's body.
+    /// [`PageWrite::PageGone`] when the page is.
+    pub fn write_skill_page_text(
+        &self,
+        agent: &str,
+        skill: &str,
+        page: &str,
+        base: &str,
+        body: &str,
+    ) -> Result<PageWrite> {
+        let _lock = self.lock()?;
+        let workspace = Workspace::new(&self.root);
+        if !workspace.list_agents()?.iter().any(|id| id == agent) {
+            return Ok(PageWrite::PageGone);
+        }
+        let Ok(on_disk) = workspace.read_skill_page(agent, skill, page) else {
+            return Ok(PageWrite::PageGone);
+        };
+        let what = format!("page {page} of skill {skill} of agent {agent}");
+        self.write_merged(&what, &on_disk, base, body, |text| {
+            workspace.write_skill_page(agent, skill, page, text)
         })
     }
 
@@ -767,7 +831,7 @@ impl SyncEngine {
     }
 
     fn commit_locked(&self, message: &str) -> Result<Option<Oid>> {
-        self.git.stage_all(&self.root)?;
+        self.stage()?;
         let tree = self.git.write_index_tree(&self.root)?;
         let head = self.head()?;
         if let Some(head) = &head

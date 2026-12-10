@@ -1,5 +1,6 @@
 //! The app's menu bar. Tauri's default menu, except that on macOS the app
-//! menu's items say the product name ("About Sawmill", "Quit Sawmill").
+//! menu's items say the app's name ("About Sawmill Beta", "Quit Sawmill
+//! Beta").
 //! Left to themselves they take the running process's name, which is the
 //! Cargo binary's when the app runs unbundled with `tauri dev`. The About
 //! panel also shows the app icon, which an unbundled app doesn't have.
@@ -21,6 +22,13 @@ const CHECK_FOR_UPDATES: &str = "check-for-updates";
 const SETTINGS: &str = "settings";
 const EXIT_VIDEO_FULLSCREEN: &str = "exit-video-fullscreen";
 
+/// The app's name as people see it: the product name, a beta for now
+/// ("Sawmill Beta", "Sawmill Beta Dev"). The release build's Info.plist says
+/// the same (`Info.release.plist`).
+pub fn display_name<R: Runtime>(app: &AppHandle<R>) -> String {
+    app.package_info().name.replacen("Sawmill", "Sawmill Beta", 1)
+}
+
 /// "Exit Video Full Screen" in the View menu, kept to turn its Escape on and
 /// off (`video_fullscreen`).
 #[cfg(target_os = "macos")]
@@ -30,7 +38,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let menu = Menu::default(app)?;
     #[cfg(target_os = "macos")]
     {
-        let name = app.package_info().name.clone();
+        let name = display_name(app);
         let about = AboutMetadata {
             name: Some(name.clone()),
             version: Some(app.package_info().version.to_string()),

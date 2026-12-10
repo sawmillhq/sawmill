@@ -1,12 +1,14 @@
 //! The tools an agent has for changing itself: its name and what it does,
-//! its skills (to the Trash too) and its notes (`docs/agents-design.md`). Only a server started
+//! its skills (to the Trash too) with the pages beside them, and its notes (`docs/agents-design.md`). Only a server started
 //! for an agent has them, and only for that agent; one started to make a
 //! new agent can make one, and then has them for it.
 
 use docsync::agent::{MAX_SKILL_DESCRIPTION, Skill, is_skill_id};
+use docsync::skill_pages::is_new_page_path;
 use serde_json::{Value, json};
 
 use super::{Tools, optional, required};
+use crate::ai::skills;
 use crate::commands::{CmdResult, text};
 
 /// Whom the server works for besides the person: nobody, an agent of the
@@ -83,6 +85,37 @@ pub fn definitions(who: &For) -> Vec<Value> {
             },
         }),
         json!({
+            "name": "read_skill",
+            "description": "Read one of the agent's skills: its steps and the pages beside it. \
+                            Give “page” to read one of those pages, when the steps need it. Also \
+                            reads the skills you were told you can read, by their id \
+                            (“sawmill/…”).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "The skill's id." },
+                    "page": { "type": "string", "description": "A page beside it, by its path, such as “reference/tone.md”." },
+                },
+                "required": ["id"],
+            },
+        }),
+        json!({
+            "name": "write_skill_page",
+            "description": "Add a page beside one of the agent's skills, or change one: what the \
+                            steps point to and is too long for them, such as a reference, examples \
+                            or a policy. Link to it from the steps as [Title](<path>). Giving the \
+                            path of a page it has replaces that page whole.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "The skill's id." },
+                    "page": { "type": "string", "description": "Its path in the skill's folder: lowercase letters, digits and hyphens, ending in .md, such as “pricing.md” or “reference/tone.md”. Its title comes from the name." },
+                    "text": { "type": "string", "description": "The page, as Markdown, written to the agent." },
+                },
+                "required": ["id", "page", "text"],
+            },
+        }),
+        json!({
             "name": "delete_skill",
             "description": "Move one of the agent's skills to the Trash, when the user asks for \
                             it. It can be restored with restore_from_trash.",
@@ -120,6 +153,8 @@ impl Tools {
             "create_agent" => Err("The agent is made already: change it with update_agent.".into()),
             "update_agent" => self.update_agent(args),
             "write_skill" => self.write_skill(args),
+            "read_skill" => self.read_skill(args),
+            "write_skill_page" => self.write_skill_page(args),
             "delete_skill" => self.delete_skill(args),
             "update_notes" => self.update_notes(args),
             _ => return None,
@@ -196,6 +231,71 @@ impl Tools {
             edit.workspace().write_skill(&agent, &skill).map_err(text)
         })?;
         Ok(json!({ "id": id, "new": new }))
+    }
+
+    fn read_skill(&mut self, args: &Value) -> CmdResult<Value> {
+        let id = required(args, "id")?.trim();
+        // One of the app's own, which every agent has: it has no pages.
+        if let Some(builtin) = skills::on_demand(id) {
+            return Ok(json!({ "id": id, "instructions": builtin.instructions() }));
+        }
+        let agent = self.agent()?;
+        let ws = self.ws();
+        let skill = ws
+            .read_skill(&agent, id)
+            .map_err(|_| format!("The agent has no skill “{id}”."))?;
+        let pages = ws.list_skill_pages(&agent, id).map_err(text)?;
+        if let Some(path) = optional(args, "page").map(str::trim) {
+            let page = pages
+                .iter()
+                .find(|page| page.path == path)
+                .ok_or_else(|| format!("The skill “{}” has no page “{path}”.", skill.title))?;
+            let text = ws.read_skill_page(&agent, id, path).map_err(text)?;
+            return Ok(json!({ "page": page.path, "title": page.title, "text": text }));
+        }
+        let pages: Vec<Value> = pages
+            .into_iter()
+            .map(|page| json!({ "page": page.path, "title": page.title }))
+            .collect();
+        Ok(json!({
+            "id": skill.id,
+            "title": skill.title,
+            "description": skill.description,
+            "instructions": skill.instructions,
+            "pages": pages,
+        }))
+    }
+
+    fn write_skill_page(&mut self, args: &Value) -> CmdResult<Value> {
+        let agent = self.agent()?;
+        let id = required(args, "id")?.trim();
+        let path = required(args, "page")?.trim();
+        let skill = self
+            .ws()
+            .read_skill(&agent, id)
+            .map_err(|_| format!("The agent has no skill “{id}”."))?;
+        let exists = self
+            .ws()
+            .list_skill_pages(&agent, id)
+            .map_err(text)?
+            .iter()
+            .any(|page| page.path == path);
+        if !exists && !is_new_page_path(path) {
+            return Err(format!(
+                "“{path}” can't name a page: use lowercase letters, digits and single hyphens, \
+                 with folders between “/”, ending in .md."
+            ));
+        }
+        let body = format!("{}\n", required(args, "text")?.trim());
+        self.edit(
+            &format!("Write page {path} of skill “{}”", skill.title),
+            |edit| {
+                edit.workspace()
+                    .write_skill_page(&agent, id, path, &body)
+                    .map_err(text)
+            },
+        )?;
+        Ok(json!({ "page": path, "new": !exists }))
     }
 
     fn delete_skill(&mut self, args: &Value) -> CmdResult<Value> {

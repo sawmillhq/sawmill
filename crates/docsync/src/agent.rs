@@ -197,7 +197,7 @@ fn yaml_key(key: &str) -> String {
 }
 
 /// `check-hook` as "Check hook".
-fn readable(id: &str) -> String {
+pub(crate) fn readable(id: &str) -> String {
     let words = id.replace('-', " ");
     let mut chars = words.chars();
     match chars.next() {
