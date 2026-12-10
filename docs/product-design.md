@@ -54,7 +54,7 @@ Decided on 2026-11-30, when the window was worked out for agents:
   and the conversation about it. Changed on 2026-12-10, below.
 - **Inbox and Agents above the page tree, and every space listed below
   them,** all open at once. No switching between spaces. The agents moved
-  below the spaces on 2026-12-10.
+  below the spaces on 2026-12-10, and then to Work's sidebar.
 - **One conversation with any agent.** The AI chat becomes the agent panel,
   and what it is today becomes a built-in agent, Sawyer.
 - **An Inbox early,** for what agents need from you and what they did.
@@ -74,7 +74,8 @@ its centre ([The window](#the-window)):
   and the floating chat.
 - **The sidebar leads with the work:** the Inbox, a new chat with a
   particular agent, and Activity, a list of its own for what is running.
-  The page trees come after, and the agents below those.
+  The page trees come after, and the agents below those. Changed later
+  that day, below: the work and the page trees each got a sidebar.
 - **The app opens where it was left,** with the Inbox one click or one key
   away from anywhere.
 - **A new chat starts by choosing who to talk to:** the agent talked to
@@ -83,6 +84,17 @@ its centre ([The window](#the-window)):
   alone. The app counts the answers and proposes the step. What it does
   alone leaves no Inbox item: it counts in the day's summary and shows in
   Activity ([agents-design.md](agents-design.md#asks-first)).
+
+Decided later on 2026-12-10, when one sidebar for the work and the pages
+still mixed two ways of working ([Two modes](#two-modes)):
+
+- **Two modes, with a switch at the top of the sidebar.** Work: the
+  Inbox, the conversations and the agents, with a document beside.
+  Library: the page trees, with a chat beside.
+- **The sidebar always matches the main pane.** Something of the other
+  mode's kind opens beside, and each mode remembers where it was.
+- **Activity is a list in Work's sidebar,** not a row that opens one, and
+  the agents are there too, open.
 
 Decided earlier and still standing: the app always owns syncing
 ([sync-design.md](sync-design.md)), credentials are never synced, and agents
@@ -274,107 +286,181 @@ An agent never works in the files people are editing. Each run gets a
 
 ## The window
 
-Decided on 2026-12-10, in place of the three columns of 2026-11-30 (where
-things are, the thing itself, the conversation about it). Those kept a
-conversation beside a page for good, so it could never have the window to
-itself, and they left three ways to show a second thing: the side peek,
-the chat beside the page and the chat floating over it. The sidebar was
-mostly page trees, and work in progress showed nowhere but inside the
-chat.
+Decided on 2026-12-10, in two rounds.
 
-The window has two parts:
+The first replaced the three columns of 2026-11-30 (where things are, the
+thing itself, the conversation about it). Those kept a conversation beside
+a page for good, so it could never have the window to itself, and they
+left three ways to show a second thing: the side peek, the chat beside the
+page and the chat floating over it. The sidebar was mostly page trees, and
+work in progress showed nowhere but inside the chat. In their place came
+panes, and one sidebar with the work first and the page trees under it.
 
-- **The sidebar,** which leads with the work: the Inbox, a new chat and
-  what is going on, then where everything is.
+The second, later that day, gave the window two modes. The app rests on
+two ways of working: T3 Code's, with documents added, and Notion's, with
+agents added. Both are wanted, at different times of the day, and one
+sidebar holding both mixed them: a click in it could turn the main pane
+from a conversation into a page. So each way gets a layout of its own
+([Two modes](#two-modes)).
+
+The window has three parts:
+
+- **The switch** between the two modes, Work and Library, at the top of
+  the sidebar.
+- **The sidebar,** which lists what the mode is about: the work, or where
+  everything is.
 - **One thing, or two side by side.** A page, a database, a row, a
   conversation, the Inbox, an Inbox item, an agent or a skill.
+
+In Work:
+
+```text
++-----------------+---------------------------+---------------------+
+| Search          | Script coach              | Ep. 42        [] x  |
+| [Work 4] Library|                           |                     |
+| Inbox         4 | You: check the hook       | # Git worktrees     |
+| New chat  * E S |                           | explained           |
+| Activity        | Script coach: the first   |                     |
+|   Email       3 | line promises more than   | Hook                |
+|   Script coach ~| the video shows...        | Most developers     |
+|   Thumbnails    |                           | have never...       |
+| v Agents      + | [Check the hook]          |                     |
+|   Script coach  | [Tighten the intro]       |                     |
+|     Check hook  |                           |                     |
+|   Email         | About: Ep. 42             |                     |
+|          Synced | Ask Script coach...       |                     |
++-----------------+---------------------------+---------------------+
+```
+
+In Library:
 
 ```text
 +-----------------+---------------------------+---------------------+
 | Search          | Content / Videos / Ep. 42 | Script coach  [] x  |
-| Inbox         4 |                           |                     |
-| New chat  * E S | # Git worktrees explained | [Check the hook]    |
-| Activity    ~ o |                           | [Tighten the intro] |
-|                 | Hook                      | [Title ideas]       |
-|                 | Most developers have      |                     |
-|                 | never...                  |                     |
-|                 |                           |                     |
-| v Private       |                           |                     |
-|     Journal     |                           | About: Ep. 42       |
-| v Content       |                           | Ask Script coach... |
+| Work 4 [Library]|                           |                     |
+| Favorites       | # Git worktrees explained | [Check the hook]    |
+|   Ep. 42        |                           | [Tighten the intro] |
+| v Private       | Hook                      | [Title ideas]       |
+|     Journal     | Most developers have      |                     |
+| v Content       | never...                  |                     |
 |     Videos      |                           |                     |
-| > Agents      5 |                           |                     |
+|       Ep. 42    |                           | About: Ep. 42       |
+| + Add workspace |                           | Ask Script coach... |
 | Trash    Synced |                           |                     |
 +-----------------+---------------------------+---------------------+
 ```
 
 Built so far: the two panes, with a conversation or a page in the side
-one and a conversation filling the main one, and the sidebar as below,
-without runs in Activity and the Inbox's key. The Inbox still shows an
-item in the list's place. The
-steps from there to here are in the
-[roadmap](roadmap.md#the-window-in-panes).
+one and a conversation filling the main one, and the sidebar of the first
+round: one list with the work first and the page trees under it, without
+runs in Activity and the Inbox's key. The two modes aren't built. The
+Inbox still shows an item in the list's place. The steps from there to
+here are in the [roadmap](roadmap.md#the-window-in-panes).
+
+### Two modes
+
+- **Work** is for handling what there is to do: answering the Inbox,
+  talking to agents and changing their skills, with a document open
+  beside. Its main pane always holds the Inbox, a conversation, an agent
+  or a skill.
+- **Library** is for reading, writing and organizing pages, with a chat
+  beside now and then. Its main pane always holds a page or a database.
+
+What keeps them apart:
+
+- **The sidebar always matches the main pane.** A conversation never
+  fills the main pane in Library, and a page never does in Work.
+- **Something of the other kind opens beside.** In Work, a page from
+  search or from a link in a conversation opens in the side pane. In
+  Library, "Ask" opens the conversation there.
+- **The side pane stays while the sidebar is walked.** In Work the
+  document stays open from one conversation or Inbox item to the next. In
+  Library the conversation stays from one page to the next.
+- **Each mode remembers where it was:** what its two panes held and how
+  wide they were. Switching back to Work shows the Inbox with the script
+  beside it, as it was left.
+- **"Fill the window" crosses over.** On a conversation beside a page it
+  leads to Work, with the two in each other's place; on a page beside a
+  conversation it leads to Library the same way.
+- **Search and the Inbox's count show in both.** The count is on the
+  switch, so the Inbox is one click away from Library.
+- **The app opens in the mode it was left in,** where it was left.
+
+The price is a mode to keep track of: a conversation left beside a page
+isn't on the screen in Work until it's picked from the list. Every
+conversation is listed there, which is what makes that acceptable.
 
 ### Panes
 
 The window shows one thing, or two side by side: the main pane and the
-side pane. Anything can be in either, so one way of showing a second
-thing does what took three:
+side pane. One way of showing a second thing does what took three:
 
-| Main pane | Side pane | Before |
-|---|---|---|
-| The Inbox | An item | The item took the list's place |
-| A page | A conversation about it | The chat beside the page, or floating |
-| A database | One of its rows | The side peek |
-| A conversation | A page it changed | Not possible: a chat was never the main thing |
-| A conversation | Nothing | Not possible |
+| Mode | Main pane | Side pane | Before |
+|---|---|---|---|
+| Work | The Inbox | An item | The item took the list's place |
+| Work | A conversation | A page | Not possible: a chat was never the main thing |
+| Work | A conversation | Nothing | Not possible |
+| Library | A page | A conversation about it | The chat beside the page, or floating |
+| Library | A database | One of its rows | The side peek |
 
-- **The sidebar opens things in the main pane.**
+- **The sidebar opens things in the main pane,** and the side pane stays
+  as it is.
 - **A list opens what's picked from it in the side pane,** so the list
   keeps its place: an Inbox item, a database's row, a page a conversation
   changed.
-- **A link goes there,** in the pane it's in: a page linked from the side
-  pane opens there, in place of the one that was. An agent's page is
-  always in the main pane. Option-click opens anything in the side pane
-  instead.
+- **A link to something of the mode's own kind goes there,** in the pane
+  it's in: in Library, a page linked from the side pane opens there, in
+  place of the one that was. Something of the other kind opens beside.
+  Option-click opens anything in the side pane instead.
 - **The side pane has the same two buttons, whatever it shows:** fill the
-  window, which makes it the main pane, and close. When it's a page
-  beside a conversation, the two change places.
+  window and close. Filling makes it the main pane; when it is of the
+  other mode's kind, that means the other mode, with the two in each
+  other's place.
 - **Never more than two.** Something else opened beside takes the side
-  pane's place. A database's row lies over a conversation there, which
-  is back when the row closes. Where the window is too narrow for two,
-  the side pane lies over the main one.
-- **What the sidebar opens takes the main pane,** and puts away a
-  conversation that filled it. Back leads to it again, and the app starts
-  where it was left: beside, filling the window, or put away.
+  pane's place. What a list opened lies over what was there, which is
+  back when it closes: a database's row over a conversation, an Inbox
+  item over a document. Where the window is too narrow for two, the side
+  pane lies over the main one.
 - **No floating chat and no round button.** "Ask" in the main pane's bar
   starts a conversation about what it shows, in the side pane. "New chat"
-  in the sidebar starts one in the main pane.
+  in Work's sidebar starts one in the main pane.
 
 ### The sidebar
 
-From the top:
+Above both modes:
 
-- **Search.**
+- **Search,** which finds pages, conversations and agents in either mode.
+- **The switch:** Work, with the Inbox's count, and Library.
+
+In Work:
+
 - **The Inbox,** with its count: the first row, outside the part that
   scrolls, since it is what a person checks most. With the sidebar
   hidden, the title bar has a button for it, with the count, and the
-  count shows on the app's icon. The app itself opens where it was left,
-  not on the Inbox. Its key is chosen when all the keyboard shortcuts are
-  looked at again, in one go
-  ([roadmap](roadmap.md#developer-essentials)).
+  count shows on the app's icon. Its key is chosen when all the keyboard
+  shortcuts are looked at again, in one go
+  ([roadmap](roadmap.md#developer-essentials)), and so are the keys of
+  the switch.
 - **New chat,** which starts by choosing who to talk to: the agent talked
   to last is chosen already, or Sawyer when there is none
   ([Conversations](#conversations)). The pictures of the agents talked to
   most are beside it, and a click on one starts a chat with that agent.
-- **Activity:** one row, under "New chat", with a sign while a
-  conversation is at work or waits for a person. It opens the
-  conversations and runs of every space in one list in the main pane:
-  those that wait for a person first, then those at work, then those
-  that finished, each with its agent's picture. A conversation can be
-  deleted there; the conversation has no list of its own. This is what
-  T3 Code's list of threads is, and the sidebar's only sign of work in
-  progress used to be a dot on the chat's button.
+- **Activity:** the conversations and runs of every space, listed right
+  in the sidebar: those that wait for a person first, then those at work,
+  then the last that finished, each with its agent's picture. A click
+  opens one in the main pane. This is what T3 Code's list of threads is.
+  In the first round it was one row that opened the list in the main
+  pane, so going from one conversation to the next took two steps.
+- **Agents:** every space's agents in one list, open, each with its
+  skills as pages under it and "+" for a new one
+  ([agents-design.md](agents-design.md#skills)). This is the mode for
+  changing a skill or making an agent, so they no longer sit folded under
+  the page trees. Agents' files stay out of the page tree: the `agents/`
+  folders never show in it, and neither do an agent's own tables, which
+  show as views in the agent's page.
+
+In Library:
+
 - **Favorites:** the pages a person starred in the title bar, from every
   space in one list, and no row at all while there are none. They are the
   person's own, and the same on all their devices: each workspace keeps
@@ -387,18 +473,14 @@ From the top:
   space's row has its menu (rename, a database, importing, settings,
   deleting), and "Add workspace…" ends the list. A page an agent changed
   since the person last saw it has a mark.
-- **Agents,** below the spaces and folded: every space's agents in one
-  list, each with its skills as pages under it and "+" for a new one
-  ([agents-design.md](agents-design.md#skills)). People come here to
-  change a skill or make an agent, which is not every day; talking to an
-  agent starts from "New chat". Agents' files stay out of the page tree:
-  the `agents/` folders never show in it, and neither do an agent's own
-  tables, which show as views in the agent's page.
 - **The Trash** is the last row: one list of what was deleted in every
   space, by a person or an agent, to restore or delete forever, or "Empty
   Trash" for all of it ([sync-design.md](sync-design.md#the-trash)).
   Deleting a page or a skill doesn't ask first, as it can be restored; an
   agent, with all it holds, does.
+
+Under both:
+
 - **The sync status stays one calm line.** A space with a problem gets a
   mark on its own row.
 - **Later:** Tasks joins the Inbox when people do (step 7), and each
@@ -407,9 +489,9 @@ From the top:
 ### Conversations
 
 A conversation with an agent is a thing, as a page is: it has a title and
-a row in Activity, and it opens in either pane. In the main pane it has
-the window's width, with what it changed beside it, which is T3 Code's
-layout. Beside a page it is what the agent panel was.
+a row in Activity, and it opens in either pane. In Work it has the main
+pane, with what it changed beside it, which is T3 Code's layout. In
+Library it is beside a page, which is what the agent panel was.
 
 - **A new chat starts by choosing who to talk to,** with the agents to
   pick from. The one talked to last is chosen already, and Sawyer when
@@ -524,7 +606,20 @@ point:
   with one of them in a single click.
 - **When the side pane closes by itself.** Proposed: what was opened from
   a list goes when the list does (a row beside its database closes when
-  another page opens), and a conversation stays until it's closed.
+  another page opens). A conversation in Library and a document in Work
+  stay until they're closed.
+- **The modes' names.** "Work" and "Library" are the words used so far;
+  "Work" says little.
+- **Back and forward** with two modes: each mode its own history
+  (proposed), or one that crosses from one mode to the other.
+- **All of Activity.** The sidebar's list can't hold every conversation
+  that finished. Proposed: a row under the last few opens the whole list
+  in the main pane, as "Activity" does today, and that is where a
+  conversation is deleted.
+- **A link to an agent or a skill from a page in Library:** beside the
+  page, by the rule, where an agent's page used to take the main pane.
+- **Team chat (step 8):** channels and direct conversations in Work's
+  sidebar, or a third mode of their own.
 - **What a running conversation asks** (may it run this command?) could
   show in the Inbox too, on this device only, so the Inbox's count is the
   one place to look.

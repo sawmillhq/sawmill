@@ -9,6 +9,55 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-10: Two modes, Work and Library
+
+Later the same day as
+[the window in panes](#2026-12-10-the-window-in-panes-with-the-work-first).
+With the panes and the new sidebar built, the window still felt as if it
+hinged on two thoughts at once: Notion with agents, and T3 Code with
+documents
+([product-design.md](product-design.md#two-modes)).
+
+- **Both are wanted, at different times.** Handling tasks: conversations
+  with agents, their skills and the Inbox, with a document kept open.
+  Organizing: going through pages, moving them and giving them icons,
+  with a chat now and then.
+- **The panes weren't the cause.** One thing or two side by side serves
+  both. The sidebar was: it held T3 Code's list of threads and Notion's
+  page tree in one column, and a click in it could turn the main pane
+  from a conversation into a page.
+
+Decided:
+
+- **Two modes, with a switch at the top of the sidebar.** Work lists the
+  Inbox, the conversations and the agents; Library lists the favorites,
+  the page trees and the Trash. Search and the Inbox's count show in
+  both.
+- **The sidebar always matches the main pane.** In Work that is the
+  Inbox, a conversation, an agent or a skill; in Library a page or a
+  database. Something of the other kind opens beside, and the side pane
+  stays while the sidebar is walked.
+- **Each mode remembers where it was,** and "Fill the window" on the side
+  pane crosses to the other mode with the two in each other's place.
+
+What it changes in that entry:
+
+- **One sidebar became two,** so "leads with the work" is true of Work
+  only.
+- **Activity is a list in the sidebar,** as T3 Code's threads are, where
+  it was a row that opened a list.
+- **The agents left their place under the page trees** for Work's
+  sidebar, open: that is the mode skills are changed in.
+- **"What the sidebar opens puts away a conversation that filled the main
+  pane" went.** The sidebar no longer opens a page where a conversation
+  was.
+
+The panes, the Inbox and conversations as things stay as decided. What
+moved: [two items](roadmap.md#the-window-in-panes) follow "The sidebar
+leads with the work", before "The Inbox beside its item". The names of
+the modes, back and forward, and where team chat goes are under
+[Not settled yet](product-design.md#not-settled-yet).
+
 ## 2026-12-10: Built-in skills for every agent, hidden
 
 Agents were told how to work in Sawmill in a few strings in the code, and

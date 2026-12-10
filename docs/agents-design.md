@@ -315,11 +315,11 @@ every file the space ever had. Deleting helps the first, never the second.
 ## In the window
 
 Decided on 2026-11-30, and changed on 2026-12-10. The window as a whole is
-in [product-design.md](product-design.md#the-window): a sidebar that leads
-with the work, and one thing or two side by side. This is the agent's part
-of it. Where this section says "the agent panel" or "the panel", that is
-what is built: the chat beside the page or floating over it, which becomes
-a conversation in a pane.
+in [product-design.md](product-design.md#the-window): two modes, Work and
+Library, each with its sidebar, and one thing or two side by side. This
+is the agent's part of it. Where this section says "the agent panel" or
+"the panel", that is what is built: the chat beside the page or floating
+over it, which becomes a conversation in a pane.
 
 ### Skills
 
@@ -414,9 +414,9 @@ skill without a title shows its id, made readable ("Check hook").
 
 "Agents" in the sidebar lists every open space's agents
 in one list, by name, each with its skills under it; it folds away as a
-space does. It is built above the spaces, and moves below them, folded:
-people come to it to change a skill or make an agent, and talk to an
-agent from "New chat"
+space does. It is built below the spaces, folded, and moves to Work's
+sidebar, open: that is the mode for changing a skill or making an agent.
+Talking to an agent starts from "New chat"
 ([product-design.md](product-design.md#the-sidebar), 2026-12-10). Pointing at one says
 which space it lives in, as its page does. One opens its page in the
 middle, with a button that starts a new chat with it in the agent panel.
@@ -501,9 +501,9 @@ A run is one piece of work by an agent: a conversation, and what it changed.
 
 - **Started from a page,** it shows in the side pane beside that page, and
   carries on when you go elsewhere.
-- **Every run is in Activity,** the sidebar's list of the conversations
-  and runs of every space: those that wait for a person, those at work
-  and the last that finished
+- **Every run is in Activity,** the list in Work's sidebar of the
+  conversations and runs of every space: those that wait for a person,
+  those at work and the last that finished
   ([product-design.md](product-design.md#the-sidebar), 2026-12-10).
 - **Every run leaves a record,** a small file in the agent's folder that
   syncs, so every device shows what happened, not only the one the run was
