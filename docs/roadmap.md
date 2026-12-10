@@ -188,7 +188,7 @@ Decided on 2026-12-10
 "Panes" is in the list above, since the email agent needs it. The rest
 follows in this order, each useful without the next.
 
-- [ ] **The sidebar leads with the work.** (#275) The Inbox as the first row,
+- [x] **The sidebar leads with the work.** (#275, PR #276) The Inbox as the first row,
       outside the part that scrolls, with a button in the title bar while
       the sidebar is hidden and its count on the app's icon; its key
       comes with "Keyboard first" below. "New chat", which starts by
