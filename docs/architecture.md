@@ -96,7 +96,7 @@ classDiagram
 | Inbox item | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
 | Person | `people/<id>/`, and the author of each commit | `docsync::Person`, `person.rs` |
-| Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session.rs` |
+| Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history, `trash.json` for "forgotten" | `docsync::trash`, `trash.rs` |
 | Chat | `.docsync/chats/`, device only | `chat.rs`, `chat.ts` |
 | AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
@@ -149,7 +149,9 @@ flowchart LR
 ```
 
 - **The window** (`apps/desktop/src`): React, no router or state library.
-  `App.tsx` holds the open spaces, the open page and the panels;
+  `App.tsx` holds the open spaces, the open page and the panes, with
+  hooks beside it for what stands on its own (`spaceLists.ts`,
+  `spaceActions.ts`, `inboxAnswers.ts`, …);
   `api.ts` wraps every command and event, and `spaceApi(path)` /
   `useSpace()` scope them to one space. Logic sits in plain `.ts` files
   beside the components and is unit-tested with Vitest.
@@ -181,10 +183,10 @@ flowchart LR
 
 | To change… | Look in |
 |---|---|
-| The file format, merging, sync, the Trash | `crates/docsync/src` (`engine.rs`, `merge.rs`, `json_merge.rs`, `text_merge.rs`, `workspace.rs`, `trash.rs`) |
-| How git is run | `crates/docsync/src/git/cli.rs`, `apps/desktop/src-tauri/src/git.rs` (finding it) |
+| The file format, merging, sync, the Trash | `crates/docsync/src` (`engine/`, `merge.rs`, `json_merge.rs`, `text_merge.rs`, `workspace/`, `trash.rs`) |
+| How git is run | `crates/docsync/src/git/cli.rs` (and `cli/backend.rs`), `apps/desktop/src-tauri/src/git.rs` (finding it) |
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
-| Opening, creating, joining, moving a space | `src-tauri/src/session.rs`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
+| Opening, creating, joining, moving a space | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
 | A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
 | What an agent can do in a space | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device) |
@@ -284,10 +286,10 @@ then asks its agent through the same `chat::ask`.
 |---|---|---|---|
 | Pages, databases, agents, Inbox items, favorites, `trash.json` | the space's files | yes, through git | the window (through commands), the MCP server, other programs |
 | History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
-| Remote, device id for folder remotes | `.docsync/app.json` | no | `session.rs` |
+| Remote, device id for folder remotes | `.docsync/app.json` | no | `session/device.rs`, `session/remote.rs` |
 | Chats, AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
 | Spaces on this device, device and person name, connected AI, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs` |
-| Install id | `install-id` in the config folder | no | `session.rs` |
+| Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |
 | Theme, fonts, panel widths, open tabs | the window's local storage (`devicePref.ts`) | no | the window |
 | Open spaces, workers, answers in the making | memory (`AppState`, `AiState`) | no | the backend |
@@ -305,7 +307,7 @@ then asks its agent through the same `chat::ask`.
   (a sync, an agent, another program, the window itself) the watcher sees
   it, the worker waits 300 ms for more and emits `workspace-changed`, and
   the window lists that space's pages, agents and Inbox items again
-  (`reload` in `App.tsx`).
+  (`reload` in `spaceLists.ts`).
 - **The MCP server is another process**, started by Claude Code, which is
   started by the app for each question. Several chats can answer at once,
   each with its own `claude` and its own server.
