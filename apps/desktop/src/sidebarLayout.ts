@@ -2,7 +2,8 @@
 // for a conversation and for a page) and whether the sidebar is shown. Kept per device (in
 // the window's local storage), not in the workspace: it's how this screen is
 // set up, not something to sync.
-import { useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { MAIN_ROOM, sideLiesOver } from "./panes.ts";
 
 export interface WidthLimits {
   min: number;
@@ -71,3 +72,52 @@ export const useChatWidth = () => useWidth("chatWidth", CHAT_WIDTH);
 
 /** The side pane's width when it shows a page. */
 export const useSidePageWidth = () => useWidth("sidePageWidth", SIDE_PAGE_WIDTH);
+
+/** The strip of the main pane that stays in sight beside a side pane that lies over it. */
+const OVER_GAP = 48;
+
+/**
+ * Where the side pane holding `kind` (none when it's closed) goes: beside
+ * the main pane, or over it in a window too narrow for both; and `columns`,
+ * the layout's grid and the side pane's widths.
+ */
+export function useSidePaneLayout(
+  sidebarWidth: number,
+  kind: "page" | "chat" | null,
+  chatWidth: number,
+  sidePageWidth: number,
+): { sideOver: boolean; columns: CSSProperties } {
+  const lastKind = useRef<"page" | "chat">("chat");
+  if (kind) lastKind.current = kind;
+  const chatOver = useLiesOver(sidebarWidth, CHAT_WIDTH.min);
+  const pageOver = useLiesOver(sidebarWidth, SIDE_PAGE_WIDTH.min);
+  const sideOver = lastKind.current === "page" ? pageOver : chatOver;
+  // Beside the main pane it gets the width asked for, as long as the main
+  // pane keeps room to read (but never less than its own minimum). Over
+  // it, as long as a strip of the main pane stays in sight.
+  const sideWidth = (want: number, min: number) =>
+    sideOver
+      ? `min(${want}px, max(${min}px, calc(100vw - ${sidebarWidth + OVER_GAP}px)))`
+      : `clamp(${min}px, calc(100vw - ${sidebarWidth + MAIN_ROOM}px), ${want}px)`;
+  const sideColumn = sideOver || !kind ? "0px" : kind === "page" ? "var(--side-page-width)" : "var(--chat-width)";
+  // The side pane's column is always there, so it slides open and closed
+  // as the sidebar's does.
+  const columns = {
+    "--chat-width": sideWidth(chatWidth, CHAT_WIDTH.min),
+    "--side-page-width": sideWidth(sidePageWidth, SIDE_PAGE_WIDTH.min),
+    gridTemplateColumns: `${sidebarWidth}px 1fr ${sideColumn}`,
+  } as CSSProperties;
+  return { sideOver, columns };
+}
+
+/** Whether the window is too narrow for a side pane at least `sideMin` wide beside the main one (panes.ts). */
+function useLiesOver(sidebar: number, sideMin: number): boolean {
+  const [over, setOver] = useState(() => sideLiesOver(window.innerWidth, sidebar, sideMin));
+  useEffect(() => {
+    const check = () => setOver(sideLiesOver(window.innerWidth, sidebar, sideMin));
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [sidebar, sideMin]);
+  return over;
+}

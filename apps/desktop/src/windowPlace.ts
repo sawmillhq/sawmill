@@ -3,6 +3,10 @@
 // workspace that was in, and which page trees were hidden. Not part of any
 // workspace: it never syncs.
 
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
+import type { AgentSummary, PageSummary } from "./api.ts";
+import { chatPlace } from "./preferences.ts";
+
 const KEY = (workspace: string) => `sawmill.lastPage.${workspace}`;
 
 /** The page to open in the workspace at this path, if one was open before. */
@@ -80,4 +84,65 @@ export function keepCollapsed(spaces: Set<string>) {
   } catch {
     // Not kept: every tree shows next time.
   }
+}
+
+/**
+ * The workspaces whose page tree is hidden: `toggle` hides or shows one's
+ * and keeps that; `expand` shows one's for now (it's being worked in).
+ */
+export function useCollapsedSpaces() {
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggle = (space: string) =>
+    setCollapsed((now) => {
+      const next = new Set(now);
+      if (!next.delete(space)) next.add(space);
+      keepCollapsed(next);
+      return next;
+    });
+  const expand = (space: string) =>
+    setCollapsed((now) => (now.has(space) ? new Set([...now].filter((s) => s !== space)) : now));
+  return { collapsed, toggle, expand };
+}
+
+/**
+ * Start on the page that was open last in `space`, if it's still there, or
+ * the agent's page, once the agents are listed. Neither when the
+ * conversation filled the window: it starts there then. True once the
+ * space's page list has arrived, and with it the page that was open last.
+ */
+export function useStartPlace(
+  space: string,
+  pages: PageSummary[] | undefined,
+  agents: AgentSummary[] | undefined,
+  /** Something is open in the main pane already. */
+  showing: boolean,
+  setSelected: Dispatch<SetStateAction<{ space: string; page: string } | null>>,
+  openAgent: (agent: string) => void,
+): boolean {
+  const [listed, setListed] = useState(false);
+  const lastAgent = useRef<string | null>(null);
+  useEffect(() => {
+    if (listed || !pages) return;
+    if (chatPlace.get() !== "main") {
+      lastAgent.current = readLastAgent(space);
+      const last = readLastPage(space);
+      if (!lastAgent.current && last && pages.some((p) => p.id === last))
+        setSelected((now) => now ?? { space, page: last });
+    }
+    setListed(true);
+  }, [listed, pages, space]);
+  useEffect(() => {
+    const last = lastAgent.current;
+    if (!last || !agents) return;
+    lastAgent.current = null;
+    if (showing) return;
+    if (agents.some((a) => a.id === last)) openAgent(last);
+    else {
+      // It's gone: the last page, then.
+      keepLastAgent(space, null);
+      const page = readLastPage(space);
+      if (page && pages?.some((p) => p.id === page)) setSelected({ space, page });
+    }
+  }, [listed, agents]);
+  return listed;
 }
