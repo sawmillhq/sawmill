@@ -30,7 +30,7 @@ use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
-pub use process::Stop;
+pub use process::{Reply, Stop};
 
 use crate::commands::{self, AppState, CmdResult, blocking};
 use crate::devlog;
@@ -134,6 +134,9 @@ pub enum Event {
         failed: bool,
         result: String,
     },
+    /// It took in `text`, which the person said while it answered
+    /// ([`Stop::tell`]): it reads it from this step on.
+    Heard { text: String },
     /// It wants to use the tool `tool` with `input` on this device, and
     /// waits for the person's answer to `id` ([`Stop::answer`]). Only with
     /// [`Request::device`].
@@ -185,6 +188,12 @@ pub trait Provider: Send + Sync {
         _on_event: &mut dyn FnMut(Event),
     ) -> Result<Answer, String> {
         Err(format!("{} can't answer questions.", self.about().name))
+    }
+
+    /// What tells an answer in the making `text` from the person, to
+    /// steer it ([`Stop::tell`]); none when it can't be told more.
+    fn steering(&self, _text: &str) -> Option<String> {
+        None
     }
 }
 
@@ -267,11 +276,21 @@ impl AiState {
         }
     }
 
+    /// Tell the answer in the making for `what` the person's `said`, as
+    /// `line`: true when it got it, false when there's none any more.
+    pub(crate) fn tell(&self, what: &str, line: &str, said: &str) -> bool {
+        self.answering
+            .lock()
+            .unwrap()
+            .get(what)
+            .is_some_and(|stop| stop.tell(line, said))
+    }
+
     /// Pass the person's answer to the request `id` of the answer in the
     /// making for `what`, if it's still going.
-    pub(crate) fn answer(&self, what: &str, id: &str, yes: bool) {
+    pub(crate) fn answer(&self, what: &str, id: &str, reply: Reply) {
         if let Some(stop) = self.answering.lock().unwrap().get(what) {
-            stop.answer(id, yes);
+            stop.answer(id, reply);
         }
     }
 }

@@ -553,8 +553,11 @@ function makeSpaceApi(workspace: string) {
     },
     /** Stop the answer being written in `chat`. */
     stop: (chat: string) => call<void>("chat_stop", { chat }),
-    /** Say whether the answer being written in `chat` may do what it asked (`ChatAsking`). */
-    answer: (chat: string, asking: string, yes: boolean) => call<void>("chat_answer", { chat, asking, yes }),
+    /** Tell the answer being written in `chat` more, to steer it; false when it was done by then. */
+    steer: (chat: string, text: string) => call<boolean>("chat_steer", { chat, text }),
+    /** Say whether the answer being written in `chat`, with `agent` (null: Sawyer), may do what it asked (`ChatAsking`). */
+    answer: (chat: string, asking: string, reply: ChatReply, agent: string | null) =>
+      call<void>("chat_answer", { chat, asking, yes: reply.yes, agent, folder: reply.folder ?? null }),
     /** Forget a chat on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
   };
@@ -796,10 +799,21 @@ export interface ChatTurn {
   /** Markdown; as far as it got, when it was stopped or failed. */
   answer: string;
   steps: ChatStep[];
+  /** What the person said while it answered, to steer it. */
+  said?: ChatSaid[];
   /** Why there's no whole answer. */
   problem?: string;
   /** The person stopped it. */
   stopped: boolean;
+}
+
+/** Something the person said while the answer was written (src-tauri/src/chat.rs). */
+export interface ChatSaid {
+  text: string;
+  /** How much of the answer was written by then. */
+  after: number;
+  /** It took it in; until then it waits for its next step. */
+  heard?: boolean;
 }
 
 /** Something an agent asks to do on this device, waiting for the person's yes (src-tauri/src/chat/steps.rs). */
@@ -812,6 +826,14 @@ export interface ChatAsking {
   what?: string | null;
   /** Why, as it says it. */
   why?: string | null;
+  /** When it asks to read: the folder (the project the file is in) to allow for good instead. */
+  folder?: string | null;
+}
+
+/** The person's answer to what an agent asks: whether it may, and with `folder`, that it may read there from now on. */
+export interface ChatReply {
+  yes: boolean;
+  folder?: string;
 }
 
 /**
@@ -821,7 +843,8 @@ export interface ChatAsking {
 export type ChatProgress =
   | { type: "text"; text: string }
   | { type: "step"; step: ChatStep }
-  | { type: "asking"; asking: ChatAsking };
+  | { type: "asking"; asking: ChatAsking }
+  | { type: "heard"; text: string };
 
 /** Whether the AI may use something on this device, and whether it asks first (src-tauri/src/ai/device.rs). */
 export type Allow = "off" | "ask" | "always";

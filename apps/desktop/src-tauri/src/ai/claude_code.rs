@@ -21,7 +21,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::device::{Allow, OnDevice};
-use super::process::{self, Finished};
+use super::process::{self, Finished, Reply};
 use super::{About, Answer, Conversation, Event, Provider, Request, Status, Stop, Use};
 
 pub struct ClaudeCode {
@@ -184,6 +184,10 @@ impl Provider for ClaudeCode {
         })
     }
 
+    fn steering(&self, text: &str) -> Option<String> {
+        Some(user_message(text))
+    }
+
     fn ask(&self, request: &Request, stop: &Stop, on_event: &mut dyn FnMut(Event)) -> Result<Answer, String> {
         let found = self.find().ok_or(NOT_FOUND)?;
         let mut run = self.run(&found, request, &request.conversation, stop, on_event)?;
@@ -226,6 +230,9 @@ impl ClaudeCode {
             "stream-json",
             "--verbose",
             "--include-partial-messages",
+            // Each message from the person back, once it's taken in, so the
+            // window can show that what was said meanwhile was read.
+            "--replay-user-messages",
             // No servers but the ones given here.
             "--strict-mcp-config",
             // Nothing of the user's own Claude Code setup.
@@ -269,8 +276,8 @@ impl ClaudeCode {
         };
         let mut record = request.record.as_deref().and_then(open_record);
         let mut stream = Stream::default();
-        let question = json!({ "type": "user", "message": { "role": "user", "content": request.prompt } });
-        let finished = process::run(command, Some(&format!("{question}\n")), stop, |line, input| {
+        let question = user_message(&request.prompt);
+        let finished = process::run(command, Some(&question), stop, |line, input| {
             if let Some(record) = &mut record {
                 let _ = writeln!(record, "{line}");
             }
@@ -351,25 +358,88 @@ fn changing_files_in(folder: &Path) -> String {
 /// tool, the person's (no, when it's stopped meanwhile). Nothing else is
 /// asked of the app.
 fn reply(id: &str, request: &Value, stop: &Stop, on_event: &mut dyn FnMut(Event)) -> String {
-    let response = if request["subtype"] == "can_use_tool" {
-        on_event(Event::Permission {
-            id: id.to_string(),
-            tool: request["tool_name"].as_str().unwrap_or_default().to_string(),
-            input: request["input"].clone(),
-            description: request["description"].as_str().map(str::to_string),
-        });
-        let answer = match stop.wait_for(id) {
-            Some(true) => json!({ "behavior": "allow", "updatedInput": request["input"] }),
-            _ => json!({ "behavior": "deny", "message": "The person didn't allow it." }),
-        };
-        json!({ "subtype": "success", "request_id": id, "response": answer })
-    } else {
-        json!({ "subtype": "error", "request_id": id, "error": "The app doesn't answer this." })
+    if request["subtype"] != "can_use_tool" {
+        return response(
+            json!({ "subtype": "error", "request_id": id, "error": "The app doesn't answer this." }),
+        );
+    }
+    on_event(Event::Permission {
+        id: id.to_string(),
+        tool: request["tool_name"].as_str().unwrap_or_default().to_string(),
+        input: request["input"].clone(),
+        description: request["description"].as_str().map(str::to_string),
+    });
+    let updates = match stop.wait_for(id) {
+        Some(Reply::Yes) => reading_in(&request["permission_suggestions"]),
+        // The folder, for the rest of this conversation; from the next
+        // one on it's among the folders given.
+        Some(Reply::Folder(folder)) => vec![json!({
+            "type": "addDirectories",
+            "directories": [folder],
+            "destination": "session",
+        })],
+        Some(Reply::No) | None => {
+            let denied = json!({ "behavior": "deny", "message": "The person didn't allow it." });
+            return response(json!({ "subtype": "success", "request_id": id, "response": denied }));
+        }
     };
+    let mut allowed = json!({ "behavior": "allow", "updatedInput": request["input"] });
+    if !updates.is_empty() {
+        allowed["updatedPermissions"] = Value::Array(updates);
+    }
+    response(json!({ "subtype": "success", "request_id": id, "response": allowed }))
+}
+
+fn response(response: Value) -> String {
     format!(
         "{}\n",
         json!({ "type": "control_response", "response": response })
     )
+}
+
+/// Of what Claude Code suggests allowing with a yes, the rules for reading
+/// (such as "Read(//Users/ada/notes/**)"), for this conversation only: a
+/// yes to reading one file there covers the others. Commands and the web
+/// set to "Ask first" ask each time, and nothing is kept in a settings
+/// file.
+fn reading_in(suggestions: &Value) -> Vec<Value> {
+    let suggestions = suggestions.as_array().into_iter().flatten();
+    suggestions
+        .filter(|update| update["type"] == "addRules" && update["behavior"] == "allow")
+        .filter_map(|update| {
+            let rules = update["rules"].as_array()?;
+            if rules.is_empty() || rules.iter().any(|rule| rule["toolName"] != "Read") {
+                return None;
+            }
+            Some(json!({
+                "type": "addRules",
+                "rules": rules,
+                "behavior": "allow",
+                "destination": "session",
+            }))
+        })
+        .collect()
+}
+
+/// A message from the person, as a line on Claude Code's stdin. One sent
+/// while it answers is read at its next step.
+fn user_message(text: &str) -> String {
+    let message = json!({ "type": "user", "message": { "role": "user", "content": text } });
+    format!("{message}\n")
+}
+
+/// The text of a message from the person: a string, or blocks of text.
+fn user_text(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        blocks => blocks
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|block| block["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+    }
 }
 
 /// What Claude Code says of a session it's asked to resume and doesn't have.
@@ -401,6 +471,8 @@ struct Stream {
     signed_out: bool,
     /// The conversation to continue wasn't there.
     lost: bool,
+    /// The question came back already ([`Event::Heard`] is for the rest).
+    replayed: bool,
     /// The last line: the whole answer, or why there is none.
     result: Option<Result<String, String>>,
 }
@@ -434,6 +506,16 @@ impl Stream {
                         input: block["input"].clone(),
                     });
                 }
+            }
+            // The person's messages, as it takes them in: the question
+            // first, then each one sent meanwhile, at the step it reads it.
+            Some("user") if message["isReplay"] == true => {
+                if self.replayed {
+                    on_event(Event::Heard {
+                        text: user_text(&message["message"]["content"]),
+                    });
+                }
+                self.replayed = true;
             }
             // What the tools answered.
             Some("user") => {

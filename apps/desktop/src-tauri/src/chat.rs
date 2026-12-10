@@ -31,7 +31,7 @@ use tauri::{AppHandle, State};
 
 use crate::agents;
 use crate::ai::device::{self, OnDevice};
-use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Request, Stop, Use};
+use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
 use crate::mcp::NEW_AGENT;
 use crate::tree;
@@ -73,12 +73,28 @@ pub struct Turn {
     pub answer: String,
     #[serde(default)]
     pub steps: Vec<Step>,
+    /// What the person said while it answered, to steer it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub said: Vec<Said>,
     /// Why there's no whole answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
     /// The person stopped it.
     #[serde(default)]
     pub stopped: bool,
+}
+
+/// Something the person said while the answer was written.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Said {
+    pub text: String,
+    /// How much of the answer was written by then, in UTF-16 code units,
+    /// as the window counts.
+    pub after: usize,
+    /// It took it in; until then it waits for its next step.
+    #[serde(default)]
+    pub heard: bool,
 }
 
 impl Chat {
@@ -177,6 +193,11 @@ pub enum Progress {
     Step {
         step: Step,
     },
+    /// It took in what the person said meanwhile (`chat_steer`): the first
+    /// one with this text that it hadn't yet.
+    Heard {
+        text: String,
+    },
     /// It asks to do something on this device, and waits for the person's
     /// answer (`chat_answer`).
     Asking {
@@ -264,6 +285,8 @@ pub(crate) fn ask(
         None | Some(NEW_AGENT) => sawyer,
         Some(agent) => Some(agents::device::on_device(&ws, agent)),
     };
+    // What the steps show files from.
+    let places = device.clone();
     let with_device = |text: &str| match &device {
         Some(device) => format!("{text}\n\n{}", device::instructions(device)),
         None => text.to_string(),
@@ -313,40 +336,80 @@ pub(crate) fn ask(
     let mut made = None;
     // Tool calls that haven't answered yet, by id.
     let mut calls = HashMap::new();
-    let ended = ai::ask(provider, &request, stop, &mut |event| match event {
-        Event::Conversation { id } => conversation = Some(id),
-        Event::Text { text } => {
-            turn.answer.push_str(&text);
-            on_progress(Progress::Text { text });
+    // What it read on this device: the files, and the folders looked through.
+    let mut read = Vec::new();
+    let heard = |turn: &mut Turn| {
+        for text in stop.told() {
+            let after = turn.answer.encode_utf16().count();
+            turn.said.push(Said {
+                text,
+                after,
+                heard: false,
+            });
         }
-        Event::Tool { id, name, input } => {
-            calls.insert(id, (name, input));
-        }
-        Event::ToolDone { id, failed, result } => {
-            if let Some((name, input)) = calls.remove(&id) {
-                if name == "create_agent" && !failed {
-                    made = made_agent(&result);
+    };
+    let ended = ai::ask(provider, &request, stop, &mut |event| {
+        heard(&mut turn);
+        match event {
+            Event::Conversation { id } => conversation = Some(id),
+            Event::Heard { text } => {
+                if let Some(said) = turn
+                    .said
+                    .iter_mut()
+                    .find(|said| !said.heard && said.text == text.trim())
+                {
+                    said.heard = true;
+                    on_progress(Progress::Heard {
+                        text: said.text.clone(),
+                    });
                 }
-                let step = steps::step(&ws, &name, &input, &result, failed);
-                turn.steps.push(step.clone());
-                on_progress(Progress::Step { step });
             }
+            Event::Text { text } => {
+                turn.answer.push_str(&text);
+                on_progress(Progress::Text { text });
+            }
+            Event::Tool { id, name, input } => {
+                if let Some(path) = steps::reading(&name, &input) {
+                    read.push(PathBuf::from(path));
+                }
+                calls.insert(id, (name, input));
+            }
+            Event::ToolDone { id, failed, result } => {
+                if let Some((name, input)) = calls.remove(&id) {
+                    if name == "create_agent" && !failed {
+                        made = made_agent(&result);
+                    }
+                    let step = steps::step(&ws, &name, &input, &result, failed, places.as_ref());
+                    turn.steps.push(step.clone());
+                    on_progress(Progress::Step { step });
+                }
+            }
+            Event::Permission {
+                id,
+                tool,
+                input,
+                description,
+            } => on_progress(Progress::Asking {
+                asking: steps::asking(id, &tool, &input, description, root),
+            }),
         }
-        Event::Permission {
-            id,
-            tool,
-            input,
-            description,
-        } => on_progress(Progress::Asking {
-            asking: steps::asking(id, &tool, &input, description),
-        }),
     });
+    heard(&mut turn);
     match ended {
         // A provider that didn't write its answer in pieces.
         Ended::Answered(answer) if turn.answer.trim().is_empty() => turn.answer = answer.text,
         Ended::Answered(_) => {}
         Ended::Stopped => turn.stopped = true,
         Ended::Failed(problem) => turn.problem = Some(problem),
+    }
+    if let (Some(made), Some(NEW_AGENT)) = (&made, agent.as_deref()) {
+        let mut folders = places.map(|device| device.access.folders).unwrap_or_default();
+        folders.extend(
+            stop.given()
+                .into_iter()
+                .map(|path| device::Folder { path, always: false }),
+        );
+        give_what_it_read(root, made, folders, &read);
     }
     // Read again: only this adds to it, but be sure nothing is lost.
     let mut chat = Chat::load(root, chat_id);
@@ -360,6 +423,28 @@ pub(crate) fn ask(
         crate::devlog::warn("ai", format!("Couldn't keep the chat: {e}"));
     }
     Ok(turn)
+}
+
+/// Give the agent `made` the ones of Sawyer's `folders` it was made from:
+/// those it `read` in. It reads there from then on without asking, as
+/// Sawyer did.
+fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read: &[PathBuf]) {
+    let read: Vec<PathBuf> = read
+        .iter()
+        .filter_map(|path| fs::canonicalize(path).ok())
+        .collect();
+    let ws = Workspace::new(root);
+    let mut access = agents::device::read(&ws, made);
+    let mut more = false;
+    for folder in folders {
+        if read.iter().any(|path| path.starts_with(&folder.path)) {
+            access = access.with_folder(folder.path);
+            more = true;
+        }
+    }
+    if more && let Err(e) = agents::device::set(root, made, access) {
+        crate::devlog::warn("agents", format!("Couldn't give the new agent its folders: {e}"));
+    }
 }
 
 /// The new agent's id, from what `create_agent` answered.
@@ -465,20 +550,85 @@ pub async fn chat_stop(
     Ok(())
 }
 
+/// Tell the answer being written in `chat` `text` from the person, to steer
+/// it: it reads it at its next step, and the turn keeps it (`Turn::said`).
+/// False when that answer was done by then: then it's a new question.
+#[tauri::command]
+pub async fn chat_steer(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    ai: State<'_, AiState>,
+    chat: String,
+    text: String,
+) -> CmdResult<bool> {
+    check_id(&chat)?;
+    let text = text.trim();
+    if text.is_empty() {
+        return Err("Type something first.".into());
+    }
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
+    let provider = ai::connected(&commands::load_settings(&app), Use::Text).ok_or(ai::NOT_CONNECTED)?;
+    let line = provider
+        .steering(text)
+        .ok_or_else(|| format!("{} can't be told more while it answers.", provider.about().name))?;
+    Ok(ai.tell(&answering(&root, &chat), &line, text))
+}
+
 /// The person's answer to what the answer being written in `chat` asked
-/// (`Progress::Asking`): whether it may.
+/// (`Progress::Asking`): whether it may, and with `folder`, that the chat's
+/// `agent` (none: Sawyer) may read in that folder from now on.
+// Each is part of the answer.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn chat_answer(
+    app: AppHandle,
     state: State<'_, AppState>,
     workspace: PathBuf,
     ai: State<'_, AiState>,
     chat: String,
     asking: String,
     yes: bool,
+    agent: Option<String>,
+    folder: Option<PathBuf>,
 ) -> CmdResult<()> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    ai.answer(&answering(&root, &chat), &asking, yes);
+    let reply = match folder {
+        _ if !yes => Reply::No,
+        None => Reply::Yes,
+        Some(folder) => {
+            let given = root.clone();
+            commands::blocking("chat_answer", move || {
+                give_folder(&app, &given, agent.as_deref(), folder)
+            })
+            .await?
+        }
+    };
+    ai.answer(&answering(&root, &chat), &asking, reply);
     Ok(())
+}
+
+/// Give `folder` to `agent` in the space at `root`, or to Sawyer, for
+/// good: the answer that allows it, with the folder where it really is.
+fn give_folder(app: &AppHandle, root: &Path, agent: Option<&str>, folder: PathBuf) -> CmdResult<Reply> {
+    match agent {
+        None | Some(NEW_AGENT) => device::set_sawyer(
+            app,
+            commands::load_settings(app).sawyer.with_folder(folder.clone()),
+        )?,
+        Some(agent) => {
+            let ws = Workspace::new(root);
+            agents::device::set(
+                root,
+                agent,
+                agents::device::read(&ws, agent).with_folder(folder.clone()),
+            )?
+        }
+    };
+    // As kept: where it really is.
+    let folder =
+        fs::canonicalize(&folder).map_err(|_| format!("There's no folder “{}”.", folder.display()))?;
+    Ok(Reply::Folder(folder))
 }
 
 /// Forget a chat on this device. What it changed in the pages stays.
@@ -500,480 +650,4 @@ pub async fn chat_delete(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ai::{About, Answer, Status};
-    use serde_json::json;
-    use std::sync::{Arc, Mutex};
-
-    /// What a provider was asked: the prompt, the conversation, the file
-    /// for its output and the instructions.
-    type Question = (String, Conversation, Option<PathBuf>, String);
-
-    /// A provider that says what it's told to, and remembers what it was asked.
-    #[derive(Default)]
-    struct Scripted {
-        events: Vec<Event>,
-        result: Option<Result<Answer, String>>,
-        asked: Mutex<Vec<Question>>,
-    }
-
-    impl Provider for Scripted {
-        fn about(&self) -> About {
-            About {
-                id: "scripted",
-                name: "Scripted",
-                description: "",
-                uses: &[Use::Text],
-                get_url: "",
-            }
-        }
-
-        fn status(&self) -> Status {
-            Status::Missing
-        }
-
-        fn ask(
-            &self,
-            request: &Request,
-            _: &Stop,
-            on_event: &mut dyn FnMut(Event),
-        ) -> Result<Answer, String> {
-            self.asked.lock().unwrap().push((
-                request.prompt.clone(),
-                request.conversation.clone(),
-                request.record.clone(),
-                request.instructions.to_string(),
-            ));
-            self.events.iter().cloned().for_each(on_event);
-            self.result.clone().unwrap_or(Ok(Answer { text: String::new() }))
-        }
-    }
-
-    fn workspace() -> tempfile::TempDir {
-        let dir = tempfile::tempdir().unwrap();
-        let git = Arc::new(crate::git::find_git().unwrap());
-        docsync::SyncEngine::init(
-            git,
-            dir.path(),
-            docsync::SyncConfig::new("laptop"),
-            Arc::new(docsync::SystemClock),
-        )
-        .unwrap();
-        dir
-    }
-
-    fn text(text: &str) -> Event {
-        Event::Text { text: text.into() }
-    }
-
-    /// Ask in `chat`, new or not, with Sawyer.
-    fn run_in(
-        provider: &Scripted,
-        root: &Path,
-        chat: &str,
-        question: &str,
-        page: Option<&str>,
-    ) -> (Turn, Vec<Progress>) {
-        let mut progress = Vec::new();
-        let turn = ask(
-            provider,
-            root,
-            chat,
-            None,
-            None,
-            question.to_string(),
-            With::Page(page),
-            &Stop::default(),
-            &mut |p| progress.push(p),
-        )
-        .unwrap();
-        (turn, progress)
-    }
-
-    /// Ask the first question of a new chat.
-    fn run(provider: &Scripted, root: &Path, question: &str, page: Option<&str>) -> (Turn, Vec<Progress>) {
-        run_in(provider, root, "900", question, page)
-    }
-
-    /// The only chat there is.
-    fn only_chat(root: &Path) -> Chat {
-        let chats = list(root);
-        assert_eq!(chats.len(), 1);
-        Chat::load(root, &chats[0].id)
-    }
-
-    #[test]
-    fn a_question_is_answered_kept_and_continued() {
-        let dir = workspace();
-        let root = dir.path();
-        let ws = Workspace::new(root);
-        ws.create_page_with("roadmap00001", "Roadmap", None, Default::default(), "Soon.\n")
-            .unwrap();
-        let provider = Scripted {
-            events: vec![
-                Event::Conversation { id: "c1".into() },
-                text("Let me look."),
-                Event::Tool {
-                    id: "t1".into(),
-                    name: "read_page".into(),
-                    input: json!({"id": "roadmap00001"}),
-                },
-                Event::ToolDone {
-                    id: "t1".into(),
-                    failed: false,
-                    result: "{}".into(),
-                },
-                text("\n\n"),
-                text("It says soon."),
-            ],
-            result: Some(Ok(Answer {
-                text: "It says soon.".into(),
-            })),
-            ..Scripted::default()
-        };
-
-        let (turn, progress) = run_in(
-            &provider,
-            root,
-            "100",
-            "What does this page say?",
-            Some("roadmap00001"),
-        );
-        let read = Step {
-            did: "Read".into(),
-            what: Some("Roadmap".into()),
-            page: Some("roadmap00001".into()),
-            ..Step::default()
-        };
-        // Everything it wrote, in the order it wrote it.
-        assert_eq!(turn.answer, "Let me look.\n\nIt says soon.");
-        assert_eq!(turn.steps, std::slice::from_ref(&read));
-        assert_eq!((turn.problem.as_ref(), turn.stopped), (None, false));
-        assert_eq!(
-            progress,
-            [
-                Progress::Text {
-                    text: "Let me look.".into()
-                },
-                Progress::Step { step: read },
-                Progress::Text { text: "\n\n".into() },
-                Progress::Text {
-                    text: "It says soon.".into()
-                },
-            ]
-        );
-
-        run_in(&provider, root, "100", "And then?", None);
-        let asked = provider.asked.lock().unwrap();
-        // The open page goes along; the first question starts the conversation.
-        assert_eq!(
-            asked[0].0,
-            "[The person has the page “Roadmap” open (id roadmap00001). “This page” means that one.]\n\nWhat does this page say?"
-        );
-        assert_eq!(asked[0].1, Conversation::New);
-        // The next one continues it.
-        assert_eq!(asked[1].0, "And then?");
-        assert_eq!(asked[1].1, Conversation::Continue("c1".into()));
-        // Each question's output has a file of its own, on this device.
-        let record = asked[0].2.as_ref().unwrap();
-        assert!(record.starts_with(root.join(".docsync").join("ai-runs")));
-
-        let kept = only_chat(root);
-        assert_eq!(kept.turns.len(), 2);
-        assert_eq!(kept.turns[0], turn);
-        assert_eq!(kept.provider.as_deref(), Some("scripted"));
-        assert_eq!(kept.conversation.as_deref(), Some("c1"));
-    }
-
-    #[test]
-    fn earlier_chats_are_listed_with_the_last_one_asked_in_first() {
-        let dir = workspace();
-        let root = dir.path();
-        assert!(list(root).is_empty());
-        let chat = |turns: &[(&str, u64)]| Chat {
-            turns: turns
-                .iter()
-                .map(|(question, asked)| Turn {
-                    question: question.to_string(),
-                    asked: *asked,
-                    ..Turn::default()
-                })
-                .collect(),
-            ..Chat::default()
-        };
-        let long = format!("  {}\nand a second line", "word ".repeat(40));
-        chat(&[("About the roadmap", 100), ("And then?", 400)])
-            .save(root, "100")
-            .unwrap();
-        chat(&[(&long, 200)]).save(root, "200").unwrap();
-        // Not chats: nothing asked, not by an id, not readable.
-        chat(&[]).save(root, "300").unwrap();
-        fs::write(Chat::dir(root).join("notes.json"), "{}").unwrap();
-        fs::write(Chat::dir(root).join("500.json"), "{ not json").unwrap();
-
-        let chats = list(root);
-        assert_eq!(
-            chats
-                .iter()
-                .map(|chat| (chat.id.as_str(), chat.asked))
-                .collect::<Vec<_>>(),
-            [("100", 400), ("200", 200)]
-        );
-        assert_eq!(chats[0].title, "About the roadmap");
-        // One line of the first question, cut at a word.
-        assert_eq!(chats[1].title, format!("{}…", "word ".repeat(16).trim_end()));
-
-        // A new chat is one more; asking in an earlier one adds to that.
-        let provider = Scripted::default();
-        run_in(&provider, root, "150", "Something else", None);
-        run_in(&provider, root, "200", "More on this", None);
-        let chats = list(root);
-        assert_eq!(chats.len(), 3);
-        assert_eq!(chats[0].id, "200");
-        assert_eq!(
-            (chats[1].id.as_str(), chats[1].title.as_str()),
-            ("150", "Something else")
-        );
-        assert_eq!(Chat::load(root, "200").turns.len(), 2);
-    }
-
-    #[test]
-    fn a_chat_with_an_agent_stays_with_it() {
-        let dir = workspace();
-        let root = dir.path();
-        let ws = Workspace::new(root);
-        let coach = ws.create_agent("Script coach", "Helps write scripts.").unwrap();
-        let provider = Scripted::default();
-        let ask_in = |chat: &str, agent: Option<&str>| {
-            ask(
-                &provider,
-                root,
-                chat,
-                agent,
-                None,
-                "Hi".into(),
-                With::Page(None),
-                &Stop::default(),
-                &mut |_| {},
-            )
-        };
-        ask_in("100", Some(&coach)).unwrap();
-        // Asked again without an agent, it's still the agent's chat.
-        ask_in("100", None).unwrap();
-        ask_in("200", None).unwrap();
-        let asked = provider.asked.lock().unwrap();
-        let instructions = asked.iter().map(|a| a.3.as_str()).collect::<Vec<_>>();
-        assert_eq!(instructions[0], agents::instructions(&ws, &coach).unwrap());
-        assert_eq!(instructions[1], instructions[0]);
-        assert_eq!(instructions[2], *ai::INSTRUCTIONS);
-        let listed = list(root);
-        let agent_of = |id: &str| listed.iter().find(|c| c.id == id).unwrap().agent.clone();
-        assert_eq!(agent_of("100"), Some(coach.clone()));
-        assert_eq!(agent_of("200"), None);
-        drop(asked);
-
-        // An agent that's gone answers no more, and nothing is asked.
-        fs::remove_dir_all(root.join("agents").join(&coach)).unwrap();
-        assert_eq!(
-            ask_in("100", None).unwrap_err(),
-            "This agent isn't in the space any more."
-        );
-        assert_eq!(provider.asked.lock().unwrap().len(), 3);
-        assert_eq!(Chat::load(root, "100").turns.len(), 2);
-    }
-
-    #[test]
-    fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
-        let dir = workspace();
-        let root = dir.path();
-        let ws = Workspace::new(root);
-        // What create_agent would have made.
-        let coach = ws.create_agent("Script coach", "").unwrap();
-        let made = |failed: bool| Scripted {
-            events: vec![
-                Event::Tool {
-                    id: "t1".into(),
-                    name: "create_agent".into(),
-                    input: json!({"name": "Script coach"}),
-                },
-                Event::ToolDone {
-                    id: "t1".into(),
-                    failed,
-                    result: json!({ "id": coach }).to_string(),
-                },
-            ],
-            ..Scripted::default()
-        };
-        let ask_in = |provider: &Scripted, chat: &str, agent: Option<&str>| {
-            ask(
-                provider,
-                root,
-                chat,
-                agent,
-                None,
-                "Hi".into(),
-                With::Page(None),
-                &Stop::default(),
-                &mut |_| {},
-            )
-            .unwrap()
-        };
-
-        // Until it's made, the chat is for making one.
-        let refused = made(true);
-        ask_in(&refused, "100", Some(NEW_AGENT));
-        assert_eq!(refused.asked.lock().unwrap()[0].3, *agents::MAKING);
-        assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(NEW_AGENT));
-
-        let provider = made(false);
-        let turn = ask_in(&provider, "100", None);
-        assert_eq!(turn.steps[0].did, "Made the agent");
-        assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(coach.as_str()));
-        ask_in(&provider, "100", None);
-        let asked = provider.asked.lock().unwrap();
-        assert_eq!(asked[1].3, agents::instructions(&ws, &coach).unwrap());
-    }
-
-    #[test]
-    fn sawyer_is_told_what_it_has_on_this_device() {
-        let dir = workspace();
-        let provider = Scripted::default();
-        let sawyer = device::Access::default().on_device("/sawyer-work".into());
-        // Talking to Sawyer, and making an agent with it.
-        for (chat, agent, starts) in [
-            ("100", None, ai::INSTRUCTIONS.as_str()),
-            ("200", Some(NEW_AGENT), agents::MAKING.as_str()),
-        ] {
-            ask(
-                &provider,
-                dir.path(),
-                chat,
-                agent,
-                Some(sawyer.clone()),
-                "Hi".into(),
-                With::Page(None),
-                &Stop::default(),
-                &mut |_| {},
-            )
-            .unwrap();
-            let asked = provider.asked.lock().unwrap();
-            let instructions = &asked.last().unwrap().3;
-            assert!(instructions.starts_with(starts), "{instructions}");
-            assert!(instructions.contains("/sawyer-work"), "{instructions}");
-        }
-    }
-
-    #[test]
-    fn a_chat_goes_by_digits_only() {
-        assert!(check_id("1795966109563").is_ok());
-        for id in ["", "../settings", "12a", "1/2", "123456789012345678901"] {
-            assert!(check_id(id).is_err(), "{id}");
-        }
-    }
-
-    #[test]
-    fn a_conversation_with_another_provider_is_not_continued() {
-        let dir = workspace();
-        let chat = Chat {
-            provider: Some("another".into()),
-            conversation: Some("theirs".into()),
-            ..Chat::default()
-        };
-        chat.save(dir.path(), "100").unwrap();
-        let provider = Scripted {
-            events: vec![Event::Conversation { id: "mine".into() }],
-            ..Scripted::default()
-        };
-        run_in(&provider, dir.path(), "100", "Hello?", None);
-        assert_eq!(provider.asked.lock().unwrap()[0].1, Conversation::New);
-        let kept = Chat::load(dir.path(), "100");
-        assert_eq!(
-            (kept.provider.as_deref(), kept.conversation.as_deref()),
-            (Some("scripted"), Some("mine"))
-        );
-    }
-
-    #[test]
-    fn a_failure_is_kept_with_what_was_written() {
-        let dir = workspace();
-        let provider = Scripted {
-            events: vec![text("I was about to")],
-            result: Some(Err("Usage limit reached".into())),
-            ..Scripted::default()
-        };
-        let (turn, _) = run(&provider, dir.path(), "Go on", None);
-        assert_eq!(turn.answer, "I was about to");
-        assert_eq!(turn.problem.as_deref(), Some("Usage limit reached"));
-        assert_eq!(only_chat(dir.path()).turns, [turn]);
-    }
-
-    #[test]
-    fn a_stopped_answer_is_kept_as_far_as_it_got() {
-        let dir = workspace();
-        let provider = Scripted {
-            events: vec![text("Half an")],
-            result: Some(Err("Stopped.".into())),
-            ..Scripted::default()
-        };
-        let stop = Stop::default();
-        stop.stop();
-        let turn = ask(
-            &provider,
-            dir.path(),
-            "100",
-            None,
-            None,
-            "Go on".into(),
-            With::Page(None),
-            &stop,
-            &mut |_| {},
-        )
-        .unwrap();
-        assert_eq!(turn.answer, "Half an");
-        assert!(turn.stopped);
-        assert_eq!(turn.problem, None);
-    }
-
-    #[test]
-    fn an_answer_that_was_not_written_in_pieces_is_shown_whole() {
-        let dir = workspace();
-        let provider = Scripted {
-            result: Some(Ok(Answer {
-                text: "All at once.".into(),
-            })),
-            ..Scripted::default()
-        };
-        assert_eq!(run(&provider, dir.path(), "Hi", None).0.answer, "All at once.");
-    }
-
-    #[test]
-    fn only_the_last_runs_are_kept() {
-        let dir = tempfile::tempdir().unwrap();
-        let runs = dir.path().join(".docsync").join("ai-runs");
-        fs::create_dir_all(&runs).unwrap();
-        for asked in 1..=25u64 {
-            fs::write(runs.join(format!("{asked:013}.jsonl")), "").unwrap();
-        }
-        fs::write(runs.join("notes.txt"), "").unwrap();
-        let next = record_for(dir.path(), 26);
-        assert_eq!(next, runs.join("0000000000026.jsonl"));
-        let mut left: Vec<String> = fs::read_dir(&runs)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        left.sort();
-        // With the one about to be written, twenty.
-        assert_eq!(left.len(), 19 + 1);
-        assert_eq!(left[0], "0000000000007.jsonl");
-        assert_eq!(left[19], "notes.txt");
-    }
-
-    #[test]
-    fn a_chat_file_that_cannot_be_read_is_a_new_chat() {
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(Chat::dir(dir.path())).unwrap();
-        fs::write(Chat::path(dir.path(), "100"), "{ not json").unwrap();
-        assert!(Chat::load(dir.path(), "100").turns.is_empty());
-    }
-}
+mod tests;

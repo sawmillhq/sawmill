@@ -105,6 +105,29 @@ fn an_answer_arrives_in_pieces_with_its_tools() {
 }
 
 #[test]
+fn what_the_person_said_meanwhile_is_heard_when_it_is_taken_in() {
+    let (events, _) = read(&[
+        r#"{"type":"user","isReplay":true,"message":{"role":"user","content":"Read the repo"}}"#,
+        r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}"#,
+        r#"{"type":"user","isReplay":true,"message":{"role":"user","content":[{"type":"text","text":"In French"}]}}"#,
+    ]);
+    // The question itself coming back isn't something heard meanwhile.
+    assert_eq!(
+        events,
+        [
+            Event::ToolDone {
+                id: "t1".into(),
+                failed: false,
+                result: "ok".into(),
+            },
+            Event::Heard {
+                text: "In French".into()
+            },
+        ]
+    );
+}
+
+#[test]
 fn a_signed_out_claude_says_where_to_sign_in() {
     let (events, stream) = read(&[
         r#"{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Not logged in · Please run /login"}]},"error":"authentication_failed"}"#,
@@ -112,6 +135,46 @@ fn a_signed_out_claude_says_where_to_sign_in() {
     ]);
     assert!(events.is_empty());
     assert_eq!(stream.finish(&DONE).unwrap_err(), SIGNED_OUT);
+}
+
+/// The reply to a request to read `/notes/a.md` with what Claude Code
+/// suggests allowing too, once the person answered `reply`.
+fn replied(reply: Reply) -> Value {
+    let request = json!({
+        "subtype": "can_use_tool",
+        "tool_name": "Read",
+        "input": {"file_path": "/notes/a.md"},
+        "permission_suggestions": [
+            {"type": "addRules", "rules": [{"toolName": "Read", "ruleContent": "//notes/**"}],
+             "behavior": "allow", "destination": "localSettings"},
+            {"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "ls:*"}],
+             "behavior": "allow", "destination": "session"},
+            {"type": "setMode", "mode": "acceptEdits", "destination": "session"},
+        ],
+    });
+    let stop = Stop::default();
+    stop.answer("r1", reply);
+    let line = super::reply("r1", &request, &stop, &mut |_| {});
+    let reply: Value = serde_json::from_str(&line).unwrap();
+    reply["response"]["response"].clone()
+}
+
+#[test]
+fn a_yes_to_reading_a_file_covers_its_folder_for_the_conversation() {
+    assert_eq!(
+        replied(Reply::Yes)["updatedPermissions"],
+        json!([{"type": "addRules", "rules": [{"toolName": "Read", "ruleContent": "//notes/**"}],
+                "behavior": "allow", "destination": "session"}])
+    );
+    let folder = replied(Reply::Folder("/notes".into()));
+    assert_eq!(folder["behavior"], "allow");
+    assert_eq!(
+        folder["updatedPermissions"],
+        json!([{"type": "addDirectories", "directories": ["/notes"], "destination": "session"}])
+    );
+    let no = replied(Reply::No);
+    assert_eq!(no["behavior"], "deny");
+    assert!(no.get("updatedPermissions").is_none());
 }
 
 #[test]
@@ -420,7 +483,7 @@ esac
                 .claude
                 .ask(&request, &stop, &mut |event| {
                     if let Event::Permission { id, .. } = &event {
-                        stop.answer(id, yes);
+                        stop.answer(id, if yes { Reply::Yes } else { Reply::No });
                     }
                     events.push(event);
                 })

@@ -239,6 +239,7 @@ pub fn run() {
             chat::chat_ask,
             chat::chat_stop,
             chat::chat_answer,
+            chat::chat_steer,
             ai::device::sawyer_device,
             ai::device::sawyer_set_device,
             chat::chat_delete,

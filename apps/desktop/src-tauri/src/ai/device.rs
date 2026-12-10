@@ -78,6 +78,15 @@ impl Access {
         }
     }
 
+    /// With `folder` given too, for reading there without asking.
+    pub fn with_folder(mut self, folder: PathBuf) -> Access {
+        self.folders.push(Folder {
+            path: folder,
+            always: false,
+        });
+        self
+    }
+
     /// As it's kept: each folder where it really is, and once. A folder
     /// holding one of `spaces`, or inside one, isn't one to give: pages
     /// change through the workspace's tools.
@@ -115,6 +124,31 @@ fn checked_folder(folder: &Path, spaces: &[PathBuf]) -> CmdResult<PathBuf> {
         );
     }
     Ok(folder)
+}
+
+/// The folder to give the AI for reading `path` (a file or a folder) and
+/// what's around it: the project it's in (the nearest folder with a
+/// `.git`), or else its own folder. Never the home folder or one above it,
+/// which hold everything.
+pub fn folder_to_give(path: &Path, home: Option<&Path>) -> Option<PathBuf> {
+    let path = fs::canonicalize(path).ok()?;
+    let start = if path.is_dir() {
+        path
+    } else {
+        path.parent()?.to_path_buf()
+    };
+    let within = |folder: &Path| home.is_none_or(|home| folder != home && !home.starts_with(folder));
+    let project = start
+        .ancestors()
+        .take_while(|folder| within(folder))
+        .find(|folder| folder.join(".git").exists());
+    let folder = project.unwrap_or(&start);
+    (within(folder) && folder.parent().is_some()).then(|| folder.to_path_buf())
+}
+
+/// The person's home folder, where it is.
+pub fn home_folder() -> Option<PathBuf> {
+    std::env::var_os("HOME").and_then(|home| fs::canonicalize(home).ok())
 }
 
 /// How the AI's instructions say what it has on this device.
@@ -155,7 +189,11 @@ pub fn instructions(device: &OnDevice) -> String {
     }
     text.push_str(
         " Some of what you do there waits for the person's yes, which they're asked in the conversation. \
-         Pages and databases still go only through the sawmill tools, never through their files.",
+         Before you do something that asks them, say in a line what you need and why, so the \
+         question makes sense when it comes. Reading a file outside these folders asks them \
+         first, and they can then allow its whole folder: before reading many files in one, say \
+         which folder you'll read and why. Pages and databases still go only through the \
+         sawmill tools, never through their files.",
     );
     text
 }
@@ -180,21 +218,23 @@ pub async fn sawyer_device(app: AppHandle) -> CmdResult<Access> {
 /// Set what Sawyer may use on this device. Returns it as kept.
 #[tauri::command]
 pub async fn sawyer_set_device(app: AppHandle, access: Access) -> CmdResult<Access> {
-    commands::blocking("sawyer_set_device", move || {
-        let spaces: Vec<PathBuf> = commands::load_settings(&app)
-            .workspaces
-            .into_iter()
-            .map(|space| space.path)
-            .collect();
-        let kept = access.checked(&spaces)?;
-        commands::update_settings(&app, |settings| settings.sawyer = kept.clone());
-        devlog::info(
-            "ai",
-            format!("Sawyer may use {} folders here", kept.folders.len()),
-        );
-        Ok(kept)
-    })
-    .await
+    commands::blocking("sawyer_set_device", move || set_sawyer(&app, access)).await
+}
+
+/// Keep what Sawyer may use on this device, as checked.
+pub fn set_sawyer(app: &AppHandle, access: Access) -> CmdResult<Access> {
+    let spaces: Vec<PathBuf> = commands::load_settings(app)
+        .workspaces
+        .into_iter()
+        .map(|space| space.path)
+        .collect();
+    let kept = access.checked(&spaces)?;
+    commands::update_settings(app, |settings| settings.sawyer = kept.clone());
+    devlog::info(
+        "ai",
+        format!("Sawyer may use {} folders here", kept.folders.len()),
+    );
+    Ok(kept)
 }
 
 #[cfg(test)]
@@ -207,6 +247,28 @@ mod tests {
             path: path.to_path_buf(),
             always,
         }
+    }
+
+    #[test]
+    fn the_folder_to_give_is_the_project_never_home() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(dir.path()).unwrap();
+        let home = root.join("ada");
+        let project = home.join("code/email");
+        fs::create_dir_all(project.join(".git")).unwrap();
+        fs::create_dir_all(project.join("rules")).unwrap();
+        fs::create_dir_all(home.join("loose")).unwrap();
+        fs::write(project.join("rules/auto.yaml"), "").unwrap();
+        fs::write(home.join("loose/a.txt"), "").unwrap();
+        fs::write(home.join("b.txt"), "").unwrap();
+        let give = |path: PathBuf| folder_to_give(&path, Some(&home));
+        assert_eq!(give(project.join("rules/auto.yaml")), Some(project.clone()));
+        assert_eq!(give(project.join("rules")), Some(project.clone()));
+        // Outside a project, the file's own folder; never home itself.
+        assert_eq!(give(home.join("loose/a.txt")), Some(home.join("loose")));
+        assert_eq!(give(home.join("b.txt")), None);
+        assert_eq!(give(root.clone()), None);
+        assert_eq!(give(home.join("missing.txt")), None);
     }
 
     #[test]

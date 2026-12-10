@@ -65,7 +65,7 @@ pub async fn agent_set_device(
     commands::blocking("agent_set_device", move || set(&root, &id, access)).await
 }
 
-fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
+pub(crate) fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
     let ws = Workspace::new(root);
     if !ws.agent_exists(id) {
         return Err("This agent isn't in the space any more.".into());
