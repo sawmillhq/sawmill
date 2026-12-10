@@ -207,8 +207,8 @@ pub const MAKING: &str = concat!(
      might. What it should know about how the person likes things done goes in its notes, \
      with update_notes.\n\n\
      To learn what it should do, you can read what the person points you to on this device, \
-     such as a folder with their own scripts, when you may (below). If you may not, say they \
-     can give you that folder in Settings › AI.\n\n\
+     such as a folder with their own scripts (below). In a folder that isn't yours or given to \
+     you, the first file you read asks them, and they can allow the whole folder there.\n\n\
      An agent can work on this device as well: read and write files in folders the person \
      gives it, run commands (and so programs and scripts) and use the web, each as the person \
      allows on its page, under “On this device”. A new agent may use none of them until \

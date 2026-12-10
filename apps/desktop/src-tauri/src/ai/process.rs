@@ -6,9 +6,20 @@
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
+
+/// The person's answer to something the program asked.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Reply {
+    No,
+    Yes,
+    /// Yes, and it may read in this folder from now on: it was given to
+    /// the AI for good.
+    Folder(PathBuf),
+}
 
 /// Stops one run of a program, and brings it the person's answers to what
 /// it asks meanwhile (Claude Code's permission requests). Make one per run.
@@ -17,8 +28,15 @@ pub struct Stop {
     asked: AtomicBool,
     child: Mutex<Option<Child>>,
     /// Answers given and not yet taken, by what they answer.
-    answers: Mutex<HashMap<String, bool>>,
+    answers: Mutex<HashMap<String, Reply>>,
     answered: Condvar,
+    /// The program's stdin while it may be told more.
+    stdin: Mutex<Option<ChildStdin>>,
+    /// What the person said meanwhile and the program was told, not yet
+    /// taken (`told`).
+    told: Mutex<Vec<String>>,
+    /// The folders the person gave for good while it ran.
+    given: Mutex<Vec<PathBuf>>,
 }
 
 impl Stop {
@@ -37,46 +55,86 @@ impl Stop {
         self.asked.load(Ordering::SeqCst)
     }
 
-    /// The person's yes or no to the request `id`.
-    pub fn answer(&self, id: &str, yes: bool) {
-        self.answers.lock().unwrap().insert(id.to_string(), yes);
+    /// The person's answer to the request `id`.
+    pub fn answer(&self, id: &str, reply: Reply) {
+        if let Reply::Folder(folder) = &reply {
+            self.given.lock().unwrap().push(folder.clone());
+        }
+        self.answers.lock().unwrap().insert(id.to_string(), reply);
         self.answered.notify_all();
     }
 
+    /// Tell the running program `line`, which is the person's `said`: true
+    /// when it got it, false when it's done listening.
+    pub fn tell(&self, line: &str, said: &str) -> bool {
+        let mut stdin = self.stdin.lock().unwrap();
+        let Some(pipe) = stdin.as_mut() else {
+            return false;
+        };
+        if pipe
+            .write_all(line.as_bytes())
+            .and_then(|()| pipe.flush())
+            .is_err()
+        {
+            *stdin = None;
+            return false;
+        }
+        self.told.lock().unwrap().push(said.to_string());
+        true
+    }
+
+    /// As if the program had been told the person's `said` meanwhile.
+    #[cfg(test)]
+    pub(crate) fn heard(&self, said: &str) {
+        self.told.lock().unwrap().push(said.to_string());
+    }
+
+    /// What the person said that the program was told, since last asked.
+    pub fn told(&self) -> Vec<String> {
+        std::mem::take(&mut *self.told.lock().unwrap())
+    }
+
+    /// The folders the person gave for good while it ran ([`Reply::Folder`]).
+    pub fn given(&self) -> Vec<PathBuf> {
+        self.given.lock().unwrap().clone()
+    }
+
     /// Wait for the answer to the request `id`: none once it's stopped.
-    pub fn wait_for(&self, id: &str) -> Option<bool> {
+    pub fn wait_for(&self, id: &str) -> Option<Reply> {
         let mut answers = self.answers.lock().unwrap();
         loop {
             if self.asked() {
                 return None;
             }
-            if let Some(yes) = answers.remove(id) {
-                return Some(yes);
+            if let Some(reply) = answers.remove(id) {
+                return Some(reply);
             }
             answers = self.answered.wait(answers).unwrap();
         }
     }
 }
 
-/// The program's stdin while it runs, for telling it more.
-pub struct Input(Option<ChildStdin>);
+/// The program's stdin while it runs, for telling it more. It's kept in
+/// the [`Stop`], so the person can tell it more too ([`Stop::tell`]).
+pub struct Input<'a>(&'a Stop);
 
-impl Input {
+impl Input<'_> {
     /// Send it `text`. A program that ended says why when it's done.
     pub fn send(&mut self, text: &str) {
-        if let Some(stdin) = &mut self.0
-            && stdin
+        let mut stdin = self.0.stdin.lock().unwrap();
+        if let Some(pipe) = stdin.as_mut()
+            && pipe
                 .write_all(text.as_bytes())
-                .and_then(|()| stdin.flush())
+                .and_then(|()| pipe.flush())
                 .is_err()
         {
-            self.0 = None;
+            *stdin = None;
         }
     }
 
     /// There's nothing more to tell it: many programs end only then.
     pub fn close(&mut self) {
-        self.0 = None;
+        *self.0.stdin.lock().unwrap() = None;
     }
 }
 
@@ -94,7 +152,7 @@ pub fn run(
     mut command: Command,
     input: Option<&str>,
     stop: &Stop,
-    mut on_line: impl FnMut(&str, &mut Input),
+    mut on_line: impl FnMut(&str, &mut Input<'_>),
 ) -> Result<Finished, String> {
     let name = command.get_program().to_string_lossy().into_owned();
     command
@@ -123,7 +181,8 @@ pub fn run(
         let _ = stderr.read_to_string(&mut text);
         text
     });
-    let mut stdin = Input(stdin);
+    *stop.stdin.lock().unwrap() = stdin;
+    let mut stdin = Input(stop);
     if let Some(input) = input {
         stdin.send(input);
     }
@@ -178,6 +237,32 @@ mod tests {
     }
 
     #[test]
+    fn the_person_can_tell_it_more_while_it_runs() {
+        let stop = Arc::new(Stop::default());
+        let teller = stop.clone();
+        let mut lines = Vec::new();
+        run(shell("cat"), Some("one\n"), &stop, |line, input| {
+            lines.push(line.to_string());
+            match line {
+                // From elsewhere, while it runs.
+                "one" => {
+                    let teller = teller.clone();
+                    std::thread::spawn(move || assert!(teller.tell("two\n", "Two, please")))
+                        .join()
+                        .unwrap()
+                }
+                _ => input.close(),
+            }
+        })
+        .unwrap();
+        assert_eq!(lines, ["one", "two"]);
+        assert_eq!(stop.told(), ["Two, please"]);
+        assert!(stop.told().is_empty());
+        // Done listening: nothing more gets through.
+        assert!(!stop.tell("three\n", "Three"));
+    }
+
+    #[test]
     fn a_program_that_is_not_there_says_so() {
         let problem = run(
             Command::new("/no/such/program"),
@@ -219,11 +304,11 @@ mod tests {
         let stop = Arc::new(Stop::default());
         let answerer = stop.clone();
         let waiting = std::thread::spawn(move || answerer.wait_for("a"));
-        stop.answer("b", false);
-        stop.answer("a", true);
-        assert_eq!(waiting.join().unwrap(), Some(true));
+        stop.answer("b", Reply::No);
+        stop.answer("a", Reply::Yes);
+        assert_eq!(waiting.join().unwrap(), Some(Reply::Yes));
         // The other answer waits for its own question.
-        assert_eq!(stop.wait_for("b"), Some(false));
+        assert_eq!(stop.wait_for("b"), Some(Reply::No));
     }
 
     #[test]

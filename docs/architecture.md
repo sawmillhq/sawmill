@@ -270,7 +270,8 @@ sequenceDiagram
     B-->>P: workspace-changed: reload
     Q-->>C: text, tool calls, permission requests
     C-->>P: Event over the Channel
-    P->>C: chat_answer (allow or not)
+    P->>C: chat_answer (allow, allow the folder for good, or not)
+    P->>C: chat_steer (more from the person, read at its next step)
     Q-->>C: result: the conversation's session id
     C->>C: save the chat in .docsync/chats
 ```

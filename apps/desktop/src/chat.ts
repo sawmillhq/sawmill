@@ -6,6 +6,8 @@ import { gfm, gfmHtml } from "micromark-extension-gfm";
 import {
   type ChatAsking,
   type ChatProgress,
+  type ChatReply,
+  type ChatSaid,
   type ChatStep,
   type ChatSummary,
   type ChatTurn,
@@ -28,7 +30,30 @@ export function withProgress(answering: Answering, progress: ChatProgress): Answ
       return { ...answering, turn: { ...turn, steps: [...turn.steps, progress.step] } };
     case "asking":
       return { ...answering, asking: [...answering.asking, progress.asking] };
+    case "heard": {
+      // The first it hadn't taken in yet with this text.
+      const said = [...(turn.said ?? [])];
+      const at = said.findIndex((one) => !one.heard && one.text === progress.text);
+      if (at >= 0) said[at] = { ...said[at], heard: true };
+      return { ...answering, turn: { ...turn, said } };
+    }
   }
+}
+
+/** An answer cut where the person said something while it was written: its Markdown, and what they said, in order. */
+export type AnswerPart = { markdown: string } | { said: ChatSaid };
+
+export function answerParts(turn: ChatTurn): AnswerPart[] {
+  const parts: AnswerPart[] = [];
+  let from = 0;
+  for (const said of [...(turn.said ?? [])].sort((a, b) => a.after - b.after)) {
+    const at = Math.min(Math.max(said.after, from), turn.answer.length);
+    if (turn.answer.slice(from, at).trim()) parts.push({ markdown: turn.answer.slice(from, at) });
+    parts.push({ said });
+    from = at;
+  }
+  if (turn.answer.slice(from).trim()) parts.push({ markdown: turn.answer.slice(from) });
+  return parts;
 }
 
 /**
@@ -175,18 +200,37 @@ export class Answers {
   }
 
   /**
+   * Tell the answer being written in `chat` `text` with `send`, to steer it. It shows in the answer at once; false
+   * (and gone again) when there was no answer to tell any more, so it can be asked as a new question.
+   */
+  async steer(where: Where, text: string, send: (chat: string, text: string) => Promise<boolean>): Promise<boolean> {
+    const now = this.in(where.workspace, where.chat);
+    if (!now) return false;
+    const said: ChatSaid = { text, after: now.turn.answer.length, heard: false };
+    const withSaid = (a: Answering) => ({ ...a, turn: { ...a.turn, said: [...(a.turn.said ?? []), said] } });
+    this.set(this.writing.map((a) => (a === now ? withSaid(a) : a)));
+    const told = await send(where.chat, text).catch(() => false);
+    if (!told) {
+      const still = this.in(where.workspace, where.chat);
+      const without = (a: Answering) => ({ ...a, turn: { ...a.turn, said: a.turn.said?.filter((one) => one !== said) } });
+      if (still) this.set(this.writing.map((a) => (a === still ? without(a) : a)));
+    }
+    return told;
+  }
+
+  /**
    * Answer what the answer in `chat` asked (`id`) with `send`. It's no
    * longer asked meanwhile; if the answer doesn't get through, it's asked
    * again.
    */
-  async answer(where: Where, id: string, yes: boolean, send: (chat: string, id: string, yes: boolean) => Promise<void>) {
+  async answer(where: Where, id: string, reply: ChatReply, send: (where: Where, id: string, reply: ChatReply) => Promise<void>) {
     const now = this.in(where.workspace, where.chat);
     const asking = now?.asking.find((a) => a.id === id);
     if (!now || !asking) return;
     const without = (a: Answering) => ({ ...a, asking: a.asking.filter((one) => one.id !== id) });
     this.set(this.writing.map((a) => (a === now ? without(a) : a)));
     try {
-      await send(where.chat, id, yes);
+      await send(where, id, reply);
     } catch {
       const still = this.in(where.workspace, where.chat);
       if (still) this.set(this.writing.map((a) => (a === still ? { ...a, asking: [...a.asking, asking] } : a)));

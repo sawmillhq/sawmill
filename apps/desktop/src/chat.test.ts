@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
-import type { ChatProgress, ChatStep, ChatTurn, PageSummary } from "./api.ts";
+import type { ChatProgress, ChatReply, ChatStep, ChatTurn, PageSummary } from "./api.ts";
 import {
   type Answered,
   type Answering,
   Answers,
   answerHtml,
+  answerParts,
   asked,
   changedPages,
   chatWhen,
@@ -158,18 +159,65 @@ test("what an answer asked goes once it's answered, and comes back when that fai
   progress({ type: "asking", asking: { id: "r1", does: "Run the command", what: "ffmpeg" } });
   progress({ type: "asking", asking: { id: "r2", does: "Write the file" } });
 
-  const sent: [string, string, boolean][] = [];
-  await answers.answer(where, "r1", true, async (chat, id, yes) => void sent.push([chat, id, yes]));
-  expect(sent).toEqual([["1", "r1", true]]);
+  const sent: [string, string, ChatReply][] = [];
+  const send = async (to: { chat: string }, id: string, reply: ChatReply) => void sent.push([to.chat, id, reply]);
+  await answers.answer(where, "r1", { yes: true, folder: "/videos" }, send);
+  expect(sent).toEqual([["1", "r1", { yes: true, folder: "/videos" }]]);
   expect(answers.in("/a", "1")!.asking.map((a) => a.id)).toEqual(["r2"]);
 
-  await answers.answer(where, "r2", false, () => Promise.reject(new Error("gone")));
+  await answers.answer(where, "r2", { yes: false }, () => Promise.reject(new Error("gone")));
   expect(answers.in("/a", "1")!.asking.map((a) => a.id)).toEqual(["r2"]);
   // Nothing asked by that id: nothing sent.
-  await answers.answer(where, "r9", true, async (chat, id, yes) => void sent.push([chat, id, yes]));
+  await answers.answer(where, "r9", { yes: true }, send);
   expect(sent).toHaveLength(1);
 
   done(asked("Cut the video", 2));
   await answering;
   expect(answers.all()).toEqual([]);
 });
+
+test("what the person said while it answered shows where they said it", () => {
+  const turn: ChatTurn = {
+    ...asked("Read the repo"),
+    answer: "Reading the rules.\n\nVoici le résumé.",
+    said: [
+      { text: "Answer in French", after: "Reading the rules.\n\n".length },
+      { text: "And keep it short", after: 999 },
+    ],
+  };
+  expect(answerParts(turn)).toEqual([
+    { markdown: "Reading the rules.\n\n" },
+    { said: turn.said![0] },
+    { markdown: "Voici le résumé." },
+    { said: turn.said![1] },
+  ]);
+  expect(answerParts({ ...asked("Hi"), answer: "Hello" })).toEqual([{ markdown: "Hello" }]);
+});
+
+test("steering shows at once, and goes again when the answer was done by then", async () => {
+  const answers = new Answers();
+  let done: (turn: ChatTurn) => void = () => {};
+  const ask = () => new Promise<ChatTurn>((resolve) => (done = resolve));
+  const where = { workspace: "/a", chat: "1", agent: null };
+  const answering = answers.ask(ask, where, "Read the repo", null);
+  await Promise.resolve();
+
+  const sent: string[] = [];
+  let told = answers.steer(where, "Answer in French", async (_chat, text) => (sent.push(text), true));
+  expect(answers.in("/a", "1")!.turn.said).toEqual([{ text: "Answer in French", after: 0, heard: false }]);
+  expect(await told).toBe(true);
+  expect(sent).toEqual(["Answer in French"]);
+  // Read once the agent takes it in.
+  const now = answers.in("/a", "1")!;
+  expect(withProgress(now, { type: "heard", text: "Answer in French" }).turn.said![0].heard).toBe(true);
+
+  told = answers.steer(where, "Too late", async () => false);
+  expect(await told).toBe(false);
+  expect(answers.in("/a", "1")!.turn.said!.map((s) => s.text)).toEqual(["Answer in French"]);
+
+  done(asked("Read the repo"));
+  await answering;
+  // No answer to steer: nothing sent.
+  expect(await answers.steer(where, "Hello?", async () => true)).toBe(false);
+});
+
