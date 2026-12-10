@@ -575,7 +575,7 @@ Ideas we want, in roughly this order, once the steps above are done.
 - **Docs in code repos.** Edit a code repo's `docs/` folder or README in the
   app, working on a branch and opening a pull request instead of syncing to
   `main`.
-- **Embeds.** Pasting a link to a video, design or document (YouTube,
+- **Embeds.** (#268) Pasting a link to a video, design or document (YouTube,
   Loom, Figma, Google Docs) shows it in the page. Stored as the plain link
   on its own line, so the Markdown stays readable elsewhere.
 - **Admin basics.** For whoever runs a company's spaces:

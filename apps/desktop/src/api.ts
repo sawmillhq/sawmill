@@ -378,6 +378,8 @@ export const api = {
   githubAccess: () => invoke<GitHubAccess>("github_access"),
   /** The first page is on screen: the first syncs may start. */
   workspaceShown: () => invoke<void>("workspace_shown"),
+  /** A video in a page started or stopped filling the screen: Escape then belongs to "Exit Video Full Screen" (macOS). */
+  videoFullscreen: (on: boolean) => invoke<void>("video_fullscreen", { on }),
 };
 
 const spaces = new Map<string, ReturnType<typeof makeSpaceApi>>();
@@ -937,6 +939,8 @@ export const events = {
   /** A newer version was installed and runs from the next start. */
   onUpdateReady: (handler: (version: string) => void): Promise<UnlistenFn> =>
     listen<string>("update-ready", (e) => handler(e.payload)),
+  /** "Exit Video Full Screen" in the View menu (macOS), or Escape while a video fills the screen. */
+  onExitVideoFullscreen: (handler: () => void): Promise<UnlistenFn> => listen("exit-video-fullscreen", () => handler()),
   /** "Settings…" in the app menu (macOS), which also takes ⌘,. */
   onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listen("open-settings", () => handler()),
   /** "What's New…" in the app menu (macOS). */

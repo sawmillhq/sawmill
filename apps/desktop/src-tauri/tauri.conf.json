@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Sawmill",
         "width": 1200,
         "height": 800,
@@ -22,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: https: http: page-asset: http://page-asset.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' data: https: http: page-asset: http://page-asset.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; frame-src https://sawmill.so https://player.vimeo.com https://www.loom.com https://embed.figma.com https://www.figma.com https://docs.google.com https://drive.google.com"
     }
   },
   "bundle": {

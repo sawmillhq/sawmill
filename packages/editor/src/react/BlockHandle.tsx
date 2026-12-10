@@ -33,7 +33,8 @@ function firstLineMiddle(element: HTMLElement): number {
     ? element
     : element.querySelector<HTMLElement>("p, h1, h2, h3, h4, h5, h6, pre, th, td");
   const box = element.getBoundingClientRect();
-  if (!text) return box.top + box.height / 2;
+  // A block without text: a divider's middle, or near the top of a tall one (an embed).
+  if (!text) return box.top + Math.min(box.height, 2 * HANDLE_HEIGHT) / 2;
   const style = getComputedStyle(text);
   const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.6 || HANDLE_HEIGHT;
   return text.getBoundingClientRect().top + (parseFloat(style.paddingTop) || 0) + lineHeight / 2;

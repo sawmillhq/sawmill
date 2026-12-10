@@ -578,7 +578,8 @@
   cursor: pointer;
 }
 .page-image-tools button:hover { background: rgb(241 241 234 / 0.18); }
-.page-image-resize {
+.page-image-resize,
+.page-embed-resize {
   position: absolute;
   top: 50%;
   right: 6px;
@@ -596,7 +597,10 @@
 .page-image:hover > :is(.page-image-tools, .page-image-resize),
 .page-image > .page-image-tools:focus-within,
 .page-image.ProseMirror-selectednode > :is(.page-image-tools, .page-image-resize),
-.page-image-resizing > .page-image-resize { opacity: 1; }
+.page-image-resizing > .page-image-resize,
+.page-embed:hover > .page-embed-resize,
+.page-embed.ProseMirror-selectednode > .page-embed-resize,
+.page-embed-resizing > .page-embed-resize { opacity: 1; }
 .page-image-caption {
   display: block;
   width: 100%;
@@ -614,6 +618,30 @@
 }
 .page-image-caption[hidden] { display: none; }
 .page-image-caption::placeholder { color: var(--page-muted); opacity: 0.6; }
+
+/* Embeds (embeds.ts): a frame as wide as the page, or as dragged, with a resize bar as an image has. */
+.page-editor .ProseMirror .page-embed { position: relative; max-width: 100%; margin: 4px 0; }
+.page-editor .ProseMirror .page-embed-frame {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--page-border);
+  border-radius: 4px;
+  background: var(--page-code-bg);
+}
+/* Designs and documents are read in more height than a video. */
+.page-editor .ProseMirror .page-embed:is([data-provider="figma"], [data-provider="google"]) .page-embed-frame { aspect-ratio: 4 / 3; }
+.page-editor .ProseMirror .page-embed iframe { display: block; width: 100%; height: 100%; border: 0; }
+/*
+ * The frame takes the pointer only when nothing is over it: not while it's
+ * resized, nor while a menu, list or dialog is open anywhere (they can sit
+ * over the video, and a click meant for them mustn't reach the player).
+ */
+.page-editor .ProseMirror .page-embed-resizing iframe,
+:root:has(.page-menu, .page-link-popover, [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], dialog[open]) .page-editor .ProseMirror .page-embed iframe {
+  pointer-events: none;
+}
+.page-editor .ProseMirror .page-embed.ProseMirror-selectednode .page-embed-frame { outline: 2px solid var(--page-accent); outline-offset: 2px; }
+.page-embed-problem { margin: 0; font-size: 12px; color: var(--page-callout-caution); }
 
 /*
  * Dialogs over the whole window (react/ImageDialogs.tsx). Both take the

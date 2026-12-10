@@ -23,6 +23,7 @@ import { openOnly, openToggles, toggles } from "./toggles.ts";
 import { type CalloutOptions, callouts, calloutsPlugin } from "./callouts.ts";
 import { colors } from "./colors.ts";
 import { type ImageOptions, imagesPlugin } from "./images.ts";
+import { embeds } from "./embeds.ts";
 import { SaveRefusedError, findLostContent } from "./check.ts";
 import { codeBlocks } from "./code/index.ts";
 import { tableWidthsPlugins } from "./tableView.ts";
@@ -138,6 +139,8 @@ async function createMilkdown(
     .use(history)
     // Before the clipboard plugin, so pasted image files are ours.
     .use($prose(() => imagesPlugin(images)))
+    // Also before it: a pasted link that can be embedded asks first.
+    .use(embeds)
     .use(clipboard)
     .use(updates)
     // After `updates`, so open menus get keys such as Escape first; then a

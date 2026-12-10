@@ -1,0 +1,93 @@
+// Embeds with a real pointer, which jsdom can't show: in WebKit a clicked
+// button doesn't take focus, and a click goes to whatever is on top.
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { box, line, markdown, openPage, start, stop } from "./harness.ts";
+
+beforeAll(start);
+afterAll(stop);
+
+const VIDEO = "https://vimeo.com/76979871";
+
+async function askForVideo(text: string) {
+  const page = await openPage(`${text}\n\nAfter.\n`);
+  await line(page, text).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/video");
+  await page.keyboard.press("Enter");
+  const field = page.getByRole("textbox", { name: "Video link" });
+  await field.waitFor();
+  return { page, field };
+}
+
+test("clicking Embed video in the video field embeds it", async () => {
+  const { page, field } = await askForVideo("Intro.");
+  await field.fill(VIDEO);
+  await page.getByRole("button", { name: "Embed video" }).click();
+  await page.locator(".page-embed").waitFor();
+  expect(await markdown(page)).toContain(`<!-- embed -->\n\n<${VIDEO}>`);
+});
+
+test("clicking Embed video with a bad link shows why and keeps the field", async () => {
+  const { page, field } = await askForVideo("Intro.");
+  await field.fill("https://example.com");
+  await page.getByRole("button", { name: "Embed video" }).click();
+  await page.locator(".page-embed-problem").waitFor();
+  expect(await field.isVisible()).toBe(true);
+});
+
+test("clicking Cancel closes the video field", async () => {
+  const { page } = await askForVideo("Intro.");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => page.locator(".page-embed-ask").count()).toBe(0);
+});
+
+const EMBED = `Intro.\n\n<!-- embed -->\n\n<${VIDEO}>\n\nAfter.\n`;
+
+/** What a click at the middle of `locator` would land on. */
+async function hitAt(page: import("playwright-core").Page, at: { x: number; y: number; width: number; height: number }) {
+  return page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [at.x + at.width / 2, at.y + at.height / 2]);
+}
+
+test("the video doesn't take clicks while the block menu is open over it", async () => {
+  const page = await openPage(EMBED);
+  const video = await box(page.locator(".page-embed iframe"));
+  expect(await hitAt(page, video)).toBe("IFRAME");
+  await page.mouse.move(video.x - 10, video.y + 10);
+  await page.locator(".page-block-grip").click();
+  const remove = page.getByRole("menuitem", { name: /Delete/ });
+  await remove.waitFor();
+  // Beside the menu, the click reaches the page around the video, not the player.
+  expect(await hitAt(page, { ...video, x: video.right - 60, width: 40 })).not.toBe("IFRAME");
+  await remove.click();
+  await expect.poll(() => page.locator(".page-embed").count()).toBe(0);
+  expect(await markdown(page)).toBe("Intro.\n\nAfter.\n");
+});
+
+test("the video takes clicks again once the menu is closed", async () => {
+  const page = await openPage(EMBED);
+  const video = await box(page.locator(".page-embed iframe"));
+  await page.mouse.move(video.x - 10, video.y + 10);
+  await page.locator(".page-block-grip").click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.locator(".page-block-menu").count()).toBe(0);
+  expect(await hitAt(page, video)).toBe("IFRAME");
+});
+
+test("the page is where it was after a video leaves fullscreen", async () => {
+  const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} with some text.`).join("\n\n");
+  const page = await openPage(`Intro.\n\n${filler}\n\n<!-- embed -->\n\n<${VIDEO}>\n\n${filler}\n`);
+  await page.locator(".page-embed").scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 120);
+  const scrolled = () => page.evaluate(() => document.scrollingElement!.scrollTop);
+  await expect.poll(scrolled).toBeGreaterThan(0);
+  const before = await scrolled();
+  await page.locator(".page-embed iframe").evaluate((frame) => frame.requestFullscreen());
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  // What the window coming back to its size does in the app, once fullscreen has ended.
+  await page.evaluate(() =>
+    document.addEventListener("fullscreenchange", () => requestAnimationFrame(() => (document.scrollingElement!.scrollTop = 0)), { once: true }),
+  );
+  await page.evaluate(() => document.exitFullscreen());
+  await expect.poll(scrolled).toBe(before);
+});

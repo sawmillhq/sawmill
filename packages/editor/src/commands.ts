@@ -33,6 +33,7 @@ import {
   selectBlock,
 } from "./blocks.ts";
 import { type ImageOptions, chooseImages } from "./images.ts";
+import { askForVideo } from "./embeds.ts";
 import { itemAtCursor, itemToText, setListType, toggleTask } from "./lists.ts";
 import { prepareForSave } from "./markdown.ts";
 import { wrapInCallout } from "./callouts.ts";
@@ -69,7 +70,8 @@ export type BlockFormat =
   | "codeBlock"
   | "divider"
   | "table"
-  | "image";
+  | "image"
+  | "video";
 
 const MARKS: Record<InlineFormat, string> = {
   bold: "strong",
@@ -231,10 +233,15 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
      * text, a heading, a toggle or code leaves it. Turned into a callout, a
      * block leaves its quote or callout for a new callout around it. An
      * image asks for image files and puts them in place of an empty line, or
-     * after the block (false when the editor can't add images).
+     * after the block (false when the editor can't add images). A video
+     * asks for its link (EmbedPrompt.tsx), and goes in the same way.
      */
     setBlock(format: BlockFormat): boolean {
       const v = view();
+      if (format === "video") {
+        askForVideo(v);
+        return true;
+      }
       if (format === "image") {
         if (!images.addImage) return false;
         chooseImages(v, v.state.selection.from, images.addImage);

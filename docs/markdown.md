@@ -267,6 +267,39 @@ Git still has it. Conflict copies stay.
   names they don't know), written `\&` as Markdown escapes it:
   `![](assets/photo.png#xywh=percent:25,0,50,100\&shape=circle)`.
 
+### Embed
+
+A video, design or document shown in the page, in a frame. It's written as
+its link alone on a line, with a comment above it that other tools skip:
+
+```markdown
+<!-- embed -->
+
+<https://www.youtube.com/watch?v=dQw4w9WgXcQ>
+```
+
+- **What can be embedded:** YouTube, Vimeo and Loom videos, Figma files,
+  and Google Docs, Sheets, Slides and Drive files.
+- **Adding one:** pasting such a link asks whether to embed it or keep the
+  link (Escape, or typing on, keeps it); "Video" in the slash menu asks for
+  a video's link. Pasted amid text, the embed goes after the block and the
+  link leaves the text.
+- **Width:** dragging the bar at the right edge, as for an image. A narrower
+  embed says so in its comment, `<!-- embed: 480px -->`; dragged back to
+  the page's width, it's `<!-- embed -->` again. The height follows: 16:9
+  for a video, 4:3 for a design or document.
+- **Without the comment** a link is just a link, even alone on its line.
+  A comment without a link it can embed under it is kept as an ordinary
+  HTML comment.
+- **Reads** the link on the line straight after the comment, and a bare
+  address (`https://youtu.be/…`); both are written as above.
+- **YouTube** plays through a page on sawmill.so (`/embed/youtube`), as
+  its player won't play inside the app's own window; the video's id goes
+  after `#`, so the site never sees it.
+- The frame shows what the provider lets anyone with the link see: a
+  private Figma file or Google document shows the provider's own sign-in
+  or "can't find that" page.
+
 ### Sync conflict
 
 When two devices change the same lines, sync keeps both versions between
@@ -372,6 +405,7 @@ without extensions.
 | Table widths | hidden, table shows | hidden, table shows | hidden |
 | Sync conflict | both versions show | both versions show | both versions show |
 | Page links `../<id>/page.md` | ✓ (links to the file) | ✓ | ✓ |
+| Embed (`<!-- embed -->` + `<https://youtu.be/…>`) | the link | the link | the link |
 | Image caption, width and crop (`![Caption\|320](…#xywh=…)`) | whole image at full size, no caption | ✓ width; whole image, no caption | whole image at full size, no caption |
 
 Coming the other way: pages written by Obsidian keep their callouts,
@@ -398,6 +432,7 @@ callouts (`<aside>` blocks) become callouts on import.
 | Callouts | `packages/editor/src/callouts.ts` |
 | Colours | `packages/editor/src/colors.ts` |
 | Toggles | `packages/editor/src/toggles.ts` |
+| Embeds | `packages/editor/src/embeds.ts`, `react/EmbedPrompt.tsx` (the questions) |
 | Table widths | `packages/editor/src/tableView.ts`, `tables.ts` |
 | Code blocks | `packages/editor/src/code/` |
 | Images | `packages/editor/src/images.ts` |

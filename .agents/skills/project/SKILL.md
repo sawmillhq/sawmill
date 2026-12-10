@@ -456,6 +456,28 @@ For the `architecture` skill:
   and the window asks (`update-checked`, updater.rs). The look has to carry
   over to a web or phone version. Only choosing files and folders stays
   native (`open`, `save`), as every platform has its own picker.
+- An embed's frame (embeds.ts) needs its host in `frame-src` of the CSP
+  (tauri.conf.json). YouTube's player refuses with error 153 when the page
+  around it isn't http(s), as in a release build (`tauri://localhost`), and
+  its `origin` and `widget_referrer` parameters don't help; so YouTube goes
+  through `sawmill.so/embed/youtube` (sawmillhq/website), which frames the
+  player. Load a frame from a `file://` page in Playwright's WebKit to see
+  what a release does. A frame's fullscreen fills the window, and the way
+  out is the player's: once it got stuck with none. So while anything is
+  fullscreen, Escape belongs to the native "Exit Video Full Screen"
+  (menu.rs, windowChrome.ts), and the window calls `exitFullscreen()`
+  itself, which also ends a cross-origin frame's. Coming back, the app
+  loses the page's scroll (Playwright's WebKit keeps it, so a test has to
+  move it), and embeds.ts puts it back. A frame may ask for new windows
+  ("Watch on YouTube"); the main window is made in code (`"create": false`
+  in the configs) so new_windows.rs can send them to the browser. And a frame ignores the
+  pointer while any menu, list or dialog is open (style.css), as a menu can
+  sit over a video and a click on it mustn't reach the player.
+- WebKit doesn't focus a clicked button, so a popover that closes when its
+  field loses focus to something outside it closes before its own button's
+  click arrives (`relatedTarget` is null). Keep the focus in the field with
+  `preventDefault()` on mousedown (react/EmbedPrompt.tsx). jsdom and a
+  keyboard test can't show it; click it in the browser tests (browser/).
 - `textarea` doesn't take the app's font by itself (styles/base.css sets
   it for `button` and `input` only): give it `font: inherit`.
 

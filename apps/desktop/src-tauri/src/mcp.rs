@@ -239,6 +239,10 @@ fn instructions(workspace: &str) -> String {
          - An image is `![Caption|320](assets/<file>)`: the alt text is the caption shown under \
          it, and `|320` its width in pixels (left out: its own size, up to the page's width). \
          Put a file from the device in a page with add_file.\n\
+         - To show a video, design or document in the page (YouTube, Vimeo, Loom, Figma, Google \
+         Docs), put `<!-- embed -->` on a line, a blank line, and its link alone on the next \
+         line as `<https://…>`; `<!-- embed: 480px -->` makes it 480 pixels wide. Without the \
+         comment it's just a link.\n\
          - Coloured text is `<span color=\"red\">text</span>`, with gray, brown, orange, yellow, \
          green, blue, purple, pink or red; add `_bg` (`red_bg`) for a coloured background instead; \
          for both, nest the background's span inside the colour's.\n\

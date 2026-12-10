@@ -5,7 +5,7 @@ import fc from "fast-check";
 import type { Node } from "@milkdown/kit/prose/model";
 import type { Block } from "../src/index.ts";
 
-const KINDS = ["paragraph", "heading", "code", "quote", "callout", "image", "table", "rule", "bullet", "ordered", "task", "toggle"] as const;
+const KINDS = ["paragraph", "heading", "code", "quote", "callout", "image", "embed", "table", "rule", "bullet", "ordered", "task", "toggle"] as const;
 type Kind = (typeof KINDS)[number];
 
 const isItem = (kind: Kind) => kind === "bullet" || kind === "ordered" || kind === "task";
@@ -19,6 +19,7 @@ function write(kind: Kind, text: string, done: boolean): string[] {
     case "quote": return [`> Quote ${text}.`];
     case "callout": return done ? [`> [!TIP]`, `> Callout ${text}.`] : [`> [!faq]- Callout ${text}`, ">", "> - item"];
     case "image": return [`![${text}](${text}.png)`];
+    case "embed": return [done ? "<!-- embed -->" : "<!-- embed: 320px -->", `<https://vimeo.com/${text.slice(1)}>`];
     case "table": return [`| ${text} | b |`, "| --- | --- |", "| c | d |"];
     case "rule": return ["***"];
     case "bullet": return [done ? `- Item ${text}` : `- <span color="green">Item ${text}</span>`];
