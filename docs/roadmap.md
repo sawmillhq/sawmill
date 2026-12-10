@@ -111,14 +111,7 @@ Right after step 4 and in this order, so both can be used daily.
       name and icon by hand, skills and notes edited in the page editor,
       the lines on what they do always the AI's.
 - [x] **Tools and files on the device** (#253, #255).
-- [x] **Panes** (#273). In place of "Full-width agent chat". The window
-      shows one thing or two side by side, and a conversation is a thing
-      as a page is: in the main pane it has the window's width, with what
-      it changed beside it. One side pane takes the place of the side
-      peek, the chat beside the page and the floating chat with its round
-      button; "Ask" in the main pane's bar, and the chat's key, open a
-      conversation beside what's shown
-      ([product-design.md](product-design.md#panes)).
+- [x] **Panes.** (#273, PR #274) Next: "Anything beside anything", below.
 - [ ] **Running an agent.** Start an agent from a conversation: a skill's button
       on the pages the agent works on, "Run" on the skill's page, or a
       message to it. Its changes go
