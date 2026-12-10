@@ -5,7 +5,7 @@
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
 import { Fragment, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, Maximize2, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Maximize2, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2, X } from "lucide-react";
 import type { PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
@@ -35,21 +35,35 @@ export function SidebarToggle({ hidden, onToggle }: { hidden: boolean; onToggle:
   );
 }
 
-/** What leads the main pane's bar: back and forward, and with the sidebar hidden a search button. */
+/** What leads the main pane's bar: back and forward, and with the sidebar hidden search and the Inbox. */
 export interface NavProps {
   /** To the place shown before, or after going back; undefined when there's none. */
   onBack?: () => void;
   onForward?: () => void;
   sidebarHidden: boolean;
   onSearch: () => void;
+  /** How many items the Inbox holds, and opening it. */
+  inboxCount: number;
+  onInbox: () => void;
 }
 
-function NavButtons({ onBack, onForward, sidebarHidden, onSearch }: NavProps) {
+function NavButtons({ onBack, onForward, sidebarHidden, onSearch, inboxCount, onInbox }: NavProps) {
   return (
     <>
       {sidebarHidden && (
         <button className="icon-button" title={tip("Search", "search")} aria-label="Search" onClick={onSearch}>
           <Search size={15} />
+        </button>
+      )}
+      {sidebarHidden && (
+        <button
+          className={"icon-button titlebar-inbox" + (inboxCount ? " counted" : "")}
+          title="Inbox"
+          aria-label={inboxCount ? `Inbox, ${inboxCount} to look at` : "Inbox"}
+          onClick={onInbox}
+        >
+          <Inbox size={15} />
+          {inboxCount > 0 && <span className="sidebar-count">{inboxCount}</span>}
         </button>
       )}
       <button className="icon-button" title={tip("Back", "back")} aria-label="Back" disabled={!onBack} onClick={onBack}>

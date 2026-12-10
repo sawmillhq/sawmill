@@ -294,11 +294,11 @@ The window has two parts:
 | Search          | Content / Videos / Ep. 42 | Script coach  [] x  |
 | Inbox         4 |                           |                     |
 | New chat  * E S | # Git worktrees explained | [Check the hook]    |
-|                 |                           | [Tighten the intro] |
-| Activity        | Hook                      | [Title ideas]       |
-|  o Which hook?  | Most developers have      |                     |
-|  ~ Triage inbox | never...                  |                     |
-|  v Title ideas  |                           |                     |
+| Activity    ~ o |                           | [Tighten the intro] |
+|                 | Hook                      | [Title ideas]       |
+|                 | Most developers have      |                     |
+|                 | never...                  |                     |
+|                 |                           |                     |
 | v Private       |                           |                     |
 |     Journal     |                           | About: Ep. 42       |
 | v Content       |                           | Ask Script coach... |
@@ -309,8 +309,9 @@ The window has two parts:
 ```
 
 Built so far: the two panes, with a conversation or a page in the side
-one and a conversation filling the main one. The sidebar is still the one
-of 2026-11-30, and the Inbox still shows an item in the list's place. The
+one and a conversation filling the main one, and the sidebar as below,
+without runs in Activity and the Inbox's key. The Inbox still shows an
+item in the list's place. The
 steps from there to here are in the
 [roadmap](roadmap.md#the-window-in-panes).
 
@@ -366,12 +367,14 @@ From the top:
   to last is chosen already, or Sawyer when there is none
   ([Conversations](#conversations)). The pictures of the agents talked to
   most are beside it, and a click on one starts a chat with that agent.
-- **Activity:** the conversations and runs of every space in one list.
-  Those that wait for a person come first, then those at work, then the
-  last few that finished, each with its agent's picture. "All activity"
-  opens the whole list. This is what T3 Code's list of threads is, and
-  the sidebar's only sign of work in progress used to be a dot on the
-  chat's button.
+- **Activity:** one row, under "New chat", with a sign while a
+  conversation is at work or waits for a person. It opens the
+  conversations and runs of every space in one list in the main pane:
+  those that wait for a person first, then those at work, then those
+  that finished, each with its agent's picture. A conversation can be
+  deleted there; the conversation has no list of its own. This is what
+  T3 Code's list of threads is, and the sidebar's only sign of work in
+  progress used to be a dot on the chat's button.
 - **Favorites:** the pages a person starred in the title bar, from every
   space in one list, and no row at all while there are none. They are the
   person's own, and the same on all their devices: each workspace keeps

@@ -5,25 +5,23 @@
 // change how it works in the same way. It shows in either pane (panes.ts):
 // beside what's open, from "Ask" in the main pane's bar (AskButton), or
 // filling the window. Chats are kept on this device by the Rust
-// side (src-tauri/src/chat.rs); the earlier ones are a click away, and
-// several can be answering at once (`answers`). Sawyer and each agent have
+// side (src-tauri/src/chat.rs); the earlier ones are in Activity
+// (ActivityView.tsx), and several can be answering at once (`answers`). Sawyer and each agent have
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Check, ChevronDown, FileText, Plus, History, Settings2, Sparkles, Square, SquarePen, Trash2 } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
 import { type AgentSummary, type ChatAsking, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
-import { ask as confirm } from "./Dialogs.tsx";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
 import {
+  ASSISTANT,
   Answers,
   NEW_AGENT,
   answerHtml,
   changedPages,
-  chatWhen,
-  chatsWithAnswers,
   newChatId,
   stepLabel,
   stepsLabel,
@@ -36,13 +34,10 @@ import { CHAT_WIDTH } from "./sidebarLayout.ts";
 import { type NavProps, PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
 
 /** The answers being written, in every space and chat. */
-// The built-in assistant, named for who runs the saw in a mill.
-const ASSISTANT = "Sawyer";
-
 export const answers = new Answers();
 
 /** Every answer being written, as it changes. */
-function useAnswers() {
+export function useAnswers() {
   return useSyncExternalStore(answers.subscribe, answers.all);
 }
 
@@ -123,13 +118,16 @@ interface ChatPanelProps {
   onConnect: () => void;
   onClose: () => void;
   /**
-   * A new chat to start with this agent (from its page or the Inbox), or
-   * making one (`NEW_AGENT`), with what the question starts with if it's
-   * about something; null: none asked for.
+   * A chat to show: with `chat`, that one (from Activity); otherwise a new
+   * one with this agent (null: Sawyer), or making one (`NEW_AGENT`), with
+   * what the question starts with if it's about something. Null: none
+   * asked for.
    */
-  startWith: { agent: string; draft?: string } | null;
+  startWith: { agent: string | null; chat?: string; draft?: string } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
+  /** The chat showing changed; null: a new one, not asked in yet. */
+  onShowing: (chat: string | null) => void;
 }
 
 export function ChatPanel(props: ChatPanelProps) {
@@ -137,8 +135,6 @@ export function ChatPanel(props: ChatPanelProps) {
   const main = place === "main";
   const { chat: chatApi, agents: agentApi } = useSpace();
   const workspace = useContext(SpaceContext)!;
-  // Every chat, the one asked in last first; null until they've been listed.
-  const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [ai, setAi] = useState<string | null>(null);
   // The space's agents, to talk to besides Sawyer.
   const [agents, setAgents] = useState<AgentSummary[]>([]);
@@ -151,11 +147,8 @@ export function ChatPanel(props: ChatPanelProps) {
   // Its questions and answers; null while they're read.
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
   // The answer being written in it, if any.
-  const allWriting = useAnswers();
   const inChat = chat ? answers.in(workspace, chat) : undefined;
   const writing = inChat?.turn;
-  // The list of chats, in place of the one that's showing.
-  const [listing, setListing] = useState(false);
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -167,11 +160,10 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const fail = (e: unknown) => setProblem(errorText(e));
 
-  const open = (opened: ChatSummary) => {
+  const open = (opened: Pick<ChatSummary, "id" | "agent">) => {
     setChat(opened.id);
     setAgent(opened.agent);
     setTurns(null);
-    setListing(false);
     setProblem(null);
     following.current = true;
     chatApi.read(opened.id).then(setTurns, fail);
@@ -181,24 +173,21 @@ export function ChatPanel(props: ChatPanelProps) {
     setChat(null);
     setAgent(withAgent);
     setTurns([]);
-    setListing(false);
     setProblem(null);
     input.current?.focus();
   };
 
   const listAgents = () => agentApi.list().then(setAgents, () => {});
-  // The chats again, and who the one showing is with: a "New agent" chat
-  // is with the agent it made once it has.
+  // Who the chat showing is with: a "New agent" chat is with the agent it
+  // made once it has.
   const relist = () =>
     chatApi.list().then((found) => {
-      setChats(found.chats);
       const now = found.chats.find((c) => c.id === showing.current);
       if (now) setAgent(now.agent);
     }, () => {});
 
   useEffect(() => {
     chatApi.list().then((found) => {
-      setChats(found.chats);
       setAi(found.ai);
       // The first time: carry on where the person left off.
       if (started.current) return;
@@ -214,6 +203,11 @@ export function ChatPanel(props: ChatPanelProps) {
   useEffect(() => {
     if (!startWith) return;
     started.current = true;
+    if (startWith.chat) {
+      open({ id: startWith.chat, agent: startWith.agent });
+      onStarted();
+      return;
+    }
     startNew(startWith.agent);
     // What it's about, unless a question is being written already.
     if (startWith.draft) setDraft((now) => now || startWith.draft!);
@@ -221,6 +215,9 @@ export function ChatPanel(props: ChatPanelProps) {
     void listAgents();
     onStarted();
   }, [startWith]);
+
+  const { onShowing } = props;
+  useEffect(() => onShowing(chat), [chat, onShowing]);
 
   // An answer that ends shows in its chat, if that's the one showing.
   useEffect(
@@ -252,7 +249,7 @@ export function ChatPanel(props: ChatPanelProps) {
   useEffect(() => {
     const el = scroller.current;
     if (el && following.current) el.scrollTop = el.scrollHeight;
-  }, [turns, writing, hidden, listing, place]);
+  }, [turns, writing, hidden, place]);
 
   // As tall as what's typed, up to a few lines (styles/chat.css has the limit).
   useEffect(() => {
@@ -270,7 +267,6 @@ export function ChatPanel(props: ChatPanelProps) {
     setChat(id);
     setDraft("");
     setProblem(null);
-    setListing(false);
     following.current = true;
     void answers.ask(chatApi.ask, { workspace, chat: id, agent }, question, page, onBeforeAsk);
   };
@@ -282,26 +278,7 @@ export function ChatPanel(props: ChatPanelProps) {
     else setAgent(who);
   };
 
-  const remove = async (gone: ChatSummary) => {
-    try {
-      const sure = await confirm(
-        `Delete “${gone.title}”? It's removed from this device. What it changed in your pages stays.`,
-        { title: "Delete chat", okLabel: "Delete", danger: true },
-      );
-      if (!sure) return;
-      await chatApi.delete(gone.id);
-      setChats((now) => now?.filter((c) => c.id !== gone.id) ?? null);
-      if (gone.id === chat) {
-        setChat(null);
-        setTurns([]);
-      }
-    } catch (e) {
-      fail(e);
-    }
-  };
-
   const shown = [...(turns ?? []), ...(writing ? [writing] : [])];
-  const listed = chatsWithAnswers(chats ?? [], allWriting, workspace);
   const agentName = (id: string) =>
     id === NEW_AGENT ? "New agent" : (agents.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
@@ -321,105 +298,91 @@ export function ChatPanel(props: ChatPanelProps) {
           <PaneTitleBar
             nav={main ? props.nav : undefined}
             title={
-              listing ? (
-                "Chats"
-              ) : (
-                <Popover
-                  label="Talk to"
-                  trigger={(toggle, expanded) => (
-                    <button
-                      className="chat-picker"
-                      title="Who you're talking to"
-                      aria-haspopup="menu"
-                      aria-expanded={expanded}
-                      onClick={() => {
-                        if (!expanded) void listAgents();
-                        toggle();
+              <Popover
+                label="Talk to"
+                trigger={(toggle, expanded) => (
+                  <button
+                    className="chat-picker"
+                    title="Who you're talking to"
+                    aria-haspopup="menu"
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      if (!expanded) void listAgents();
+                      toggle();
+                    }}
+                  >
+                    <span>{who}</span>
+                    <ChevronDown size={14} aria-hidden />
+                  </button>
+                )}
+              >
+                {(close) => (
+                  <>
+                    <PickerItem
+                      name={ASSISTANT}
+                      line="The general assistant, works with any page"
+                      icon={<Sparkles size={14} />}
+                      selected={agent === null}
+                      onPick={() => {
+                        choose(null);
+                        close();
                       }}
-                    >
-                      <span>{who}</span>
-                      <ChevronDown size={14} aria-hidden />
-                    </button>
-                  )}
-                >
-                  {(close) => (
-                    <>
+                    />
+                    {agents.length > 0 && <div className="menu-separator" role="separator" />}
+                    {agents.map((a) => (
                       <PickerItem
-                        name={ASSISTANT}
-                        line="The general assistant, works with any page"
-                        icon={<Sparkles size={14} />}
-                        selected={agent === null}
+                        key={a.id}
+                        name={a.name}
+                        line={a.description}
+                        icon={<AgentIcon icon={a.icon} agent={a.id} workspace={workspace} size={14} />}
+                        selected={agent === a.id}
                         onPick={() => {
-                          choose(null);
+                          choose(a.id);
                           close();
                         }}
                       />
-                      {agents.length > 0 && <div className="menu-separator" role="separator" />}
-                      {agents.map((a) => (
-                        <PickerItem
-                          key={a.id}
-                          name={a.name}
-                          line={a.description}
-                          icon={<AgentIcon icon={a.icon} agent={a.id} workspace={workspace} size={14} />}
-                          selected={agent === a.id}
-                          onPick={() => {
-                            choose(a.id);
+                    ))}
+                    <div className="menu-separator" role="separator" />
+                    <PickerItem
+                      name="New agent"
+                      line="Say what it should do, and it's made for you"
+                      icon={<Plus size={14} />}
+                      selected={agent === NEW_AGENT}
+                      onPick={() => {
+                        choose(NEW_AGENT);
+                        close();
+                      }}
+                    />
+                    {agent !== NEW_AGENT && (
+                      <>
+                        <div className="menu-separator" role="separator" />
+                        <button
+                          role="menuitem"
+                          className="menu-item"
+                          onClick={() => {
                             close();
+                            // Sawyer's are in Settings › AI.
+                            if (agent) props.onOpenAgent(agent);
+                            else props.onConnect();
                           }}
-                        />
-                      ))}
-                      <div className="menu-separator" role="separator" />
-                      <PickerItem
-                        name="New agent"
-                        line="Say what it should do, and it's made for you"
-                        icon={<Plus size={14} />}
-                        selected={agent === NEW_AGENT}
-                        onPick={() => {
-                          choose(NEW_AGENT);
-                          close();
-                        }}
-                      />
-                      {agent !== NEW_AGENT && (
-                        <>
-                          <div className="menu-separator" role="separator" />
-                          <button
-                            role="menuitem"
-                            className="menu-item"
-                            onClick={() => {
-                              close();
-                              // Sawyer's are in Settings › AI.
-                              if (agent) props.onOpenAgent(agent);
-                              else props.onConnect();
-                            }}
-                          >
-                            <span className="menu-check">
-                              <Settings2 size={14} />
-                            </span>
-                            <span className="menu-label">{agent ? "Agent settings" : `${ASSISTANT} settings`}</span>
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </Popover>
-              )
+                        >
+                          <span className="menu-check">
+                            <Settings2 size={14} />
+                          </span>
+                          <span className="menu-label">{agent ? "Agent settings" : `${ASSISTANT} settings`}</span>
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+              </Popover>
             }
           >
-            <button
-              className={"icon-button" + (listing ? " active" : "")}
-              title={listing ? "Back to the chat" : "Earlier chats"}
-              aria-label="Earlier chats"
-              aria-pressed={listing}
-              disabled={!listed.length}
-              onClick={() => setListing(!listing)}
-            >
-              <History size={15} />
-            </button>
             <button
               className="icon-button"
               title="New chat"
               aria-label="New chat"
-              disabled={!listing && !shown.length}
+              disabled={!shown.length}
               onClick={() => startNew()}
             >
               <SquarePen size={15} />
@@ -434,108 +397,80 @@ export function ChatPanel(props: ChatPanelProps) {
             )}
           </PaneTitleBar>
           {main && props.notices}
-          {listing ? (
-            <ul className="chat-list">
-              {listed.map((c) => (
-                <li key={c.id} className={"chat-list-item" + (c.id === chat ? " current" : "")}>
-                  <button className="chat-list-open" aria-current={c.id === chat || undefined} onClick={() => open(c)}>
-                    <span className="chat-list-title">{c.title}</span>
-                    <span className="chat-list-line muted small">
-                      {c.answering && <SawSpinner size={12} />}
-                      {[
-                        c.agent ? agentName(c.agent) : ASSISTANT,
-                        c.asking ? "Waiting for you" : c.answering ? "Answering" : chatWhen(c.asked),
-                      ].join(" · ")}
-                    </span>
-                  </button>
-                  <button
-                    className="icon-button danger"
-                    title={c.answering ? "Wait for the answer, or stop it, to delete this chat" : "Delete this chat"}
-                    aria-label={`Delete “${c.title}”`}
-                    disabled={c.answering}
-                    onClick={() => void remove(c)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div
-              className="chat-scroll"
-              ref={scroller}
-              onScroll={(e) => {
-                const el = e.currentTarget;
-                following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-              }}
-            >
-              {turns && !shown.length && (
-                <div className="chat-empty">
-                  <span className="choice-icon tint-accent" aria-hidden>
-                    {agent === NEW_AGENT ? (
-                      <Plus size={20} />
-                    ) : agent ? (
-                      <AgentIcon
-                        icon={agents.find((a) => a.id === agent)?.icon ?? null}
-                        agent={agent}
-                        workspace={workspace}
-                        size={20}
-                      />
-                    ) : (
-                      <Sparkles size={20} />
-                    )}
-                  </span>
-                  {ai && agent === NEW_AGENT ? (
-                    <>
-                      <h2>Make a new agent</h2>
-                      <p>
-                        Say what it should do. It's set up in “{props.spaceName}” with a name and its first skills, and
-                        you can talk to it here from then on.
-                      </p>
-                    </>
-                  ) : ai && agent ? (
-                    <>
-                      <h2>Talk to {who}</h2>
-                      <p>{agents.find((a) => a.id === agent)?.description || "Ask it in your own words."}</p>
-                    </>
-                  ) : ai ? (
-                    <>
-                      <h2>Ask about your pages</h2>
-                      <p>
-                        Or have a page, a database or rows made or changed. {ai} only looks at this workspace when you ask.
-                      </p>
-                    </>
+          <div
+            className="chat-scroll"
+            ref={scroller}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            }}
+          >
+            {turns && !shown.length && (
+              <div className="chat-empty">
+                <span className="choice-icon tint-accent" aria-hidden>
+                  {agent === NEW_AGENT ? (
+                    <Plus size={20} />
+                  ) : agent ? (
+                    <AgentIcon
+                      icon={agents.find((a) => a.id === agent)?.icon ?? null}
+                      agent={agent}
+                      workspace={workspace}
+                      size={20}
+                    />
                   ) : (
-                    <>
-                      <h2>No AI is connected yet</h2>
-                      <p>Sawmill works with the AI you already have.</p>
-                      <button className="button primary" onClick={props.onConnect}>
-                        Connect an AI…
-                      </button>
-                    </>
+                    <Sparkles size={20} />
                   )}
-                </div>
-              )}
-              {shown.map((turn) => (
-                <Turn
-                  key={turn.asked}
-                  turn={turn}
-                  writing={turn === writing}
-                  asking={turn === writing ? inChat!.asking : []}
-                  onAnswer={(id, yes) =>
-                    void answers.answer({ workspace, chat: chat!, agent }, id, yes, chatApi.answer)
-                  }
-                  {...props}
-                />
-              ))}
-            </div>
-          )}
+                </span>
+                {ai && agent === NEW_AGENT ? (
+                  <>
+                    <h2>Make a new agent</h2>
+                    <p>
+                      Say what it should do. It's set up in “{props.spaceName}” with a name and its first skills, and
+                      you can talk to it here from then on.
+                    </p>
+                  </>
+                ) : ai && agent ? (
+                  <>
+                    <h2>Talk to {who}</h2>
+                    <p>{agents.find((a) => a.id === agent)?.description || "Ask it in your own words."}</p>
+                  </>
+                ) : ai ? (
+                  <>
+                    <h2>Ask about your pages</h2>
+                    <p>
+                      Or have a page, a database or rows made or changed. {ai} only looks at this workspace when you ask.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2>No AI is connected yet</h2>
+                    <p>Sawmill works with the AI you already have.</p>
+                    <button className="button primary" onClick={props.onConnect}>
+                      Connect an AI…
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            {shown.map((turn) => (
+              <Turn
+                key={turn.asked}
+                turn={turn}
+                writing={turn === writing}
+                asking={turn === writing ? inChat!.asking : []}
+                onAnswer={(id, yes) =>
+                  void answers.answer({ workspace, chat: chat!, agent }, id, yes, chatApi.answer)
+                }
+                {...props}
+              />
+            ))}
+          </div>
           {problem && (
             <p className="error small chat-problem" role="alert">
               {problem}
             </p>
           )}
-          {ai && !listing && (
+          {ai && (
             <p className="chat-about muted small" title="What goes along with your question">
               About: <span>{about}</span>
             </p>

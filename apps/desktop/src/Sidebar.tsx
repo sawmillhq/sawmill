@@ -1,4 +1,6 @@
 import { CircleArrowUp, Inbox, Plus, Search, Settings, Sparkles, SquareTerminal, Trash2 } from "lucide-react";
+import { ActivityRowButton, NewChat } from "./Activity.tsx";
+import type { ActivityRow, Who } from "./activity.ts";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
@@ -43,6 +45,16 @@ interface SidebarProps {
   /** The Inbox is what's open. */
   inboxOpen: boolean;
   onOpenInbox: () => void;
+  /** Every space's conversations, those that wait for the person first (activity.ts). */
+  activity: ActivityRow[];
+  /** The Activity view, with every conversation, is what's open. */
+  activityOpen: boolean;
+  onOpenActivity: () => void;
+  /** Who "New chat" talks to (null: Sawyer), and the agents talked to most beside it. */
+  talkedToLast: Who | null;
+  talkedToMost: Who[];
+  /** A new chat with `who`; null: with whoever was talked to last. */
+  onNewChat: (who: Who | null) => void;
   /** The spaces whose page tree is hidden. */
   collapsed: Set<string>;
   onToggleSpace: (space: string) => void;
@@ -79,7 +91,11 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
-/** Search, the Inbox, the favorites, the agents, then every space one below the other with its page tree, the Trash, and the sync line at the bottom. */
+/**
+ * Search, the Inbox, "New chat" and Activity; then, in the part that
+ * scrolls, the favorites, every space one below the other with its page
+ * tree, and the agents; the Trash, and the sync line at the bottom.
+ */
 export function Sidebar(props: SidebarProps) {
   const { spaces, pages, statuses, selected } = props;
   const order = useSpaceDrag(
@@ -114,21 +130,16 @@ export function Sidebar(props: SidebarProps) {
               </span>
             )}
           </button>
-          {/* In the list that scrolls, above the spaces; they're no spaces, so they can't be dragged. */}
-          <nav className="tree" aria-label="Favorites, agents and workspaces" {...order.handlers}>
+          <NewChat agents={props.agents} last={props.talkedToLast} most={props.talkedToMost} onStart={props.onNewChat} />
+          <ActivityRowButton rows={props.activity} open={props.activityOpen} onOpen={props.onOpenActivity} />
+          {/* In the list that scrolls, around the spaces; they're no spaces, so they can't be dragged. */}
+          <nav className="tree" aria-label="Favorites, workspaces and agents" {...order.handlers}>
             <Favorites
               favorites={props.favorites}
               selected={selected}
               several={open.length > 1}
               onSelect={props.onSelect}
               onRemove={props.onRemoveFavorite}
-            />
-            <AgentList
-              spaces={open.map((s) => s.workspace)}
-              agents={props.agents}
-              open={props.openAgent}
-              onSelect={props.onSelectAgent}
-              onNew={props.onNewAgent}
             />
             {spaces.map((entry) => {
               const info = entry.info;
@@ -188,6 +199,15 @@ export function Sidebar(props: SidebarProps) {
               <Plus size={14} aria-hidden />
               <span>Add workspace…</span>
             </button>
+            {open.length > 0 && (
+              <AgentList
+                spaces={open.map((s) => s.workspace)}
+                agents={props.agents}
+                open={props.openAgent}
+                onSelect={props.onSelectAgent}
+                onNew={props.onNewAgent}
+              />
+            )}
           </nav>
           <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
             <Trash2 size={14} aria-hidden />

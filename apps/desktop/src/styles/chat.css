@@ -150,7 +150,7 @@
   visibility: hidden;
 }
 
-.chat-main :is(.chat-scroll, .chat-list) {
+.chat-main .chat-scroll {
   padding-inline: max(16px, calc(50% - var(--chat-column) / 2));
 }
 
@@ -165,18 +165,10 @@
   margin-bottom: 20px;
 }
 
-.chat .icon-button.active {
-  background: var(--selected);
-  color: var(--text);
-}
-
-/* The earlier chats, in place of the one that's showing. */
+/* Every conversation, in the Activity view (ActivityView.tsx). */
 .chat-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   margin: 0;
-  padding: 4px 8px 12px;
+  padding: 0;
   list-style: none;
 }
 
@@ -193,12 +185,11 @@
   background: var(--hover);
 }
 
-.chat-list-item.current {
-  background: var(--selected);
-}
-
 .chat-list-open {
+  display: flex;
   flex: 1;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
   padding: 7px 8px;
   border: 0;
@@ -207,7 +198,20 @@
   cursor: pointer;
 }
 
-.chat-list-open span {
+/* Its agent's picture, on the title's line. */
+.chat-list-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 20px;
+}
+
+.chat-list-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-list-text > span {
   display: block;
 }
 
