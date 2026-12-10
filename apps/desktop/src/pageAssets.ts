@@ -39,7 +39,7 @@ export function fileUrl(workspace: string, path: string): string {
   return `${convertFileSrc(path, "page-asset")}?workspace=${encodeURIComponent(workspace)}`;
 }
 
-/** How many views show each page (`openPageView`'s key): the main view and the side peek can show the same one. */
+/** How many views show each page (`openPageView`'s key): the main pane and the side pane can show the same one. */
 const views = new Map<string, number>();
 
 /**

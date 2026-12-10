@@ -29,7 +29,7 @@
   border-radius: 12px;
   box-shadow: var(--shadow-dialog);
   overflow: hidden;
-  /* It rises into place as the window dims behind it, in the floating chat's time. */
+  /* It rises into place as the window dims behind it, in the time of what rises (--rise). */
   animation: dialog-rise var(--rise);
 }
 

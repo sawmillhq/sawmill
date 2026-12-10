@@ -91,14 +91,18 @@ developer mode ([In the window](#in-the-window)).
   in the sidebar ([The agent page](#the-agent-page)).
 - **Rules are what it asks first** (2026-12-01): a property on each action
   with side effects, which the app enforces, not text the agent reads.
-  Every such action asks first until a person allows it
+  Every such action asks first until a person allows it. There are two
+  steps, asks first and does it alone, and the app counts a person's
+  answers to propose the second (2026-12-10)
   ([Asks first](#asks-first)).
 - **Agent data stays small** (2026-12-01): store what the agent made and
   refer to what it read, and clear finished rows after a set time
   ([Keeping the data small](#keeping-the-data-small)).
 - **One conversation with any agent** (2026-11-30). The AI chat becomes the
   agent panel, and what it is today becomes the built-in assistant,
-  Sawyer ([product-design.md](product-design.md#the-agent-panel)).
+  Sawyer. Since 2026-12-10 a conversation is a thing that opens in a pane,
+  beside a page or with the window to itself
+  ([product-design.md](product-design.md#conversations)).
 - **Workflows are databases** (2026-11-30, to build later): the options of
   a Status column are the steps, and a step can have a skill attached
   ([Workflows](#workflows)).
@@ -306,10 +310,12 @@ every file the space ever had. Deleting helps the first, never the second.
 
 ## In the window
 
-Decided on 2026-11-30. The window as a whole is in
-[product-design.md](product-design.md#the-window): where things are on the
-left, the thing itself in the middle, the conversation about it on the
-right. This is the agent's part of it.
+Decided on 2026-11-30, and changed on 2026-12-10. The window as a whole is
+in [product-design.md](product-design.md#the-window): a sidebar that leads
+with the work, and one thing or two side by side. This is the agent's part
+of it. Where this section says "the agent panel" or "the panel", that is
+what is built: the chat beside the page or floating over it, which becomes
+a conversation in a pane.
 
 ### Skills
 
@@ -359,9 +365,10 @@ is also what shows as a button.
   What the agent changes shows as a suggestion to accept or discard, the
   way a writing command's result does.
 - **Starting one.** An agent says where it works (`works_on`: the Videos
-  database, say). On those pages its skills are buttons in the panel, and
-  one click starts the job on the open page. Anywhere else the agent is
-  picked in the panel or with `@`, and asked in words. A schedule or a
+  database, say). On those pages its skills are buttons in the conversation
+  beside the page, and one click starts the job on the open page. "New
+  chat" shows them too, once the agent is picked. Anywhere else the agent
+  is picked or named with `@`, and asked in words. A schedule or a
   workflow step starts a skill too.
 - **From another space.** An agent that only reads the open page's space
   shows its skills there too, marked with where the result goes ("adds to
@@ -399,9 +406,12 @@ skill without a title shows its id, made readable ("Check hook").
 
 ### The agent page
 
-"Agents" in the sidebar, above the spaces, lists every open space's agents
+"Agents" in the sidebar lists every open space's agents
 in one list, by name, each with its skills under it; it folds away as a
-space does. Pointing at one says
+space does. It is built above the spaces, and moves below them, folded:
+people come to it to change a skill or make an agent, and talk to an
+agent from "New chat"
+([product-design.md](product-design.md#the-sidebar), 2026-12-10). Pointing at one says
 which space it lives in, as its page does. One opens its page in the
 middle, with a button that starts a new chat with it in the agent panel.
 "+" there makes a new agent: it first asks which space the agent lives in,
@@ -452,7 +462,7 @@ Agents                  | [pic] Email                       [Run v]  [...] |
 | Part | What it holds |
 |---|---|
 | **Header** | Its picture, name and the one-line description that lists and pickers show |
-| **Properties** | What the app enforces, in plain words: where it lives and what it can read, what it asks first ([Asks first](#asks-first)), its connections and whether they work on this device, how long finished items are kept. Later `changes` with drafts |
+| **Properties** | What the app enforces, in plain words: where it lives and what it can read, what it asks first and what it does alone, with how the person answered ([Asks first](#asks-first)), its connections and whether they work on this device, how long finished items are kept. Later `changes` with drafts |
 | **Body** | Its notes (`notes.md`), edited in place like any page: what holds for all its work, links to the pages it follows, and views of its own tables, such as the drafts ([Notes](#notes)). The tables aren't in the page tree |
 | **Activity** | The latest runs, on whichever device they ran; "All activity" lists every one. Opening one shows its record, and its conversation on the device it ran on |
 | **Under it** | Its skills, in the sidebar ([Skills](#skills)) |
@@ -483,8 +493,12 @@ developer mode only.
 
 A run is one piece of work by an agent: a conversation, and what it changed.
 
-- **Started from a page,** it shows in the panel beside that page, and
+- **Started from a page,** it shows in the side pane beside that page, and
   carries on when you go elsewhere.
+- **Every run is in Activity,** the sidebar's list of the conversations
+  and runs of every space: those that wait for a person, those at work
+  and the last that finished
+  ([product-design.md](product-design.md#the-sidebar), 2026-12-10).
 - **Every run leaves a record,** a small file in the agent's folder that
   syncs, so every device shows what happened, not only the one the run was
   on. The device it runs on writes it when the run starts, and again when
@@ -556,6 +570,11 @@ comes with them: an item for every run, what started it, the steps, and
 the conversation about the open item
 ([roadmap](roadmap.md#first-the-email-agent-and-the-video-pipeline)).
 
+Changed on 2026-12-10, and still to build: an item opens beside the
+Inbox's list, not in its place, and the conversation about it is part of
+the item ([product-design.md](product-design.md#the-inbox)). The drawing
+and the keys below are the Inbox as built.
+
 An Inbox item is what an agent has for a person: something to decide, or
 work that's done and worth reading. It belongs to the agent. The agent
 writes it as a short report, and keeps it up to date in later runs.
@@ -616,7 +635,9 @@ conversation.
 - **When no option will do, a chat.** A quiet "Chat" beside "Send" on the
   card, and "Chat with …" in the item opened, start a conversation with
   the item's agent that begins with the item's title, so the agent knows
-  what it's about. The agent knows its open items in every conversation,
+  what it's about. From 2026-12-10 that conversation is in the item
+  itself: a message box under its decision, and what's said there shows
+  under it. The agent knows its open items in every conversation,
   and updates or withdraws the item once it's settled there. An item
   never asks for an answer to type: that is what the conversation is
   for.
@@ -803,6 +824,9 @@ is a property of each action with side effects (sending an email,
 publishing, paying), and the app enforces it: the action's tool never acts,
 it makes something to approve ([Harnesses](#harnesses-claude-code-and-codex)).
 
+- **Two steps.** An action asks first, or the agent does it alone. A step
+  between them, where it does the thing and leaves something to read, was
+  looked at on 2026-12-10 and left out for now.
 - **Every action asks first by default.** Nobody has to think up rules
   before an agent can work.
 - **It's changed where approvals happen.** "Always allow" on an approval in
@@ -814,6 +838,39 @@ it makes something to approve ([Harnesses](#harnesses-claude-code-and-codex)).
 - **Changes to the space come with drafts.** Whether a run's changes to
   pages apply themselves or wait for review (`changes`) is the same kind of
   property, and comes with [Drafts](#drafts).
+
+Decided on 2026-12-10: the app helps work move from the first step to the
+second, so the Inbox gets shorter without anyone setting rules up front.
+
+- **The app counts the answers.** For each action: how often what the
+  agent proposed was approved as it was, changed first, or refused.
+- **It proposes, and a person decides.** After a run of approvals that
+  changed nothing, the Inbox offers to let the agent do that action alone,
+  on a card with the others of its kind, and so does the agent's page.
+  Nothing moves by itself. How long a run it takes is chosen when this is
+  built; the sketches used nine.
+- **The agent's page shows it,** in a table: each action, the step it is
+  on and how the person answered ("9 of 9 sent unchanged", "3 of 8
+  changed before sending"). Above it, how often the agent asked each
+  week against what it did alone, so the direction shows.
+- **Saying something was wrong puts it back.** On anything the agent did
+  alone, "This was wrong" sets that action to "asks first" again and asks
+  why, which goes in the agent's notes ([Notes](#notes)). That is what
+  keeps handing work over from lowering its quality.
+- **An action can be set to always ask,** such as anything about money.
+  The app then never offers the next step for it.
+- **What it does alone leaves no Inbox item.** It counts in the day's
+  summary, which the empty Inbox shows, and is listed in Activity, where
+  "Check one" opens one to look at. If each one left something to read,
+  the Inbox wouldn't get shorter; the price is that a mistake is only
+  seen by looking.
+
+```text
+What it does               Asks first   Does it alone   Your answers
+Archive newsletters                          (x)        Never put back in 60 days
+Reply to someone                (x)                     9 of 9 sent unchanged  [Let it do this alone]
+Anything about money            (x)                     Always asks, you set this
+```
 
 ### Notes
 
@@ -1049,7 +1106,9 @@ work as they are. What assumes notes:
   to approve are twenty items. "Send all" sends what's chosen in each;
   whether the Inbox also groups them, and whether that button should
   cover the lone buttons to agree with ("Send it"), waits for the email
-  agent to show what's needed.
+  agent to show what's needed. Proposed on 2026-12-10: the list shows them
+  as one card ("5 more replies ready to send"), to answer together or go
+  through one by one, while each stays an item of its own.
 - **An answer when the app closes.** The item is closed as soon as it's
   answered, and reopened if the agent can't be reached. If the app quits
   while the agent is working on the answer, the item stays closed and the
@@ -1070,7 +1129,12 @@ work as they are. What assumes notes:
   `changes` one switch for the whole space. Real rules may need to be
   finer: an agent's own tables apply themselves while pages wait, or a
   refund over €50 asks first. How those are written down isn't settled,
-  and waits for an agent that needs one.
+  and waits for an agent that needs one. Counting answers
+  ([Asks first](#asks-first)) raises the same question: replies to people
+  the person knows may be safe to send alone long before replies to
+  strangers are, and both are the one action "send an email". For that
+  the agent would have to name the kind of thing it asks, and the app
+  count by that name.
 - **The lines on what each skill does.** The AI writes a line for each
   skill and for the agent after every change, and nobody edits them by
   hand. Now that a skill is a page that's easy to read and edit, that line

@@ -350,8 +350,8 @@ gets a new `Use` and its own method beside `ask`.
 
 ## AI chat
 
-The round button in the window's bottom right corner, or ⌘L, opens a chat
-with the connected AI (`src/ChatPanel.tsx`). Ask about what's in the
+"Ask" in the bar over a page, or ⌘L, opens a chat with the connected AI
+beside what's open (`src/ChatPanel.tsx`). Ask about what's in the
 workspace, or have a page, a database or rows made or changed. The page
 that's open goes along with each question, so "this page" works, and it's
 saved first, so the AI reads what's on screen.
@@ -399,14 +399,22 @@ only. "New agent", "Try it" in Settings and the writing commands get none
 of this. Running it, with its run
 records and its own folder, comes next
 ([roadmap](../../docs/roadmap.md)). The line above
-the message box says what the conversation is about: the open page, or the
-space when none is.
+the message box says what the conversation is about: the page in the
+other pane, or the space when there's none.
 
-It shows in one of two ways, switched with the button in its top bar and
-remembered per device: a window floating over the page (Escape closes it),
-or a panel beside the page, as high as the window.
+The window has two panes (`src/panes.ts`): the main one, and a side pane
+that holds one more thing beside it. The conversation is in either. It
+opens in the side pane; "Fill the window" in its bar (or ⌘⇧↩) puts it in
+the main pane, where it has the window's width, and a page it made or
+changed then opens beside it. That page's own "Fill the window" makes
+them change places. Back and forward go through the conversation as
+through pages, and opening something from the sidebar puts it away. Where
+it was (beside, filling the window, or put away) is remembered per device,
+and the app starts there. A database's row opens in the same side pane,
+over a conversation that's there until it's closed. In a window too
+narrow for two panes, the side pane lies over the main one.
 
-The answer is written as it arrives, and the round button stops it.
+The answer is written as it arrives, and the send button stops it.
 Several chats can be answering at once, each with its own stop: ask in one,
 start another or open an earlier one, and the first carries on, also while
 another space is open. The list of chats marks those still answering, and

@@ -1,6 +1,6 @@
-// Back and forward, as in a browser: the places shown in the middle of the
-// window (a page, an agent's page or one of its skills, the Inbox), in the
-// order they were visited. Kept only while the window is open.
+// Back and forward, as in a browser: the places shown in the main pane (a
+// page, an agent's page or one of its skills, the Inbox, the conversation),
+// in the order they were visited. Kept only while the window is open.
 
 import type { AgentDoc } from "./AgentDocView.tsx";
 import type { ItemRef } from "./inbox.ts";
@@ -8,7 +8,9 @@ import type { ItemRef } from "./inbox.ts";
 export type Place =
   | { kind: "page"; space: string; page: string }
   | { kind: "agent"; space: string; agent: string; doc?: AgentDoc }
-  | { kind: "inbox"; item: ItemRef | null };
+  | { kind: "inbox"; item: ItemRef | null }
+  /** The conversation, filling the main pane: whichever chat it shows. */
+  | { kind: "chat" };
 
 export interface History {
   places: Place[];

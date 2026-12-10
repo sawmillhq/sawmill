@@ -1,33 +1,17 @@
-// The agent panel, the AI chat: talk to Sawyer, the built-in assistant, or
+// The conversation, the AI chat: talk to Sawyer, the built-in assistant, or
 // one of the space's agents about what's open, or have pages, databases and rows
 // made or changed. "New agent" makes an agent by talking about what it should
 // do; the chat is with that agent from then on, and any agent can be asked to
-// change how it works in the same way. It opens from a round button in the window's corner
-// (ChatButton), as a window floating over the page or a panel beside it,
-// whichever the person chose. Chats are kept on this device by the Rust
+// change how it works in the same way. It shows in either pane (panes.ts):
+// beside what's open, from "Ask" in the main pane's bar (AskButton), or
+// filling the window. Chats are kept on this device by the Rust
 // side (src-tauri/src/chat.rs); the earlier ones are a click away, and
 // several can be answering at once (`answers`). Sawyer and each agent have
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import {
-  ArrowUp,
-  Check,
-  ChevronDown,
-  FileText,
-  Plus,
-  History,
-  PanelRight,
-  PanelRightClose,
-  PictureInPicture2,
-  Settings2,
-  Sparkles,
-  Square,
-  SquarePen,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowUp, Check, ChevronDown, FileText, Plus, History, Settings2, Sparkles, Square, SquarePen, Trash2 } from "lucide-react";
 import { type AgentSummary, type ChatAsking, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
 import { ask as confirm } from "./Dialogs.tsx";
 import { useEmojiInput } from "./EmojiInput.tsx";
@@ -46,11 +30,10 @@ import {
 } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import { Popover } from "./Popover.tsx";
-import type { ChatLayout } from "./preferences.ts";
 import { Resizer } from "./Resizer.tsx";
 import { tip } from "./shortcuts.ts";
 import { CHAT_WIDTH } from "./sidebarLayout.ts";
-import { ChatTitleBar } from "./TitleBar.tsx";
+import { type NavProps, PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
 
 /** The answers being written, in every space and chat. */
 // The built-in assistant, named for who runs the saw in a mill.
@@ -63,8 +46,12 @@ function useAnswers() {
   return useSyncExternalStore(answers.subscribe, answers.all);
 }
 
-/** The round button in the window's bottom right corner that opens the chat, with a mark while an answer is written. */
-export function ChatButton({ onOpen }: { onOpen: () => void }) {
+/**
+ * "Ask" in the main pane's bar, while the conversation isn't showing: opens
+ * it beside what's there. It has a mark while an answer is written, another
+ * when one waits for the person's yes, and a check for a moment when one came.
+ */
+export function AskButton({ onOpen }: { onOpen: () => void }) {
   const writing = useAnswers();
   const working = writing.length > 0;
   // An answer waits for the person's yes.
@@ -88,32 +75,39 @@ export function ChatButton({ onOpen }: { onOpen: () => void }) {
   const now = asking ? "waiting for you" : working ? "answering" : done ? "answered" : null;
   return (
     <button
-      className={"chat-button" + state}
+      className={"ask-button" + state}
       title={tip(now ? `Ask AI (${now})` : "Ask AI", "toggleChat")}
       aria-label={now ? `Ask AI, ${now}` : "Ask AI"}
       onClick={onOpen}
     >
-      <Sparkles size={20} />
-      {done && !working && <Check className="chat-button-done" size={10} strokeWidth={3.5} aria-hidden />}
+      <Sparkles size={14} aria-hidden />
+      <span>Ask</span>
+      {done && !working && <Check className="ask-button-done" size={8} strokeWidth={4} aria-hidden />}
     </button>
   );
 }
 
-/** How long the chat button shows that an answer came. */
+/** How long the button shows that an answer came. */
 const DONE_SHOWS = 4000;
 
 interface ChatPanelProps {
-  /** Closed: kept as it is, out of sight, so an answer in the making isn't lost. */
+  /** Put away, or under a page in the side pane: kept as it is, out of sight, so an answer in the making isn't lost. */
   hidden: boolean;
   /** Goes up each time the person opens the chat: the question field takes the keyboard then. */
   opened: number;
-  layout: ChatLayout;
-  onLayout: (layout: ChatLayout) => void;
-  /** Its width when it's beside the page; a floating one keeps its own size. */
+  /** The pane it's in: the main one, where it has the window's width, or the side one. */
+  place: "main" | "side";
+  /** In the main pane: what its bar starts with, as a page's does. */
+  nav: NavProps;
+  /** In the main pane: the window's notices, which show under the bar there. */
+  notices?: ReactNode;
+  /** From the side pane to the main one. */
+  onFill: () => void;
+  /** Its width in the side pane, as asked for; the window can make it narrower. */
   width: number;
   onResize: (width: number) => void;
   pages: PageSummary[];
-  /** The open page, which goes along with each question. */
+  /** The page in the other pane, which goes along with each question. */
   page: string | null;
   /** The space's name, for what the conversation is about when no page is open. */
   spaceName: string;
@@ -139,8 +133,8 @@ interface ChatPanelProps {
 }
 
 export function ChatPanel(props: ChatPanelProps) {
-  const { hidden, opened, layout, page, aiVersion, onBeforeAsk } = props;
-  const floating = layout === "overlay";
+  const { hidden, opened, place, page, aiVersion, onBeforeAsk } = props;
+  const main = place === "main";
   const { chat: chatApi, agents: agentApi } = useSpace();
   const workspace = useContext(SpaceContext)!;
   // Every chat, the one asked in last first; null until they've been listed.
@@ -258,7 +252,7 @@ export function ChatPanel(props: ChatPanelProps) {
   useEffect(() => {
     const el = scroller.current;
     if (el && following.current) el.scrollTop = el.scrollHeight;
-  }, [turns, writing, hidden, listing, layout]);
+  }, [turns, writing, hidden, listing, place]);
 
   // As tall as what's typed, up to a few lines (styles/chat.css has the limit).
   useEffect(() => {
@@ -266,7 +260,7 @@ export function ChatPanel(props: ChatPanelProps) {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
-  }, [draft, hidden, layout]);
+  }, [draft, hidden, place]);
 
   const ask = (e?: { preventDefault: () => void }) => {
     e?.preventDefault();
@@ -315,20 +309,17 @@ export function ChatPanel(props: ChatPanelProps) {
 
   return (
     <aside
-      className={`chat chat-${layout}`}
+      className={"chat " + (main ? "chat-main" : "pane-side")}
       aria-label="AI chat"
-      // It stays in the page when hidden, so it can slide (beside the page)
-      // or sink into its button (floating), but can't be clicked or tabbed into.
+      // It stays in the page when hidden, so it can slide away, but can't
+      // be clicked or tabbed into.
       inert={hidden}
       aria-hidden={hidden || undefined}
-      onKeyDown={(e) => {
-        // A floating window goes away with Escape, as a menu does.
-        if (floating && e.key === "Escape" && !e.nativeEvent.isComposing) props.onClose();
-      }}
     >
-      <div className="chat-clip">
-        <div className="chat-content">
-          <ChatTitleBar
+      <div className="pane-clip">
+        <div className="pane-content">
+          <PaneTitleBar
+            nav={main ? props.nav : undefined}
             title={
               listing ? (
                 "Chats"
@@ -413,7 +404,6 @@ export function ChatPanel(props: ChatPanelProps) {
                 </Popover>
               )
             }
-            floating={floating}
           >
             <button
               className={"icon-button" + (listing ? " active" : "")}
@@ -434,23 +424,16 @@ export function ChatPanel(props: ChatPanelProps) {
             >
               <SquarePen size={15} />
             </button>
-            <button
-              className="icon-button"
-              title={floating ? "Show beside the page" : "Show as a floating window"}
-              aria-label={floating ? "Show beside the page" : "Show as a floating window"}
-              onClick={() => props.onLayout(floating ? "sidebar" : "overlay")}
-            >
-              {floating ? <PanelRight size={15} /> : <PictureInPicture2 size={15} />}
-            </button>
-            <button
-              className="icon-button"
-              title={tip("Close the chat", "toggleChat")}
-              aria-label="Close the chat"
-              onClick={props.onClose}
-            >
-              {floating ? <X size={16} /> : <PanelRightClose size={16} />}
-            </button>
-          </ChatTitleBar>
+            {!main && (
+              <SidePaneButtons
+                what="the chat"
+                closeTip={tip("Close the chat", "toggleChat")}
+                onFill={props.onFill}
+                onClose={props.onClose}
+              />
+            )}
+          </PaneTitleBar>
+          {main && props.notices}
           {listing ? (
             <ul className="chat-list">
               {listed.map((c) => (
@@ -585,10 +568,10 @@ export function ChatPanel(props: ChatPanelProps) {
           </form>
         </div>
       </div>
-      {!floating && (
+      {!main && (
         <Resizer
           edge="left"
-          label="Resize the AI chat"
+          label="Resize the side pane"
           width={props.width}
           limits={CHAT_WIDTH}
           onResize={props.onResize}

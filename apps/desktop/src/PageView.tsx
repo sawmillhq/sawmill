@@ -55,7 +55,7 @@ interface PageViewProps {
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
-  /** Open a database's row beside its database page (a side peek); without it, rows open in place. */
+  /** Open a database's row beside its database page, in the side pane; without it, rows open in place. */
   onPeekPage?: (id: string) => void;
   /** Who is reading: their own versions in a conflict block say "You". */
   reader: Reader;
@@ -390,7 +390,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           saver.attach(editor);
           // Opened from a search: at what was found. Otherwise where it was left.
           const found = !!reveal && editor.commands.find(reveal);
-          const scroller = article.current?.closest<HTMLElement>(".main-scroll, .page-peek-scroll");
+          const scroller = article.current?.closest<HTMLElement>(".main-scroll, .side-page-scroll");
           if (scroller) stopKeepingPlace.current = keepPlace(scroller, `${api.workspace}\n${id}`, !found);
           if (found) editor.view.focus();
         }}

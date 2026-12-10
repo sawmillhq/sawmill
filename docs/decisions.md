@@ -9,6 +9,58 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-10: The window in panes, with the work first
+
+The window of 2026-11-30 gave each of three columns one job: where things
+are, the thing itself, the conversation about it. With agents doing more
+of the work that no longer fits, and it was looked at again
+([product-design.md](product-design.md#the-window)):
+
+- **A conversation could never be the main thing.** It was always beside
+  a page, so a long one with an agent had a narrow column while the
+  middle showed something else. "Full-width agent chat" on the roadmap
+  was a patch for that.
+- **A second thing showed in three ways:** the side peek, the chat beside
+  the page and the chat floating over it, each with rules of its own.
+- **The window read as a notes app.** The sidebar was mostly page trees,
+  the Inbox and an agent were drawn as pages, and work in progress showed
+  only as a dot on the chat's button. T3 Code has the opposite problem:
+  the work shows, and what it is about doesn't.
+- **Nothing made the Inbox shorter.** Every item was answered and gone,
+  so the tenth approval of the same kind cost as much as the first.
+
+Decided:
+
+- **One thing, or two side by side.** A conversation is a thing as a page
+  is, in either pane. One side pane replaces the side peek, the chat
+  beside the page and the floating chat.
+- **The sidebar leads with the work:** the Inbox, a new chat with a
+  particular agent, and Activity, a list of its own for what is running
+  and what finished. Then the page trees, and the agents below those:
+  people go there to change a skill or make an agent, which isn't every
+  day.
+- **The app opens where it was left,** not on the Inbox. The Inbox is
+  what people check most, so it is one click or one key away from
+  anywhere. Which key waits until all the keyboard shortcuts are looked
+  at again, in one go.
+- **A new chat starts by choosing who to talk to:** the agent talked to
+  last, or Sawyer when there is none.
+- **Two steps for what an agent does alone,** asks first or does it
+  alone, as "Always allow" already had it. A step between them, where the
+  agent does the thing and leaves something to read, waits. New is that
+  the app counts a person's answers and offers the step when they show
+  it's safe; the person takes it, and a correction puts it back. What an
+  agent does alone leaves no Inbox item, or the Inbox wouldn't get
+  shorter: it counts in the day's summary and shows in Activity
+  ([agents-design.md](agents-design.md#asks-first)).
+
+What moved: "Full-width agent chat" in step 5 became "Panes", still
+before running an agent, and
+[three items](roadmap.md#the-window-in-panes) follow it. Pages stay as
+they are: a page is a document, and it was everything else that looked
+like one. What was worked out with this and isn't confirmed is listed
+under [Not settled yet](product-design.md#not-settled-yet).
+
 ## 2026-12-04: Tools on the device are per device, and "Asks first" waits
 
 What Sawyer and an agent may use on the device (commands, the web) and the

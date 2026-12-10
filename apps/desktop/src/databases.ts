@@ -127,5 +127,5 @@ export function optionTone(option: string, options: string[]): number {
   return (hash % 6) + 1;
 }
 
-/** How a row opens: beside the database (a side peek), or as the page in place of it. */
+/** How a row opens: beside the database, in the side pane ("peek"), or as the page in place of it. */
 export type OpenMode = "peek" | "page";

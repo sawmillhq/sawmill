@@ -20,7 +20,7 @@ import {
 } from "./api.ts";
 import { type AgentDoc, AgentDocView } from "./AgentDocView.tsx";
 import { AgentPage } from "./AgentPage.tsx";
-import { ChatButton, ChatPanel, answers } from "./ChatPanel.tsx";
+import { AskButton, ChatPanel, answers } from "./ChatPanel.tsx";
 import { NEW_AGENT, newChatId } from "./chat.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { ask, message } from "./Dialogs.tsx";
@@ -33,25 +33,26 @@ import { InboxView } from "./InboxView.tsx";
 import { TrashView } from "./TrashView.tsx";
 import { agentInstead } from "./navigation.ts";
 import { log } from "./devlog.ts";
-import { PagePeek } from "./PagePeek.tsx";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
+import { type Beside, type ChatPlace, CHAT_HOST, MAIN_ROOM, chatKey, pageHost, sideLiesOver, sidePageShown } from "./panes.ts";
 import { linkTarget } from "./links.ts";
 import type { PageMove } from "./pageMoves.ts";
 import { displayOrder, trail } from "./pageTree.ts";
-import { chatLayout, chatOpen } from "./preferences.ts";
+import { chatPlace } from "./preferences.ts";
 import { Search } from "./Search.tsx";
 import { Settings, type SettingsSection } from "./Settings.tsx";
 import type { SearchAction } from "./search.ts";
 import { inCodeBlock, useModHeldMark, useShortcuts } from "./shortcuts.ts";
 import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
-import { CHAT_WIDTH, useChatWidth, useSidebarLayout } from "./sidebarLayout.ts";
+import { CHAT_WIDTH, SIDE_PAGE_WIDTH, useChatWidth, useSidePageWidth, useSidebarLayout } from "./sidebarLayout.ts";
 import { notesSeen, unseenRelease } from "./releaseNotes.ts";
 import { SendingNote } from "./SendingNote.tsx";
+import { SidePage } from "./SidePage.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
-import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
+import { type NavProps, PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
 import {
@@ -65,14 +66,14 @@ import {
   readLastSpace,
 } from "./windowPlace.ts";
 
-/** The least room the page keeps when the chat beside it is widened. */
-const PAGE_ROOM = 420;
+/** The strip of the main pane that stays in sight beside a side pane that lies over it. */
+const OVER_GAP = 48;
 
 // The same empty lists every time, so what depends on them isn't redone.
 const NO_PAGES: PageSummary[] = [];
 const NO_AGENTS: AgentSummary[] = [];
 
-/** The page open in the middle, and the space it's in. */
+/** The page open in the main pane, and the space it's in. */
 interface Selected {
   space: string;
   page: string;
@@ -193,18 +194,39 @@ function WorkspaceView({
     setDialog("settings");
   };
   const settingsWorkspace = open.find((w) => w.path === settingsSpace) ?? current;
-  // The AI chat: floating over the page or beside it. Once shown it stays in
-  // the window, hidden when closed, so an answer in the making isn't lost.
-  const chatShown = chatOpen.use() === "on";
-  const chatBeside = chatLayout.use() === "sidebar";
-  const chatWidth = useChatWidth();
-  const [chatUsed, setChatUsed] = useState(chatShown);
+  // The conversation: filling the main pane, beside it, or put away
+  // (panes.ts). Once shown it stays in the window, hidden when put away, so
+  // an answer in the making isn't lost. It fills the main pane only while
+  // nothing else is there: what opens there puts it away.
+  const chatAt = chatPlace.use();
+  const mainTaken = !!(selected || openAgent || inbox);
+  const chatNow: ChatPlace = chatAt === "main" && mainTaken ? "off" : chatAt;
+  const chatMain = chatNow === "main";
   useEffect(() => {
-    if (chatShown) setChatUsed(true);
-  }, [chatShown]);
+    if (chatAt !== chatNow) chatPlace.set(chatNow);
+  }, [chatAt, chatNow]);
+  const chatWidth = useChatWidth();
+  const sidePageWidth = useSidePageWidth();
+  const [chatUsed, setChatUsed] = useState(chatAt !== "off");
+  useEffect(() => {
+    if (chatAt !== "off") setChatUsed(true);
+  }, [chatAt]);
+  // Put away, it stays in the pane it was in: it slides out of the side
+  // pane, and is gone from the main one at once.
+  const chatPane = useRef<"main" | "side">(chatMain ? "main" : "side");
+  if (chatNow !== "off") chatPane.current = chatNow;
+  // A page in the side pane, beside what the main pane holds: a database's
+  // row beside its database page, or a page beside the conversation. It
+  // lies over a conversation that's in the side pane.
+  const [sidePage, setSidePage] = useState<Beside | null>(null);
   const [chatOpened, setChatOpened] = useState(0);
+  // Show the conversation, with the keyboard in it: beside what's open,
+  // in place of a page that was there, unless it fills the window already.
   const showChat = () => {
-    chatOpen.set("on");
+    if (!chatMain) {
+      setSidePage(null);
+      chatPlace.set("side");
+    }
     setChatOpened((n) => n + 1);
   };
   // A new chat with an agent (or one making an agent), until the chat has started it.
@@ -231,6 +253,7 @@ function WorkspaceView({
   // Bumped when files change on disk, so the open page rereads its file.
   const [diskVersion, setDiskVersion] = useState(0);
   const page = useRef<PageViewHandle>(null);
+  const sidePageRef = useRef<PageViewHandle>(null);
   const currentRef = useRef(current.path);
   currentRef.current = current.path;
 
@@ -275,15 +298,18 @@ function WorkspaceView({
   }, [openPaths, reload]);
 
   // Start on the page that was open last, if it's still there, or the
-  // agent's page, once the agents are listed.
+  // agent's page, once the agents are listed. Neither when the conversation
+  // filled the window: it starts there then.
   const currentPages = pages[current.path];
   const lastAgent = useRef<string | null>(null);
   useEffect(() => {
     if (listed || !currentPages) return;
-    lastAgent.current = readLastAgent(current.path);
-    const last = readLastPage(current.path);
-    if (!lastAgent.current && last && currentPages.some((p) => p.id === last))
-      setSelected((now) => now ?? { space: current.path, page: last });
+    if (chatPlace.get() !== "main") {
+      lastAgent.current = readLastAgent(current.path);
+      const last = readLastPage(current.path);
+      if (!lastAgent.current && last && currentPages.some((p) => p.id === last))
+        setSelected((now) => now ?? { space: current.path, page: last });
+    }
     setListed(true);
   }, [listed, currentPages, current.path]);
   const currentAgents = agents[current.path];
@@ -338,7 +364,7 @@ function WorkspaceView({
     setDialog("whatsNew");
   };
   const flush = async () => {
-    await page.current?.flush();
+    await Promise.all([page.current?.flush(), sidePageRef.current?.flush()]);
   };
   beforeRestart.current = flush;
   useEffect(() => () => void (beforeRestart.current = async () => {}), [beforeRestart]);
@@ -364,8 +390,10 @@ function WorkspaceView({
   }, []);
 
   // An AI agent shows a page: it may have just made it, so the list first.
+  // Beside the conversation, when that fills the window.
   const showPage = useRef<(space: string, id: string) => void>(() => {});
-  showPage.current = (space, id) => void reload(space).then(() => select(space, id));
+  showPage.current = (space, id) =>
+    void reload(space).then(() => (chatMain && space === current.path ? openBeside(id) : select(space, id)));
   useEffect(() => {
     const unlisten = events.onShowPage((space, id) => showPage.current(space, id));
     return () => void unlisten.then((f) => f());
@@ -425,28 +453,49 @@ function WorkspaceView({
     setCollapsed((now) => (now.has(space) ? new Set([...now].filter((s) => s !== space)) : now));
   }, [added, openPaths]);
 
-  const select = async (space: string, id: string | null, find: string | null = null) => {
+  // What's opened from the conversation that fills the window, or from the
+  // page beside it, takes the main pane without putting the conversation
+  // away: that moves beside it.
+  const keepChatBeside = () => {
+    if (chatPlace.get() === "main") chatPlace.set("side");
+  };
+
+  // A page in the main pane. `keepChat`: see `keepChatBeside`.
+  const select = async (space: string, id: string | null, find: string | null = null, keepChat = false) => {
     await page.current?.flush();
-    setPeek(null);
+    if (keepChat && id) keepChatBeside();
+    setSidePage(null);
     setReveal(find);
     setChosenSpace(space);
     setSelected(id ? { space, page: id } : null);
   };
 
   // An agent's page, or with `doc` one of its skills or a new one.
-  const selectAgent = async (space: string, id: string, doc?: AgentDoc) => {
+  const selectAgent = async (space: string, id: string, doc?: AgentDoc, keepChat = false) => {
     await page.current?.flush();
-    setPeek(null);
+    if (keepChat) keepChatBeside();
+    setSidePage(null);
     setChosenSpace(space);
     setSelected(null);
     setOpenAgent({ space, agent: id, doc });
+  };
+
+  // The conversation in the main pane, with the window's width, in place of what was there.
+  const fillChat = async () => {
+    await page.current?.flush();
+    setSidePage(null);
+    setSelected(null);
+    setOpenAgent(null);
+    setInbox(null);
+    chatPlace.set("main");
+    setChatOpened((n) => n + 1);
   };
 
   // The Inbox, in place of a page: its list, or with `item` one item, in
   // its space, so its links and the chat beside it are that space's.
   const openInbox = async (item: ItemRef | null = null) => {
     await page.current?.flush();
-    setPeek(null);
+    setSidePage(null);
     setSelected(null);
     setOpenAgent(null);
     if (item) setChosenSpace(item.space);
@@ -661,21 +710,26 @@ function WorkspaceView({
       : shownAgent
         ? () => void deleteAgent()
         : undefined;
-  // A database's row open beside its database page (a side peek), shown
-  // only while that page is: opening another page puts it away.
-  const [peek, setPeek] = useState<{ space: string; host: string; row: string } | null>(null);
-  const shownPeek = peek && peek.space === selected?.space && peek.host === selected.page ? peek.row : null;
-  const closePeek = useCallback(() => setPeek(null), []);
-  // Put away, it slides out over its database page. Opening another page
-  // (the row itself, with "Open as page") takes it away at once.
-  const peekSlide = useSlide<HTMLElement>(!!shownPeek);
-  const lastPeek = useRef(peek);
-  if (shownPeek) lastPeek.current = peek;
-  const leaving = peekSlide.closing ? lastPeek.current : null;
-  const peekRowShown = shownPeek ?? (leaving && leaving.space === selected?.space && leaving.host === selected.page ? leaving.row : null);
-  const peekRow = (row: string) => selected && setPeek({ space: selected.space, host: selected.page, row });
-  /** Open a row as the page itself; its title may be new, so the page list is read first. */
-  const openRow = (row: string) => void reload(current.path).then(() => select(current.path, row));
+  // The page in the side pane, shown only while what it was opened beside
+  // is still in the main pane: opening another page there puts it away.
+  const sideHost = chatMain ? CHAT_HOST : selected?.space === current.path ? pageHost(selected.page) : null;
+  const shownSide = sidePageShown(sidePage, current.path, sideHost);
+  const closeSide = useCallback(() => setSidePage(null), []);
+  // Put away, it slides out. Opening it in the main pane ("Fill the
+  // window") takes it away at once.
+  const sideSlide = useSlide<HTMLElement>(!!shownSide);
+  const lastSide = useRef(sidePage);
+  if (shownSide) lastSide.current = sidePage;
+  const sidePageId = shownSide ?? (sideSlide.closing ? sidePageShown(lastSide.current, current.path, sideHost) : null);
+  /** Open a page beside what the main pane holds, in place of one that's there. */
+  const openBeside = (id: string) => {
+    if (sideHost) setSidePage({ space: current.path, host: sideHost, page: id });
+  };
+  /**
+   * Open a page in the main pane, from a row of the database there or from
+   * the side pane; its title may be new, so the page list is read first.
+   */
+  const openRow = (row: string) => void reload(current.path).then(() => select(current.path, row, null, true));
   // The first page is on screen (or there's none to show): the first syncs
   // wait for that, so they don't hold up reading the page.
   const shown = useRef(false);
@@ -709,31 +763,36 @@ function WorkspaceView({
 
   // Back and forward through the places shown in the middle. A skill being
   // made isn't one: going back to it would start another.
-  const shownPlace: Place | null = inbox
-    ? { kind: "inbox", item: inbox.item }
-    : openAgent && openAgent.space === current.path
-      ? openAgent.doc?.kind === "new"
-        ? null
-        : { kind: "agent", space: openAgent.space, agent: openAgent.agent, ...(openAgent.doc && { doc: openAgent.doc }) }
-      : selected && { kind: "page", space: selected.space, page: selected.page };
+  const shownPlace: Place | null = chatMain
+    ? { kind: "chat" }
+    : inbox
+      ? { kind: "inbox", item: inbox.item }
+      : openAgent && openAgent.space === current.path
+        ? openAgent.doc?.kind === "new"
+          ? null
+          : { kind: "agent", space: openAgent.space, agent: openAgent.agent, ...(openAgent.doc && { doc: openAgent.doc }) }
+        : selected && { kind: "page", space: selected.space, page: selected.page };
   const [history, setHistory] = useState(NO_HISTORY);
   const shownKey = JSON.stringify(shownPlace);
   useEffect(() => {
     if (shownPlace) setHistory((now) => visit(now, shownPlace));
   }, [shownKey]);
   const stillThere = (place: Place) =>
-    place.kind === "page"
-      ? !!pages[place.space]?.some((p) => p.id === place.page)
-      : place.kind === "agent"
-        ? !!agents[place.space]?.some((a) => a.id === place.agent)
-        : !place.item || shownInbox.some((item) => sameItem(item, place.item!));
+    place.kind === "chat"
+      ? true
+      : place.kind === "page"
+        ? !!pages[place.space]?.some((p) => p.id === place.page)
+        : place.kind === "agent"
+          ? !!agents[place.space]?.some((a) => a.id === place.agent)
+          : !place.item || shownInbox.some((item) => sameItem(item, place.item!));
   const backTo = stepHistory(history, -1, shownPlace, stillThere);
   const forwardTo = stepHistory(history, 1, shownPlace, stillThere);
   const goTo = (at: number | null) => {
     if (at === null) return;
     const place = history.places[at];
     setHistory((now) => ({ ...now, at }));
-    if (place.kind === "page") void select(place.space, place.page);
+    if (place.kind === "chat") void fillChat();
+    else if (place.kind === "page") void select(place.space, place.page);
     else if (place.kind === "agent") void selectAgent(place.space, place.agent, place.doc);
     else void openInbox(place.item);
   };
@@ -778,13 +837,19 @@ function WorkspaceView({
     [shownPages, shownAgents, reloadCurrent],
   );
 
-  const openLink = async (href: string) => {
+  // A link goes there in the pane it's in. `beside`: it's in the side pane,
+  // or in the conversation that fills the window, so the page it leads to
+  // opens in the side pane. An agent's page is always in the main pane.
+  const openLink = async (href: string, beside = false) => {
     let target = linkTarget(href, shownPages, shownAgents);
     // A page made a moment ago ("/page" in the editor, or by an agent) that the list doesn't have yet.
     if (target.kind === "none" && /\/page\.md([?#]|$)/.test(href)) target = linkTarget(href, await reload(current.path), shownAgents);
     log("info", "ui", `Link clicked: ${href} (${target.kind})`);
-    if (target.kind === "page") void select(current.path, target.id);
-    else if (target.kind === "agent") void selectAgent(current.path, target.agent, target.skill ? { kind: "skill", id: target.skill } : undefined);
+    if (target.kind === "page") {
+      if (beside && sideHost) openBeside(target.id);
+      else void select(current.path, target.id);
+    } else if (target.kind === "agent")
+      void selectAgent(current.path, target.agent, target.skill ? { kind: "skill", id: target.skill } : undefined, beside);
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
@@ -795,7 +860,7 @@ function WorkspaceView({
     // In a code block, ⌘/ comments lines out, as in a code editor.
     showShortcuts: () => (inCodeBlock() ? false : setDialog((d) => (d === "shortcuts" ? null : "shortcuts"))),
     openSettings: () => (dialog === "settings" ? setDialog(null) : openSettings()),
-    toggleChat: () => (chatShown ? chatOpen.set("off") : showChat()),
+    toggleChat: () => (chatKey(chatNow, !!shownSide) === "close" ? chatPlace.set("off") : showChat()),
     newPage: () => void create(current.path, null),
     newSubpage: selectedPage ? () => void create(current.path, selectedPage) : undefined,
     previousPage: () => step(-1),
@@ -807,35 +872,76 @@ function WorkspaceView({
       log("info", "ui", "Save and sync requested from the keyboard");
       void page.current?.flush().then(() => open.forEach((w) => void spaceApi(w.path).syncNow()));
     },
-    // A row beside its database ⇄ the row as the page.
-    togglePeek: shownPeek
-      ? () => openRow(shownPeek)
+    // The side pane's page fills the window; a row that does goes back
+    // beside its database; or the conversation beside fills the window.
+    togglePeek: shownSide
+      ? () => openRow(shownSide)
       : shownRow
         ? () => {
             const { space } = selected!;
-            void select(space, shownRow.parent!).then(() => setPeek({ space, host: shownRow.parent!, row: shownRow.id }));
+            void select(space, shownRow.parent!).then(() =>
+              setSidePage({ space, host: pageHost(shownRow.parent!), page: shownRow.id }),
+            );
           }
-        : undefined,
+        : chatNow === "side"
+          ? () => void fillChat()
+          : undefined,
     toggleDevPanel: dev.enabled ? dev.toggle : undefined,
     toggleDevPanelSize: dev.enabled ? dev.toggleSize : undefined,
   });
 
-  // The chat beside the page gets the width asked for, as long as the page
-  // keeps room to read (but never less than the chat's minimum).
+  // What the side pane shows: a page lies over the conversation there.
   const sidebarWidth = sidebar.hidden ? 0 : sidebar.width;
-  const chatColumn = `clamp(${CHAT_WIDTH.min}px, calc(100vw - ${sidebarWidth + PAGE_ROOM}px), ${chatWidth.width}px)`;
+  const sideKind = shownSide ? "page" : chatNow === "side" ? "chat" : null;
+  const lastSideKind = useRef<"page" | "chat">("chat");
+  if (sideKind) lastSideKind.current = sideKind;
+  // In a window too narrow for two panes it lies over the main one.
+  const chatOver = useLiesOver(sidebarWidth, CHAT_WIDTH.min);
+  const pageOver = useLiesOver(sidebarWidth, SIDE_PAGE_WIDTH.min);
+  const sideOver = lastSideKind.current === "page" ? pageOver : chatOver;
+  // Beside the main pane it gets the width asked for, as long as the main
+  // pane keeps room to read (but never less than its own minimum). Over
+  // it, as long as a strip of the main pane stays in sight.
+  const sideWidth = (want: number, min: number) =>
+    sideOver
+      ? `min(${want}px, max(${min}px, calc(100vw - ${sidebarWidth + OVER_GAP}px)))`
+      : `clamp(${min}px, calc(100vw - ${sidebarWidth + MAIN_ROOM}px), ${want}px)`;
+  const sideColumn = sideOver || !sideKind ? "0px" : sideKind === "page" ? "var(--side-page-width)" : "var(--chat-width)";
+
+  // What the main pane's bar starts with, whatever the pane holds.
+  const nav: NavProps = {
+    onBack: backTo === null ? undefined : () => goTo(backTo),
+    onForward: forwardTo === null ? undefined : () => goTo(forwardTo),
+    sidebarHidden: sidebar.hidden,
+    onSearch: () => setDialog("search"),
+  };
+  // Under the main pane's bar, whatever the pane holds.
+  const notices = (
+    <>
+      {error && (
+        <div className="banner banner-error" role="alert">
+          <span>{error}</span>
+          <button className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => setError(null)}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      <SendingNote held={heldAnswers} onUndo={() => held.undo()} />
+    </>
+  );
 
   return (
     <SpaceContext.Provider value={current.path}>
       <div
         inert={adding}
-        className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "")}
-        // The chat's column is always there, so it slides open and closed
-        // as the sidebar's does.
+        className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
+        // The side pane's column is always there, so it slides open and
+        // closed as the sidebar's does.
         style={
           {
-            "--chat-width": chatColumn,
-            gridTemplateColumns: `${sidebarWidth}px 1fr ${chatShown && chatBeside ? "var(--chat-width)" : "0px"}`,
+            "--chat-width": sideWidth(chatWidth.width, CHAT_WIDTH.min),
+            "--side-page-width": sideWidth(sidePageWidth.width, SIDE_PAGE_WIDTH.min),
+            gridTemplateColumns: `${sidebarWidth}px 1fr ${sideColumn}`,
           } as CSSProperties
         }
       >
@@ -878,153 +984,152 @@ function WorkspaceView({
           onShowWhatsNew={showWhatsNew}
           onRestartToUpdate={() => void restartToUpdate().catch((e) => setError(failed("restart to update", e)))}
         />
-        <main className="main">
-          <PageTitleBar
-            onBack={backTo === null ? undefined : () => goTo(backTo)}
-            onForward={forwardTo === null ? undefined : () => goTo(forwardTo)}
-            trail={selectedPage ? trail(shownPages, selectedPage) : []}
-            draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
-            sidebarHidden={sidebar.hidden}
-            onSearch={() => setDialog("search")}
-            onSelect={(id) => id !== selectedPage && void select(current.path, id)}
-            onDelete={removeShown}
-            favorite={!!selectedPage && current.favorites.includes(selectedPage)}
-            onFavorite={(favorite) => selectedPage && setFavorite(current.path, selectedPage, favorite)}
-            display={openDisplay}
-            onDisplayChange={(key, value) => void changeDisplay(key, value)}
-          />
-          {error && (
-            <div className="banner banner-error" role="alert">
-              <span>{error}</span>
-              <button className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => setError(null)}>
-                <X size={14} />
-              </button>
-            </div>
-          )}
-          <SendingNote held={heldAnswers} onUndo={() => held.undo()} />
-          <div className="main-scroll">
-            {inbox ? (
-              <InboxView
-                items={shownInbox}
-                spaces={open}
-                agents={agents}
-                pages={pages}
-                open={inbox.item}
-                onOpen={openItem}
-                onDone={(item) => void doneItem(item)}
-                onAnswer={(given) => held.hold(given)}
-                onUndo={heldAnswers.length ? () => held.undo() : undefined}
-                onChat={(item) => {
-                  // In its space, where the agent and its chats are.
-                  setChosenSpace(item.space);
-                  setChatWith({ agent: item.agent, draft: chatAbout(item) });
-                  showChat();
-                }}
-                onOpenPage={(id) => void select(current.path, id)}
-                onOpenLink={openLink}
-              />
-            ) : openAgent && openAgent.space === current.path && openAgent.doc ? (
-              <AgentDocView
-                key={`${openAgent.space}\n${openAgent.agent}\n${JSON.stringify(openAgent.doc)}`}
-                agent={openAgent.agent}
-                doc={openAgent.doc}
-                diskVersion={diskVersion}
-                onBack={() => setOpenAgent({ space: openAgent.space, agent: openAgent.agent })}
-                onChanged={agentChanged}
-                onOpen={(doc) => setOpenAgent({ ...openAgent, doc })}
-                onOpenLink={openLink}
-                onError={setError}
-                linkable={linkable}
-              />
-            ) : openAgent && openAgent.space === current.path ? (
-              <AgentPage
-                key={`${openAgent.space}\n${openAgent.agent}`}
-                id={openAgent.agent}
-                space={current}
-                diskVersion={diskVersion}
-                onChat={() => {
-                  setChatWith({ agent: openAgent.agent });
-                  showChat();
-                }}
-                onChanged={agentChanged}
-                onOpenLink={openLink}
-                onError={setError}
-                linkable={linkable}
-              />
-            ) : selectedPage ? (
-              <PageView
-                key={`${current.path}\n${selectedPage}`}
-                ref={page}
-                id={selectedPage}
-                diskVersion={diskVersion}
-                reveal={reveal}
-                onOpenLink={openLink}
-                onRenamed={reloadCurrent}
-                onTitleChange={onTitleChange}
-                display={openDisplay}
-                onDisplay={onDisplay}
-                onLoaded={onShown}
-                onDeleted={async () => {
-                  setSelected(null);
-                  await reload(current.path);
-                }}
-                onError={setError}
-                onOpenPage={openRow}
-                onPeekPage={peekRow}
-                reader={reader}
-                linkable={linkable}
-              />
-            ) : listed && (
-              <div className="empty">
-                <PagesArt />
-                <h2>{shownPages.length ? "Pick up where you left off" : "A fresh, empty workspace"}</h2>
-                <p>{shownPages.length ? "Choose a page on the left, or start a new one." : "Start your first page: notes, plans, anything."}</p>
-                <button className="button primary" onClick={() => void create(current.path, null)}>
-                  <Plus size={15} aria-hidden /> New page
-                </button>
-              </div>
-            )}
-          </div>
-          {peekRowShown && (
-            <PagePeek
-              id={peekRowShown}
-              slide={peekSlide}
-              diskVersion={diskVersion}
-              reader={reader}
-              linkable={linkable}
-              onOpenLink={openLink}
-              onRenamed={reloadCurrent}
-              onError={setError}
-              onOpenPage={openRow}
-              onClose={closePeek}
+        {!chatMain && (
+          <main className="main">
+            <PageTitleBar
+              nav={nav}
+              trail={selectedPage ? trail(shownPages, selectedPage) : []}
+              draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
+              // While the conversation isn't in sight: put away, or under a page in the side pane.
+              ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
+              onSelect={(id) => id !== selectedPage && void select(current.path, id)}
+              onDelete={removeShown}
+              favorite={!!selectedPage && current.favorites.includes(selectedPage)}
+              onFavorite={(favorite) => selectedPage && setFavorite(current.path, selectedPage, favorite)}
+              display={openDisplay}
+              onDisplayChange={(key, value) => void changeDisplay(key, value)}
             />
-          )}
-        </main>
+            {notices}
+            <div className="main-scroll">
+              {inbox ? (
+                <InboxView
+                  items={shownInbox}
+                  spaces={open}
+                  agents={agents}
+                  pages={pages}
+                  open={inbox.item}
+                  onOpen={openItem}
+                  onDone={(item) => void doneItem(item)}
+                  onAnswer={(given) => held.hold(given)}
+                  onUndo={heldAnswers.length ? () => held.undo() : undefined}
+                  onChat={(item) => {
+                    // In its space, where the agent and its chats are.
+                    setChosenSpace(item.space);
+                    setChatWith({ agent: item.agent, draft: chatAbout(item) });
+                    showChat();
+                  }}
+                  onOpenPage={(id) => void select(current.path, id)}
+                  onOpenLink={openLink}
+                />
+              ) : openAgent && openAgent.space === current.path && openAgent.doc ? (
+                <AgentDocView
+                  key={`${openAgent.space}\n${openAgent.agent}\n${JSON.stringify(openAgent.doc)}`}
+                  agent={openAgent.agent}
+                  doc={openAgent.doc}
+                  diskVersion={diskVersion}
+                  onBack={() => setOpenAgent({ space: openAgent.space, agent: openAgent.agent })}
+                  onChanged={agentChanged}
+                  onOpen={(doc) => setOpenAgent({ ...openAgent, doc })}
+                  onOpenLink={openLink}
+                  onError={setError}
+                  linkable={linkable}
+                />
+              ) : openAgent && openAgent.space === current.path ? (
+                <AgentPage
+                  key={`${openAgent.space}\n${openAgent.agent}`}
+                  id={openAgent.agent}
+                  space={current}
+                  diskVersion={diskVersion}
+                  onChat={() => {
+                    setChatWith({ agent: openAgent.agent });
+                    showChat();
+                  }}
+                  onChanged={agentChanged}
+                  onOpenLink={openLink}
+                  onError={setError}
+                  linkable={linkable}
+                />
+              ) : selectedPage ? (
+                <PageView
+                  key={`${current.path}\n${selectedPage}`}
+                  ref={page}
+                  id={selectedPage}
+                  diskVersion={diskVersion}
+                  reveal={reveal}
+                  onOpenLink={openLink}
+                  onRenamed={reloadCurrent}
+                  onTitleChange={onTitleChange}
+                  display={openDisplay}
+                  onDisplay={onDisplay}
+                  onLoaded={onShown}
+                  onDeleted={async () => {
+                    setSelected(null);
+                    await reload(current.path);
+                  }}
+                  onError={setError}
+                  onOpenPage={openRow}
+                  onPeekPage={openBeside}
+                  reader={reader}
+                  linkable={linkable}
+                />
+              ) : listed && (
+                <div className="empty">
+                  <PagesArt />
+                  <h2>{shownPages.length ? "Pick up where you left off" : "A fresh, empty workspace"}</h2>
+                  <p>{shownPages.length ? "Choose a page on the left, or start a new one." : "Start your first page: notes, plans, anything."}</p>
+                  <button className="button primary" onClick={() => void create(current.path, null)}>
+                    <Plus size={15} aria-hidden /> New page
+                  </button>
+                </div>
+              )}
+            </div>
+          </main>
+        )}
+        {sidePageId && (
+          <SidePage
+            id={sidePageId}
+            pageRef={sidePageRef}
+            slide={sideSlide}
+            width={sidePageWidth.width}
+            onResize={sidePageWidth.setWidth}
+            diskVersion={diskVersion}
+            reader={reader}
+            linkable={linkable}
+            onOpenLink={(href) => void openLink(href, true)}
+            onRenamed={reloadCurrent}
+            onError={setError}
+            onOpenPage={openBeside}
+            onFill={() => openRow(sidePageId)}
+            onClose={closeSide}
+          />
+        )}
         {chatUsed && (
           <ChatPanel
             // Chats belong to a space: another space shows its own.
             key={current.path}
-            hidden={!chatShown}
+            hidden={sideKind !== "chat" && !chatMain}
             opened={chatOpened}
-            layout={chatBeside ? "sidebar" : "overlay"}
+            place={chatPane.current}
+            nav={nav}
+            notices={notices}
+            onFill={() => void fillChat()}
             width={chatWidth.width}
             onResize={chatWidth.setWidth}
-            onLayout={chatLayout.set}
             pages={shownPages}
-            page={selectedPage}
+            // What the conversation is about: the page in the other pane.
+            page={chatMain ? shownSide : selectedPage}
             spaceName={current.name}
             aiVersion={aiVersion}
-            onBeforeAsk={async () => void (await page.current?.flush())}
-            onOpenLink={openLink}
-            onOpenPage={(id) => void select(current.path, id)}
-            onOpenAgent={(id) => void selectAgent(current.path, id)}
+            onBeforeAsk={flush}
+            onOpenLink={(href) => void openLink(href, chatMain)}
+            onOpenPage={(id) => (chatMain ? openBeside(id) : void select(current.path, id))}
+            onOpenAgent={(id) => void selectAgent(current.path, id, undefined, true)}
             onConnect={() => openSettings("ai")}
-            onClose={() => chatOpen.set("off")}
+            onClose={() => chatPlace.set("off")}
             startWith={chatWith}
             onStarted={clearChatWith}
           />
         )}
-        {!chatShown && <ChatButton onOpen={showChat} />}
         <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />
         {devSlide.mounted && (
           <DevPanel
@@ -1068,4 +1173,16 @@ function WorkspaceView({
       )}
     </SpaceContext.Provider>
   );
+}
+
+/** Whether the window is too narrow for a side pane at least `sideMin` wide beside the main one (panes.ts). */
+function useLiesOver(sidebar: number, sideMin: number): boolean {
+  const [over, setOver] = useState(() => sideLiesOver(window.innerWidth, sidebar, sideMin));
+  useEffect(() => {
+    const check = () => setOver(sideLiesOver(window.innerWidth, sidebar, sideMin));
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [sidebar, sideMin]);
+  return over;
 }

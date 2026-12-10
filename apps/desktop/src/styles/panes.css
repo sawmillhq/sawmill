@@ -1,0 +1,155 @@
+/* What a pane holds under its bar, and the side pane (panes.ts): the
+   conversation (ChatPanel.tsx) or a page (SidePage.tsx) beside what the
+   main pane holds. */
+
+.pane-clip {
+  height: 100%;
+}
+
+.pane-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/*
+ * Beside the main pane, as high as the window; its left edge resizes it.
+ * Closing it shrinks its column to nothing, as with the sidebar: its
+ * content keeps its width and is cut off, so it slides away instead of
+ * squashing.
+ */
+.pane-side {
+  position: relative;
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane-side .pane-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  transition: border-color var(--slide);
+}
+
+.pane-side[inert] .pane-clip {
+  border-left-color: transparent;
+}
+
+/* The column's width when it shows each (App.tsx), less the border. */
+.chat.pane-side .pane-content {
+  width: calc(var(--chat-width) - 1px);
+}
+
+.side-page .pane-content {
+  width: calc(var(--side-page-width) - 1px);
+}
+
+.pane-side[inert] .resizer {
+  display: none;
+}
+
+/*
+ * Put away, or under a page, the conversation stays in the window (it
+ * keeps its place), out of sight once it has slid away: a page that fades
+ * out over it doesn't show it.
+ */
+.chat.pane-side {
+  transition: visibility var(--slide);
+}
+
+.chat.pane-side[inert] {
+  visibility: hidden;
+}
+
+/* ---- a page in it (SidePage.tsx) ----------------------------------------- */
+
+/* Over the conversation, when that's in the side pane too. */
+.side-page {
+  z-index: 1;
+}
+
+/* Closed, it fades as the column closes, or as it gets the conversation's width (useSlide). */
+.side-page.closing {
+  animation: side-page-fade var(--slide) forwards;
+}
+
+@keyframes side-page-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+.side-page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The pane has its own width: the page's own width option doesn't apply. */
+.side-page .page,
+.side-page .page[data-width="full"] {
+  max-width: none;
+  padding: 4px 40px 80px 48px;
+}
+
+/* ---- in a narrow window ---------------------------------------------------- */
+
+/*
+ * Where two panes side by side would leave the main one no room (App.tsx),
+ * the side pane lies over it instead, and its column stays closed. It
+ * slides in from the right edge and back out.
+ */
+.side-over .pane-side {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  grid-column: 1 / -1;
+  box-shadow: var(--shadow-lifted);
+}
+
+/* Under the note of answers about to go (inbox.css). */
+.side-over .chat.pane-side {
+  z-index: 4;
+  width: var(--chat-width);
+  transition: translate var(--slide), box-shadow var(--slide), visibility var(--slide);
+}
+
+.side-over .chat.pane-side[inert] {
+  translate: 100% 0;
+  box-shadow: none;
+}
+
+.side-over .side-page {
+  z-index: 5;
+  width: var(--side-page-width);
+  animation: side-page-in var(--slide);
+}
+
+.side-over .side-page.closing {
+  animation: side-page-out var(--slide) forwards;
+}
+
+@keyframes side-page-in {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes side-page-out {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-page,
+  .side-page.closing {
+    animation: none !important;
+  }
+}

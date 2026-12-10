@@ -1,5 +1,5 @@
-// The widths of the panels beside the page (the sidebar, and the AI chat when
-// it's beside the page) and whether the sidebar is shown. Kept per device (in
+// The widths of what's beside the main pane (the sidebar, and the side pane
+// for a conversation and for a page) and whether the sidebar is shown. Kept per device (in
 // the window's local storage), not in the workspace: it's how this screen is
 // set up, not something to sync.
 import { useCallback, useEffect, useState } from "react";
@@ -12,6 +12,8 @@ export interface WidthLimits {
 
 export const SIDEBAR_WIDTH = { min: 180, default: 260, max: 520 } as const;
 export const CHAT_WIDTH = { min: 300, default: 400, max: 760 } as const;
+/** A page in the side pane: wider than a conversation, as it's read like a page. */
+export const SIDE_PAGE_WIDTH = { min: 380, default: 640, max: 960 } as const;
 
 export function clampWidth(width: number, limits: WidthLimits): number {
   if (!Number.isFinite(width)) return limits.default;
@@ -55,11 +57,17 @@ export function useSidebarLayout() {
   };
 }
 
-/** The AI chat's width when it's beside the page. */
-export function useChatWidth() {
-  const [layout, setLayout] = useSaved("chatWidth", (saved) => ({ width: savedWidth(saved, CHAT_WIDTH) }));
+/** A width kept under `key`, within `limits`. */
+function useWidth(key: string, limits: WidthLimits) {
+  const [layout, setLayout] = useSaved(key, (saved) => ({ width: savedWidth(saved, limits) }));
   return {
     width: layout.width,
-    setWidth: useCallback((width: number) => setLayout({ width: clampWidth(width, CHAT_WIDTH) }), [setLayout]),
+    setWidth: useCallback((width: number) => setLayout({ width: clampWidth(width, limits) }), [setLayout, limits]),
   };
 }
+
+/** The side pane's width when it shows the conversation. */
+export const useChatWidth = () => useWidth("chatWidth", CHAT_WIDTH);
+
+/** The side pane's width when it shows a page. */
+export const useSidePageWidth = () => useWidth("sidePageWidth", SIDE_PAGE_WIDTH);

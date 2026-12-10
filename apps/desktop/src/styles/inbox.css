@@ -338,7 +338,7 @@
   bottom: 20px;
   left: 50%;
   translate: -50% 0;
-  /* Over the page and the side peek, under the AI chat. */
+  /* Over the page, and over a side pane that lies over it (panes.css). */
   z-index: 6;
   display: flex;
   align-items: center;
