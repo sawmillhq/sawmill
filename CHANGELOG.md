@@ -7,6 +7,11 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.7.1 — 10 December 2026
+
+- Making a new agent can read the folders you let Sawyer use, and knows that agents can run commands, use the web and work with files, as you allow on their page.
+- Plus smaller improvements to wording, and fixes.
+
 ## 0.7.0 — 10 December 2026
 
 - **The sidebar leads with your work.** The Inbox comes first, with its count on the app's icon. "New chat" starts with the agent you talked to last, and Activity lists every conversation, with those waiting for you first. Agents now sit below the spaces.
