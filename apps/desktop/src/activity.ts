@@ -1,7 +1,8 @@
-// "Activity" and "New chat" in the sidebar, apart from how they look
-// (Sidebar.tsx): every space's conversations in one list, those that wait
-// for the person first, then those at work, then the last that finished;
-// who was talked to last, and who most (product-design.md, "The sidebar").
+// "Activity" and its new chat in Work's sidebar, apart from how they look
+// (Activity.tsx): every space's conversations in one list, those that wait
+// for the person first, then those at work, then those that finished; which
+// of them the sidebar lists; and who was talked to last
+// (product-design.md, "The sidebar").
 import type { AgentSummary, ChatSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
@@ -31,6 +32,20 @@ export function activity(chats: Record<string, ChatSummary[]>, writing: Answerin
     .sort((a, b) => rank[a.state] - rank[b.state] || b.asked - a.asked);
 }
 
+/** As many finished conversations as the sidebar lists; the rest are in the Activity view. */
+export const FINISHED_LISTED = 8;
+
+/**
+ * The rows the sidebar lists, of `rows` in Activity's order: every one that
+ * waits or is at work, and the last `finished` that finished. `more`: how
+ * many only the Activity view shows.
+ */
+export function listed(rows: ActivityRow[], finished = FINISHED_LISTED): { rows: ActivityRow[]; more: number } {
+  const active = rows.filter((row) => row.state !== "done");
+  const done = rows.filter((row) => row.state === "done");
+  return { rows: [...active, ...done.slice(0, finished)], more: Math.max(0, done.length - finished) };
+}
+
 /** Who a new chat is with, in which space: an agent, or Sawyer (null). */
 export interface Who {
   space: string;
@@ -58,19 +73,4 @@ export function talkedToLast(rows: ActivityRow[], exists: (who: Who) => boolean)
     .sort((a, b) => b.asked - a.asked)
     .find((row) => row.agent !== NEW_AGENT && exists(row));
   return last ? { space: last.space, agent: last.agent } : null;
-}
-
-/** The agents with the most conversations, at most `count`, the most first; Sawyer isn't one. */
-export function talkedToMost(rows: ActivityRow[], exists: (who: Who) => boolean, count: number): Who[] {
-  const tally = new Map<string, { who: Who; n: number; last: number }>();
-  for (const row of rows) {
-    if (!row.agent || row.agent === NEW_AGENT || !exists(row)) continue;
-    const key = `${row.space}\n${row.agent}`;
-    const now = tally.get(key) ?? { who: { space: row.space, agent: row.agent }, n: 0, last: 0 };
-    tally.set(key, { ...now, n: now.n + 1, last: Math.max(now.last, row.asked) });
-  }
-  return [...tally.values()]
-    .sort((a, b) => b.n - a.n || b.last - a.last)
-    .slice(0, count)
-    .map((t) => t.who);
 }

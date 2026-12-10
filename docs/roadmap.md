@@ -199,6 +199,14 @@ follows in this order, each useful without the next.
       those at work, then the last that finished; runs join it when they
       exist. The agents move below the spaces, folded
       ([product-design.md](product-design.md#the-sidebar)).
+- [x] **Two sidebars.** (#287, PR #288)
+- [ ] **Each mode its own panes.** The main pane holds only the mode's own
+      kind: the Inbox, a conversation, an agent or a skill in Work, a
+      page or a database in Library. Something of the other kind opens
+      beside, and stays while the sidebar is walked. Each mode remembers
+      what its panes held; "Fill the window" on the side pane crosses to
+      the other mode, with the two in each other's place
+      ([product-design.md](product-design.md#panes)).
 - [ ] **The Inbox beside its item.** An item opens in the side pane and
       the list keeps its place; the conversation about an item is in the
       item. An empty Inbox shows what is at work, and, once there are runs

@@ -23,6 +23,10 @@
   --link: #255f9c; /* Info */
   /* Amber itself, for highlights only: too faint to be text on light. */
   --brand: #fca311;
+  --brand-text: #14213d; /* Ink: text on Amber is never white */
+  /* The sidebar in Work: Paper, a shade towards Amber. What is selected there is a shade deeper, to stand out on it. */
+  --sidebar-work-bg: color-mix(in srgb, var(--sidebar-bg), var(--brand) 5%);
+  --sidebar-work-selected: color-mix(in srgb, var(--selected), var(--brand) 22%);
   /* Friendly extra colours, for icon badges and drawings. */
   --warm: #9a5600; /* Amber 700 */
   --warm-soft: #fff2d9;
@@ -116,6 +120,9 @@
   --accent-text: #14213d; /* Ink: text on Amber is never white */
   --link: #fca311;
   --brand: #fca311;
+  --brand-text: #14213d;
+  --sidebar-work-bg: color-mix(in srgb, var(--sidebar-bg), var(--brand) 5%);
+  --sidebar-work-selected: color-mix(in srgb, var(--selected), var(--brand) 14%);
   --warm: #fca311;
   --warm-soft: #3a2b14;
   --green: #5fd39a;

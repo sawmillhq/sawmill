@@ -56,7 +56,8 @@ export function step(history: History, by: -1 | 1, shown: Place | null, exists: 
  * The window's history: `shown` is visited as it changes; `goTo` steps to
  * one of its places (`backTo`, `forwardTo`), which `go` then shows. The
  * mouse's back and forward buttons step too, and so does a swipe with two
- * fingers on a trackpad (swipe.ts).
+ * fingers on a trackpad (swipe.ts). `places` is every place it holds, in
+ * the order they were visited.
  */
 export function useHistory(shown: Place | null, exists: (place: Place) => boolean, go: (place: Place) => void) {
   const [history, setHistory] = useState(NO_HISTORY);
@@ -96,5 +97,5 @@ export function useHistory(shown: Place | null, exists: (place: Place) => boolea
       stopSwipes();
     };
   }, []);
-  return { backTo, forwardTo, goTo };
+  return { backTo, forwardTo, goTo, places: history.places };
 }

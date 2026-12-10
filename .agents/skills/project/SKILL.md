@@ -612,8 +612,11 @@ For the `architecture` skill:
   `main.tsx` importing it and `app.css` by absolute path, served with
   `npx vite <dir> --config <dir>/vite.config.mjs` run from `apps/desktop`;
   that config imports `@vitejs/plugin-react` from `apps/desktop/node_modules`
-  by path, aliases `react`, `react-dom` and `lucide-react` there, and sets
-  `server.fs.strict: false`. A component that shows an agent's or a
+  by path (its `dist/index.js`: the folder alone doesn't resolve), aliases
+  `react`, `react-dom` and `lucide-react` there, and sets
+  `server.fs.strict: false`. Pick a port nothing listens on (`lsof -nP
+  -iTCP:<port> -sTCP:LISTEN`): another session's server answers with a 404
+  that looks like yours. A component that shows an agent's or a
   workspace's icon builds a file address through Tauri: give the page
   `window.__TAURI_INTERNALS__ = { convertFileSrc: (p) => p }` in a script
   before the module. The first load reloads once while Vite

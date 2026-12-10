@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type ActivityRow, type Who, activity, talkedToLast, talkedToMost } from "./activity.ts";
+import { type ActivityRow, type Who, activity, listed, talkedToLast } from "./activity.ts";
 import type { ChatSummary } from "./api.ts";
 import { type Answering, NEW_AGENT, asked } from "./chat.ts";
 
@@ -41,6 +41,19 @@ test("a space that isn't open leaves its conversations out", () => {
   expect(activity({ "/gone": [chat("1", 100)] }, [], ["/a"])).toEqual([]);
 });
 
+test("the sidebar lists every conversation that waits or is at work, and the last few that finished", () => {
+  const rows: ActivityRow[] = [
+    { ...row("/a", "w", 10, null), state: "waiting" },
+    { ...row("/a", "x", 20, null), state: "working" },
+    row("/a", "3", 300, null),
+    row("/a", "2", 200, null),
+    row("/a", "1", 100, null),
+  ];
+  expect(listed(rows, 2)).toEqual({ rows: rows.slice(0, 4), more: 1 });
+  expect(listed(rows, 5)).toEqual({ rows, more: 0 });
+  expect(listed([], 2)).toEqual({ rows: [], more: 0 });
+});
+
 test("a new chat is with who was talked to last, when they're still there, or Sawyer", () => {
   const rows = [row("/a", "1", 100, "coach"), row("/b", "2", 300, "mail"), row("/a", "3", 200, null)];
   expect(talkedToLast(rows, everyone)).toEqual({ space: "/b", agent: "mail" });
@@ -49,25 +62,4 @@ test("a new chat is with who was talked to last, when they're still there, or Sa
   expect(talkedToLast([], everyone)).toBeNull();
   // One still making its agent is with nobody yet.
   expect(talkedToLast([row("/a", "1", 100, NEW_AGENT)], everyone)).toBeNull();
-});
-
-test("the agents talked to most, by how many conversations, then how recent; Sawyer isn't one", () => {
-  const rows = [
-    row("/a", "1", 100, "coach"),
-    row("/a", "2", 110, "coach"),
-    row("/b", "3", 120, "coach"),
-    row("/b", "4", 500, "mail"),
-    row("/a", "5", 900, null),
-    row("/a", "6", 130, "notes"),
-    row("/a", "7", 140, NEW_AGENT),
-  ];
-  expect(talkedToMost(rows, everyone, 3)).toEqual([
-    { space: "/a", agent: "coach" },
-    { space: "/b", agent: "mail" },
-    { space: "/a", agent: "notes" },
-  ]);
-  expect(talkedToMost(rows, (who) => who.space !== "/a", 3)).toEqual([
-    { space: "/b", agent: "mail" },
-    { space: "/b", agent: "coach" },
-  ]);
 });

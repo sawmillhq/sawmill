@@ -75,11 +75,19 @@ body.resizing .layout {
   overflow: hidden;
   background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
-  transition: border-color var(--slide);
+  transition:
+    border-color var(--slide),
+    background-color 0.12s;
 }
 
 .sidebar-hidden .sidebar-clip {
   border-right-color: transparent;
+}
+
+/* In Work the sidebar is a shade warmer, so the two modes tell apart at a glance. */
+.sidebar.work {
+  --sidebar-bg: var(--sidebar-work-bg);
+  --selected: var(--sidebar-work-selected);
 }
 
 .sidebar-content {
@@ -485,7 +493,50 @@ body.resizing {
   outline: none;
 }
 
-/* A row above the part of the sidebar that scrolls: Search, the Inbox, "New chat". */
+/* The switch between the two modes, under Search: two segments (settings.css) over the sidebar's width. */
+.mode-switch {
+  margin: 4px 8px 8px;
+  /* Its segments ask how wide it is. Not the sidebar itself: that would hold its menus inside it. */
+  container-type: inline-size;
+}
+
+.mode-switch .segment {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+}
+
+/* A narrow sidebar has room for the two words only. */
+@container (max-width: 194px) {
+  .mode-switch .segment svg {
+    display: none;
+  }
+}
+
+/* Work is Amber's, as agent activity is; Library keeps the page's white. */
+.mode-switch .segment.work.selected {
+  background: var(--brand);
+  color: var(--brand-text);
+}
+
+.mode-switch .segment.work.selected .sidebar-count {
+  color: inherit;
+}
+
+/* The list of the mode that shows. The other stays in the page, hidden, and keeps how far it's scrolled. */
+.sidebar-mode {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sidebar-mode[hidden] {
+  display: none;
+}
+
+/* A row outside the part of the sidebar that scrolls: Search, the Inbox, "New chat", the Trash. */
 .sidebar-row {
   display: flex;
   align-items: center;
@@ -761,36 +812,10 @@ button.tree-row.row-button {
   visibility: visible;
 }
 
-/* A favorite has nothing to fold: its icon lines up with the pages' below. */
-.favorites .tree-row {
+/* A favorite or a conversation has nothing to fold: its icon lines up with the pages' and the agents'. */
+.favorites .tree-row,
+.activity .tree-row {
   padding-left: 26px;
-}
-
-/* "New chat": the row starts a chat, and the pictures beside it one with that agent. */
-.sidebar-row.new-chat {
-  gap: 0;
-  padding: 0 4px 0 0;
-  cursor: default;
-}
-
-.new-chat-start {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.new-chat .new-chat-with {
-  width: 22px;
-  height: 22px;
 }
 
 /* Sawyer has no picture of its own: the sparkles, as in the chat's picker. */
@@ -798,14 +823,40 @@ button.tree-row.row-button {
   color: var(--accent);
 }
 
-/* "Activity" while a conversation waits for the person: a dot in the warning colour, as on "Ask". */
-.sidebar-row .activity-waiting {
+/* A conversation that waits for the person: a dot in the warning colour, as on "Ask". */
+.activity-waiting {
   flex: none;
   width: 7px;
   height: 7px;
   margin: 0 4px;
   border-radius: 50%;
   background: var(--warn);
+}
+
+/* At work: the spinner, where the dot would be. */
+.activity .saw-spinner {
+  flex: none;
+  margin: 0 2px;
+}
+
+/* "New chat" on "Activity": always in sight, where "+" on a space waits for the pointer. */
+.activity-new {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+/* The signs on "Activity" itself, while its list is folded away. */
+.activity-signs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-right: 4px;
+}
+
+/* "All activity", under the conversations: quieter than one of them. */
+.activity-all {
+  color: var(--muted);
 }
 
 /* Back or forward with two fingers on a trackpad (swipe.ts): an arrow comes in from the window's edge as the

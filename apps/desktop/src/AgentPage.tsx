@@ -14,6 +14,7 @@ import { AgentTextEditor } from "./AgentDocView.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { DeviceSettings } from "./DeviceSettings.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
+import { useKeptPlace } from "./pageScroll.ts";
 import { useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 
@@ -48,8 +49,10 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
   // Stable, as the settings read again when they change.
   const loadDevice = useCallback(() => agents.device(id), [agents, id]);
   const saveDevice = useCallback((access: DeviceAccess) => agents.setDevice(id, access), [agents, id]);
+  const loaded = !!agent && agent.id === id && initialNotes !== null;
+  useKeptPlace(`agent\n${space.path}\n${id}`, loaded);
 
-  if (!agent || agent.id !== id || initialNotes === null)
+  if (!loaded)
     return (
       <div className="page">
         <Waiting />

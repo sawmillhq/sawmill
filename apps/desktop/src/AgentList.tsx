@@ -1,11 +1,12 @@
 // "Agents" in the sidebar: every open space's agents in one list, by name;
 // where each lives shows when it's pointed at. It folds away as a space does,
-// and "+" makes a new agent, in the space chosen. Each agent's skills are
+// and "+" makes a new agent, in the space chosen. An agent's row starts a
+// chat with it. Each agent's skills are
 // listed under it, like pages under a page, and open in the page editor;
 // "+" beside an agent makes a new skill. The pages beside a skill are listed
 // under the skill in the same way, and "+" beside a skill makes one.
 import { type ReactNode, useState } from "react";
-import { Bot, ChevronDown, ChevronRight, FileText, Plus, Zap } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, FileText, Plus, SquarePen, Zap } from "lucide-react";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import type { AgentSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
@@ -24,6 +25,8 @@ interface AgentListProps {
   onSelect: (space: string, id: string, doc?: AgentDoc) => void;
   /** Make a new agent that lives in `space`. */
   onNew: (space: string) => void;
+  /** A new chat with an agent. */
+  onChat: (space: string, id: string) => void;
 }
 
 /** Where a skill's icon is, under its agent, as a page's under a page (PageTree.tsx). */
@@ -33,7 +36,7 @@ const PAGE_INDENT = SKILL_INDENT + 14;
 /** The room a row's fold button takes before its icon. */
 const DISCLOSURE = 18;
 
-export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListProps) {
+export function AgentList({ spaces, agents, open, onSelect, onNew, onChat }: AgentListProps) {
   const expanded = agentsOpen.use() === "on";
   // Agents whose skills, and skills whose pages, are folded away; every one shows them at first, as pages do.
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
@@ -145,6 +148,14 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
                       <AgentIcon icon={agent.icon} agent={agent.id} workspace={space.path} size={16} />
                     </span>
                     <span className="tree-title">{agent.name}</span>
+                  </button>
+                  <button
+                    className="icon-button row-action"
+                    title={`New chat with ${agent.name}`}
+                    aria-label={`New chat with ${agent.name}`}
+                    onClick={() => onChat(space.path, agent.id)}
+                  >
+                    <SquarePen size={14} />
                   </button>
                   <button
                     className="icon-button row-action"
