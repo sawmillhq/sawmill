@@ -66,7 +66,7 @@ pub fn check_now<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     // Checking blocks, so not on the main thread.
     std::thread::spawn(move || {
-        let name = &app.package_info().name;
+        let name = &crate::menu::display_name(&app);
         let report = |title, text, restart| {
             let _ = app.emit("update-checked", CheckReport { title, text, restart });
         };

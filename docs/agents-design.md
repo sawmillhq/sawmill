@@ -1051,8 +1051,9 @@ with `write_skill_page` and reads a skill or one of its pages with
 `read_skill`; its prompt still holds each of its skills whole, with the
 pages beside it listed by path and title. In the window the pages are under
 their skill in the sidebar and are edited in the page editor, merged as a
-page is; a link to one in the skill opens it. Making or deleting one by
-hand, and reading the built-in skills with `read_skill`, come later.
+page is; a link to one in the skill opens it. "+" beside a skill makes
+one: its title first, which names its file (`tone-guide.md`), then its
+text. Deleting one by hand comes later.
 
 ## Harnesses: Claude Code and Codex
 

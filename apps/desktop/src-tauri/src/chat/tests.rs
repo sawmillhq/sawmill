@@ -145,12 +145,16 @@ fn a_question_is_answered_kept_and_continued() {
         did: "Read".into(),
         what: Some("Roadmap".into()),
         page: Some("roadmap00001".into()),
+        // After “Let me look.”: what it said on the way.
+        after: Some(12),
         ..Step::default()
     };
     // Everything it wrote, in the order it wrote it.
     assert_eq!(turn.answer, "Let me look.\n\nIt says soon.");
     assert_eq!(turn.steps, std::slice::from_ref(&read));
     assert_eq!((turn.problem.as_ref(), turn.stopped), (None, false));
+    // When it ended, for how long it took.
+    assert!(turn.answered.is_some_and(|answered| answered >= turn.asked));
     assert_eq!(
         progress,
         [

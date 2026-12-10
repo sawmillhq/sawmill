@@ -40,20 +40,46 @@ export function withProgress(answering: Answering, progress: ChatProgress): Answ
   }
 }
 
-/** An answer cut where the person said something while it was written: its Markdown, and what they said, in order. */
-export type AnswerPart = { markdown: string } | { said: ChatSaid };
+/** A piece of an answer: its Markdown, what the person said meanwhile, or a step it took. */
+export type TurnPart = { markdown: string } | { said: ChatSaid } | { step: ChatStep };
 
-export function answerParts(turn: ChatTurn): AnswerPart[] {
-  const parts: AnswerPart[] = [];
-  let from = 0;
-  for (const said of [...(turn.said ?? [])].sort((a, b) => a.after - b.after)) {
-    const at = Math.min(Math.max(said.after, from), turn.answer.length);
-    if (turn.answer.slice(from, at).trim()) parts.push({ markdown: turn.answer.slice(from, at) });
-    parts.push({ said });
-    from = at;
+/**
+ * An answer in the order it came: its text, cut where it took a step or the person said something. `work` is
+ * what it said and did on the way, and `answer` what it said after its last step (or, when it said nothing
+ * after that, after the step before), which is its answer. Steps kept before they had a place go first.
+ * While it's `writing`, everything so far is on the way.
+ */
+export function turnParts(turn: ChatTurn, writing = false): { work: TurnPart[]; answer: TurnPart[] } {
+  const text = turn.answer;
+  const places = turn.steps.flatMap((step) => (step.after === undefined ? [] : [Math.min(step.after, text.length)]));
+  // While it's written there's no answer yet: all of it is on the way, in order.
+  let cut = writing ? text.length : 0;
+  for (let i = places.length - 1; i >= 0 && !writing; i--) {
+    if (text.slice(places[i]).trim()) {
+      cut = places[i];
+      break;
+    }
   }
-  if (turn.answer.slice(from).trim()) parts.push({ markdown: turn.answer.slice(from) });
-  return parts;
+  const marks: { at: number; part: TurnPart | null }[] = [
+    ...turn.steps.map((step) => ({ at: step.after === undefined ? -1 : Math.min(step.after, text.length), part: { step } })),
+    ...(turn.said ?? []).map((said) => ({ at: Math.min(Math.max(said.after, 0), text.length), part: { said } })),
+    { at: cut, part: null },
+  ].sort((a, b) => a.at - b.at);
+  const work: TurnPart[] = [];
+  const answer: TurnPart[] = [];
+  let from = 0;
+  const upTo = (at: number) => {
+    if (at <= from) return;
+    if (text.slice(from, at).trim()) (at <= cut ? work : answer).push({ markdown: text.slice(from, at) });
+    from = at;
+  };
+  for (const { at, part } of marks) {
+    upTo(at);
+    if (!part) continue;
+    ("step" in part || at < cut ? work : answer).push(part);
+  }
+  upTo(text.length);
+  return { work, answer };
 }
 
 /**
@@ -83,6 +109,28 @@ export function chatWhen(asked: number, now = Date.now(), locale?: string): stri
   if (days === 1) return "Yesterday";
   const year = then.getFullYear() === today.getFullYear() ? {} : ({ year: "numeric" } as const);
   return then.toLocaleDateString(locale, { day: "numeric", month: "short", ...year });
+}
+
+/**
+ * When a message in a chat was sent: the time for today, else the date
+ * with it ("10 Dec, 21:30"), and the year when that isn't this one.
+ */
+export function messageWhen(at: number, now = Date.now(), locale?: string): string {
+  const then = new Date(at);
+  const time = then.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  const today = new Date(now);
+  if (then.toDateString() === today.toDateString()) return time;
+  const year = then.getFullYear() === today.getFullYear() ? {} : ({ year: "numeric" } as const);
+  return `${then.toLocaleDateString(locale, { day: "numeric", month: "short", ...year })}, ${time}`;
+}
+
+/** How long something took, roughly: "4s", "1m 12s", "2h 5m". */
+export function tookLabel(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return seconds % 60 ? `${minutes}m ${seconds % 60}s` : `${minutes}m`;
+  return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${Math.floor(minutes / 60)}h`;
 }
 
 /** "1 step", "3 steps". */

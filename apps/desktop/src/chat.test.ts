@@ -5,14 +5,16 @@ import {
   type Answering,
   Answers,
   answerHtml,
-  answerParts,
   asked,
   changedPages,
   chatWhen,
   chatsWithAnswers,
+  messageWhen,
   newChatId,
   stepLabel,
   stepsLabel,
+  tookLabel,
+  turnParts,
   withProgress,
 } from "./chat.ts";
 
@@ -64,6 +66,19 @@ test("a chat in the list says when it was last asked in", () => {
   expect(at(2026, 10, 28, 23, 59)).toBe("Yesterday");
   expect(at(2026, 10, 27, 12)).toBe("27 Nov");
   expect(at(2025, 11, 3, 12)).toBe("3 Dec 2025");
+});
+
+test("a message says when it was sent, and an answer how long it took", () => {
+  const now = new Date(2026, 10, 29, 16, 30).getTime();
+  const at = (...date: [number, number, number, number?, number?]) => messageWhen(new Date(...date).getTime(), now, "en-GB");
+  expect(at(2026, 10, 29, 9, 5)).toBe("9:05");
+  expect(at(2026, 10, 28, 23, 59)).toBe("28 Nov, 23:59");
+  expect(at(2025, 11, 3, 12)).toBe("3 Dec 2025, 12:00");
+  expect(tookLabel(400)).toBe("0s");
+  expect(tookLabel(4_400)).toBe("4s");
+  expect(tookLabel(72_000)).toBe("1m 12s");
+  expect(tookLabel(120_000)).toBe("2m");
+  expect(tookLabel(7_500_000)).toBe("2h 5m");
 });
 
 test("changed pages are listed once, by their title now", () => {
@@ -185,13 +200,35 @@ test("what the person said while it answered shows where they said it", () => {
       { text: "And keep it short", after: 999 },
     ],
   };
-  expect(answerParts(turn)).toEqual([
-    { markdown: "Reading the rules.\n\n" },
-    { said: turn.said![0] },
-    { markdown: "Voici le résumé." },
-    { said: turn.said![1] },
-  ]);
-  expect(answerParts({ ...asked("Hi"), answer: "Hello" })).toEqual([{ markdown: "Hello" }]);
+  expect(turnParts(turn)).toEqual({
+    work: [],
+    answer: [{ markdown: "Reading the rules.\n\n" }, { said: turn.said![0] }, { markdown: "Voici le résumé." }, { said: turn.said![1] }],
+  });
+  expect(turnParts({ ...asked("Hi"), answer: "Hello" })).toEqual({ work: [], answer: [{ markdown: "Hello" }] });
+});
+
+test("what it said and did on the way goes apart from its answer", () => {
+  const look = step("Read", { what: "Inbox", after: "Let me look.".length });
+  const count = step("Counted", { after: "Let me look. Now counting.".length });
+  const turn: ChatTurn = { ...asked("How many?"), answer: "Let me look. Now counting. There are 9.", steps: [look, count] };
+  expect(turnParts(turn)).toEqual({
+    work: [{ markdown: "Let me look." }, { step: look }, { markdown: " Now counting." }, { step: count }],
+    answer: [{ markdown: " There are 9." }],
+  });
+  // Nothing said after its last step: what it said before that is the answer.
+  const ended: ChatTurn = { ...turn, answer: "Let me look. There are 9.", steps: [look, { ...count, after: 25 }] };
+  expect(turnParts(ended)).toEqual({
+    work: [{ markdown: "Let me look." }, { step: look }, { step: { ...count, after: 25 } }],
+    answer: [{ markdown: " There are 9." }],
+  });
+  // While it's written, all of it is on the way, in the order it came.
+  expect(turnParts(ended, true)).toEqual({
+    work: [{ markdown: "Let me look." }, { step: look }, { markdown: " There are 9." }, { step: { ...count, after: 25 } }],
+    answer: [],
+  });
+  // Steps kept before they had a place are all on the way.
+  const older: ChatTurn = { ...asked("Hi"), answer: "Hello", steps: [step("Read")] };
+  expect(turnParts(older)).toEqual({ work: [{ step: step("Read") }], answer: [{ markdown: "Hello" }] });
 });
 
 test("steering shows at once, and goes again when the answer was done by then", async () => {

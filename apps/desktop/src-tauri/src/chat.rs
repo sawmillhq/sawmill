@@ -68,6 +68,10 @@ pub struct Turn {
     pub question: String,
     /// Milliseconds since the Unix epoch.
     pub asked: u64,
+    /// When the answer ended, in the same: done, stopped or failed. None in
+    /// chats kept before it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered: Option<u64>,
     /// As Markdown; as far as it got, when it was stopped or failed.
     #[serde(default)]
     pub answer: String,
@@ -379,7 +383,10 @@ pub(crate) fn ask(
                     if name == "create_agent" && !failed {
                         made = made_agent(&result);
                     }
-                    let step = steps::step(&ws, &name, &input, &result, failed, places.as_ref());
+                    let step = steps::Step {
+                        after: Some(turn.answer.encode_utf16().count()),
+                        ..steps::step(&ws, &name, &input, &result, failed, places.as_ref())
+                    };
                     turn.steps.push(step.clone());
                     on_progress(Progress::Step { step });
                 }
@@ -402,6 +409,7 @@ pub(crate) fn ask(
         Ended::Stopped => turn.stopped = true,
         Ended::Failed(problem) => turn.problem = Some(problem),
     }
+    turn.answered = Some(now_ms());
     if let (Some(made), Some(NEW_AGENT)) = (&made, agent.as_deref()) {
         let mut folders = places.map(|device| device.access.folders).unwrap_or_default();
         folders.extend(

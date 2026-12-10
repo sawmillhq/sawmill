@@ -248,6 +248,7 @@ pub fn run() {
             agents::agent_set,
             agents::agent_set_skill_title,
             agents::agent_new_skill,
+            agents::agent_new_skill_page,
             agents::agent_delete_skill,
             agents::agent_delete,
             agents::agent_write_skill,

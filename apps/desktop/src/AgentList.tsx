@@ -3,7 +3,7 @@
 // and "+" makes a new agent, in the space chosen. Each agent's skills are
 // listed under it, like pages under a page, and open in the page editor;
 // "+" beside an agent makes a new skill. The pages beside a skill are listed
-// under the skill in the same way.
+// under the skill in the same way, and "+" beside a skill makes one.
 import { type ReactNode, useState } from "react";
 import { Bot, ChevronDown, ChevronRight, FileText, Plus, Zap } from "lucide-react";
 import type { AgentDoc } from "./AgentDocView.tsx";
@@ -189,6 +189,17 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
                                 <Zap size={15} />
                               </span>
                               <span className="tree-title">{skill.title}</span>
+                            </button>
+                            <button
+                              className="icon-button row-action"
+                              title="New page"
+                              aria-label={`New page for ${skill.title}`}
+                              onClick={() => {
+                                fold(skillKey, false);
+                                onSelect(space.path, agent.id, { kind: "newPage", skill: skill.id });
+                              }}
+                            >
+                              <Plus size={14} />
                             </button>
                           </div>
                           {pagesShown && skill.pages.length > 0 && (

@@ -1,5 +1,6 @@
 // Typed wrappers for the Rust commands (src-tauri/src/commands/ and the feature modules beside it).
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSummary, ChatTurn } from "./chatTypes.ts";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Place } from "./links.ts";
 
@@ -574,6 +575,9 @@ function makeSpaceApi(workspace: string) {
       call<void>("agent_set_skill_title", { id, skill, title }),
     /** Make a skill titled `title`, with no instructions yet; returns its id, which comes from the title. */
     newSkill: (id: string, title: string) => call<string>("agent_new_skill", { id, title }),
+    /** Make a page beside skill `skill`, titled `title`, with no text yet; its path comes back. */
+    newSkillPage: (id: string, skill: string, title: string) =>
+      call<string>("agent_new_skill_page", { id, skill, title }),
     /** Move it to the Trash, with its skills, notes, runs, Inbox items and own databases. */
     remove: (id: string) => call<void>("agent_delete", { id }),
     /** Move one of its skills to the Trash. */
@@ -777,74 +781,7 @@ export const aiApi = {
   setSawyerDevice: (access: DeviceAccess) => invoke<DeviceAccess>("sawyer_set_device", { access }),
 };
 
-/** Something the AI did in the workspace for an answer (src-tauri/src/chat/steps.rs). */
-export interface ChatStep {
-  /** What it did, read before `what`: "Read", "Created", "Searched for". */
-  did: string;
-  /** What it did that to, as it was called then: a page's title, the words searched for. */
-  what?: string;
-  /** The page to open for it. */
-  page?: string;
-  /** It made or changed something. */
-  changed: boolean;
-  /** The tool refused: nothing was read or changed. */
-  failed: boolean;
-}
-
-/** A question in the chat and what came of it. */
-export interface ChatTurn {
-  question: string;
-  /** Milliseconds since the Unix epoch. */
-  asked: number;
-  /** Markdown; as far as it got, when it was stopped or failed. */
-  answer: string;
-  steps: ChatStep[];
-  /** What the person said while it answered, to steer it. */
-  said?: ChatSaid[];
-  /** Why there's no whole answer. */
-  problem?: string;
-  /** The person stopped it. */
-  stopped: boolean;
-}
-
-/** Something the person said while the answer was written (src-tauri/src/chat.rs). */
-export interface ChatSaid {
-  text: string;
-  /** How much of the answer was written by then. */
-  after: number;
-  /** It took it in; until then it waits for its next step. */
-  heard?: boolean;
-}
-
-/** Something an agent asks to do on this device, waiting for the person's yes (src-tauri/src/chat/steps.rs). */
-export interface ChatAsking {
-  /** What the answer goes to. */
-  id: string;
-  /** What it wants to do, read before `what`: "Run the command". */
-  does: string;
-  /** What to, whole: the command, the file, the address. */
-  what?: string | null;
-  /** Why, as it says it. */
-  why?: string | null;
-  /** When it asks to read: the folder (the project the file is in) to allow for good instead. */
-  folder?: string | null;
-}
-
-/** The person's answer to what an agent asks: whether it may, and with `folder`, that it may read there from now on. */
-export interface ChatReply {
-  yes: boolean;
-  folder?: string;
-}
-
-/**
- * What happens while an answer is written: the next piece of text, a step
- * that's done, or something it asks the person first.
- */
-export type ChatProgress =
-  | { type: "text"; text: string }
-  | { type: "step"; step: ChatStep }
-  | { type: "asking"; asking: ChatAsking }
-  | { type: "heard"; text: string };
+export type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSummary, ChatTurn };
 
 /** Whether the AI may use something on this device, and whether it asks first (src-tauri/src/ai/device.rs). */
 export type Allow = "off" | "ask" | "always";
@@ -860,17 +797,6 @@ export interface DeviceAccess {
   commands: Allow;
   web: Allow;
   folders: DeviceFolder[];
-}
-
-/** A chat in the list of earlier ones. */
-export interface ChatSummary {
-  id: string;
-  /** What it's about: its first question, shortened. */
-  title: string;
-  /** When its last question was asked, in milliseconds since the Unix epoch. */
-  asked: number;
-  /** The agent it's with, by id; null: Sawyer. */
-  agent: string | null;
 }
 
 /** An agent of a space, as the sidebar and the agent panel's picker show it. */

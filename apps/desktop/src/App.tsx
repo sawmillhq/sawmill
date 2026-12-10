@@ -590,7 +590,7 @@ function WorkspaceView({
       : inbox
       ? { kind: "inbox", item: inbox.item }
       : openAgent && openAgent.space === current.path
-        ? openAgent.doc?.kind === "new"
+        ? openAgent.doc?.kind === "new" || openAgent.doc?.kind === "newPage"
           ? null
           : { kind: "agent", space: openAgent.space, agent: openAgent.agent, ...(openAgent.doc && { doc: openAgent.doc }) }
         : selected && { kind: "page", space: selected.space, page: selected.page };

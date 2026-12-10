@@ -807,3 +807,62 @@ button.tree-row.row-button {
   border-radius: 50%;
   background: var(--warn);
 }
+
+/* Back or forward with two fingers on a trackpad (swipe.ts): an arrow comes in from the window's edge as the
+   swipe goes, and fills when it's far enough. */
+.swipe-arrow {
+  --progress: 0;
+  position: fixed;
+  top: 50%;
+  z-index: 1000;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  opacity: min(1, calc(var(--progress) * 2));
+  pointer-events: none;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.swipe-arrow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 9px;
+  height: 9px;
+  border-left: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+}
+
+.swipe-arrow[data-side="back"] {
+  left: 0;
+  transform: translateX(calc(-40px + var(--progress) * 56px));
+}
+
+.swipe-arrow[data-side="back"]::before {
+  transform: translateX(2px) rotate(45deg);
+}
+
+.swipe-arrow[data-side="forward"] {
+  right: 0;
+  transform: translateX(calc(40px - var(--progress) * 56px));
+}
+
+.swipe-arrow[data-side="forward"]::before {
+  transform: translateX(-2px) rotate(-135deg);
+}
+
+.swipe-arrow[data-ready="yes"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.swipe-arrow[data-ready="yes"]::before {
+  border-color: var(--bg);
+}

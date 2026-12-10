@@ -255,9 +255,27 @@
   margin: 0 0 4px;
 }
 
+.wordmark-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 28px;
+  line-height: normal;
+}
+
 .wordmark {
   display: block;
-  margin-bottom: 28px;
+}
+
+/* Sawmill is a beta for now: said beside its name. */
+.beta-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 /* The logo files' two versions (Graphics.tsx): one for each theme. */

@@ -30,7 +30,8 @@ pub struct SkillPage {
 }
 
 impl SkillPage {
-    fn at(path: String) -> SkillPage {
+    /// The page at `path`, titled from its file's name.
+    pub fn at(path: String) -> SkillPage {
         let name = path.rsplit('/').next().unwrap_or(&path);
         let stem = name.strip_suffix(".md").unwrap_or(name);
         SkillPage {

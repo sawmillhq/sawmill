@@ -3,6 +3,7 @@
 // in the order they were visited. Kept only while the window is open.
 
 import { useEffect, useRef, useState } from "react";
+import { listenForSwipes } from "./swipe.ts";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import type { ItemRef } from "./inbox.ts";
 
@@ -54,7 +55,8 @@ export function step(history: History, by: -1 | 1, shown: Place | null, exists: 
 /**
  * The window's history: `shown` is visited as it changes; `goTo` steps to
  * one of its places (`backTo`, `forwardTo`), which `go` then shows. The
- * mouse's back and forward buttons step too.
+ * mouse's back and forward buttons step too, and so does a swipe with two
+ * fingers on a trackpad (swipe.ts).
  */
 export function useHistory(shown: Place | null, exists: (place: Place) => boolean, go: (place: Place) => void) {
   const [history, setHistory] = useState(NO_HISTORY);
@@ -72,6 +74,8 @@ export function useHistory(shown: Place | null, exists: (place: Place) => boolea
   };
   const goBy = useRef((_by: -1 | 1) => {});
   goBy.current = (by) => goTo(by < 0 ? backTo : forwardTo);
+  const canGo = useRef((_by: -1 | 1): boolean => false);
+  canGo.current = (by) => (by < 0 ? backTo : forwardTo) !== null;
   useEffect(() => {
     const onMouse = (event: MouseEvent) => {
       if (event.button !== 3 && event.button !== 4) return;
@@ -79,7 +83,18 @@ export function useHistory(shown: Place | null, exists: (place: Place) => boolea
       goBy.current(event.button === 3 ? -1 : 1);
     };
     window.addEventListener("mouseup", onMouse);
-    return () => window.removeEventListener("mouseup", onMouse);
+    const stopSwipes = listenForSwipes(
+      (by) => {
+        if (!canGo.current(by)) return false;
+        goBy.current(by);
+        return true;
+      },
+      (by) => canGo.current(by),
+    );
+    return () => {
+      window.removeEventListener("mouseup", onMouse);
+      stopSwipes();
+    };
   }, []);
   return { backTo, forwardTo, goTo };
 }

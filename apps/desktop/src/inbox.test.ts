@@ -63,6 +63,15 @@ test("what waits for a person is listed before what's only to read", () => {
   expect(grouped(asks).map((g) => g.title)).toEqual(["Needs you"]);
 });
 
+test("the Inbox lists items as they came, or the newest first", () => {
+  const all = allItems(
+    { "/s": [item("2", { made: 200, updated: 900 }), item("1", { made: 100 }), item("3", { made: 300 })] },
+    ["/s"],
+  );
+  expect(grouped(all)[0].items.map((i) => i.id)).toEqual(["1", "2", "3"]);
+  expect(grouped(all, "newest")[0].items.map((i) => i.id)).toEqual(["3", "2", "1"]);
+});
+
 test("a decision is read as written: options to choose from", () => {
   expect(decisionOf({ question: "Which hook?", options: [{ label: "Use A", detail: "Safer" }, { label: "Use B" }, { detail: "?" }] })).toEqual({
     question: "Which hook?",

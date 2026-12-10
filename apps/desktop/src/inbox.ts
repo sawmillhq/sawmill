@@ -3,6 +3,7 @@
 // when it was made or updated in words (agents-design.md, "Inbox items").
 import type { InboxItem } from "./api.ts";
 import { chatWhen } from "./chat.ts";
+import { devicePref } from "./devicePref.ts";
 
 /** An item with the space its agent lives in, by folder. */
 export interface SpaceItem extends InboxItem {
@@ -28,11 +29,27 @@ export function allItems(bySpace: Record<string, InboxItem[]>, spaces: string[])
     .sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
 }
 
-/** The items in the order the Inbox lists them: what waits for a person, then what's only to read. */
-export function grouped(items: SpaceItem[]): { title: string; items: SpaceItem[] }[] {
+/** Whether the Inbox lists the items made first at the top, as they came, or the newest. */
+export type InboxOrder = "oldest" | "newest";
+
+/** The order the Inbox lists its items in, on this device: as they came unless the person chose otherwise. */
+export const inboxOrder = devicePref<InboxOrder>(
+  "sawmill.inboxOrder",
+  (saved) => (saved === "newest" ? "newest" : "oldest"),
+  () => {},
+);
+
+/**
+ * The items in the order the Inbox lists them: what waits for a person, then what's only to read; in each, by
+ * when they were made, in `order`.
+ */
+export function grouped(items: SpaceItem[], order: InboxOrder = "oldest"): { title: string; items: SpaceItem[] }[] {
+  const sorted = [...items].sort(
+    (a, b) => (order === "oldest" ? a.made - b.made : b.made - a.made) || a.id.localeCompare(b.id),
+  );
   return [
-    { title: "Needs you", items: items.filter(needsYou) },
-    { title: "To read", items: items.filter((item) => !needsYou(item)) },
+    { title: "Needs you", items: sorted.filter(needsYou) },
+    { title: "To read", items: sorted.filter((item) => !needsYou(item)) },
   ].filter((group) => group.items.length > 0);
 }
 

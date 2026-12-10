@@ -8,7 +8,8 @@
 // sidebar and open here too, edited the same way; a link to one in the text
 // opens it. Its other files are listed under it, to read. A new skill ("+"
 // beside its agent in the sidebar) is given its title first, as its id comes
-// from that.
+// from that; so is a new page beside a skill ("+" beside the skill), as its
+// file's name does.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PageEditor, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
@@ -27,8 +28,13 @@ import { iconPicture, useFindEmoji } from "./icons.ts";
 import { useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 
-/** Which skill of an agent, or page beside one, is open in the editor; "new" is a skill still to be titled. */
-export type AgentDoc = SkillDoc | PageDoc | { kind: "new" };
+/**
+ * Which skill of an agent, or page beside one, is open in the editor; "new" is a skill still to be titled, and
+ * "newPage" a page beside `skill`.
+ */
+export type AgentDoc = SkillDoc | PageDoc | { kind: "new" } | NewPageDoc;
+
+type NewPageDoc = { kind: "newPage"; skill: string };
 
 type SkillDoc = { kind: "skill"; id: string };
 
@@ -88,11 +94,16 @@ export function AgentDocView(props: AgentDocViewProps) {
   // The text as first read: the editor loads it once, and the saver takes later versions.
   const [initial, setInitial] = useState<string | null>(null);
   useEffect(() => {
-    if (agent && initial === null && props.doc.kind !== "new") setInitial(textOf(agent, props.doc));
+    if (agent && initial === null && props.doc.kind !== "new" && props.doc.kind !== "newPage")
+      setInitial(textOf(agent, props.doc));
   }, [agent]);
 
   if (agent && props.doc.kind === "new") return <NewSkill {...props} name={agent.name} />;
-  if (!agent || initial === null || props.doc.kind === "new")
+  if (agent && props.doc.kind === "newPage") {
+    const skill = agent.skills.find((s) => s.id === (props.doc as NewPageDoc).skill);
+    if (skill) return <NewSkillPage {...props} skill={skill.id} skillTitle={skill.title} />;
+  }
+  if (!agent || initial === null || props.doc.kind === "new" || props.doc.kind === "newPage")
     return (
       <div className="page">
         <Waiting />
@@ -305,6 +316,41 @@ function NewSkill({ agent, name, onBack, onChanged, onOpen, onError }: AgentDocV
       </header>
       <p className="agent-page-about">
         A job {name} does, such as “Check the hook”. Give it a title, then write the steps it follows.
+      </p>
+    </article>
+  );
+}
+
+/** A page beside a skill, still to be made: its title first, which names its file, then it opens to be written. */
+function NewSkillPage({
+  agent,
+  skill,
+  skillTitle,
+  onChanged,
+  onOpen,
+  onError,
+}: AgentDocViewProps & { skill: string; skillTitle: string }) {
+  const agents = useSpace().agents;
+  const make = async (title: string) => {
+    try {
+      const path = await agents.newSkillPage(agent, skill, title);
+      onChanged();
+      onOpen({ kind: "page", skill, path });
+    } catch (e) {
+      onError(failed("make the page", e));
+    }
+  };
+  return (
+    <article className="page agent-doc">
+      <button className="link agent-doc-back" onClick={() => onOpen({ kind: "skill", id: skill })}>
+        <ChevronLeft size={14} aria-hidden /> {skillTitle}
+      </button>
+      <header className="page-header">
+        <TextField className="page-title" label="Title" value="" autoFocus onSave={(t) => void make(t)} />
+      </header>
+      <p className="agent-page-about">
+        More for “{skillTitle}” to follow when its steps need it, such as a checklist, examples or a template. Give
+        it a title, then write it. Link to it from the skill's steps to say when it's needed.
       </p>
     </article>
   );

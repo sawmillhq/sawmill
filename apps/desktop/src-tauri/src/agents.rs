@@ -483,6 +483,12 @@ pub async fn agent_set_skill_title(
 /// hyphens between, as the open format wants a `name`, and a number after
 /// when the agent has one by that id. It never changes after.
 fn new_skill_id(ws: &Workspace, agent: &str, title: &str) -> String {
+    id_from(title, "skill", |id| ws.read_skill(agent, id).is_ok())
+}
+
+/// `title`'s words in lowercase with hyphens between, `fallback` when it
+/// has none, and a number after while it's `taken`.
+fn id_from(title: &str, fallback: &str, taken: impl Fn(&str) -> bool) -> String {
     let words: Vec<String> = title
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -495,9 +501,8 @@ fn new_skill_id(ws: &Workspace, agent: &str, title: &str) -> String {
         base = base.trim_end_matches('-').to_string();
     }
     if base.is_empty() {
-        base = "skill".into();
+        base = fallback.into();
     }
-    let taken = |id: &str| ws.read_skill(agent, id).is_ok();
     let mut id = base.clone();
     let mut n = 2;
     while taken(&id) {
@@ -523,6 +528,48 @@ pub fn new_skill(ws: &Workspace, id: &str, title: &str) -> CmdResult<String> {
     };
     ws.write_skill(id, &skill).map_err(text)?;
     Ok(skill.id)
+}
+
+/// Make a page beside skill `skill` of agent `id`, titled `title`, with no
+/// text yet; returns its path. Its file is named from the title, as a
+/// skill's id is, and its title comes from that.
+pub fn new_skill_page(ws: &Workspace, id: &str, skill: &str, title: &str) -> CmdResult<String> {
+    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    if title.trim().is_empty() {
+        return Err("The page needs a title.".into());
+    }
+    let pages = ws.list_skill_pages(id, skill).map_err(text)?;
+    let name = id_from(title, "page", |name| {
+        pages
+            .iter()
+            .any(|page| page.path.eq_ignore_ascii_case(&format!("{name}.md")))
+    });
+    let path = format!("{name}.md");
+    ws.write_skill_page(id, skill, &path, "").map_err(text)?;
+    Ok(path)
+}
+
+/// A new page beside skill `skill` of agent `id` ("+" beside the skill in
+/// the sidebar).
+#[tauri::command]
+pub async fn agent_new_skill_page(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    skill: String,
+    title: String,
+) -> CmdResult<String> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_new_skill_page", move || {
+        let page = new_skill_page(&Workspace::new(engine.root()), &id, &skill, &title)?;
+        devlog::debug(
+            "app",
+            format!("Agent {id}: made page {page} beside skill {skill}"),
+        );
+        edited();
+        Ok(page)
+    })
+    .await
 }
 
 /// A new skill for agent `id` ("+" beside it in the sidebar).
@@ -822,5 +869,30 @@ mod tests {
         }
         assert!(new_skill(&ws, &id, "  ").is_err());
         assert!(new_skill(&ws, "nobody", "X").is_err());
+    }
+
+    #[test]
+    fn a_new_page_beside_a_skill_is_named_from_its_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let id = ws.create_agent("Coach", "").unwrap();
+        let skill = new_skill(&ws, &id, "Check the hook").unwrap();
+        assert_eq!(
+            new_skill_page(&ws, &id, &skill, "Tone guide").unwrap(),
+            "tone-guide.md"
+        );
+        assert_eq!(
+            new_skill_page(&ws, &id, &skill, "Tone guide").unwrap(),
+            "tone-guide-2.md"
+        );
+        assert_eq!(new_skill_page(&ws, &id, &skill, "日本語").unwrap(), "page.md");
+        let pages = ws.list_skill_pages(&id, &skill).unwrap();
+        assert_eq!(
+            pages.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(),
+            ["Page", "Tone guide 2", "Tone guide"]
+        );
+        assert_eq!(ws.read_skill_page(&id, &skill, "tone-guide.md").unwrap(), "");
+        assert!(new_skill_page(&ws, &id, &skill, " ").is_err());
+        assert!(new_skill_page(&ws, &id, "nothing", "X").is_err());
     }
 }

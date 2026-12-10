@@ -347,6 +347,55 @@
 }
 
 /* What the person said while the answer was written: faded until the agent reads it. */
+/* A message and, under it, when it was sent and a button to copy it. */
+.chat-message {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-message-question {
+  align-items: flex-end;
+}
+
+.chat-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: 11px;
+}
+
+.chat-meta .chat-copy {
+  width: 22px;
+  height: 22px;
+  color: inherit;
+}
+
+.chat-meta .chat-copy:hover {
+  color: var(--text);
+}
+
+.chat-message-answer {
+  gap: 8px;
+}
+
+/* When it was sent, and copying it, show when the message is pointed at. */
+.chat-meta > * {
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.chat-message:hover .chat-meta > *,
+.chat-meta:focus-within > * {
+  opacity: 1;
+}
+
+.chat-took {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .chat-said {
   display: flex;
   flex-direction: column;
@@ -546,39 +595,49 @@
   white-space: nowrap;
 }
 
-.chat-steps {
+/* What it said and did on the way: as it comes while it works, then folded under how long it took. */
+.chat-work {
   font-size: 12px;
   color: var(--muted);
 }
 
-.chat-steps summary {
+.chat-work summary {
   width: fit-content;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.chat-steps summary:hover {
+.chat-work summary:hover {
   color: var(--text);
 }
 
-.chat-steps ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
+.chat-work-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 2px 5px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
 }
 
-.chat-steps li {
-  padding: 1px 0;
+.chat-work-parts .chat-answer {
+  color: var(--muted);
 }
 
-.chat-steps .link {
+.chat-step {
+  margin: 0;
+  font-size: 12px;
+}
+
+.chat-step .link {
   padding: 0;
   font-size: inherit;
   color: inherit;
   text-align: left;
 }
 
-.chat-steps .link:hover {
+.chat-step .link:hover {
   color: var(--text);
   text-decoration: underline;
 }

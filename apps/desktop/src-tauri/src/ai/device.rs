@@ -187,6 +187,13 @@ pub fn instructions(device: &OnDevice) -> String {
     if !kinds.is_empty() {
         text.push_str(&format!(" You can also use {}.", kinds.join(" and ")));
     }
+    if access.commands != Allow::Off {
+        text.push_str(
+            " The person is in Sawmill while you work and reads your answer there: never open, \
+             start, switch to or bring forward an app to show them something, Sawmill least of all \
+             (that starts another copy of it). Say in your answer what to look at.",
+        );
+    }
     text.push_str(
         " Some of what you do there waits for the person's yes, which they're asked in the conversation. \
          Before you do something that asks them, say in a line what you need and why, so the \
