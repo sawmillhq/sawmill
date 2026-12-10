@@ -199,13 +199,7 @@ follows in this order, each useful without the next.
       those at work, then the last that finished; runs join it when they
       exist. The agents move below the spaces, folded
       ([product-design.md](product-design.md#the-sidebar)).
-- [ ] **Two sidebars.** (#287) A switch at the top of the sidebar, between Work
-      and Library, with the Inbox's count on it. Work: the Inbox,
-      Activity as a list right in the sidebar with the button for a new
-      chat, and the agents with their skills, open. Library: the favorites, the spaces with their
-      page trees, and the Trash. Search above both, the sync line under
-      both ([product-design.md](product-design.md#two-modes), decided on
-      2026-12-10).
+- [x] **Two sidebars.** (#287, PR #288)
 - [ ] **Each mode its own panes.** The main pane holds only the mode's own
       kind: the Inbox, a conversation, an agent or a skill in Work, a
       page or a database in Library. Something of the other kind opens
