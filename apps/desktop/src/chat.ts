@@ -80,6 +80,9 @@ export function changedPages(steps: ChatStep[], pages: PageSummary[]): { id: str
   return changed;
 }
 
+/** The built-in assistant, named for who runs the saw in a mill. */
+export const ASSISTANT = "Sawyer";
+
 /**
  * Who a "New agent" chat is with until it has made the agent; then it's
  * with that one. As the Rust side has it (`mcp::NEW_AGENT`).

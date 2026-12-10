@@ -1,9 +1,13 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Plus, X } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { type ActivityRow, type Who, activity, talkedToLast, talkedToMost } from "./activity.ts";
+import { ActivityView } from "./ActivityView.tsx";
 import {
   type AgentSummary,
+  type ChatSummary,
   type InboxItem,
   type PageDisplay,
   type PageDisplayKey,
@@ -20,7 +24,7 @@ import {
 } from "./api.ts";
 import { type AgentDoc, AgentDocView } from "./AgentDocView.tsx";
 import { AgentPage } from "./AgentPage.tsx";
-import { AskButton, ChatPanel, answers } from "./ChatPanel.tsx";
+import { AskButton, ChatPanel, answers, useAnswers } from "./ChatPanel.tsx";
 import { NEW_AGENT, newChatId } from "./chat.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { ask, message } from "./Dialogs.tsx";
@@ -168,6 +172,10 @@ function WorkspaceView({
   // Each open space's Inbox items, and the Inbox when it's open in place of a page: its list, or one item.
   const [inboxItems, setInboxItems] = useState<Record<string, InboxItem[]>>({});
   const [inbox, setInbox] = useState<{ item: ItemRef | null } | null>(null);
+  // Each open space's chats, the newest first, for Activity; and the
+  // Activity view, with all of them, when it's open in place of a page.
+  const [chats, setChats] = useState<Record<string, ChatSummary[]>>({});
+  const [activityShown, setActivityShown] = useState(false);
   // The open page's space, or with none open the space last worked in.
   const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
   const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
@@ -199,7 +207,7 @@ function WorkspaceView({
   // an answer in the making isn't lost. It fills the main pane only while
   // nothing else is there: what opens there puts it away.
   const chatAt = chatPlace.use();
-  const mainTaken = !!(selected || openAgent || inbox);
+  const mainTaken = !!(selected || openAgent || inbox || activityShown);
   const chatNow: ChatPlace = chatAt === "main" && mainTaken ? "off" : chatAt;
   const chatMain = chatNow === "main";
   useEffect(() => {
@@ -230,8 +238,10 @@ function WorkspaceView({
     setChatOpened((n) => n + 1);
   };
   // A new chat with an agent (or one making an agent), until the chat has started it.
-  const [chatWith, setChatWith] = useState<{ agent: string; draft?: string } | null>(null);
+  const [chatWith, setChatWith] = useState<{ agent: string | null; chat?: string; draft?: string } | null>(null);
   const clearChatWith = useCallback(() => setChatWith(null), []);
+  // The chat the conversation shows, in the current space; null: a new one.
+  const [showingChat, setShowingChat] = useState<{ space: string; chat: string } | null>(null);
   // Another AI may have been connected in Settings.
   const [aiVersion, setAiVersion] = useState(0);
   useEffect(() => {
@@ -286,16 +296,27 @@ function WorkspaceView({
     [setError],
   );
 
-  // Every open space's pages and sync status, as spaces open.
+  // Chats are kept on this device, apart from the files: they change as answers end.
+  const listChats = useCallback(
+    (space: string) =>
+      void spaceApi(space)
+        .chat.list()
+        .then((found) => setChats((now) => ({ ...now, [space]: found.chats })), () => {}),
+    [],
+  );
+  useEffect(() => answers.onEnded((answered) => listChats(answered.workspace)), [listChats]);
+
+  // Every open space's pages, chats and sync status, as spaces open.
   const openPaths = open.map((w) => w.path).join("\n");
   useEffect(() => {
     for (const space of openPaths.split("\n")) {
       void reload(space);
+      listChats(space);
       void spaceApi(space)
         .syncStatus()
         .then((s) => s && setStatuses((now) => (now[space] ? now : { ...now, [space]: s })), () => {});
     }
-  }, [openPaths, reload]);
+  }, [openPaths, reload, listChats]);
 
   // Start on the page that was open last, if it's still there, or the
   // agent's page, once the agents are listed. Neither when the conversation
@@ -425,12 +446,14 @@ function WorkspaceView({
     if (selected) {
       setOpenAgent(null);
       setInbox(null);
+      setActivityShown(false);
       keepLastAgent(selected.space, null);
     }
   }, [selected]);
   useEffect(() => {
     if (!openAgent) return;
     setInbox(null);
+    setActivityShown(false);
     keepLastAgent(openAgent.space, openAgent.agent);
   }, [openAgent]);
 
@@ -487,6 +510,7 @@ function WorkspaceView({
     setSelected(null);
     setOpenAgent(null);
     setInbox(null);
+    setActivityShown(false);
     chatPlace.set("main");
     setChatOpened((n) => n + 1);
   };
@@ -498,6 +522,7 @@ function WorkspaceView({
     setSidePage(null);
     setSelected(null);
     setOpenAgent(null);
+    setActivityShown(false);
     if (item) setChosenSpace(item.space);
     // Only what says which item it is: the history compares places.
     setInbox({ item: item && { space: item.space, agent: item.agent, id: item.id } });
@@ -561,6 +586,41 @@ function WorkspaceView({
         void reload(answered.workspace);
       }),
     [reload, setError],
+  );
+
+  // A conversation from Activity, filling the window, in its space.
+  const openChat = (row: ActivityRow) => {
+    setChosenSpace(row.space);
+    setChatWith({ agent: row.agent, chat: row.id });
+    void fillChat();
+  };
+  // Every conversation, in place of a page.
+  const openActivity = async () => {
+    await page.current?.flush();
+    setSidePage(null);
+    setSelected(null);
+    setOpenAgent(null);
+    setInbox(null);
+    setActivityShown(true);
+  };
+  // Asked first. One showing in the conversation gives way to a new one with the same agent.
+  const deleteChat = async (row: ActivityRow) => {
+    try {
+      const sure = await ask(
+        `Delete “${row.title}”? It's removed from this device. What it changed in your pages stays.`,
+        { title: "Delete chat", okLabel: "Delete", danger: true },
+      );
+      if (!sure) return;
+      await spaceApi(row.space).chat.delete(row.id);
+      if (showingChat?.space === row.space && showingChat.chat === row.id) setChatWith({ agent: row.agent });
+    } catch (e) {
+      setError(failed("delete the chat", e));
+    }
+    listChats(row.space);
+  };
+  const onShowingChat = useCallback(
+    (chat: string | null) => setShowingChat(chat ? { space: currentRef.current, chat } : null),
+    [],
   );
 
   // The chat that makes an agent is the space's own: chats belong to a space.
@@ -758,6 +818,27 @@ function WorkspaceView({
   const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
     (item) => !heldAnswers.some((answer) => sameItem(answer, item)),
   );
+  // Its count on the app's icon too, where the system shows one (the Dock on macOS).
+  useEffect(() => {
+    getCurrentWindow()
+      .setBadgeCount(shownInbox.length || undefined)
+      .catch(() => {});
+  }, [shownInbox.length]);
+
+  // Every open space's conversations, and who a new one is with.
+  const writing = useAnswers();
+  const activityRows = useMemo(() => activity(chats, writing, openPaths.split("\n")), [chats, writing, openPaths]);
+  const stillAround = (who: Who) => !who.agent || !!agents[who.space]?.some((a) => a.id === who.agent);
+  const lastTalkedTo = talkedToLast(activityRows, stillAround);
+  const mostTalkedTo = talkedToMost(activityRows, stillAround, 3);
+  // In the main pane, with who was talked to last unless it's said who.
+  // Sawyer works in the space that's open; an agent, in its own.
+  const newChat = (who: Who | null) => {
+    const target = who ?? lastTalkedTo;
+    if (target?.agent) setChosenSpace(target.space);
+    setChatWith({ agent: target?.agent ?? null });
+    void fillChat();
+  };
   // The row on show as a page, if it is one, and the database page it belongs to.
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
@@ -765,7 +846,9 @@ function WorkspaceView({
   // made isn't one: going back to it would start another.
   const shownPlace: Place | null = chatMain
     ? { kind: "chat" }
-    : inbox
+    : activityShown
+      ? { kind: "activity" }
+      : inbox
       ? { kind: "inbox", item: inbox.item }
       : openAgent && openAgent.space === current.path
         ? openAgent.doc?.kind === "new"
@@ -778,7 +861,7 @@ function WorkspaceView({
     if (shownPlace) setHistory((now) => visit(now, shownPlace));
   }, [shownKey]);
   const stillThere = (place: Place) =>
-    place.kind === "chat"
+    place.kind === "chat" || place.kind === "activity"
       ? true
       : place.kind === "page"
         ? !!pages[place.space]?.some((p) => p.id === place.page)
@@ -794,6 +877,7 @@ function WorkspaceView({
     if (place.kind === "chat") void fillChat();
     else if (place.kind === "page") void select(place.space, place.page);
     else if (place.kind === "agent") void selectAgent(place.space, place.agent, place.doc);
+    else if (place.kind === "activity") void openActivity();
     else void openInbox(place.item);
   };
   // The mouse's back and forward buttons.
@@ -914,6 +998,8 @@ function WorkspaceView({
     onForward: forwardTo === null ? undefined : () => goTo(forwardTo),
     sidebarHidden: sidebar.hidden,
     onSearch: () => setDialog("search"),
+    inboxCount: shownInbox.length,
+    onInbox: () => void openInbox(),
   };
   // Under the main pane's bar, whatever the pane holds.
   const notices = (
@@ -960,6 +1046,12 @@ function WorkspaceView({
           inboxCount={shownInbox.length}
           inboxOpen={!!inbox}
           onOpenInbox={() => void openInbox()}
+          activity={activityRows}
+          activityOpen={activityShown}
+          onOpenActivity={() => void openActivity()}
+          talkedToLast={lastTalkedTo}
+          talkedToMost={mostTalkedTo}
+          onNewChat={newChat}
           collapsed={collapsed}
           onToggleSpace={toggleSpace}
           onReorder={reorderSpaces}
@@ -1001,7 +1093,15 @@ function WorkspaceView({
             />
             {notices}
             <div className="main-scroll">
-              {inbox ? (
+              {activityShown ? (
+                <ActivityView
+                  rows={activityRows}
+                  agents={agents}
+                  spaces={open}
+                  onOpen={openChat}
+                  onDelete={(row) => void deleteChat(row)}
+                />
+              ) : inbox ? (
                 <InboxView
                   items={shownInbox}
                   spaces={open}
@@ -1128,6 +1228,7 @@ function WorkspaceView({
             onClose={() => chatPlace.set("off")}
             startWith={chatWith}
             onStarted={clearChatWith}
+            onShowing={onShowingChat}
           />
         )}
         <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />

@@ -485,7 +485,7 @@ body.resizing {
   outline: none;
 }
 
-/* A row above the list of agents and spaces: Search, the Inbox. */
+/* A row above the part of the sidebar that scrolls: Search, the Inbox, "New chat". */
 .sidebar-row {
   display: flex;
   align-items: center;
@@ -764,4 +764,46 @@ button.tree-row.row-button {
 /* A favorite has nothing to fold: its icon lines up with the pages' below. */
 .favorites .tree-row {
   padding-left: 26px;
+}
+
+/* "New chat": the row starts a chat, and the pictures beside it one with that agent. */
+.sidebar-row.new-chat {
+  gap: 0;
+  padding: 0 4px 0 0;
+  cursor: default;
+}
+
+.new-chat-start {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.new-chat .new-chat-with {
+  width: 22px;
+  height: 22px;
+}
+
+/* Sawyer has no picture of its own: the sparkles, as in the chat's picker. */
+.who-sawyer {
+  color: var(--accent);
+}
+
+/* "Activity" while a conversation waits for the person: a dot in the warning colour, as on "Ask". */
+.activity-waiting {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--warn);
 }

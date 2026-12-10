@@ -9,6 +9,8 @@ export type Place =
   | { kind: "page"; space: string; page: string }
   | { kind: "agent"; space: string; agent: string; doc?: AgentDoc }
   | { kind: "inbox"; item: ItemRef | null }
+  /** Every conversation, from the sidebar's "Activity". */
+  | { kind: "activity" }
   /** The conversation, filling the main pane: whichever chat it shows. */
   | { kind: "chat" };
 
