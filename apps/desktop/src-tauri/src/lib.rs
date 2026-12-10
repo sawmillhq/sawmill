@@ -250,6 +250,7 @@ pub fn run() {
             agents::agent_delete_skill,
             agents::agent_delete,
             agents::agent_write_skill,
+            agents::agent_write_skill_page,
             agents::agent_write_notes,
             agents::device::agent_device,
             agents::device::agent_set_device,

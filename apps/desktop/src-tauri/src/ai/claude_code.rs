@@ -304,6 +304,14 @@ fn on_device(command: &mut Command, device: &OnDevice) -> Result<Vec<String>, St
     let access = &device.access;
     let mut tools = FILE_TOOLS.to_vec();
     let mut allowed = vec![changing_files_in(&home)];
+    // An agent's code, in the space: it syncs like any file there.
+    if let Some(scripts) = &device.scripts {
+        std::fs::create_dir_all(scripts)
+            .map_err(|e| format!("Couldn't make the agent's scripts folder: {e}"))?;
+        let scripts = std::fs::canonicalize(scripts).map_err(|e| e.to_string())?;
+        command.arg(format!("--add-dir={}", scripts.display()));
+        allowed.push(changing_files_in(&scripts));
+    }
     for (allow, kind) in [
         (access.commands, &COMMAND_TOOLS[..]),
         (access.web, &WEB_TOOLS[..]),

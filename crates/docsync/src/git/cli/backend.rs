@@ -64,6 +64,13 @@ impl GitBackend for CliGit {
         Ok(())
     }
 
+    fn unstage(&self, repo: &Path, paths: &[String]) -> Result<()> {
+        let mut args = vec!["reset", "-q", "HEAD", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        self.run(Some(repo), &args, None, &[])?;
+        Ok(())
+    }
+
     fn write_index_tree(&self, repo: &Path) -> Result<Oid> {
         Ok(Oid::new(self.run_str(repo, &["write-tree"])?))
     }

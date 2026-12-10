@@ -499,6 +499,11 @@ For the `architecture` skill:
 - An agent only gets its instructions (`agents::instructions`) from the
   app. With the real client by hand, pass what you're trying with
   `--append-system-prompt`.
+- What every agent and Sawyer are told is in the built-in skills,
+  `src-tauri/skills/<id>/SKILL.md` (`ai/skills.rs`), never in strings in
+  the code. A paragraph there is one line: the text goes to the AI as it
+  is. The `sawmill` skill is also the MCP server's instructions, for any
+  client.
 - With the real client: `claude -p "<what to do>" --mcp-config <file>
   --strict-mcp-config --allowedTools mcp__sawmill </dev/null`, the file being
   `{"mcpServers":{"sawmill":{"command":"<binary>","args":["mcp","<folder>"]}}}`.

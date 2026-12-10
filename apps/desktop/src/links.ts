@@ -3,13 +3,26 @@
 // here, or the address in the browser (or mail app).
 import type { AgentSummary, PageSummary } from "./api.ts";
 
-/** A text of the space that links and is linked to: a page, an agent's notes, or one of its skills. */
-export type Place = { page: string } | { agent: string; skill?: string };
+/**
+ * A text of the space that links and is linked to: a page, an agent's
+ * notes, one of its skills, or with `file` a page beside a skill (its path
+ * in the skill's folder).
+ */
+export type Place = { page: string } | { agent: string; skill?: string; file?: string };
 
 /** The folders of its file, from the space's top. */
-const folderOf = (place: Place) =>
-  "page" in place ? ["pages", place.page] : place.skill ? ["agents", place.agent, "skills", place.skill] : ["agents", place.agent];
-const fileOf = (place: Place) => [...folderOf(place), "page" in place ? "page.md" : place.skill ? "SKILL.md" : "notes.md"];
+function folderOf(place: Place): string[] {
+  if ("page" in place) return ["pages", place.page];
+  if (!place.skill) return ["agents", place.agent];
+  const skill = ["agents", place.agent, "skills", place.skill];
+  return place.file ? [...skill, ...place.file.split("/").slice(0, -1)] : skill;
+}
+
+function fileOf(place: Place): string[] {
+  if ("page" in place) return [...folderOf(place), "page.md"];
+  if (place.skill && place.file) return [...folderOf(place), place.file.split("/").pop()!];
+  return [...folderOf(place), place.skill ? "SKILL.md" : "notes.md"];
+}
 
 /**
  * The address that the text of `from` links to `to` by: the way from its
@@ -55,4 +68,30 @@ export function linkTarget(href: string, pages: PageSummary[], agents: AgentSumm
   const ids = new Set(pages.map((p) => p.id));
   const id = segments.find((s) => ids.has(s));
   return id ? { kind: "page", id } : { kind: "none" };
+}
+
+/**
+ * The page beside a skill that a link in its text leads to, by its path in
+ * the skill's folder, if it's one of `pages`. The link is a path from the
+ * text's own folder, as other tools and agents write it
+ * ("reference/tone.md"); `from` is the page it's in, or null for the
+ * skill's own SKILL.md.
+ */
+export function pathBeside(href: string, from: string | null, pages: string[]): string | null {
+  let link: string;
+  try {
+    link = decodeURI(href.trim().split(/[?#]/)[0]);
+  } catch {
+    return null;
+  }
+  if (!link || link.startsWith("/") || /^[a-z][a-z\d+.-]*:/i.test(link)) return null;
+  const path = from ? from.split("/").slice(0, -1) : [];
+  for (const part of link.split("/")) {
+    if (part === "..") {
+      if (!path.length) return null;
+      path.pop();
+    } else if (part && part !== ".") path.push(part);
+  }
+  const page = path.join("/");
+  return pages.includes(page) ? page : null;
 }

@@ -52,11 +52,14 @@ pub struct Access {
 }
 
 /// What a request gets on this device: what was allowed, and a folder of
-/// its own to work in, where it changes files without asking.
+/// its own to work in, where it changes files without asking. An agent
+/// also has the folder for its code in the space, `scripts`, which syncs
+/// (`docsync::scripts`), and changes files there without asking too.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OnDevice {
     pub access: Access,
     pub home: PathBuf,
+    pub scripts: Option<PathBuf>,
 }
 
 impl Access {
@@ -68,7 +71,11 @@ impl Access {
     /// unplugged disk) is left out.
     pub fn on_device(mut self, home: PathBuf) -> OnDevice {
         self.folders.retain(|folder| folder.path.is_dir());
-        OnDevice { access: self, home }
+        OnDevice {
+            access: self,
+            home,
+            scripts: None,
+        }
     }
 
     /// As it's kept: each folder where it really is, and once. A folder
@@ -127,6 +134,14 @@ pub fn instructions(device: &OnDevice) -> String {
             ));
         }
     }
+    if let Some(scripts) = &device.scripts {
+        text.push_str(&format!(
+            " Your code (the scripts and programs you write for your work) goes in {}, which is \
+             part of the space: it syncs, so every device and everyone in the space has it. Read \
+             sawmill/scripts before you write or change code there.",
+            scripts.display()
+        ));
+    }
     let kinds: Vec<&str> = [
         (access.commands, "commands (and so the programs on it)"),
         (access.web, "the web"),
@@ -139,9 +154,8 @@ pub fn instructions(device: &OnDevice) -> String {
         text.push_str(&format!(" You can also use {}.", kinds.join(" and ")));
     }
     text.push_str(
-        " Some of what you do there waits for the person's yes, which they're asked in the conversation; \
-         when they say no, don't try another way to do the same. Pages and databases still go only \
-         through the sawmill tools, never through their files.",
+        " Some of what you do there waits for the person's yes, which they're asked in the conversation. \
+         Pages and databases still go only through the sawmill tools, never through their files.",
     );
     text
 }
@@ -249,7 +263,12 @@ mod tests {
         let text = instructions(&OnDevice {
             access: more,
             home: "/work".into(),
+            scripts: Some("/Space/agents/abc/scripts".into()),
         });
+        assert!(
+            text.contains("goes in /Space/agents/abc/scripts, which is part of the space"),
+            "{text}"
+        );
         assert!(
             text.contains("commands (and so the programs on it) and the web"),
             "{text}"

@@ -165,7 +165,7 @@ case "$1 $2" in
   "auth status") cat "$here/auth.json"; [ -f "$here/signed-in" ] ;;
   "auth login") touch "$here/signed-in"; echo '{"loggedIn": true, "email": "ada@example.com", "subscriptionType": "max"}' > "$here/auth.json" ;;
   *)
-    printf '%s\n' "$@" > "$here/arguments"
+    printf '%s\0' "$@" > "$here/arguments"
     echo run >> "$here/runs"
     pwd > "$here/folder"
     read -r question
@@ -244,7 +244,11 @@ esac
 
         /// What the program was last started with.
         fn arguments(&self) -> Vec<String> {
-            self.saved("arguments").lines().map(str::to_string).collect()
+            // One after another, ended by a NUL each: an argument may hold lines.
+            self.saved("arguments")
+                .split_terminator('\0')
+                .map(str::to_string)
+                .collect()
         }
 
         fn ask(&self, request: &Request) -> (Answer, Vec<Event>) {
@@ -260,7 +264,7 @@ esac
     fn request(workspace: &Path, conversation: Conversation) -> Request {
         Request {
             prompt: "How many pages are there?".into(),
-            instructions: INSTRUCTIONS.into(),
+            instructions: INSTRUCTIONS.as_str().into(),
             tools: true,
             agent: None,
             workspace: workspace.to_path_buf(),
@@ -314,7 +318,7 @@ esac
             std::env::current_exe().unwrap().to_str().unwrap()
         );
         assert_eq!(server["args"], json!(["mcp", workspace.path()]));
-        assert_eq!(after(&arguments, "--system-prompt"), INSTRUCTIONS);
+        assert_eq!(after(&arguments, "--system-prompt"), *INSTRUCTIONS);
         // A question on its own leaves no session behind.
         assert!(arguments.iter().any(|a| a == "--no-session-persistence"));
 
@@ -407,6 +411,7 @@ esac
                 folders: vec![folder(videos.path(), true), folder(sounds.path(), false)],
             },
             home: home.clone(),
+            scripts: Some(workspace.path().join("agents").join("abc").join("scripts")),
         });
         for yes in [true, false] {
             let stop = Stop::default();
@@ -451,7 +456,8 @@ esac
         );
         assert_eq!(after(&arguments, "--permission-mode"), "default");
         assert_eq!(after(&arguments, "--permission-prompt-tool"), "stdio");
-        for given in [videos.path(), sounds.path()] {
+        let scripts = fs::canonicalize(workspace.path().join("agents/abc/scripts")).unwrap();
+        for given in [videos.path(), sounds.path(), scripts.as_path()] {
             let given = fs::canonicalize(given).unwrap();
             assert!(arguments.contains(&format!("--add-dir={}", given.display())));
         }
@@ -468,6 +474,7 @@ esac
             rules,
             [
                 changing_files_in(&home).as_str(),
+                changing_files_in(&scripts).as_str(),
                 "WebFetch",
                 "WebSearch",
                 changing_files_in(&videos).as_str(),

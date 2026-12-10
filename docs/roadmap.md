@@ -112,6 +112,11 @@ Right after step 4 and in this order, so both can be used daily.
       the lines on what they do always the AI's.
 - [x] **Tools and files on the device** (#253, #255).
 - [x] **Panes.** (#273, PR #274) Next: "Anything beside anything", below.
+- [ ] **Built-in skills.** (#284) How every agent works in Sawmill, from
+      the agent baseline, hidden and always on: the instructions moved into
+      skill files, a tool to read a skill and the pages beside it, an
+      agent's code in its `scripts/` folder, then the new skills
+      ([agents-design.md](agents-design.md#built-in-skills)).
 - [ ] **Running an agent.** Start an agent from a conversation: a skill's button
       on the pages the agent works on, "Run" on the skill's page, or a
       message to it. Its changes go

@@ -3,9 +3,12 @@
 // a sync), as a page is (pageSaver.ts). Its notes are edited the same way, on
 // its page (AgentPage.tsx). A skill's title is changed here too; its line, and
 // the agent's, are the AI's: they're written again when the skill is left
-// changed (src-tauri/src/agents/summary.rs). The files beside a skill's
-// SKILL.md are listed under it, to read. A new skill ("+" beside its agent
-// in the sidebar) is given its title first, as its id comes from that.
+// changed (src-tauri/src/agents/summary.rs). The pages beside a skill (its
+// folder's other Markdown files, which its steps link to) are under it in the
+// sidebar and open here too, edited the same way; a link to one in the text
+// opens it. Its other files are listed under it, to read. A new skill ("+"
+// beside its agent in the sidebar) is given its title first, as its id comes
+// from that.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PageEditor, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
@@ -15,6 +18,7 @@ import { Backlinks } from "./Backlinks.tsx";
 import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
+import { type Place, pathBeside } from "./links.ts";
 import { type Linkable, usePageLinks } from "./pageLinks.tsx";
 import { useLinkPreview } from "./LinkPreview.tsx";
 import { PageSaver } from "./pageSaver.ts";
@@ -23,13 +27,16 @@ import { iconPicture, useFindEmoji } from "./icons.ts";
 import { useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 
-/** Which skill of an agent is open in the editor; "new" is one still to be titled. */
-export type AgentDoc = SkillDoc | { kind: "new" };
+/** Which skill of an agent, or page beside one, is open in the editor; "new" is a skill still to be titled. */
+export type AgentDoc = SkillDoc | PageDoc | { kind: "new" };
 
 type SkillDoc = { kind: "skill"; id: string };
 
-/** What the editor holds: a skill's instructions, or the notes (on the agent's page). */
-type TextDoc = SkillDoc | { kind: "notes" };
+/** A page beside a skill, by its path in the skill's folder. */
+type PageDoc = { kind: "page"; skill: string; path: string };
+
+/** What the editor holds: a skill's instructions, a page beside it, or the notes (on the agent's page). */
+type TextDoc = SkillDoc | PageDoc | { kind: "notes" };
 
 interface AgentDocViewProps {
   agent: string;
@@ -51,7 +58,25 @@ interface AgentDocViewProps {
 /** The text the editor holds: a skill's instructions or the notes. */
 function textOf(agent: AgentDetails, doc: TextDoc): string | null {
   if (doc.kind === "notes") return agent.notes;
+  if (doc.kind === "page") {
+    return agent.skills.find((s) => s.id === doc.skill)?.pages.find((p) => p.path === doc.path)?.text ?? null;
+  }
   return agent.skills.find((s) => s.id === doc.id)?.instructions ?? null;
+}
+
+/** Where the text of `doc` is, for its links. */
+function placeOf(agent: string, doc: TextDoc): Place {
+  if (doc.kind === "skill") return { agent, skill: doc.id };
+  if (doc.kind === "page") return { agent, skill: doc.skill, file: doc.path };
+  return { agent };
+}
+
+/** The page beside the skill that a link in `doc` leads to, if it's one. */
+function pageBeside(href: string, doc: SkillDoc | PageDoc, details: AgentDetails): PageDoc | null {
+  const skill = doc.kind === "skill" ? doc.id : doc.skill;
+  const pages = details.skills.find((s) => s.id === skill)?.pages.map((p) => p.path) ?? [];
+  const path = pathBeside(href, doc.kind === "page" ? doc.path : null, pages);
+  return path ? { kind: "page", skill, path } : null;
 }
 
 export function AgentDocView(props: AgentDocViewProps) {
@@ -63,7 +88,7 @@ export function AgentDocView(props: AgentDocViewProps) {
   // The text as first read: the editor loads it once, and the saver takes later versions.
   const [initial, setInitial] = useState<string | null>(null);
   useEffect(() => {
-    if (agent && initial === null && props.doc.kind === "skill") setInitial(textOf(agent, props.doc));
+    if (agent && initial === null && props.doc.kind !== "new") setInitial(textOf(agent, props.doc));
   }, [agent]);
 
   if (agent && props.doc.kind === "new") return <NewSkill {...props} name={agent.name} />;
@@ -84,13 +109,52 @@ function LoadedDoc({
   diskVersion,
   onBack,
   onChanged,
+  onOpen,
   onOpenLink,
   onError,
   linkable,
-}: AgentDocViewProps & { doc: SkillDoc; details: AgentDetails; initial: string }) {
+}: AgentDocViewProps & { doc: SkillDoc | PageDoc; details: AgentDetails; initial: string }) {
   const agents = useSpace().agents;
-  const skill = details.skills.find((s) => s.id === doc.id);
+  const skill = details.skills.find((s) => s.id === (doc.kind === "skill" ? doc.id : doc.skill));
   const [gone, setGone] = useState(false);
+  // A link to a page beside the skill opens it here; any other goes on.
+  const openLink = (href: string) => {
+    const page = pageBeside(href, doc, details);
+    if (page) onOpen(page);
+    else onOpenLink(href);
+  };
+  const editor = (
+    <AgentTextEditor
+      agent={agent}
+      doc={doc}
+      initial={initial}
+      latest={textOf(details, doc)}
+      onChanged={onChanged}
+      onGone={() => setGone(true)}
+      onOpenLink={openLink}
+      onError={onError}
+      linkable={linkable}
+    />
+  );
+
+  if (doc.kind === "page") {
+    const page = skill?.pages.find((p) => p.path === doc.path);
+    return (
+      <article className="page agent-doc">
+        <button className="link agent-doc-back" onClick={() => onOpen({ kind: "skill", id: doc.skill })}>
+          <ChevronLeft size={14} aria-hidden /> {skill?.title ?? details.name}
+        </button>
+        {gone && <div className="banner banner-warn">This page was removed meanwhile. Your latest edits weren't saved.</div>}
+        <header className="page-header">
+          <h1 className="page-title">{page?.title ?? doc.path}</h1>
+        </header>
+        <p className="agent-page-about">
+          A page beside “{skill?.title}”, for what its steps point to. {details.name} reads it when they need it.
+        </p>
+        {editor}
+      </article>
+    );
+  }
 
   const retitle = async (title: string) => {
     try {
@@ -113,17 +177,7 @@ function LoadedDoc({
       <p className="agent-page-about" title="Written by the AI from the instructions">
         {skill?.description || "What it does is written by the AI once you leave it."}
       </p>
-      <AgentTextEditor
-        agent={agent}
-        doc={doc}
-        initial={initial}
-        latest={textOf(details, doc)}
-        onChanged={onChanged}
-        onGone={() => setGone(true)}
-        onOpenLink={onOpenLink}
-        onError={onError}
-        linkable={linkable}
-      />
+      {editor}
       {skill && skill.files.length > 0 && (
         <section className="agent-skill-files">
           <h2>Files it uses</h2>
@@ -170,7 +224,7 @@ export function AgentTextEditor({
   const changed = useRef(false);
   const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
   const findEmoji = useFindEmoji();
-  const pageLinks = usePageLinks(doc.kind === "skill" ? { agent, skill: doc.id } : { agent }, linkable, onError);
+  const pageLinks = usePageLinks(placeOf(agent, doc), linkable, onError);
   const linkPreview = useLinkPreview(linkable);
 
   const [saver] = useState(
@@ -181,7 +235,9 @@ export function AgentTextEditor({
           const result =
             doc.kind === "skill"
               ? await agents.writeSkill(agent, doc.id, base, body)
-              : await agents.writeNotes(agent, base, body);
+              : doc.kind === "page"
+                ? await agents.writeSkillPage(agent, doc.skill, doc.path, base, body)
+                : await agents.writeNotes(agent, base, body);
           if (result.status !== "gone") changed.current = true;
           return result;
         },

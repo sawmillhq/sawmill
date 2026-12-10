@@ -269,8 +269,8 @@ pub(crate) fn ask(
         None => text.to_string(),
     };
     let instructions = match agent.as_deref() {
-        None => with_device(ai::INSTRUCTIONS).into(),
-        Some(NEW_AGENT) => with_device(agents::MAKING).into(),
+        None => with_device(&ai::INSTRUCTIONS).into(),
+        Some(NEW_AGENT) => with_device(&agents::MAKING).into(),
         Some(agent) => agents::instructions(&ws, agent)
             .ok_or("This agent isn't in the space any more.")?
             .into(),
@@ -766,7 +766,7 @@ mod tests {
         let instructions = asked.iter().map(|a| a.3.as_str()).collect::<Vec<_>>();
         assert_eq!(instructions[0], agents::instructions(&ws, &coach).unwrap());
         assert_eq!(instructions[1], instructions[0]);
-        assert_eq!(instructions[2], ai::INSTRUCTIONS);
+        assert_eq!(instructions[2], *ai::INSTRUCTIONS);
         let listed = list(root);
         let agent_of = |id: &str| listed.iter().find(|c| c.id == id).unwrap().agent.clone();
         assert_eq!(agent_of("100"), Some(coach.clone()));
@@ -823,7 +823,7 @@ mod tests {
         // Until it's made, the chat is for making one.
         let refused = made(true);
         ask_in(&refused, "100", Some(NEW_AGENT));
-        assert_eq!(refused.asked.lock().unwrap()[0].3, agents::MAKING);
+        assert_eq!(refused.asked.lock().unwrap()[0].3, *agents::MAKING);
         assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(NEW_AGENT));
 
         let provider = made(false);
@@ -842,8 +842,8 @@ mod tests {
         let sawyer = device::Access::default().on_device("/sawyer-work".into());
         // Talking to Sawyer, and making an agent with it.
         for (chat, agent, starts) in [
-            ("100", None, ai::INSTRUCTIONS),
-            ("200", Some(NEW_AGENT), agents::MAKING),
+            ("100", None, ai::INSTRUCTIONS.as_str()),
+            ("200", Some(NEW_AGENT), agents::MAKING.as_str()),
         ] {
             ask(
                 &provider,

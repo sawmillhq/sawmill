@@ -578,6 +578,9 @@ function makeSpaceApi(workspace: string) {
     /** Save a skill's instructions edited from `base`; merged with a change on disk, as a page is. */
     writeSkill: (id: string, skill: string, base: string, body: string) =>
       call<TextWrite>("agent_write_skill", { id, skill, base, body }),
+    /** Save a page beside one of its skills, edited from `base`; merged as a page is. */
+    writeSkillPage: (id: string, skill: string, page: string, base: string, body: string) =>
+      call<TextWrite>("agent_write_skill_page", { id, skill, page, base, body }),
     /** Save its notes edited from `base`. */
     writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
     /** Have the AI write the skill's line and the agent's again, after the skill was changed by hand. */
@@ -855,8 +858,14 @@ export interface AgentSummary {
   description: string;
   /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
   icon: string | null;
-  /** Its skills by title, as the sidebar lists them under it. */
-  skills: { id: string; title: string }[];
+  /** Its skills by title, as the sidebar lists them under it, with the pages beside each under it. */
+  skills: { id: string; title: string; pages: SkillPage[] }[];
+}
+
+/** A page beside a skill: its path in the skill's folder, and its file's name made readable. */
+export interface SkillPage {
+  path: string;
+  title: string;
 }
 
 /** An item in the Inbox: what an agent has for a person, as it reported it. */
@@ -898,6 +907,8 @@ export interface SkillDetails {
   description: string;
   /** Its `SKILL.md` without the front matter, as Markdown, as written. */
   instructions: string;
+  /** The pages beside it, with their text. */
+  pages: (SkillPage & { text: string })[];
   /** The other files in its folder; `text` is null for one that isn't text, or too long to show. */
   files: { path: string; text: string | null }[];
 }

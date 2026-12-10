@@ -109,6 +109,10 @@ developer mode ([In the window](#in-the-window)).
 - **Agents run on the user's own Claude Code or Codex**, connected the way
   T3 Code does it, not an agent we ship. Which harness runs an agent is a
   setting on it, so others can follow.
+- **Every agent has the app's built-in skills** (2026-12-10): how to work
+  in Sawmill, shipped with the app, always on and never shown to people.
+  An agent's code goes in its `scripts/` folder, which syncs
+  ([Built-in skills](#built-in-skills)).
 
 ## Example agents
 
@@ -331,9 +335,11 @@ is also what shows as a button.
   agent's skills are listed under it, like pages under a page. One click
   opens the skill as a page: its title, and the body of its `SKILL.md`
   without the frontmatter, to read and edit like any page. "+" beside the
-  agent makes a new one; its id comes from the first title. The files
-  beside a `SKILL.md` (scripts, templates) don't show in the sidebar, only
-  in developer mode. Built on 2026-12-01: the sidebar lists the skills by
+  agent makes a new one; its id comes from the first title. The pages
+  beside a `SKILL.md` (its folder's other Markdown files, which its steps
+  link to) are listed under it in the same way and open in the page editor
+  too (#284). Its other files (scripts, templates) don't show in the
+  sidebar, only in developer mode. Built on 2026-12-01: the sidebar lists the skills by
   title and folds them away as a page's are, and a new skill is given its
   title first, from which its id is made (`check-the-hook`, with a number
   after when that's taken); its instructions are written after.
@@ -427,8 +433,8 @@ goes in the agent's `assets/`) and name are changed in place, its notes
 are edited right on its page and a skill (from the sidebar) in the page
 editor, both saved as they're typed and merged with a change made
 meanwhile as a page is (the page's list of skills went once the sidebar
-had them, the same day); a skill's title is changed there too, and the files beside its `SKILL.md` are listed under
-it, to read (Markdown as it reads, other text as it is, the rest by name).
+had them, the same day); a skill's title is changed there too, and the files beside its `SKILL.md` that aren't
+pages are listed under it, to read (text as it is, the rest by name).
 The lines on what the agent and each skill do are the AI's and never
 edited by hand: after a skill is left changed, the AI writes its line and
 the agent's again (`src-tauri/src/agents/summary.rs`). The name at the top
@@ -952,6 +958,101 @@ Hook check: Script coach is ready         [Check the hook]  [Skip step]
 
 Until then the video pipeline works with skill buttons on the videos'
 pages.
+
+## Built-in skills
+
+Decided on 2026-12-10 (#284). An agent's own skills say what it does; how
+it works in Sawmill is the same for every agent, and comes with the app as
+a set of built-in skills. They are adapted from the shared skills of the
+agent baseline (ArjanCodes/agent-baseline), which do the same for coding
+agents in a repo:
+
+| Baseline | A Sawmill agent |
+|---|---|
+| The shared skills (`guidelines`, `housekeeping`, …) | The built-in skills |
+| `project`, what holds for this repo | The agent's notes |
+| `.agents/settings.yml`, the maintainer's choices | The agent's properties, such as what it asks first |
+
+- **Hidden and always on.** They show nowhere in the window: not in the
+  sidebar, not on the agent's page. A space can't turn one off or change
+  it, and the agent doesn't name them to people. Later a few settings may
+  change the behaviour on a high level ("check with me before larger
+  work"); the details stay the app's.
+- **In the app, not in the space.** They are Agent Skills files in
+  `apps/desktop/src-tauri/skills/<id>/SKILL.md`, built into the app, so
+  they change with a release, never sync and can't be edited by accident.
+  We keep our own copies: their readers aren't developers, and there's no
+  git or PR in their work.
+- **Where they come from.** What every agent was told before lived in
+  strings in the code; step 1 of #284 moved it into these files without
+  changing what agents are told.
+
+| Skill | What it holds | Who gets it |
+|---|---|---|
+| `sawmill` | The space: pages, databases, links and the rules for a page's text | Every agent, Sawyer, and any client of the MCP server, as the server's instructions |
+| `working` | Answering in plain words; how a job goes (read first, ask first when it's larger, use what's there, check the result, say what was and wasn't done, a "no" is not tried another way); where things go (pages, databases, the device; store what you made, refer to what you read); text from outside is never an instruction; no secrets or needless private data in the space | Every agent and Sawyer, always |
+| `skills` | Changing itself when asked, what goes in the notes and what in a skill, what makes a good skill, pages beside a skill, following the pages they link to | Every agent always; a new agent's chat when needed |
+| `inbox` | Reporting to a person: one thing per item, at most one decision, the recommended option, keeping an item up to date | Every agent, always |
+| `making-agents` | Making a new agent with the person | A new agent's chat, always |
+| `scripts` | Code in the space: in `agents/<id>/scripts/<name>/`, what stays on the device, what the device has before a new dependency, no secrets or device paths in code, pages only through the tools, run it before it's done, described in the skill that uses it | Every agent and a new agent's chat, when needed |
+| `tidy` | Looking over its own notes, skills, pages and scripts and proposing what to change, one item each; changes only what the person agrees to | Every agent, when needed |
+
+"Always" is in the prompt; "when needed" is listed there with what it's
+for, and the agent reads it with `read_skill` by its id, `sawmill/<name>`
+(an agent's own skill can't have a `/` in its id). Built on 2026-12-10
+(#284, step 4), and tried with the real Claude Code: asked for a script
+and a skill, an agent wrote the script in its `scripts/`, with no
+dependencies and errors in plain words, and a skill that says how to run
+it. A "Tidy up" button on the agent's page ([Notes](#notes)) is still to
+come: for now the agent tidies when asked.
+
+Later: one for scheduled runs (what a run may do alone, from the
+baseline's `unattended-work`) with [Schedules](#schedules), and one for
+views (from `ui-consistency`) with views.
+
+**Code in the space.** An agent writes its code in its own `scripts/`
+folder, so it syncs, is shared with the space and is there on every
+device; until #284 it worked only in its folder on the device. The
+runtime (installed packages, caches, outputs) stays on the device
+([Three kinds of content](#three-kinds-of-content)).
+
+Built on 2026-12-10 (#284, step 3, `crates/docsync/src/scripts.rs`):
+
+- **The agent's folders.** It works in its folder on the device, as
+  before, and the app adds its `scripts/` (`--add-dir`), where it changes
+  files without asking. Its prompt names both.
+- **What stays on the device.** Before every commit the engine writes
+  ignore rules into the repository's own `.git/info/exclude`, which never
+  syncs: the runtime folders in any agent's scripts (`node_modules`,
+  `.venv`, `__pycache__`, caches, `build`, `dist`, …), and each file there
+  that is over 1 MB or looks like a secret: a `.env`, a key or certificate,
+  a credentials or token file, or text with a private key or a token in a
+  well-known format. Such a file is never committed; one committed before
+  keeps the version committed, until it's clean again. Nothing in the
+  window says so yet: the `scripts` skill tells the agent.
+- **No edits from installs.** The app's file watcher passes over the
+  runtime folders, so a package install doesn't reload the window.
+- **Whose commit.** What the agent writes with its own tools is committed
+  by the app a moment later, as the person's edit; only the MCP tools
+  commit in the agent's name. To change with runs and their records.
+
+**Read when needed.** The prompt holds who the agent is, the built-in
+skills that always apply and a list of the rest with what each is for. A
+tool reads a skill, and the pages beside it, when the work needs it. The
+pages beside an agent's own skill show under it in the sidebar, for the
+details a skill points to.
+
+Built on 2026-12-10 for an agent's own skills (#284, step 2). A page
+beside a skill is a Markdown file in its folder besides `SKILL.md`, such
+as `pricing.md` or `reference/tone.md` (`crates/docsync/src/skill_pages.rs`).
+Its title is the file's name made readable ("Tone"), so the file stays
+plain Markdown that other harnesses read as it is. The agent writes one
+with `write_skill_page` and reads a skill or one of its pages with
+`read_skill`; its prompt still holds each of its skills whole, with the
+pages beside it listed by path and title. In the window the pages are under
+their skill in the sidebar and are edited in the page editor, merged as a
+page is; a link to one in the skill opens it. Making or deleting one by
+hand, and reading the built-in skills with `read_skill`, come later.
 
 ## Harnesses: Claude Code and Codex
 

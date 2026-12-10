@@ -2,9 +2,10 @@
 // where each lives shows when it's pointed at. It folds away as a space does,
 // and "+" makes a new agent, in the space chosen. Each agent's skills are
 // listed under it, like pages under a page, and open in the page editor;
-// "+" beside an agent makes a new skill.
+// "+" beside an agent makes a new skill. The pages beside a skill are listed
+// under the skill in the same way.
 import { type ReactNode, useState } from "react";
-import { Bot, ChevronDown, ChevronRight, Plus, Zap } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, FileText, Plus, Zap } from "lucide-react";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import type { AgentSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
@@ -25,12 +26,16 @@ interface AgentListProps {
   onNew: (space: string) => void;
 }
 
-/** The indent of a skill under its agent, as a page's under a page (PageTree.tsx). */
+/** Where a skill's icon is, under its agent, as a page's under a page (PageTree.tsx). */
 const SKILL_INDENT = 40;
+/** One level further in: a page beside a skill. */
+const PAGE_INDENT = SKILL_INDENT + 14;
+/** The room a row's fold button takes before its icon. */
+const DISCLOSURE = 18;
 
 export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListProps) {
   const expanded = agentsOpen.use() === "on";
-  // Agents whose skills are folded away; every one shows them at first, as pages do.
+  // Agents whose skills, and skills whose pages, are folded away; every one shows them at first, as pages do.
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const fold = (key: string, shut: boolean) =>
     setClosed((now) => {
@@ -156,20 +161,60 @@ export function AgentList({ spaces, agents, open, onSelect, onNew }: AgentListPr
                 {unfolded && skills.length > 0 && (
                   <ul className="tree-level" aria-label={`${agent.name}'s skills`}>
                     {skills.map((skill) => {
-                      const on = mine && open.doc?.kind === "skill" && open.doc.id === skill.id;
+                      const doc = mine ? open.doc : undefined;
+                      const on = doc?.kind === "skill" && doc.id === skill.id;
+                      const skillKey = `${key}\n${skill.id}`;
+                      const pagesShown = !closed.has(skillKey);
                       return (
                         <li key={skill.id}>
-                          <button
-                            className={"tree-row row-button" + (on ? " selected" : "")}
-                            style={{ paddingLeft: SKILL_INDENT }}
-                            aria-current={on ? "page" : undefined}
-                            onClick={() => onSelect(space.path, agent.id, { kind: "skill", id: skill.id })}
-                          >
-                            <span className="tree-icon" aria-hidden>
-                              <Zap size={15} />
-                            </span>
-                            <span className="tree-title">{skill.title}</span>
-                          </button>
+                          <div className={"tree-row" + (on ? " selected" : "")} style={{ paddingLeft: SKILL_INDENT - DISCLOSURE }}>
+                            <button
+                              className="disclosure"
+                              aria-label={pagesShown ? "Hide pages" : "Show pages"}
+                              aria-expanded={skill.pages.length ? pagesShown : undefined}
+                              style={{ visibility: skill.pages.length ? "visible" : "hidden" }}
+                              onClick={() => fold(skillKey, pagesShown)}
+                            >
+                              {pagesShown ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </button>
+                            <button
+                              className="row-button"
+                              aria-current={on ? "page" : undefined}
+                              onClick={() => {
+                                fold(skillKey, on && pagesShown);
+                                onSelect(space.path, agent.id, { kind: "skill", id: skill.id });
+                              }}
+                            >
+                              <span className="tree-icon" aria-hidden>
+                                <Zap size={15} />
+                              </span>
+                              <span className="tree-title">{skill.title}</span>
+                            </button>
+                          </div>
+                          {pagesShown && skill.pages.length > 0 && (
+                            <ul className="tree-level" aria-label={`Pages beside ${skill.title}`}>
+                              {skill.pages.map((page) => {
+                                const here = doc?.kind === "page" && doc.skill === skill.id && doc.path === page.path;
+                                return (
+                                  <li key={page.path}>
+                                    <button
+                                      className={"tree-row row-button" + (here ? " selected" : "")}
+                                      style={{ paddingLeft: PAGE_INDENT }}
+                                      aria-current={here ? "page" : undefined}
+                                      onClick={() =>
+                                        onSelect(space.path, agent.id, { kind: "page", skill: skill.id, path: page.path })
+                                      }
+                                    >
+                                      <span className="tree-icon" aria-hidden>
+                                        <FileText size={15} />
+                                      </span>
+                                      <span className="tree-title">{page.title}</span>
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
                         </li>
                       );
                     })}
