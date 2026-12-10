@@ -2,10 +2,14 @@
 //! words for the chat: "Read “Roadmap”", "Added 3 rows to “Tasks”". Made
 //! when the tool has answered, so a page it created is there to link to.
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use docsync::Workspace;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::ai::device::{self, OnDevice};
 use crate::tree;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -41,6 +45,9 @@ pub struct Asking {
     pub what: Option<String>,
     /// Why, as it says it.
     pub why: Option<String>,
+    /// The folder to allow for good instead, when it asks to read: the
+    /// project the file is in.
+    pub folder: Option<PathBuf>,
 }
 
 /// One of the harness's own tools on the device (`ai::DeviceTool`): what
@@ -52,7 +59,15 @@ fn on_device(tool: &str, input: &Value) -> Option<(&'static str, &'static str, O
         "Read" => ("Read the file", "Read the file", field("file_path")),
         "Write" => ("Write the file", "Wrote the file", field("file_path")),
         "Edit" => ("Change the file", "Changed the file", field("file_path")),
-        "Glob" => ("Look for the files", "Looked for the files", field("pattern")),
+        // By the folder, not the pattern ("**/*.md"), which few can read.
+        "Glob" => match field("path") {
+            Some(folder) => (
+                "Look through the files in",
+                "Looked through the files in",
+                Some(folder),
+            ),
+            None => ("Look through its files", "Looked through its files", None),
+        },
         "Grep" => ("Search the files for", "Searched the files for", field("pattern")),
         "WebFetch" => ("Read the web page", "Read the web page", field("url")),
         "WebSearch" => ("Search the web for", "Searched the web for", field("query")),
@@ -63,17 +78,88 @@ fn on_device(tool: &str, input: &Value) -> Option<(&'static str, &'static str, O
 /// How much of a command a step shows; asking shows all of it.
 const STEP_WHAT: usize = 120;
 
-/// What asking to use `tool` with `input` says.
-pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>) -> Asking {
+/// What asking to use `tool` with `input` says, in the space at `space`.
+pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>, space: &Path) -> Asking {
     let (does, what) = match on_device(tool, input) {
+        // A file or folder whole, but from the home folder ("~/…").
+        Some((does, _, what)) if matches!(tool, "Read" | "Write" | "Edit" | "Glob") => (
+            does.to_string(),
+            what.map(|path| shown_path(&path, None, device::home_folder().as_deref())),
+        ),
         Some((does, _, what)) => (does.to_string(), what),
         None => (format!("Use {tool}"), None),
     };
-    Asking { id, does, what, why }
+    // Only a reason of its own: for a file search Claude Code gives the
+    // pattern again ("*/*").
+    let repeats = |why: &String| {
+        input
+            .as_object()
+            .is_some_and(|fields| fields.values().any(|value| value.as_str() == Some(why.trim())))
+    };
+    let why = why.filter(|why| !why.trim().is_empty() && !repeats(why));
+    let reading = reading(tool, input);
+    // A space's pages change through the app, never as files.
+    let space = fs::canonicalize(space).unwrap_or_else(|_| space.to_path_buf());
+    let folder = reading
+        .and_then(|path| device::folder_to_give(Path::new(path), device::home_folder().as_deref()))
+        .filter(|folder| !folder.starts_with(&space) && !space.starts_with(folder));
+    Asking {
+        id,
+        does,
+        what,
+        why,
+        folder,
+    }
 }
 
-/// The step for a call of `tool` with `input`, which gave `result`.
-pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: bool) -> Step {
+/// The file or folder that using `tool` with `input` reads on this device.
+pub fn reading<'a>(tool: &str, input: &'a Value) -> Option<&'a str> {
+    match tool {
+        "Read" => input["file_path"].as_str(),
+        "Glob" | "Grep" => input["path"].as_str(),
+        _ => None,
+    }
+}
+
+/// `path` as a step shows it: from the folder it's in when that's the
+/// AI's own or one it was given (`rules/auto.yaml`, `email/rules/auto.yaml`),
+/// else whole, with `~` for the home folder.
+fn shown_path(path: &str, device: Option<&OnDevice>, home: Option<&Path>) -> String {
+    let path = Path::new(path);
+    let slashed = |path: &Path| path.display().to_string().replace('\\', "/");
+    if let Some(device) = device {
+        let own = fs::canonicalize(&device.home).unwrap_or_else(|_| device.home.clone());
+        for own in [&device.home, &own] {
+            if let Ok(inside) = path.strip_prefix(own)
+                && !inside.as_os_str().is_empty()
+            {
+                return slashed(inside);
+            }
+        }
+        for folder in &device.access.folders {
+            if let (Ok(inside), Some(name)) = (path.strip_prefix(&folder.path), folder.path.file_name()) {
+                return slashed(&Path::new(name).join(inside))
+                    .trim_end_matches('/')
+                    .to_string();
+            }
+        }
+    }
+    match home.and_then(|home| path.strip_prefix(home).ok()) {
+        Some(inside) => format!("~/{}", slashed(inside)),
+        None => slashed(path),
+    }
+}
+
+/// The step for a call of `tool` with `input`, which gave `result`, by
+/// an AI with `device` on this device.
+pub fn step(
+    ws: &Workspace,
+    tool: &str,
+    input: &Value,
+    result: &str,
+    failed: bool,
+    device: Option<&OnDevice>,
+) -> Step {
     let pages = tree::list_pages(ws).unwrap_or_default();
     let result: Value = serde_json::from_str(result).unwrap_or_default();
     let page = |id: &Value| pages.iter().find(|page| Some(page.id.as_str()) == id.as_str());
@@ -216,14 +302,19 @@ pub fn step(ws: &Workspace, tool: &str, input: &Value, result: &str, failed: boo
             ..only("Took an item out of the Inbox")
         },
         other => match on_device(other, input) {
-            Some((_, did, what)) => Step {
-                // A file by its name: the folder is in what was asked.
-                what: what.map(|what| match other {
-                    "Read" | "Write" | "Edit" => what.rsplit(['/', '\\']).next().unwrap_or(&what).to_string(),
-                    _ => shortened(&what),
-                }),
-                ..only(did)
-            },
+            Some((_, did, what)) => {
+                let home = device::home_folder();
+                let shown = |path: &str| shown_path(path, device, home.as_deref());
+                Step {
+                    // A file or folder from the folder it's in, so two of
+                    // the same name tell apart.
+                    what: what.map(|what| match other {
+                        "Read" | "Write" | "Edit" | "Glob" => shown(&what),
+                        _ => shortened(&what),
+                    }),
+                    ..only(did)
+                }
+            }
             None => only(other),
         },
     };
@@ -296,7 +387,7 @@ mod tests {
             let failed = result["isError"] == true;
             let ws = Workspace::new(self.dir.path());
             (
-                step(&ws, tool, &input, &text, failed),
+                step(&ws, tool, &input, &text, failed, None),
                 serde_json::from_str(&text).unwrap_or_default(),
             )
         }
@@ -351,7 +442,7 @@ mod tests {
         // workspace open, which is for the tool to say, not the step.)
         let ws = Workspace::new(space.dir.path());
         assert_eq!(
-            step(&ws, "show_page", &json!({"id": id}), "{}", false),
+            step(&ws, "show_page", &json!({"id": id}), "{}", false, None),
             Step {
                 page: Some(id.clone()),
                 ..did("Opened", Some("Plan"))
@@ -461,7 +552,7 @@ mod tests {
         let space = Space::new();
         let ws = Workspace::new(space.dir.path());
         assert_eq!(
-            step(&ws, "delete_everything", &json!({}), "", false),
+            step(&ws, "delete_everything", &json!({}), "", false, None),
             did("delete_everything", None)
         );
     }
@@ -471,7 +562,7 @@ mod tests {
         let space = Space::new();
         let ws = Workspace::new(space.dir.path());
         let long = format!("ffmpeg -i in.mov\n  {} out.mp4", "-vf scale=1280:-2 ".repeat(10));
-        let ran = step(&ws, "Bash", &json!({ "command": long }), "", false);
+        let ran = step(&ws, "Bash", &json!({ "command": long }), "", false, None);
         assert_eq!(ran.did, "Ran the command");
         let what = ran.what.unwrap();
         assert!(
@@ -479,23 +570,93 @@ mod tests {
             "{what}"
         );
         assert_eq!(what.chars().count(), STEP_WHAT + 1);
+        // A file from the folder it's in: its own, or one it was given.
+        let device = OnDevice {
+            access: device::Access::default().with_folder("/Users/ada/Videos".into()),
+            home: "/work".into(),
+        };
+        let shown =
+            |tool: &str, input: Value| step(&ws, tool, &input, "", false, Some(&device)).what.unwrap();
+        assert_eq!(shown("Write", json!({ "file_path": "/work/cut.txt" })), "cut.txt");
+        assert_eq!(
+            shown("Read", json!({ "file_path": "/Users/ada/Videos/a/notes.md" })),
+            "Videos/a/notes.md"
+        );
+        assert_eq!(
+            shown("Read", json!({ "file_path": "/elsewhere/notes.md" })),
+            "/elsewhere/notes.md"
+        );
+        assert_eq!(
+            shown(
+                "Glob",
+                json!({ "pattern": "**/*.mov", "path": "/Users/ada/Videos/" })
+            ),
+            "Videos"
+        );
+        let looked = step(
+            &ws,
+            "Glob",
+            &json!({ "pattern": "*.md" }),
+            "",
+            false,
+            Some(&device),
+        );
+        assert_eq!(looked, did("Looked through its files", None));
         assert_eq!(
             step(
                 &ws,
-                "Write",
-                &json!({ "file_path": "/Users/ada/Videos/cut.txt" }),
+                "WebSearch",
+                &json!({ "query": "ffmpeg crop" }),
                 "",
-                false
+                true,
+                None
             ),
-            did("Wrote the file", Some("cut.txt"))
-        );
-        assert_eq!(
-            step(&ws, "WebSearch", &json!({ "query": "ffmpeg crop" }), "", true),
             Step {
                 failed: true,
                 ..did("Searched the web for", Some("ffmpeg crop"))
             }
         );
+    }
+
+    #[test]
+    fn asking_to_look_through_files_names_the_folder_not_the_pattern() {
+        let input = json!({ "pattern": "*/*", "path": "/elsewhere/email" });
+        let asked = asking(
+            "r1".into(),
+            "Glob",
+            &input,
+            Some("*/*".into()),
+            Path::new("/space"),
+        );
+        assert_eq!(asked.does, "Look through the files in");
+        assert_eq!(asked.what.as_deref(), Some("/elsewhere/email"));
+        // Its "why" only said the pattern again.
+        assert_eq!(asked.why, None);
+    }
+
+    #[test]
+    fn asking_to_read_offers_the_project_folder_but_never_a_space() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = fs::canonicalize(dir.path()).unwrap().join("email");
+        fs::create_dir_all(project.join(".git")).unwrap();
+        fs::create_dir_all(project.join("rules")).unwrap();
+        fs::write(project.join("rules/auto.yaml"), "").unwrap();
+        let read = |path: &Path, space: &Path| {
+            asking("r1".into(), "Read", &json!({ "file_path": path }), None, space).folder
+        };
+        assert_eq!(
+            read(&project.join("rules/auto.yaml"), Path::new("/space")),
+            Some(project.clone())
+        );
+        assert_eq!(read(&project.join("rules/auto.yaml"), &project), None);
+        let run = asking(
+            "r2".into(),
+            "Bash",
+            &json!({ "command": "ls" }),
+            None,
+            Path::new("/space"),
+        );
+        assert_eq!(run.folder, None);
     }
 
     #[test]
@@ -506,16 +667,21 @@ mod tests {
                 "r1".into(),
                 "Bash",
                 &json!({ "command": command }),
-                Some("Tidy up".into())
+                Some("Tidy up".into()),
+                Path::new("/space")
             ),
             Asking {
                 id: "r1".into(),
                 does: "Run the command".into(),
                 what: Some(command.into()),
                 why: Some("Tidy up".into()),
+                folder: None,
             }
         );
-        assert_eq!(asking("r2".into(), "Odd", &json!({}), None).does, "Use Odd");
+        assert_eq!(
+            asking("r2".into(), "Odd", &json!({}), None, Path::new("/space")).does,
+            "Use Odd"
+        );
     }
 
     #[test]

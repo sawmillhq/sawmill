@@ -11,8 +11,8 @@
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Check, ChevronDown, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type ChatAsking, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import { ArrowUp, Check, ChevronDown, Clock, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
+import { type AgentSummary, type ChatAsking, type ChatReply, type ChatSaid, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -21,6 +21,7 @@ import {
   Answers,
   NEW_AGENT,
   answerHtml,
+  answerParts,
   changedPages,
   newChatId,
   stepLabel,
@@ -246,10 +247,12 @@ export function ChatPanel(props: ChatPanelProps) {
     if (opened && !hidden) input.current?.focus();
   }, [opened, hidden, ai]);
 
+  // A question it asks follows too, so the next one after an answer is in view.
+  const asking = inChat?.asking;
   useEffect(() => {
     const el = scroller.current;
     if (el && following.current) el.scrollTop = el.scrollHeight;
-  }, [turns, writing, hidden, place]);
+  }, [turns, writing, asking, hidden, place]);
 
   // As tall as what's typed, up to a few lines (styles/chat.css has the limit).
   useEffect(() => {
@@ -262,7 +265,17 @@ export function ChatPanel(props: ChatPanelProps) {
   const ask = (e?: { preventDefault: () => void }) => {
     e?.preventDefault();
     const question = draft.trim();
-    if (!question || writing || !ai || !turns) return;
+    if (!question || !ai || !turns) return;
+    // While it answers: tell it now, to steer it. Done meanwhile: it's the next question.
+    if (writing && chat) {
+      const where = { workspace, chat, agent };
+      setDraft("");
+      following.current = true;
+      void answers.steer(where, question, chatApi.steer).then((told) => {
+        if (!told) void answers.ask(chatApi.ask, where, question, page, onBeforeAsk);
+      });
+      return;
+    }
     const id = chat ?? newChatId();
     setChat(id);
     setDraft("");
@@ -458,8 +471,10 @@ export function ChatPanel(props: ChatPanelProps) {
                 turn={turn}
                 writing={turn === writing}
                 asking={turn === writing ? inChat!.asking : []}
-                onAnswer={(id, yes) =>
-                  void answers.answer({ workspace, chat: chat!, agent }, id, yes, chatApi.answer)
+                onAnswer={(id, reply) =>
+                  void answers.answer({ workspace, chat: chat!, agent }, id, reply, (where, id, reply) =>
+                    chatApi.answer(where.chat, id, reply, where.agent),
+                  )
                 }
                 {...props}
               />
@@ -480,7 +495,15 @@ export function ChatPanel(props: ChatPanelProps) {
               ref={input}
               rows={1}
               value={draft}
-              placeholder={!ai ? "Connect an AI to ask" : agent === NEW_AGENT ? "What should it do?" : `Ask ${who}…`}
+              placeholder={
+                !ai
+                  ? "Connect an AI to ask"
+                  : writing
+                    ? "Steer it while it works…"
+                    : agent === NEW_AGENT
+                      ? "What should it do?"
+                      : `Ask ${who}…`
+              }
               aria-label="Your question"
               disabled={!ai}
               {...emoji.fieldProps}
@@ -490,7 +513,11 @@ export function ChatPanel(props: ChatPanelProps) {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) ask(e);
               }}
             />
-            {writing ? (
+            {writing && draft.trim() ? (
+              <button type="submit" className="chat-send" title="Tell it now" aria-label="Tell it now">
+                <ArrowUp size={16} />
+              </button>
+            ) : writing ? (
               <button type="button" className="chat-send" title="Stop" aria-label="Stop" onClick={() => void chatApi.stop(chat!)}>
                 <Square size={11} fill="currentColor" />
               </button>
@@ -563,9 +590,13 @@ function Turn({
   turn: ChatTurn;
   writing: boolean;
   asking: ChatAsking[];
-  onAnswer: (id: string, yes: boolean) => void;
+  onAnswer: (id: string, reply: ChatReply) => void;
 } & Pick<ChatPanelProps, "pages" | "onOpenLink" | "onOpenPage">) {
-  const html = useMemo(() => answerHtml(turn.answer), [turn.answer]);
+  // The answer, with what the person said while it was written where they said it.
+  const parts = useMemo(
+    () => answerParts(turn).map((part) => ("said" in part ? part : { html: answerHtml(part.markdown) })),
+    [turn],
+  );
   const changed = changedPages(turn.steps, pages);
 
   // Links in the answer open here (a page) or in the browser, never in the window itself.
@@ -580,11 +611,15 @@ function Turn({
   return (
     <div className="chat-turn">
       <div className="chat-question">{turn.question}</div>
-      {turn.answer.trim() && (
-        <div className="chat-answer" onClick={openLink} dangerouslySetInnerHTML={{ __html: html }} />
+      {parts.map((part, i) =>
+        "said" in part ? (
+          <SaidMeanwhile key={i} said={part.said} writing={writing} />
+        ) : (
+          <div key={i} className="chat-answer" onClick={openLink} dangerouslySetInnerHTML={{ __html: part.html }} />
+        ),
       )}
       {asking.map((one) => (
-        <AskingCard key={one.id} asking={one} onAnswer={(yes) => onAnswer(one.id, yes)} />
+        <AskingCard key={one.id} asking={one} onAnswer={(reply) => onAnswer(one.id, reply)} />
       ))}
       {writing && !asking.length && (
         <div className="chat-working muted">
@@ -631,21 +666,52 @@ function Turn({
   );
 }
 
-/** Something the agent asks to do on this device: what exactly, why, and the person's answer. */
-function AskingCard({ asking, onAnswer }: { asking: ChatAsking; onAnswer: (yes: boolean) => void }) {
+/**
+ * What the person said while the answer was written: waiting for the agent's next step, then read. An answer
+ * that ended first never read it.
+ */
+function SaidMeanwhile({ said, writing }: { said: ChatSaid; writing: boolean }) {
+  const note = said.heard ? "Read" : writing ? "Read at its next step" : "It finished before reading this";
+  return (
+    <div className={"chat-said" + (said.heard ? "" : " waiting")}>
+      <div className="chat-question">{said.text}</div>
+      <p className="chat-said-note muted small">
+        {said.heard ? <Check size={12} aria-hidden /> : writing ? <Clock size={12} aria-hidden /> : null}
+        {note}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Something the agent asks to do on this device: what exactly, why, and the person's answer. Asked to
+ * read a file, it can also be given the file's whole folder for good, so it doesn't ask for each file.
+ */
+function AskingCard({ asking, onAnswer }: { asking: ChatAsking; onAnswer: (reply: ChatReply) => void }) {
+  const folder = asking.folder;
   return (
     <div className="chat-asking" role="group" aria-label="It asks first">
       <p className="chat-asking-does">{asking.does}{asking.what ? ":" : "?"}</p>
       {asking.what && <pre className="chat-asking-what">{asking.what}</pre>}
       {asking.why && <p className="muted small chat-asking-why">{asking.why}</p>}
       <div className="chat-asking-buttons">
-        <button className="button" onClick={() => onAnswer(false)}>
+        <button className="button" onClick={() => onAnswer({ yes: false })}>
           Don't allow
         </button>
-        <button className="button primary" onClick={() => onAnswer(true)}>
+        {folder && (
+          <button className="button" title={folder} onClick={() => onAnswer({ yes: true, folder })}>
+            <span>Allow all of “{folderName(folder)}”</span>
+          </button>
+        )}
+        <button className="button primary" onClick={() => onAnswer({ yes: true })}>
           Allow
         </button>
       </div>
     </div>
   );
+}
+
+/** A folder by its own name: "email" for "/Users/ada/code/email". */
+function folderName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 }

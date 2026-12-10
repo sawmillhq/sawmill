@@ -346,6 +346,25 @@
   overflow-wrap: anywhere;
 }
 
+/* What the person said while the answer was written: faded until the agent reads it. */
+.chat-said {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.chat-said.waiting .chat-question {
+  opacity: 0.6;
+}
+
+.chat-said-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
 /* The answer's Markdown, drawn small: it's a conversation, not a page. */
 .chat-answer {
   line-height: 1.5;
@@ -476,8 +495,20 @@
 
 .chat-asking-buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* In a narrow panel the buttons go onto more lines, and a long folder name is cut short. */
+.chat-asking-buttons .button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chat-asking-buttons .button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The pages an answer made or changed, to open. */
