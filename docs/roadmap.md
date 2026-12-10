@@ -93,7 +93,9 @@ space, with skills, notes, what it asks first and connections
 decided on 2026-11-30
 ([product-design.md](product-design.md#the-window),
 [agents-design.md](agents-design.md#in-the-window)), and on 2026-12-01 the
-agent became a page with its skills under it.
+agent became a page with its skills under it. On 2026-12-10 the window
+itself changed, to panes with the work first
+([The window in panes](#the-window-in-panes)).
 
 ### First: the email agent and the video pipeline
 
@@ -109,10 +111,15 @@ Right after step 4 and in this order, so both can be used daily.
       name and icon by hand, skills and notes edited in the page editor,
       the lines on what they do always the AI's.
 - [x] **Tools and files on the device** (#253, #255).
-- [ ] **Full-width agent chat.** A "Full width" option for the agent
-      chat, as pages have one, so a long conversation can use the whole
-      window rather than a narrow column. Needed to build the email agent.
-- [ ] **Running an agent.** Start an agent from the panel: a skill's button
+- [ ] **Panes.** In place of "Full-width agent chat". The window
+      shows one thing or two side by side, and a conversation is a thing
+      as a page is: in the main pane it has the window's width, with what
+      it changed beside it. One side pane takes the place of the side
+      peek, the chat beside the page and the floating chat with its round
+      button; "Ask" in a pane's bar, and the chat's key, open a
+      conversation beside what's shown. Needed to build the email agent
+      ([product-design.md](product-design.md#panes)).
+- [ ] **Running an agent.** Start an agent from a conversation: a skill's button
       on the pages the agent works on, "Run" on the skill's page, or a
       message to it. Its changes go
       straight in, as the chat's do, until drafts arrive below. An agent's
@@ -147,7 +154,7 @@ Right after step 4 and in this order, so both can be used daily.
 - [ ] **Inbox: runs.** With "Running an agent": every run leaves an item,
       made by the app when the agent reports nothing or the run failed.
       The item says what started it and shows the run's steps, and the
-      conversation beside an open item is about that item. Any device can
+      conversation in an open item is about that item. Any device can
       cancel a run that hasn't finished.
 - [ ] **Inbox: for the email agent.** With "Asks first": an item for each
       reply to approve, with sending it as its decision, and a page block,
@@ -179,6 +186,36 @@ Right after step 4 and in this order, so both can be used daily.
       local folder in the window, and a player for a draft with its
       subtitles, chapters, description and thumbnails, saved back to
       the files beside it ([views-design.md](views-design.md#order)).
+
+### The window in panes
+
+Decided on 2026-12-10
+([product-design.md](product-design.md#the-window),
+[decisions.md](decisions.md#2026-12-10-the-window-in-panes-with-the-work-first)).
+"Panes" is in the list above, since the email agent needs it. The rest
+follows in this order, each useful without the next.
+
+- [ ] **The sidebar leads with the work.** The Inbox as the first row,
+      outside the part that scrolls, with a button in the title bar while
+      the sidebar is hidden and its count on the app's icon; its key
+      comes with "Keyboard first" below. "New chat", which starts by
+      choosing who to talk to (the agent talked to last, or Sawyer), with
+      the agents talked to most beside it. Activity: every space's
+      conversations in one list, those that wait for a person first, then
+      those at work, then the last that finished; runs join it when they
+      exist. The agents move below the spaces, folded
+      ([product-design.md](product-design.md#the-sidebar)).
+- [ ] **The Inbox beside its item.** An item opens in the side pane and
+      the list keeps its place; the conversation about an item is in the
+      item. An empty Inbox shows what is at work, and, once there are runs
+      and schedules, what agents did without the person today and what
+      comes next ([product-design.md](product-design.md#the-inbox)).
+- [ ] **Handing work over.** With "Asks first": the app counts how each
+      action's approvals were answered, offers to let the agent do it
+      alone after a run of unchanged ones, and the agent's page shows each
+      action's step with those answers. "This was wrong" puts an action
+      back and asks why, for the agent's notes
+      ([agents-design.md](agents-design.md#asks-first)).
 
 ### More than one space
 
@@ -439,7 +476,9 @@ Not on the path above. Picked up when something needs them or there is room.
 - [ ] **Diagrams and math.** Mermaid code blocks drawn as diagrams, and math
       (`$…$` and `$$…$$`), both stored as plain Markdown.
 - [ ] **Keyboard first.** Every action reachable from the keyboard, with a
-      command menu, and an optional vim mode in the editor.
+      command menu, and an optional vim mode in the editor. It starts
+      with all the shortcuts looked at again in one go, which is when the
+      Inbox gets its key (decided on 2026-12-10).
 - [ ] **Open elsewhere.** "Open in terminal" and "Open in editor" for the
       workspace folder. (Instead of a terminal built into the app: developers
       already have one they like.)
@@ -468,7 +507,9 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
 - [ ] **Navigation rules.** Decide, in one place, where the window goes when
       what it shows goes away: a page, skill or agent deleted here, by an
       agent or on another device, a workspace closed, an Inbox item
-      answered, something restored from the Trash (open it, or stay?). Today
+      answered, something restored from the Trash (open it, or stay?), and
+      with [panes](#the-window-in-panes) what the side pane does when the
+      main one changes. Today
       each case has its own answer (a deleted page shows nothing, a deleted
       agent shows the next agent or the Inbox, `navigation.ts`), and some
       show an error first. Back and forward skip what's gone; check they

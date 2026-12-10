@@ -51,9 +51,10 @@ Decided on 2026-11-25:
 Decided on 2026-11-30, when the window was worked out for agents:
 
 - **Three columns, each with one job:** where things are, the thing itself,
-  and the conversation about it ([The window](#the-window)).
+  and the conversation about it. Changed on 2026-12-10, below.
 - **Inbox and Agents above the page tree, and every space listed below
-  them,** all open at once. No switching between spaces.
+  them,** all open at once. No switching between spaces. The agents moved
+  below the spaces on 2026-12-10.
 - **One conversation with any agent.** The AI chat becomes the agent panel,
   and what it is today becomes a built-in agent, Sawyer.
 - **An Inbox early,** for what agents need from you and what they did.
@@ -63,6 +64,25 @@ Decided on 2026-11-30, when the window was worked out for agents:
 What was decided about agents themselves that day (skills as buttons, notes
 for feedback, schedules on one device, workflows) is in
 [agents-design.md](agents-design.md#in-the-window).
+
+Decided on 2026-12-10, when the window was looked at again with agents at
+its centre ([The window](#the-window)):
+
+- **One thing or two side by side,** not three columns. Anything can be
+  the main thing or stand beside another, a conversation too.
+- **One side pane** in place of the side peek, the chat beside the page
+  and the floating chat.
+- **The sidebar leads with the work:** the Inbox, a new chat with a
+  particular agent, and Activity, a list of its own for what is running.
+  The page trees come after, and the agents below those.
+- **The app opens where it was left,** with the Inbox one click or one key
+  away from anywhere.
+- **A new chat starts by choosing who to talk to:** the agent talked to
+  last, or Sawyer when there is none.
+- **Two steps for what an agent does alone:** it asks first, or it does it
+  alone. The app counts the answers and proposes the step. What it does
+  alone leaves no Inbox item: it counts in the day's summary and shows in
+  Activity ([agents-design.md](agents-design.md#asks-first)).
 
 Decided earlier and still standing: the app always owns syncing
 ([sync-design.md](sync-design.md)), credentials are never synced, and agents
@@ -99,7 +119,7 @@ all three. Chat, comments and agent runs are then views of the same thing
 rather than three products side by side.
 
 Threads between people come with step 7. Until then the conversation with an
-agent is the chat in the side panel ([The window](#the-window)), which is
+agent is a conversation in a pane ([The window](#conversations)), which is
 what a thread with an agent will look like.
 
 ## The words people see
@@ -254,85 +274,154 @@ An agent never works in the files people are editing. Each run gets a
 
 ## The window
 
-Decided on 2026-11-30. Each of the three columns has one job:
+Decided on 2026-12-10, in place of the three columns of 2026-11-30 (where
+things are, the thing itself, the conversation about it). Those kept a
+conversation beside a page for good, so it could never have the window to
+itself, and they left three ways to show a second thing: the side peek,
+the chat beside the page and the chat floating over it. The sidebar was
+mostly page trees, and work in progress showed nowhere but inside the
+chat.
 
-- **Left: where things are.** Search, Inbox and Agents, then every space
-  with its page tree.
-- **Middle: the thing itself.** One at a time: a page, a database, the
-  Inbox, an agent.
-- **Right: the conversation about it.** A conversation with an agent, in the
-  panel that is the AI chat today.
+The window has two parts:
 
-What is open in the middle decides what the conversation is about. With a
-script open, the agent works on that script. With an agent open, the
-conversation changes how that agent works. The message box says which:
-"About: Ep. 42" or "Improving: Script coach". Either way it is the same
-conversation and the same message box: an agent asked to work differently
-from now on changes itself wherever it is (decided on 2026-12-01).
+- **The sidebar,** which leads with the work: the Inbox, a new chat and
+  what is going on, then where everything is.
+- **One thing, or two side by side.** A page, a database, a row, a
+  conversation, the Inbox, an Inbox item, an agent or a skill.
 
 ```text
-+--------------+--------------------------------+---------------------+
-| Search       | Content / Videos / Ep. 42      | Script coach      v |
-| Inbox      3 |                                | About: Ep. 42       |
-| Agents     * | # Git worktrees explained      |                     |
-|              |                                | [Check the hook]    |
-| v Private    | Hook                           | [Tighten the intro] |
-|     Journal  | Most developers have never...  | [Title ideas]       |
-| v Content    |                                |                     |
-|     Videos   |                                |                     |
-|       Ep. 42 |                                |                     |
-| > Marketing  |                                | Ask Script coach... |
-| Synced       |                                |                     |
-+--------------+--------------------------------+---------------------+
++-----------------+---------------------------+---------------------+
+| Search          | Content / Videos / Ep. 42 | Script coach  [] x  |
+| Inbox         4 |                           |                     |
+| New chat  * E S | # Git worktrees explained | [Check the hook]    |
+|                 |                           | [Tighten the intro] |
+| Activity        | Hook                      | [Title ideas]       |
+|  o Which hook?  | Most developers have      |                     |
+|  ~ Triage inbox | never...                  |                     |
+|  v Title ideas  |                           |                     |
+| v Private       |                           |                     |
+|     Journal     |                           | About: Ep. 42       |
+| v Content       |                           | Ask Script coach... |
+|     Videos      |                           |                     |
+| > Agents      5 |                           |                     |
+| Trash    Synced |                           |                     |
++-----------------+---------------------------+---------------------+
 ```
+
+What is built is still the window of 2026-11-30: a page, the Inbox or an
+agent in the middle, the chat beside it or floating, and the side peek.
+The steps from there to here are in the
+[roadmap](roadmap.md#the-window-in-panes).
+
+### Panes
+
+The window shows one thing, or two side by side: the main pane and the
+side pane. Anything can be in either, so one way of showing a second
+thing does what took three:
+
+| Main pane | Side pane | Before |
+|---|---|---|
+| The Inbox | An item | The item took the list's place |
+| A page | A conversation about it | The chat beside the page, or floating |
+| A database | One of its rows | The side peek |
+| A conversation | A page it changed | Not possible: a chat was never the main thing |
+| A conversation | Nothing | Not possible |
+
+- **The sidebar opens things in the main pane.**
+- **A list opens what's picked from it in the side pane,** so the list
+  keeps its place: an Inbox item, a database's row, a page a conversation
+  changed.
+- **A link goes there,** in the pane it's in. Option-click opens anything
+  in the side pane instead.
+- **Every pane has the same two buttons:** fill the window, which makes
+  the side pane the main one, and close.
+- **Never more than two.** Something else opened beside takes the side
+  pane's place. Where the window is too narrow for two, the side pane
+  lies over the main one, as the side peek does today.
+- **No floating chat and no round button.** "Ask" in a pane's bar starts
+  a conversation about what the pane shows, in the side pane. "New chat"
+  in the sidebar starts one in the main pane.
 
 ### The sidebar
 
-- **Inbox and Agents are single rows above the spaces,** and cover all of
-  them: one Inbox with one count, and one list of agents grouped by space.
-  There is no "Agents" row inside each space, which would add a row per
-  space to the tree.
-- **Favorites come first,** above Agents: the pages a person starred in
-  the title bar, from every space in one list, and no row at all while
-  there are none. They are the person's own, and the same on all their
-  devices: each workspace keeps them in a file per person
+From the top:
+
+- **Search.**
+- **The Inbox,** with its count: the first row, outside the part that
+  scrolls, since it is what a person checks most. With the sidebar
+  hidden, the title bar has a button for it, with the count, and the
+  count shows on the app's icon. The app itself opens where it was left,
+  not on the Inbox. Its key is chosen when all the keyboard shortcuts are
+  looked at again, in one go
+  ([roadmap](roadmap.md#developer-essentials)).
+- **New chat,** which starts by choosing who to talk to: the agent talked
+  to last is chosen already, or Sawyer when there is none
+  ([Conversations](#conversations)). The pictures of the agents talked to
+  most are beside it, and a click on one starts a chat with that agent.
+- **Activity:** the conversations and runs of every space in one list.
+  Those that wait for a person come first, then those at work, then the
+  last few that finished, each with its agent's picture. "All activity"
+  opens the whole list. This is what T3 Code's list of threads is, and
+  the sidebar's only sign of work in progress used to be a dot on the
+  chat's button.
+- **Favorites:** the pages a person starred in the title bar, from every
+  space in one list, and no row at all while there are none. They are the
+  person's own, and the same on all their devices: each workspace keeps
+  them in a file per person
   ([sync-design.md](sync-design.md#on-disk-format)).
-- **Every space is listed, one below the other,** each with its page tree,
-  all open and syncing at once. Nobody switches between spaces. The Inbox
-  needs this: with one space open at a time it could only show that space's
-  items, and a scheduled run in another space would go unseen. Each space's
-  row has its menu (rename, a database, importing, settings, deleting), and
-  "Add workspace…" ends the list.
-- **Agents' files stay out of the page tree.** The `agents/` folders never
-  show in it, and neither do an agent's own tables, which show as views in
-  the agent's page. Under Agents, each agent lists its skills as pages
-  under it, with "+" for a new one (decided on 2026-12-01,
-  [agents-design.md](agents-design.md#skills)).
-- **The Trash is the last row,** under the spaces: one list of what was
-  deleted in every space, by a person or an agent, to restore or delete
-  forever, or "Empty Trash" for all of it
-  ([sync-design.md](sync-design.md#the-trash)). Deleting a page or a skill
-  doesn't ask first, as it can be restored; an agent, with all it holds,
-  does.
+- **Every space, one below the other,** each with its page tree, all open
+  and syncing at once. Nobody switches between spaces. The Inbox needs
+  this: with one space open at a time it could only show that space's
+  items, and a scheduled run in another space would go unseen. Each
+  space's row has its menu (rename, a database, importing, settings,
+  deleting), and "Add workspace…" ends the list. A page an agent changed
+  since the person last saw it has a mark.
+- **Agents,** below the spaces and folded: every space's agents in one
+  list, each with its skills as pages under it and "+" for a new one
+  ([agents-design.md](agents-design.md#skills)). People come here to
+  change a skill or make an agent, which is not every day; talking to an
+  agent starts from "New chat". Agents' files stay out of the page tree:
+  the `agents/` folders never show in it, and neither do an agent's own
+  tables, which show as views in the agent's page.
+- **The Trash** is the last row: one list of what was deleted in every
+  space, by a person or an agent, to restore or delete forever, or "Empty
+  Trash" for all of it ([sync-design.md](sync-design.md#the-trash)).
+  Deleting a page or a skill doesn't ask first, as it can be restored; an
+  agent, with all it holds, does.
 - **The sync status stays one calm line.** A space with a problem gets a
   mark on its own row.
-- **Later:** Tasks joins Inbox and Agents when people do (step 7), and each
+- **Later:** Tasks joins the Inbox when people do (step 7), and each
   space's channels and the direct conversations come with chat (step 8).
 
-### The agent panel
+### Conversations
 
-- **Today's AI chat, with a picker for who you're talking to.** On a page,
-  the picker lists the agents that live in the page's space or can read it.
-- **Sawyer,** the assistant, is built in and is what the chat is today. It belongs
-  to no space and works in the space of whatever is open.
+A conversation with an agent is a thing, as a page is: it has a title and
+a row in Activity, and it opens in either pane. In the main pane it has
+the window's width, with what it changed beside it, which is T3 Code's
+layout. Beside a page it is what the agent panel was.
+
+- **A new chat starts by choosing who to talk to,** with the agents to
+  pick from. The one talked to last is chosen already, and Sawyer when
+  there is none, so typing can start right away. Picking one shows its
+  skills as buttons. In the message box, the name leads to the same
+  choice, and `@` switches.
+- **Sawyer,** the assistant, is built in and is what the chat was. It
+  belongs to no space and works in the space of whatever is open.
 - **Skills show as buttons.** On the pages an agent says it works on, its
-  skills are buttons in the panel, and one click starts the job on that
-  page. Elsewhere the agent is picked in the panel or with `@`
-  ([agents-design.md](agents-design.md#skills)).
-- **One message box,** with `@` for an agent (later a person) and `[[` for a
-  page. Work starts by writing to someone.
-- **Several conversations at once.** A run carries on when you go to
-  another page, and the Agents row shows a mark while one is working.
+  skills are buttons in the conversation beside the page, and one click
+  starts the job on that page. Elsewhere the agent is picked or named
+  with `@` ([agents-design.md](agents-design.md#skills)).
+- **One message box,** with `@` for an agent (later a person) and `[[` for
+  a page. Work starts by writing to someone.
+- **What it is about is said in the message box:** "About: Ep. 42". It is
+  set when the conversation starts, from the pane it was asked in, and
+  stays when another page opens; `[[` adds a page. Before, it followed
+  whatever page was open. Started from an agent's page it says
+  "Improving: Script coach". Either way it is the same conversation and
+  the same message box: an agent asked to work differently from now on
+  changes itself wherever it is (decided on 2026-12-01).
+- **Several at once.** A run carries on when another page opens, and
+  Activity shows each one that is working.
 
 ### The Inbox
 
@@ -342,8 +431,7 @@ is what an agent has for a person:
 - a decision, such as an email to send or a choice between two openings,
   answered right in the Inbox's list, or in the item opened for its full
   context, on any device;
-- work that finished, with what it did in plain words, including what it
-  did without asking;
+- work that finished, with what it did in plain words;
 - a run that failed.
 
 An item belongs to its agent (decided on 2026-12-01,
@@ -358,7 +446,6 @@ An item belongs to its agent (decided on 2026-12-01,
   something. Two decisions are two items. What the agent recommends is
   chosen already, and one button in the Inbox sends what's chosen in all
   of them.
-  When no option will do, the item starts a conversation with its agent.
   A round of decisions is answered from the list, by mouse or keyboard,
   and an answer can be taken back for a few seconds.
 - **Every item gives its context:** what started it, what it is about,
@@ -372,8 +459,23 @@ An item belongs to its agent (decided on 2026-12-01,
 - **An update never undoes what a person did:** an item that was answered
   or marked done stays so.
 
-Opening an item puts it in the middle, with the conversation about it
-beside it. Items that are done leave the Inbox and stay in the agent's
+In the window (decided on 2026-12-10):
+
+- **An item opens beside the list,** which keeps its place, and the keys
+  that walk the list work while it is open.
+- **The conversation about an item is part of the item.** Under its
+  report and its decision is a message box: when no option will do, what
+  is written there goes to its agent, and the conversation carries on
+  right there.
+- **The Inbox helps it get shorter.** The app counts how a person answers
+  each kind of thing an agent asks. After a run of answers that changed
+  nothing, it offers to let the agent do that alone from then on, and the
+  person decides
+  ([agents-design.md](agents-design.md#asks-first)).
+- **An empty Inbox is the overview:** what agents did without the person
+  today, what is at work now and what is scheduled next.
+
+Items that are done leave the Inbox and stay in the agent's
 activity; one that's done is never opened again, and news about it makes a
 new item. Items sync, so they show the same on each device, whichever one
 the run was on, and an item marked done on one device leaves the Inbox on
@@ -389,18 +491,37 @@ ask you to approve.
 
 ### An agent's page
 
-"Agents" opens the list of agents, and each agent opens as a page in the
-middle. It says in plain words what the agent may do: what it does alone,
-what it asks first, its connections, when it starts and where it runs, with
-its skills, its recent activity and the feedback it was given
-([agents-design.md](agents-design.md#the-agent-page)).
+"Agents" in the sidebar lists the agents, and each agent opens as a page.
+It says in plain words what the agent may do: what it does alone, what it
+asks first and how the person answered, its connections, when it starts
+and where it runs, with its skills, its recent activity and the feedback
+it was given ([agents-design.md](agents-design.md#the-agent-page)).
 
 ### Developer mode
 
 Off by default. It adds a Files tab to an agent's page (the agent's folder,
 with a view of the code) and shows the raw commands and file changes in the
-conversation. With the files in the middle and the conversation beside
-them, that is the layout T3 Code has, for whoever builds the agents.
+conversation. With the conversation in the main pane and the files beside
+it, that is the layout T3 Code has, for whoever builds the agents.
+
+### Not settled yet
+
+Worked out with the decisions of 2026-12-10, and not confirmed point by
+point:
+
+- **The agents' pictures beside "New chat",** as a way to start a chat
+  with one of them in a single click.
+- **When the side pane closes by itself.** Proposed: what was opened from
+  a list goes when the list does (a row beside its database closes when
+  another page opens), and a conversation stays until it's closed.
+- **What a running conversation asks** (may it run this command?) could
+  show in the Inbox too, on this device only, so the Inbox's count is the
+  one place to look.
+- **Many items of one kind as one card** in the Inbox's list, answered
+  together or one by one. Each stays an item of its own
+  ([agents-design.md](agents-design.md#open-issues)).
+- **The Trash** is a dialog over the window. It could open in a pane like
+  everything else.
 
 ## Chat
 

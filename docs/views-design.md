@@ -84,7 +84,8 @@ and are what makes "the agent builds me a tool" possible at all.
   data it's given: the item's draft, the folder the page links to.
 - **As a page,** opened full width from its block, from a folder it
   matches, or from under its agent in the sidebar.
-- **Beside it, the agent.** The agent panel next to an open view talks to
+- **Beside it, the agent.** A conversation in the pane beside an open view
+  ([product-design.md](product-design.md#panes)) talks to
   the view's agent, which knows what the view shows ("make the intro
   chapter shorter").
 
