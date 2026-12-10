@@ -1,4 +1,4 @@
-// Activity in the main pane, from the sidebar's "Activity": every space's
+// Activity in the main pane, from "All activity" in Work's sidebar: every space's
 // conversations, those that wait for the person first, then those at work,
 // then all that finished (activity.ts). One opens filling the window; one
 // that isn't answering can be deleted.
@@ -8,6 +8,7 @@ import { WhoIcon } from "./Activity.tsx";
 import type { AgentSummary, WorkspaceInfo } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
+import { useKeptPlace } from "./pageScroll.ts";
 
 const GROUPS = [
   { state: "waiting", title: "Waiting for you" },
@@ -29,6 +30,7 @@ export function ActivityView({
   onOpen: (row: ActivityRow) => void;
   onDelete: (row: ActivityRow) => void;
 }) {
+  useKeptPlace("activity");
   if (!rows.length) {
     return (
       <div className="empty">

@@ -18,11 +18,14 @@ export const spellcheck = devicePref("spellcheck", onOff("on"), (value) => {
 /** Offer the developer log (⌘J) in any build, not only debug ones. */
 export const devLog = devicePref("devLog", onOff("off"), () => {});
 
-/** Whether the sidebar's list of favorites is open. */
+/** Whether Library's list of favorites is open. */
 export const favoritesOpen = devicePref("favoritesOpen", onOff("on"), () => {});
 
-/** Whether the sidebar's list of agents is open: folded at first, as it's not for every day. */
-export const agentsOpen = devicePref("agentsOpen", onOff("off"), () => {});
+/** Whether Work's list of conversations is open. */
+export const activityListOpen = devicePref("activityListOpen", onOff("on"), () => {});
+
+/** Whether Work's list of agents is open. */
+export const agentsOpen = devicePref("agentsOpen", onOff("on"), () => {});
 
 /** Where the conversation shows: filling the main pane, beside it, or put away (panes.ts). */
 export const chatPlace = devicePref<ChatPlace>("chat", chatPlaceOf, () => {});

@@ -1,11 +1,13 @@
-import { CircleArrowUp, Inbox, Plus, Search, Settings, Sparkles, SquareTerminal, Trash2 } from "lucide-react";
-import { ActivityRowButton, NewChat } from "./Activity.tsx";
+import { CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquareTerminal, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { ActivityList } from "./Activity.tsx";
 import type { ActivityRow, Who } from "./activity.ts";
 import type { AgentDoc } from "./AgentDocView.tsx";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
 import type { Favorite } from "./favorites.ts";
+import type { Mode } from "./modes.ts";
 import type { PageMove } from "./pageMoves.ts";
 import { PageTree } from "./PageTree.tsx";
 import { Resizer } from "./Resizer.tsx";
@@ -19,6 +21,10 @@ import { type SpaceSync, SyncStatusBar, syncTrouble } from "./SyncStatusBar.tsx"
 import { SidebarTitleBar } from "./TitleBar.tsx";
 
 interface SidebarProps {
+  /** The mode of what the main pane holds: which of the two lists shows (modes.ts). */
+  mode: Mode;
+  /** To where the other mode was left. */
+  onMode: (mode: Mode) => void;
   /** Every space on this device, in order; open ones have `info`. */
   spaces: WorkspaceEntry[];
   /** Each open space's pages, by its folder. */
@@ -47,12 +53,15 @@ interface SidebarProps {
   onOpenInbox: () => void;
   /** Every space's conversations, those that wait for the person first (activity.ts). */
   activity: ActivityRow[];
+  /** The conversation that fills the main pane. */
+  showingChat: { space: string; chat: string } | null;
+  /** A conversation, filling the main pane. */
+  onOpenChat: (row: ActivityRow) => void;
   /** The Activity view, with every conversation, is what's open. */
   activityOpen: boolean;
   onOpenActivity: () => void;
-  /** Who "New chat" talks to (null: Sawyer), and the agents talked to most beside it. */
+  /** Who a new chat is with (null: Sawyer). */
   talkedToLast: Who | null;
-  talkedToMost: Who[];
   /** A new chat with `who`; null: with whoever was talked to last. */
   onNewChat: (who: Who | null) => void;
   /** The spaces whose page tree is hidden. */
@@ -91,13 +100,46 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
+/** The switch between the two modes, with the Inbox's count on Work while Library shows. */
+function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: number; onMode: (mode: Mode) => void }) {
+  const segment = (value: Mode, icon: ReactNode, label: string, title: string, count = 0) => (
+    <button
+      role="radio"
+      aria-checked={mode === value}
+      aria-label={count ? `${label}, ${count} in the Inbox` : label}
+      className={`segment ${value}` + (mode === value ? " selected" : "")}
+      title={title}
+      onClick={() => onMode(value)}
+    >
+      {icon}
+      {label}
+      {count > 0 && <span className="sidebar-count">{count}</span>}
+    </button>
+  );
+  return (
+    <div className="segmented words mode-switch" role="radiogroup" aria-label="What the sidebar lists">
+      {segment(
+        "work",
+        <ListChecks size={14} aria-hidden />,
+        "Work",
+        "The Inbox, your conversations and your agents",
+        mode === "work" ? 0 : inboxCount,
+      )}
+      {segment("library", <Library size={14} aria-hidden />, "Library", "Your pages, in every workspace")}
+    </div>
+  );
+}
+
 /**
- * Search, the Inbox, "New chat" and Activity; then, in the part that
- * scrolls, the favorites, every space one below the other with its page
- * tree, and the agents; the Trash, and the sync line at the bottom.
+ * Search and the switch between the two modes (product-design.md, "Two
+ * modes"); then Work's list (the Inbox, Activity with its new chat, and
+ * the agents) or Library's (the favorites, every space one below the other
+ * with its page tree, and the Trash); the sync line at the bottom. Both
+ * lists stay in the page, so each keeps what is folded and how far it's
+ * scrolled while the other shows.
  */
 export function Sidebar(props: SidebarProps) {
-  const { spaces, pages, statuses, selected } = props;
+  const { spaces, pages, statuses, selected, mode } = props;
   const order = useSpaceDrag(
     spaces.map((s) => s.path),
     props.onReorder,
@@ -107,7 +149,7 @@ export function Sidebar(props: SidebarProps) {
   return (
     // Hidden, it stays in the page (so it can slide closed and open) but
     // can't be clicked or tabbed into.
-    <aside className="sidebar" inert={props.hidden} aria-hidden={props.hidden || undefined}>
+    <aside className={`sidebar ${mode}`} inert={props.hidden} aria-hidden={props.hidden || undefined}>
       <div className="sidebar-clip">
         <div className="sidebar-content" style={{ width: props.width }}>
           <SidebarTitleBar />
@@ -116,103 +158,120 @@ export function Sidebar(props: SidebarProps) {
             <span>Search</span>
             <kbd>{keysLabel(SHORTCUTS.search.keys)}</kbd>
           </button>
-          <button
-            className={"sidebar-row" + (props.inboxOpen ? " selected" : "")}
-            title="What your agents have for you"
-            aria-current={props.inboxOpen ? "page" : undefined}
-            onClick={props.onOpenInbox}
-          >
-            <Inbox size={14} aria-hidden />
-            <span>Inbox</span>
-            {props.inboxCount > 0 && (
-              <span className="sidebar-count" aria-label={`${props.inboxCount} to look at`}>
-                {props.inboxCount}
-              </span>
-            )}
-          </button>
-          <NewChat agents={props.agents} last={props.talkedToLast} most={props.talkedToMost} onStart={props.onNewChat} />
-          <ActivityRowButton rows={props.activity} open={props.activityOpen} onOpen={props.onOpenActivity} />
-          {/* In the list that scrolls, around the spaces; they're no spaces, so they can't be dragged. */}
-          <nav className="tree" aria-label="Favorites, workspaces and agents" {...order.handlers}>
-            <Favorites
-              favorites={props.favorites}
-              selected={selected}
-              several={open.length > 1}
-              onSelect={props.onSelect}
-              onRemove={props.onRemoveFavorite}
-            />
-            {spaces.map((entry) => {
-              const info = entry.info;
-              const path = entry.path;
-              const status = statuses[path] ?? null;
-              const expanded = !!info && !props.collapsed.has(path);
-              return (
-                <section
-                  key={path}
-                  className={"space" + (order.drag?.space === path ? " dragging" : "")}
-                  data-space={path}
-                  aria-label={entry.name}
-                >
-                  <SpaceHeader
-                    entry={entry}
-                    expanded={expanded}
-                    trouble={info && syncTrouble(info, status) ? "This workspace's changes aren't reaching your other devices" : null}
-                    onToggle={() => !order.wasDrag() && props.onToggleSpace(path)}
-                    onCreate={() => props.onCreate(path, null)}
-                    onCreateDatabase={() => props.onCreateDatabase(path)}
-                    onImport={(sources) => props.onImport(path, sources)}
-                    onRenamed={props.onWorkspaceChange}
-                    onOpenSettings={() => props.onOpenSettings(path)}
-                    onSpacesChange={props.onSpacesChange}
-                    onError={props.onError}
-                  />
-                  {expanded && (
-                    <>
-                      <SpaceContext.Provider value={path}>
-                        <PageTree
-                          pages={pages[path] ?? []}
-                          selected={selected?.space === path ? selected.page : null}
-                          onSelect={(id) => props.onSelect(path, id)}
-                          onCreate={(parent) => props.onCreate(path, parent)}
-                          onMove={(id, move) => props.onMove(path, id, move)}
-                        />
-                      </SpaceContext.Provider>
-                      {!pages[path]?.some((p) => p.kind !== "row") && (
-                        <button className="tree-new" onClick={() => props.onCreate(path, null)}>
-                          <Plus size={14} aria-hidden />
-                          <span>New page</span>
-                        </button>
-                      )}
-                    </>
-                  )}
-                </section>
-              );
-            })}
-            {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 3), left: 6 }} aria-hidden />}
-            {order.drag && (
-              <div className="tree-ghost space-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
-                <WorkspaceAvatar name={dragged?.name ?? ""} icon={dragged?.info?.icon} workspace={dragged?.path} size={16} />
-                <span>{dragged?.name}</span>
-              </div>
-            )}
-            <button className="tree-new space-add" onClick={props.onAddWorkspace}>
-              <Plus size={14} aria-hidden />
-              <span>Add workspace…</span>
+          <ModeSwitch mode={mode} inboxCount={props.inboxCount} onMode={props.onMode} />
+          <div className="sidebar-mode" hidden={mode !== "work"}>
+            <button
+              className={"sidebar-row" + (props.inboxOpen ? " selected" : "")}
+              title="What your agents have for you"
+              aria-current={props.inboxOpen ? "page" : undefined}
+              onClick={props.onOpenInbox}
+            >
+              <Inbox size={14} aria-hidden />
+              <span>Inbox</span>
+              {props.inboxCount > 0 && (
+                <span className="sidebar-count" aria-label={`${props.inboxCount} to look at`}>
+                  {props.inboxCount}
+                </span>
+              )}
             </button>
-            {open.length > 0 && (
-              <AgentList
-                spaces={open.map((s) => s.workspace)}
+            <nav className="tree" aria-label="Activity and agents">
+              <ActivityList
+                rows={props.activity}
                 agents={props.agents}
-                open={props.openAgent}
-                onSelect={props.onSelectAgent}
-                onNew={props.onNewAgent}
+                spaceName={(path) => (open.length > 1 ? open.find((s) => s.workspace.path === path)?.workspace.name : undefined)}
+                showing={props.showingChat}
+                allOpen={props.activityOpen}
+                last={props.talkedToLast}
+                onOpen={props.onOpenChat}
+                onOpenAll={props.onOpenActivity}
+                onNew={() => props.onNewChat(null)}
               />
-            )}
-          </nav>
-          <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
-            <Trash2 size={14} aria-hidden />
-            <span>Trash</span>
-          </button>
+              {open.length > 0 && (
+                <AgentList
+                  spaces={open.map((s) => s.workspace)}
+                  agents={props.agents}
+                  open={props.openAgent}
+                  onSelect={props.onSelectAgent}
+                  onNew={props.onNewAgent}
+                  onChat={(space, agent) => props.onNewChat({ space, agent })}
+                />
+              )}
+            </nav>
+          </div>
+          <div className="sidebar-mode" hidden={mode !== "library"}>
+            {/* The favorites are in the list that scrolls, above the spaces; they're no spaces, so they can't be dragged. */}
+            <nav className="tree" aria-label="Favorites and workspaces" {...order.handlers}>
+              <Favorites
+                favorites={props.favorites}
+                selected={selected}
+                several={open.length > 1}
+                onSelect={props.onSelect}
+                onRemove={props.onRemoveFavorite}
+              />
+              {spaces.map((entry) => {
+                const info = entry.info;
+                const path = entry.path;
+                const status = statuses[path] ?? null;
+                const expanded = !!info && !props.collapsed.has(path);
+                return (
+                  <section
+                    key={path}
+                    className={"space" + (order.drag?.space === path ? " dragging" : "")}
+                    data-space={path}
+                    aria-label={entry.name}
+                  >
+                    <SpaceHeader
+                      entry={entry}
+                      expanded={expanded}
+                      trouble={info && syncTrouble(info, status) ? "This workspace's changes aren't reaching your other devices" : null}
+                      onToggle={() => !order.wasDrag() && props.onToggleSpace(path)}
+                      onCreate={() => props.onCreate(path, null)}
+                      onCreateDatabase={() => props.onCreateDatabase(path)}
+                      onImport={(sources) => props.onImport(path, sources)}
+                      onRenamed={props.onWorkspaceChange}
+                      onOpenSettings={() => props.onOpenSettings(path)}
+                      onSpacesChange={props.onSpacesChange}
+                      onError={props.onError}
+                    />
+                    {expanded && (
+                      <>
+                        <SpaceContext.Provider value={path}>
+                          <PageTree
+                            pages={pages[path] ?? []}
+                            selected={selected?.space === path ? selected.page : null}
+                            onSelect={(id) => props.onSelect(path, id)}
+                            onCreate={(parent) => props.onCreate(path, parent)}
+                            onMove={(id, move) => props.onMove(path, id, move)}
+                          />
+                        </SpaceContext.Provider>
+                        {!pages[path]?.some((p) => p.kind !== "row") && (
+                          <button className="tree-new" onClick={() => props.onCreate(path, null)}>
+                            <Plus size={14} aria-hidden />
+                            <span>New page</span>
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </section>
+                );
+              })}
+              {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 3), left: 6 }} aria-hidden />}
+              {order.drag && (
+                <div className="tree-ghost space-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
+                  <WorkspaceAvatar name={dragged?.name ?? ""} icon={dragged?.info?.icon} workspace={dragged?.path} size={16} />
+                  <span>{dragged?.name}</span>
+                </div>
+              )}
+              <button className="tree-new space-add" onClick={props.onAddWorkspace}>
+                <Plus size={14} aria-hidden />
+                <span>Add workspace…</span>
+              </button>
+            </nav>
+            <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
+              <Trash2 size={14} aria-hidden />
+              <span>Trash</span>
+            </button>
+          </div>
           <div className="sidebar-footer">
             {open.length > 0 && (
               <SyncStatusBar

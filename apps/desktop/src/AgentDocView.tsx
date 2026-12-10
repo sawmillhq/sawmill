@@ -10,7 +10,7 @@
 // beside its agent in the sidebar) is given its title first, as its id comes
 // from that; so is a new page beside a skill ("+" beside the skill), as its
 // file's name does.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { PageEditor, Writer } from "@sawmill/editor";
 import { PageEditorView } from "@sawmill/editor/react";
 import { ChevronLeft, FileText } from "lucide-react";
@@ -25,7 +25,8 @@ import { useLinkPreview } from "./LinkPreview.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { renderCalloutIconPicker } from "./IconPicker.tsx";
 import { iconPicture, useFindEmoji } from "./icons.ts";
-import { useSpace } from "./space.ts";
+import { useKeptPlace } from "./pageScroll.ts";
+import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 
 /**
@@ -86,6 +87,7 @@ function pageBeside(href: string, doc: SkillDoc | PageDoc, details: AgentDetails
 }
 
 export function AgentDocView(props: AgentDocViewProps) {
+  const space = useContext(SpaceContext);
   const agents = useSpace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
@@ -97,6 +99,8 @@ export function AgentDocView(props: AgentDocViewProps) {
     if (agent && initial === null && props.doc.kind !== "new" && props.doc.kind !== "newPage")
       setInitial(textOf(agent, props.doc));
   }, [agent]);
+  const making = props.doc.kind === "new" || props.doc.kind === "newPage";
+  useKeptPlace(`agent\n${space}\n${props.agent}\n${JSON.stringify(props.doc)}`, !!agent && (making || initial !== null));
 
   if (agent && props.doc.kind === "new") return <NewSkill {...props} name={agent.name} />;
   if (agent && props.doc.kind === "newPage") {

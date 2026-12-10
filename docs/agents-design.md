@@ -414,9 +414,9 @@ skill without a title shows its id, made readable ("Check hook").
 
 "Agents" in the sidebar lists every open space's agents
 in one list, by name, each with its skills under it; it folds away as a
-space does. It is built below the spaces, folded, and moves to Work's
-sidebar, open: that is the mode for changing a skill or making an agent.
-Talking to an agent starts from "New chat"
+space does. It is in Work's sidebar, open: that is the mode for changing
+a skill or making an agent.
+Talking to an agent starts from its row there, or from a new chat
 ([product-design.md](product-design.md#the-sidebar), 2026-12-10). Pointing at one says
 which space it lives in, as its page does. One opens its page in the
 middle, with a button that starts a new chat with it in the agent panel.

@@ -1,7 +1,8 @@
 /* ---- the Inbox: its row in the sidebar, the list and an item (InboxView.tsx) -- */
 
-/* How many items are in it, at the end of its row. */
+/* How many items are in it, at the end of its row, and on "Work" while Library shows. */
 .sidebar-row span.sidebar-count,
+.mode-switch .sidebar-count,
 .titlebar-inbox .sidebar-count {
   flex: none;
   color: var(--text);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ActivityRow, type Who, activity, talkedToLast, talkedToMost } from "./activity.ts";
+import { type ActivityRow, type Who, activity, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
 import {
@@ -24,6 +24,7 @@ import { agentRemoval } from "./agentRemoval.ts";
 import { AgentPage } from "./AgentPage.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
+import { chatRemoval } from "./chatRemoval.ts";
 import { useChatPlace } from "./conversationPlace.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { ask, message } from "./Dialogs.tsx";
@@ -39,6 +40,7 @@ import type { Linkable } from "./pageLinks.tsx";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
 import { type Beside, CHAT_HOST, chatKey, pageHost, sidePageShown } from "./panes.ts";
 import { linkTarget } from "./links.ts";
+import { type Mode, lastIn, modeOf } from "./modes.ts";
 import { displayOrder, trail } from "./pageTree.ts";
 import { chatPlace } from "./preferences.ts";
 import { Search } from "./Search.tsx";
@@ -61,6 +63,7 @@ import {
   keepLastAgent,
   keepLastPage,
   keepLastSpace,
+  readLastPage,
   readLastSpace,
   useCollapsedSpaces,
   useStartPlace,
@@ -244,7 +247,6 @@ function WorkspaceView({
     [setSpaces],
   );
 
-
   const currentPages = pages[current.path];
   const currentAgents = agents[current.path];
   const listed = useStartPlace(current.path, currentPages, currentAgents, !!(selected || openAgent), setSelected, (agent) =>
@@ -420,7 +422,6 @@ function WorkspaceView({
   };
   const openItem = useCallback((item: ItemRef | null) => void openInbox(item), []);
 
-
   // A conversation from Activity, filling the window, in its space.
   const openChat = (row: ActivityRow) => {
     setChosenSpace(row.space);
@@ -436,34 +437,17 @@ function WorkspaceView({
     setInbox(null);
     setActivityShown(true);
   };
-  // Asked first. One showing in the conversation gives way to a new one with the same agent.
-  const deleteChat = async (row: ActivityRow) => {
-    try {
-      const sure = await ask(
-        `Delete “${row.title}”? It's removed from this device. What it changed in your pages stays.`,
-        { title: "Delete chat", okLabel: "Delete", danger: true },
-      );
-      if (!sure) return;
-      await spaceApi(row.space).chat.delete(row.id);
-      if (showingChat?.space === row.space && showingChat.chat === row.id) setChatWith({ agent: row.agent });
-    } catch (e) {
-      setError(failed("delete the chat", e));
-    }
-    listChats(row.space);
-  };
+  const deleteChat = chatRemoval({ showing: showingChat, startNew: (agent) => setChatWith({ agent }), listChats, setError });
   const onShowingChat = useCallback(
     (chat: string | null) => setShowingChat(chat ? { space: currentRef.current, chat } : null),
     [],
   );
 
-  // The chat that makes an agent is the space's own: chats belong to a space.
-  const newAgent = async (space: string) => {
-    if (space !== current.path) {
-      await select(space, null);
-      setOpenAgent(null);
-    }
+  // The chat that makes an agent, filling the window as a new chat does. It is the space's own: chats belong to a space.
+  const newAgent = (space: string) => {
+    setChosenSpace(space);
     setChatWith({ agent: NEW_AGENT });
-    showChat();
+    void fillChat();
   };
 
   const { create, movePage, importPages, changeSpaces, reorderSpaces, setFavorite } = spaceActions({
@@ -569,7 +553,6 @@ function WorkspaceView({
   const activityRows = useMemo(() => activity(chats, writing, openPaths.split("\n")), [chats, writing, openPaths]);
   const stillAround = (who: Who) => !who.agent || !!agents[who.space]?.some((a) => a.id === who.agent);
   const lastTalkedTo = talkedToLast(activityRows, stillAround);
-  const mostTalkedTo = talkedToMost(activityRows, stillAround, 3);
   // In the main pane, with who was talked to last unless it's said who.
   // Sawyer works in the space that's open; an agent, in its own.
   const newChat = (who: Who | null) => {
@@ -602,13 +585,31 @@ function WorkspaceView({
         : place.kind === "agent"
           ? !!agents[place.space]?.some((a) => a.id === place.agent)
           : !place.item || shownInbox.some((item) => sameItem(item, place.item!));
-  const { backTo, forwardTo, goTo } = useHistory(shownPlace, stillThere, (place) => {
+  const show = (place: Place) => {
     if (place.kind === "chat") void fillChat();
     else if (place.kind === "page") void select(place.space, place.page);
     else if (place.kind === "agent") void selectAgent(place.space, place.agent, place.doc);
     else if (place.kind === "activity") void openActivity();
     else void openInbox(place.item);
-  });
+  };
+  const { backTo, forwardTo, goTo, places } = useHistory(shownPlace, stillThere, show);
+  // The sidebar lists what the main pane's mode is about (modes.ts). Its
+  // switch leads to where the other mode was left: Work starts on the
+  // Inbox, Library on the page last open here, or on none.
+  // A skill being made is no place, but it is an agent's.
+  const mode = modeOf(shownPlace?.kind ?? (openAgent ? "agent" : null));
+  const switchMode = async (to: Mode) => {
+    if (to === mode) return;
+    const last = lastIn(to, places, stillThere);
+    if (last) return show(last);
+    if (to === "work") return openInbox();
+    const page = readLastPage(current.path);
+    await select(current.path, page && shownPages.some((p) => p.id === page) ? page : null);
+    setOpenAgent(null);
+    setInbox(null);
+    setActivityShown(false);
+    if (chatPlace.get() === "main") chatPlace.set("off");
+  };
 
   const step = (by: 1 | -1) => {
     const order = displayOrder(shownPages.filter((p) => p.kind !== "row"));
@@ -732,6 +733,8 @@ function WorkspaceView({
         style={columns}
       >
         <Sidebar
+          mode={mode}
+          onMode={(to) => void switchMode(to)}
           spaces={spaces}
           pages={pages}
           statuses={statuses}
@@ -747,10 +750,11 @@ function WorkspaceView({
           inboxOpen={!!inbox}
           onOpenInbox={() => void openInbox()}
           activity={activityRows}
+          showingChat={chatMain ? showingChat : null}
+          onOpenChat={openChat}
           activityOpen={activityShown}
           onOpenActivity={() => void openActivity()}
           talkedToLast={lastTalkedTo}
-          talkedToMost={mostTalkedTo}
           onNewChat={newChat}
           collapsed={collapsed}
           onToggleSpace={toggleSpace}

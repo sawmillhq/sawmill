@@ -317,13 +317,13 @@ In Work:
 ```text
 +-----------------+---------------------------+---------------------+
 | Search          | Script coach              | Ep. 42        [] x  |
-| [Work 4] Library|                           |                     |
+| [Work]  Library |                           |                     |
 | Inbox         4 | You: check the hook       | # Git worktrees     |
-| New chat  * E S |                           | explained           |
-| Activity        | Script coach: the first   |                     |
-|   Email       3 | line promises more than   | Hook                |
-|   Script coach ~| the video shows...        | Most developers     |
-|   Thumbnails    |                           | have never...       |
+| v Activity   [+]|                           | explained           |
+|   Email       3 | Script coach: the first   |                     |
+|   Script coach ~| line promises more than   | Hook                |
+|   Title ideas   | the video shows...        | Most developers     |
+|   All activity  |                           | have never...       |
 | v Agents      + | [Check the hook]          |                     |
 |   Script coach  | [Tighten the intro]       |                     |
 |     Check hook  |                           |                     |
@@ -351,11 +351,16 @@ In Library:
 ```
 
 Built so far: the two panes, with a conversation or a page in the side
-one and a conversation filling the main one, and the sidebar of the first
-round: one list with the work first and the page trees under it, without
-runs in Activity and the Inbox's key. The two modes aren't built. The
-Inbox still shows an item in the list's place. The steps from there to
-here are in the [roadmap](roadmap.md#the-window-in-panes).
+one and a conversation filling the main one, and the two sidebars with
+their switch (#287), without runs in Activity and the Inbox's key. The
+sidebar shows the mode of what the main pane holds, and the switch leads
+to the place of the other mode that was open last: the Inbox when Work
+has none yet, the page last open when Library has none. Not built: each
+mode keeping its own panes. Until then a page opened from Work takes the
+main pane, the sidebar follows it to Library, and a conversation that
+filled the window is put away. The Inbox still shows an item in the
+list's place. The steps from there to here are in the
+[roadmap](roadmap.md#the-window-in-panes).
 
 ### Two modes
 
@@ -365,6 +370,11 @@ here are in the [roadmap](roadmap.md#the-window-in-panes).
   or a skill.
 - **Library** is for reading, writing and organizing pages, with a chat
   beside now and then. Its main pane always holds a page or a database.
+
+They look different at a glance. Amber is the colour of agent activity
+([brand](../brand/README.md#colour)), so Work's half of the switch is
+Amber while Work shows and its sidebar is a shade warmer; Library keeps
+Paper and the white switch.
 
 What keeps them apart:
 
@@ -382,8 +392,9 @@ What keeps them apart:
 - **"Fill the window" crosses over.** On a conversation beside a page it
   leads to Work, with the two in each other's place; on a page beside a
   conversation it leads to Library the same way.
-- **Search and the Inbox's count show in both.** The count is on the
-  switch, so the Inbox is one click away from Library.
+- **Search and the Inbox's count show in both.** In Library the count is
+  on the switch, so what waits shows from there too; in Work it is on the
+  Inbox's own row.
 - **The app opens in the mode it was left in,** where it was left.
 
 The price is a mode to keep track of: a conversation left beside a page
@@ -430,7 +441,8 @@ side pane. One way of showing a second thing does what took three:
 Above both modes:
 
 - **Search,** which finds pages, conversations and agents in either mode.
-- **The switch:** Work, with the Inbox's count, and Library.
+- **The switch:** Work and Library. While Library shows, Work has the
+  Inbox's count.
 
 In Work:
 
@@ -441,16 +453,21 @@ In Work:
   shortcuts are looked at again, in one go
   ([roadmap](roadmap.md#developer-essentials)), and so are the keys of
   the switch.
-- **New chat,** which starts by choosing who to talk to: the agent talked
-  to last is chosen already, or Sawyer when there is none
-  ([Conversations](#conversations)). The pictures of the agents talked to
-  most are beside it, and a click on one starts a chat with that agent.
 - **Activity:** the conversations and runs of every space, listed right
   in the sidebar: those that wait for a person first, then those at work,
   then the last that finished, each with its agent's picture. A click
-  opens one in the main pane. This is what T3 Code's list of threads is.
+  opens one in the main pane, and "All activity" under them opens the
+  whole list there. This is what T3 Code's list of threads is.
   In the first round it was one row that opened the list in the main
   pane, so going from one conversation to the next took two steps.
+- **A new chat** starts from the button on Activity's row, always in
+  sight, as "+" on a space makes a page and "+" on Agents an agent. It
+  starts by choosing who to talk to: the agent talked to last is chosen
+  already, or Sawyer when there is none
+  ([Conversations](#conversations)). An agent's own row, under Agents,
+  starts one with that agent. "New chat" was a row of its own first,
+  with the pictures of the agents talked to most beside it: a row for
+  one action, between two places to go.
 - **Agents:** every space's agents in one list, open, each with its
   skills as pages under it and "+" for a new one
   ([agents-design.md](agents-design.md#skills)). This is the mode for
@@ -602,8 +619,6 @@ it, that is the layout T3 Code has, for whoever builds the agents.
 Worked out with the decisions of 2026-12-10, and not confirmed point by
 point:
 
-- **The agents' pictures beside "New chat",** as a way to start a chat
-  with one of them in a single click.
 - **When the side pane closes by itself.** Proposed: what was opened from
   a list goes when the list does (a row beside its database closes when
   another page opens). A conversation in Library and a document in Work
@@ -613,8 +628,8 @@ point:
 - **Back and forward** with two modes: each mode its own history
   (proposed), or one that crosses from one mode to the other.
 - **All of Activity.** The sidebar's list can't hold every conversation
-  that finished. Proposed: a row under the last few opens the whole list
-  in the main pane, as "Activity" does today, and that is where a
+  that finished. Built as proposed: "All activity", under the last
+  eight, opens the whole list in the main pane, and that is where a
   conversation is deleted.
 - **A link to an agent or a skill from a page in Library:** beside the
   page, by the rule, where an agent's page used to take the main pane.
