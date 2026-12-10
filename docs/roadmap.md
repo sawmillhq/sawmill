@@ -392,9 +392,13 @@ moved to [step 5](#5-agents-as-files) on 2026-11-30.
       limits who changes a page, not who sees it; what only some people may
       see still belongs in its own space. The app enforces it, and a branch
       rule on the host can back it up.
-- [ ] **Internal release.** Code signing and notarization for macOS, so
-      teammates can install it. Releases and automatic updates already
-      exist from step 4 (and Git ships with the app).
+- [ ] **Internal release.** An Apple Developer account, for code signing
+      with a Developer ID and notarization, so teammates can install it
+      without "Open Anyway", and an update no longer asks for the keychain
+      password (the self-made certificate has no Team ID; see "Signing" in
+      [apps/desktop/README.md](../apps/desktop/README.md#releases)).
+      Releases and automatic updates already exist from step 4 (and Git
+      ships with the app).
 
 ## 8. Channels and direct messages
 

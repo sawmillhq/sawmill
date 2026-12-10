@@ -296,8 +296,10 @@ starts with the parts of agents that those two jobs need (marked **First**).
 
 The repository became public so the installed app can read GitHub Releases.
 Without an Apple Developer account, macOS builds are signed with a self-made
-certificate, so updates keep their keychain access; proper signing and
-notarization wait for the internal release in step 7.
+certificate, so every release has the same signature; proper signing and
+notarization wait for the internal release in step 7. (Without a Team ID,
+the keychain still asks once after each update: see "Signing" in
+apps/desktop/README.md.)
 
 ## 2026-11-25: From notes to the place a team works
 
