@@ -1,11 +1,11 @@
 // The window's title bar, drawn by the app: one strip across the top of the
-// sidebar and one across the page, the same height, so they read as one bar.
+// sidebar and one across each pane, the same height, so they read as one bar.
 // Empty parts move the window and double-clicking them zooms it (see
 // windowChrome.ts); on macOS the window's own buttons sit in its top left
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
 import { Fragment, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Maximize2, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2, X } from "lucide-react";
 import type { PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
@@ -35,60 +35,18 @@ export function SidebarToggle({ hidden, onToggle }: { hidden: boolean; onToggle:
   );
 }
 
-/**
- * Over the AI chat: what it shows, and its buttons on the right. Beside the
- * page it's part of the window's title bar; `floating` over the page it's
- * only as high, and dragging it doesn't move the window.
- */
-export function ChatTitleBar({ title, floating, children }: { title: ReactNode; floating: boolean; children?: ReactNode }) {
-  const content = (
-    <>
-      <span className="titlebar-name">{title}</span>
-      <div className="spacer" />
-      {children}
-    </>
-  );
-  return floating ? <div className="titlebar">{content}</div> : <TitleBar className="titlebar-chat">{content}</TitleBar>;
-}
-
-/**
- * Over the page: back and forward, where it is in the page tree, and what
- * can be done with it. With the sidebar hidden it also has a search button.
- */
-export function PageTitleBar({
-  onBack,
-  onForward,
-  trail,
-  draftTitle,
-  sidebarHidden,
-  onSearch,
-  onSelect,
-  onDelete,
-  favorite,
-  onFavorite,
-  display,
-  onDisplayChange,
-}: {
+/** What leads the main pane's bar: back and forward, and with the sidebar hidden a search button. */
+export interface NavProps {
   /** To the place shown before, or after going back; undefined when there's none. */
   onBack?: () => void;
   onForward?: () => void;
-  /** The open page and its ancestors, outermost first; empty with no page open. */
-  trail: PageSummary[];
-  /** The open page's title as it's being typed, before it's saved. */
-  draftTitle: string | null;
   sidebarHidden: boolean;
   onSearch: () => void;
-  onSelect: (id: string) => void;
-  onDelete?: () => void;
-  /** Whether the open page is one of this person's favorites, and the star that changes it. */
-  favorite: boolean;
-  onFavorite: (favorite: boolean) => void;
-  /** The open page's display options (null while it loads). */
-  display: PageDisplay | null;
-  onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
-}) {
+}
+
+function NavButtons({ onBack, onForward, sidebarHidden, onSearch }: NavProps) {
   return (
-    <TitleBar className="titlebar-page">
+    <>
       {sidebarHidden && (
         <button className="icon-button" title={tip("Search", "search")} aria-label="Search" onClick={onSearch}>
           <Search size={15} />
@@ -100,6 +58,89 @@ export function PageTitleBar({
       <button className="icon-button" title={tip("Forward", "forward")} aria-label="Forward" disabled={!onForward} onClick={onForward}>
         <ArrowRight size={15} />
       </button>
+    </>
+  );
+}
+
+/**
+ * Over a pane that isn't a page in the main pane: the conversation in
+ * either pane, a page in the side pane. What it shows, if it says, and its
+ * buttons on the right. With `nav` it's the main pane's, and starts as the
+ * page's bar does.
+ */
+export function PaneTitleBar({ title, nav, children }: { title?: ReactNode; nav?: NavProps; children?: ReactNode }) {
+  return (
+    <TitleBar className={nav ? "titlebar-page" : undefined}>
+      {nav && <NavButtons {...nav} />}
+      {title && <span className="titlebar-name">{title}</span>}
+      <div className="spacer" />
+      {children}
+    </TitleBar>
+  );
+}
+
+/** The side pane's two buttons, the same whatever it shows: fill the window with it, and close it. */
+export function SidePaneButtons({
+  what,
+  closeTip,
+  onFill,
+  onClose,
+}: {
+  /** What closing puts away: "the page", "the chat". */
+  what: string;
+  /** The close button's tooltip, when it names a key. */
+  closeTip?: string;
+  onFill: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <button className="icon-button" title={tip("Fill the window", "togglePeek")} aria-label="Fill the window" onClick={onFill}>
+        <Maximize2 size={14} />
+      </button>
+      <button className="icon-button" title={closeTip ?? `Close ${what}`} aria-label={`Close ${what}`} onClick={onClose}>
+        <X size={16} />
+      </button>
+    </>
+  );
+}
+
+/**
+ * Over the main pane, when it holds a page, the Inbox or an agent: back and
+ * forward, where the page is in the page tree, and what can be done with
+ * it. With the sidebar hidden it also has a search button.
+ */
+export function PageTitleBar({
+  nav,
+  trail,
+  draftTitle,
+  ask,
+  onSelect,
+  onDelete,
+  favorite,
+  onFavorite,
+  display,
+  onDisplayChange,
+}: {
+  nav: NavProps;
+  /** The open page and its ancestors, outermost first; empty with no page open. */
+  trail: PageSummary[];
+  /** The open page's title as it's being typed, before it's saved. */
+  draftTitle: string | null;
+  /** The button that opens the conversation beside what's shown, while it isn't showing. */
+  ask?: ReactNode;
+  onSelect: (id: string) => void;
+  onDelete?: () => void;
+  /** Whether the open page is one of this person's favorites, and the star that changes it. */
+  favorite: boolean;
+  onFavorite: (favorite: boolean) => void;
+  /** The open page's display options (null while it loads). */
+  display: PageDisplay | null;
+  onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
+}) {
+  return (
+    <TitleBar className="titlebar-page">
+      <NavButtons {...nav} />
       <nav className="breadcrumb" aria-label="Page location">
         {trail.map((page, i) => {
           const last = i === trail.length - 1;
@@ -121,6 +162,7 @@ export function PageTitleBar({
         })}
       </nav>
       <div className="spacer" />
+      {ask}
       {trail.length > 0 && (
         <button
           className="icon-button favorite-toggle"

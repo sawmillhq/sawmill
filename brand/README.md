@@ -334,7 +334,7 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
   is one for each height a thing floats at (`--shadow-control`, `-soft`,
   `-menu`, `-lifted`, `-dialog`), and `--scrim` dims the window behind a
   dialog.
-- **What floats over the page** (menus, dialogs, the floating chat, the
+- **What floats over the page** (menus, dialogs, the
   editor's menus and toolbar, a dragged copy) is on the raised surface,
   `--surface`: White on light, a step lighter than the page on dark, where
   a shadow barely shows. One rule in styles/base.css gives these their
@@ -359,7 +359,7 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
 | Label over a group ("THIS DEVICE") | 12px, weight 600, capitals, muted |
 | Text | 14px; 13px and 12px for smaller parts, 11px for the smallest |
 | Corners | 4px inside text (code, a pill), 6px for rows and small controls, 8px for buttons, inputs and menus, 10px for panels, 12px for dialogs and cards |
-| Motion | 120ms for a control changing state and a menu appearing (`--pop`), 160ms for a window over the page rising into place: a dialog, the floating chat (`--rise`), 220ms for a panel sliding in or out: the sidebar, the chat beside the page, the side peek (`--slide`). All on the same curve, quick off the mark and then settling |
+| Motion | 120ms for a control changing state and a menu appearing (`--pop`), 160ms for a window over the page rising into place: a dialog (`--rise`), 220ms for a panel sliding in or out: the sidebar, the side pane (`--slide`). All on the same curve, quick off the mark and then settling |
 | Icons | 14px beside a label (rows, menus), 13px beside smaller text, 15px in an icon button, 16px in the title bar, settings and the editor's own buttons, 12px in the smallest controls, 18px or 20px in an icon badge |
 
 - `h1` to `h4` get their weight and `h2` and `h3` their size from

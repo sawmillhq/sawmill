@@ -11,7 +11,7 @@
   --muted: #5f6b85; /* Slate 500 */
   --border: #e4e4dd; /* Mist 200 */
   --hover: #eeeee7; /* Mist 100 */
-  /* What floats over the page (menus, dialogs, the floating chat), and a row under the pointer on it. */
+  /* What floats over the page (menus, dialogs), and a row under the pointer on it. */
   --surface: #ffffff; /* White */
   --surface-hover: #eeeee7; /* Mist 100 */
   --selected: #fff2d9; /* Amber 100 */
@@ -67,7 +67,7 @@
   --scrim: rgb(12 20 38 / 0.3);
   /* How a panel slides in and out: quick off the mark, then settling. */
   --slide: 220ms cubic-bezier(0.2, 0, 0, 1);
-  /* How a window over the page (a dialog, the floating chat) rises into place. */
+  /* How a window over the page (a dialog) rises into place. */
   --rise: 160ms cubic-bezier(0.2, 0, 0, 1);
   /* How a menu or a small thing settles into place: the same curve, quicker. */
   --pop: 120ms cubic-bezier(0.2, 0, 0, 1);
@@ -187,7 +187,6 @@
     .dialog,
     .sync-panel,
     .sending-note,
-    .chat-overlay,
     .tree-ghost,
     .board-ghost,
     .page-menu,

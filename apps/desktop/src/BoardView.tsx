@@ -368,7 +368,7 @@ function Card({
       {...pointer}
     >
       <CardContent row={row} columns={columns} title={title} group={group} />
-      {/* Shown with ⌘ held: a click opens the full page, not the side peek. */}
+      {/* Shown with ⌘ held: a click opens the full page, not the row beside the board. */}
       <span className="board-card-full" aria-hidden>
         <Maximize2 size={12} /> Full page
       </span>

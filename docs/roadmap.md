@@ -111,13 +111,13 @@ Right after step 4 and in this order, so both can be used daily.
       name and icon by hand, skills and notes edited in the page editor,
       the lines on what they do always the AI's.
 - [x] **Tools and files on the device** (#253, #255).
-- [ ] **Panes.** In place of "Full-width agent chat". The window
+- [x] **Panes** (#273). In place of "Full-width agent chat". The window
       shows one thing or two side by side, and a conversation is a thing
       as a page is: in the main pane it has the window's width, with what
       it changed beside it. One side pane takes the place of the side
       peek, the chat beside the page and the floating chat with its round
-      button; "Ask" in a pane's bar, and the chat's key, open a
-      conversation beside what's shown. Needed to build the email agent
+      button; "Ask" in the main pane's bar, and the chat's key, open a
+      conversation beside what's shown
       ([product-design.md](product-design.md#panes)).
 - [ ] **Running an agent.** Start an agent from a conversation: a skill's button
       on the pages the agent works on, "Run" on the skill's page, or a
@@ -216,6 +216,12 @@ follows in this order, each useful without the next.
       action's step with those answers. "This was wrong" puts an action
       back and asks why, for the agent's notes
       ([agents-design.md](agents-design.md#asks-first)).
+- [ ] **Anything beside anything.** Left over from "Panes": option-click
+      opens a page or an agent in the side pane, where today only a
+      database's row and what a conversation leads to open there; a
+      second conversation beside the one that fills the window; and what
+      a conversation is about stays in the message box until it's taken
+      out, where today it follows the page in the other pane.
 
 ### More than one space
 

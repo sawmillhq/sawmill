@@ -308,9 +308,10 @@ The window has two parts:
 +-----------------+---------------------------+---------------------+
 ```
 
-What is built is still the window of 2026-11-30: a page, the Inbox or an
-agent in the middle, the chat beside it or floating, and the side peek.
-The steps from there to here are in the
+Built so far: the two panes, with a conversation or a page in the side
+one and a conversation filling the main one. The sidebar is still the one
+of 2026-11-30, and the Inbox still shows an item in the list's place. The
+steps from there to here are in the
 [roadmap](roadmap.md#the-window-in-panes).
 
 ### Panes
@@ -331,15 +332,22 @@ thing does what took three:
 - **A list opens what's picked from it in the side pane,** so the list
   keeps its place: an Inbox item, a database's row, a page a conversation
   changed.
-- **A link goes there,** in the pane it's in. Option-click opens anything
-  in the side pane instead.
-- **Every pane has the same two buttons:** fill the window, which makes
-  the side pane the main one, and close.
+- **A link goes there,** in the pane it's in: a page linked from the side
+  pane opens there, in place of the one that was. An agent's page is
+  always in the main pane. Option-click opens anything in the side pane
+  instead.
+- **The side pane has the same two buttons, whatever it shows:** fill the
+  window, which makes it the main pane, and close. When it's a page
+  beside a conversation, the two change places.
 - **Never more than two.** Something else opened beside takes the side
-  pane's place. Where the window is too narrow for two, the side pane
-  lies over the main one, as the side peek does today.
-- **No floating chat and no round button.** "Ask" in a pane's bar starts
-  a conversation about what the pane shows, in the side pane. "New chat"
+  pane's place. A database's row lies over a conversation there, which
+  is back when the row closes. Where the window is too narrow for two,
+  the side pane lies over the main one.
+- **What the sidebar opens takes the main pane,** and puts away a
+  conversation that filled it. Back leads to it again, and the app starts
+  where it was left: beside, filling the window, or put away.
+- **No floating chat and no round button.** "Ask" in the main pane's bar
+  starts a conversation about what it shows, in the side pane. "New chat"
   in the sidebar starts one in the main pane.
 
 ### The sidebar

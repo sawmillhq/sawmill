@@ -13,10 +13,10 @@ export const SHORTCUTS = {
   back: { keys: "mod+[", label: "Back" },
   forward: { keys: "mod+]", label: "Forward" },
   deletePage: { keys: "mod+shift+backspace", label: "Move page to Trash" },
-  togglePeek: { keys: "mod+shift+enter", label: "Database row: side peek or full page" },
+  togglePeek: { keys: "mod+shift+enter", label: "Side pane: fill the window, or a row back beside its database" },
   syncNow: { keys: "mod+s", label: "Save and sync now" },
   showShortcuts: { keys: "mod+/", label: "Keyboard shortcuts" },
-  toggleChat: { keys: "mod+l", label: "Show or hide the AI chat" },
+  toggleChat: { keys: "mod+l", label: "Ask AI: the conversation beside what's open" },
   openSettings: { keys: "mod+,", label: "Settings" },
   // Handled in zoom.ts, which also takes ⌘= and the number pad.
   zoomIn: { keys: "mod+plus", label: "Zoom in" },

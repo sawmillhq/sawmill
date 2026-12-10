@@ -34,6 +34,15 @@ describe("visit", () => {
 describe("step", () => {
   const h = visited(page("a"), agent, inbox);
 
+  it("goes back to the conversation that filled the window, and on from it", () => {
+    const chat: Place = { kind: "chat" };
+    const withChat = visited(page("a"), chat, chat, page("b"));
+    expect(withChat.places).toEqual([page("a"), chat, page("b")]);
+    expect(step(withChat, -1, page("b"), all)).toBe(1);
+    expect(step({ ...withChat, at: 1 }, -1, chat, all)).toBe(0);
+    expect(step({ ...withChat, at: 1 }, 1, chat, all)).toBe(2);
+  });
+
   it("goes back and forward", () => {
     expect(step(h, -1, inbox, all)).toBe(1);
     expect(step(h, 1, inbox, all)).toBeNull();

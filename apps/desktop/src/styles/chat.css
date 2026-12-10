@@ -1,10 +1,12 @@
-/* The main area and the AI chat beside it (ChatPanel.tsx). */
+/* The main pane, and the conversation in either pane (ChatPanel.tsx). */
 
 /* ---- main ---------------------------------------------------------------- */
 
 .main {
-  /* Holds the side peek (peek.css). */
+  /* Holds the note of answers about to go (inbox.css). */
   position: relative;
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -40,66 +42,68 @@
   margin: 0 0 14px;
 }
 
-/* ---- AI chat (ChatPanel.tsx) ------------------------------------------------ */
+/* ---- the conversation (ChatPanel.tsx) ---------------------------------------- */
 
-/* What opens it: a round button in the window's corner. */
-.chat-button {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 7;
-  display: flex;
+/* "Ask" in the main pane's bar, while the conversation isn't in sight (AskButton). */
+.ask-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  padding: 0;
+  gap: 5px;
+  height: var(--bar-button);
+  margin-right: 2px;
+  padding: 0 9px 0 7px;
   border: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-text);
-  box-shadow: var(--shadow-menu);
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.12s, transform 0.12s;
 }
 
-.chat-button:hover {
-  background: var(--accent-hover);
-  transform: translateY(-1px);
+.ask-button:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
-.chat-button:active {
-  transform: none;
+/* Pressed, as an icon button (base.css). */
+.ask-button:active {
+  background: color-mix(in srgb, var(--hover), var(--text) 8%);
+  transition-duration: 0s;
 }
 
-/* An answer is being written while the chat is closed. */
-.chat-button.working::after {
+/* An answer is being written while the conversation is out of sight: a dot on the icon's corner. */
+.ask-button.working::after {
   content: "";
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 10px;
-  height: 10px;
+  top: calc(50% - 10px);
+  left: 15px;
+  width: 7px;
+  height: 7px;
   border: 2px solid var(--bg);
   border-radius: 50%;
   background: var(--brand);
 }
 
+.ask-button.working:hover::after {
+  border-color: var(--hover);
+}
+
 /* An answer waits for the person's yes: the dot in the warning colour. */
-.chat-button.asking::after {
+.ask-button.asking::after {
   background: var(--warn);
 }
 
-/* An answer came while the chat was closed: a check where the dot was, popping in. */
-.chat-button-done {
+/* An answer came while it was out of sight: a check where the dot was, popping in. */
+.ask-button-done {
   position: absolute;
-  /* Centred where the dot was: it's a little bigger. */
-  top: 0;
-  right: 0;
+  top: calc(50% - 11px);
+  left: 14px;
   box-sizing: content-box;
-  width: 10px;
-  height: 10px;
-  padding: 2px;
+  width: 7px;
+  height: 7px;
+  padding: 1px;
   border: 2px solid var(--bg);
   border-radius: 50%;
   background: var(--ok);
@@ -118,110 +122,47 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-button-done {
+  .ask-button-done {
     animation: none;
   }
 }
 
+/* In either pane (panes.css has what a pane holds, and the side pane). */
 .chat {
   min-width: 0;
   min-height: 0;
 }
 
-.chat-clip {
-  height: 100%;
-}
-
-.chat-content {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-
 /*
- * Beside the page, as high as the window; its left edge resizes it. Hiding
- * it shrinks its column to nothing, as with the sidebar: its content keeps
- * its width and is cut off, so it slides away instead of squashing.
+ * In the main pane the conversation has the window's width. What's read and
+ * typed keeps a column's width, in the middle; the scrollbar is at the edge.
  */
-.chat-sidebar {
+.chat-main {
+  /* Holds the note of answers about to go (inbox.css). */
   position: relative;
-  /* Over the side peek, which slides out under it (peek.css). */
-  z-index: 6;
+  grid-column: 2;
+  grid-row: 1;
+  --chat-column: 760px;
 }
 
-.chat-sidebar .chat-clip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: var(--bg);
-  border-left: 1px solid var(--border);
-  transition: border-color var(--slide);
-}
-
-.chat-sidebar[inert] .chat-clip {
-  border-left-color: transparent;
-}
-
-/* The column's width when it shows (App.tsx), less the border. */
-.chat-sidebar .chat-content {
-  width: calc(var(--chat-width) - 1px);
-}
-
-.chat-sidebar[inert] .resizer {
-  display: none;
-}
-
-/* Floating over the page, where its button was. Under dialogs and menus. */
-.chat-overlay {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 7;
-  width: min(400px, calc(100vw - 40px));
-  height: min(620px, calc(100vh - 40px - var(--bar-height)));
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--bg);
-  box-shadow: var(--shadow-lifted);
-  overflow: hidden;
-  /* It rises out of its button, and sinks back into it when put away. */
-  transform-origin: bottom right;
-  transition: opacity var(--rise), scale var(--rise), translate var(--rise), visibility var(--rise);
-  animation: chat-rise var(--rise);
-}
-
-/* Put away: still in the page (it keeps its place in a conversation), but out of sight. */
-.chat-overlay[inert] {
+/* Put away from there, it's gone at once: something else has the pane. */
+.chat-main[inert] {
   visibility: hidden;
-  opacity: 0;
-  scale: 0.96;
-  translate: 0 8px;
 }
 
-/* The first time it shows: after that the transition does it. */
-@keyframes chat-rise {
-  from {
-    opacity: 0;
-    scale: 0.96;
-    translate: 0 8px;
-  }
+.chat-main :is(.chat-scroll, .chat-list) {
+  padding-inline: max(16px, calc(50% - var(--chat-column) / 2));
 }
 
-/* Where the chat went: its button comes back as it sinks. */
-.chat-button {
-  animation: lift var(--rise);
+.chat-main :is(.chat-problem, .chat-about) {
+  width: min(var(--chat-column), calc(100% - 32px));
+  margin-inline: auto;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .chat-overlay {
-    transition: none;
-    animation: none;
-  }
-
-  .chat-button {
-    animation: none;
-  }
+.chat-main .chat-ask {
+  width: min(calc(var(--chat-column) + 8px), calc(100% - 24px));
+  margin-inline: auto;
+  margin-bottom: 20px;
 }
 
 .chat .icon-button.active {

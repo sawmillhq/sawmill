@@ -149,11 +149,13 @@ window, mount it alone ("Testing the editor" below).
 - **Motion:** a panel that shows and hides slides, in the time
   `--slide` gives (220ms), never pops. One beside the page keeps its
   column in `.layout`'s grid and the column's width goes to 0, with
-  its content at a fixed width inside a clip (the sidebar, the AI
-  chat). One over the window takes the class `slides-up` and
+  its content at a fixed width inside a clip (the sidebar, the side
+  pane). One over the window takes the class `slides-up` and
   `useSlide` (slide.ts), which keeps it in the page while it leaves
-  (the developer panel; the side peek does the same from the right). A
-  window over the page (a dialog, the floating chat) rises in
+  (the developer panel). A page in the side pane is only there while it
+  shows, so it uses `useSlide` too: it needs an animation of its own
+  while it closes, or it's gone before its column has closed. A
+  window over the page (a dialog) rises in
   `--rise` (160ms), a menu in `--pop`, and a control changing state
   takes 0.12s. Whatever floats over the page goes in the raised-surface
   rule in styles/base.css. Hover and press ease by one rule there too
@@ -449,7 +451,7 @@ For the `architecture` skill:
   `files` and fire `change` (react.test.tsx).
 - A page's files in `assets/` are only deleted once no view shows the page
   (`openPageView` in pageAssets.ts): an editor's undo could bring a link
-  back while it's open, in the main view or the side peek.
+  back while it's open, in the main pane or the side pane.
 - Questions and notices use `ask` / `message` from Dialogs.tsx (shown in
   the app's own look by `<Dialogs />`), never the dialog plugin's or
   `window.confirm`, nor `app.dialog()` in Rust: the backend emits an event
@@ -555,7 +557,6 @@ For the `architecture` skill:
 - Mounting ChatPanel alone needs `SpaceContext` set and aliases for
   `@tauri-apps/api` and `micromark*` too, and `<Dialogs />` beside it to
   see its questions.
-  Don't render `ChatButton` beside it: it covers the send button.
 - To look at a part of the window that calls the Rust side (Settings › AI),
   mount it alone as under "Testing the editor" with `mockIPC` from
   `@tauri-apps/api/mocks`. A `Channel` argument arrives as the object: call
