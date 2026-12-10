@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cloudNames, joinable, joinableInCloud, otherWorkspaces, repoName, workspacesOn } from "./Welcome.tsx";
+import { cloudNames, joinable, joinableInCloud, otherWorkspaces, repoName, workspacesOn } from "./welcome.ts";
 
 test("the welcome screen offers the known workspaces that aren't open", () => {
   const open = { path: "a", name: "a", icon: null, device: "Laptop", deviceId: "1", person: null, personId: null, favorites: [], remote: null, keptIn: null, insideCloud: null, movedTo: null };
