@@ -180,10 +180,16 @@ builds for Apple Silicon Macs only.
   `APPLE_SIGNING_IDENTITY`). It doesn't get past Gatekeeper, so the first
   install from the `.dmg` needs "Open Anyway" in System Settings › Privacy &
   Security (the install command, `scripts/install.sh`, downloads with curl,
-  which macOS doesn't flag, so it skips that), but
-  it gives every release the same signature, so macOS keeps letting the
-  updated app read its keychain items (the GitHub sign-in). Keep the
-  certificate: a new one asks for keychain access again.
+  which macOS doesn't flag, so it skips that).
+  Every release has the same signature, but the keychain still asks for
+  your password once after each update, before the app can read the
+  GitHub sign-in. The keychain trusts an app without a Team ID by the hash
+  of its exact code (`cdhash:` in the item's partition list), which every
+  build changes; "Always Allow" covers only the build that asked. A
+  Developer ID certificate has a Team ID, which stays the same, so the
+  Apple Developer account ends this (step 7 of the roadmap). Keep the
+  certificate all the same: a new one is a new signature, and macOS takes
+  the updated app for a different one.
 - **GitHub sign-in.** The `SAWMILL_GITHUB_CLIENT_SECRET` secret, as in
   `build.rs`. Without it, releases sign in with a code instead of the
   browser.

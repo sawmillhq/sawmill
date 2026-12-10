@@ -4,10 +4,10 @@
 # without Apple" in docs/roadmap.md, step 4).
 #
 # It doesn't satisfy Gatekeeper, but it gives every release the same
-# signature, so macOS keeps letting the app read its keychain items (the
-# GitHub sign-in) after an update. Keep the files it writes: a new
-# certificate is a new signature, and the app would have to be allowed into
-# the keychain again.
+# signature. It has no Team ID, so the keychain still asks once after each
+# update before the app can read the GitHub sign-in ("Signing" under
+# "Releases" in apps/desktop/README.md). Keep the files it writes: a new
+# certificate is a new signature.
 #
 # Usage: scripts/make-signing-cert.sh [output folder, default ~/.tauri]
 # Writes sawmill-signing.p12 and sawmill-signing.p12.password there, and
