@@ -3,6 +3,15 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSummary, ChatTurn } from "./chatTypes.ts";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Place } from "./links.ts";
+import { agentApi, inboxApi } from "./agentApi.ts";
+import { askApi } from "./aiApi.ts";
+import { type CellValue, type Column, type ColumnChange, type ColumnType, type Related, databaseApi } from "./databaseApi.ts";
+
+// The space's databases, agents, Inbox and AI have files of their own; their types come from here too.
+export type * from "./agentApi.ts";
+export type * from "./aiApi.ts";
+export type * from "./databaseApi.ts";
+export { aiApi } from "./aiApi.ts";
 
 export interface WorkspaceInfo {
   path: string;
@@ -405,10 +414,15 @@ export function spaceApi(workspace: string) {
 
 export type SpaceApi = ReturnType<typeof spaceApi>;
 
+/** A command of one space: its folder goes with the arguments. */
+export type Call = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
+/** Save a file in a page's or an agent's `assets/`, or the space's own; returns the link to it. */
+export type AddAsset = (file: File, to: { page?: string; agent?: string }) => Promise<string>;
+
 function makeSpaceApi(workspace: string) {
-  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { workspace, ...args });
+  const call: Call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { workspace, ...args });
   // A file's bytes go as the body, so what else the command needs goes in headers.
-  const addAsset = async (file: File, to: { page?: string; agent?: string }) =>
+  const addAsset: AddAsset = async (file, to) =>
     invoke<string>("add_page_asset", new Uint8Array(await file.arrayBuffer()), {
       headers: { workspace: encodeURIComponent(workspace), ...to, name: encodeURIComponent(file.name || "image") },
     });
@@ -513,40 +527,6 @@ function makeSpaceApi(workspace: string) {
     deleteForever: (keys: string[]) => call<void>("trash_forget", { keys }),
     resolveConflict: (id: string, index: number, keep: number) => call<Page>("resolve_conflict", { id, index, keep }),
   };
-  const dbApi = {
-    list: () => call<DatabaseSummary[]>("list_databases"),
-    read: (id: string) => call<Database>("read_database", { id }),
-    /** A new database with one text column, "Name". */
-    create: (name: string) => call<string>("create_database", { name }),
-    rename: (id: string, name: string) => call<void>("rename_database", { id, name }),
-    remove: (id: string) => call<void>("delete_database", { id }),
-    addColumn: (db: string, name: string, type: ColumnType) => call<string>("add_column", { db, name, kind: type }),
-    updateColumn: (db: string, column: string, change: ColumnChange) =>
-      call<void>("update_column", {
-        db,
-        column,
-        name: change.name ?? null,
-        kind: change.type ?? null,
-        position: change.position ?? null,
-        options: change.options ?? null,
-        database: change.database ?? null,
-      }),
-    deleteColumn: (db: string, column: string) => call<void>("delete_column", { db, column }),
-    addRow: (db: string) => call<string>("add_row", { db }),
-    /** null empties the cell. A select value that isn't a choice yet becomes one. */
-    setCell: (db: string, row: string, column: string, value: CellValue | null) =>
-      call<void>("set_cell", { db, row, column, value }),
-    /** Rename a select or multi-select choice in the column and every row; null removes it from both. */
-    changeOption: (db: string, column: string, option: string, to: string | null) =>
-      call<void>("change_option", { db, column, option, to }),
-    /** Give a choice a colour; null gives it back the one its place gives it. */
-    setOptionColor: (db: string, column: string, option: string, color: string | null) =>
-      call<void>("set_option_color", { db, column, option, color }),
-    /** Put rows at positions in a view ordered by hand, by row id. */
-    setRowPositions: (db: string, view: string, positions: Record<string, number>) =>
-      call<void>("set_row_positions", { db, view, positions }),
-    deleteRow: (db: string, row: string) => call<void>("delete_row", { db, row }),
-  };
   /**
    * Chats with Sawyer or the space's agents, kept on this device
    * (src-tauri/src/chat.rs). Several can be answering at once.
@@ -585,178 +565,14 @@ function makeSpaceApi(workspace: string) {
     /** Forget a chat on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
   };
-  /** The space's agents (src-tauri/src/agents.rs). */
-  const agentApi = {
-    /** Every agent, by name, for the sidebar and the chat's picker. */
-    list: () => call<AgentSummary[]>("agent_list"),
-    /** One agent, for its page. */
-    read: (id: string) => call<AgentDetails>("agent_read", { id }),
-    /** Change its name or its icon (null removes it), by hand. The line on what it does is the AI's. */
-    set: (id: string, field: "name" | "icon", value: string | null) => call<void>("agent_set", { id, field, value }),
-    /** Make a skill: an untitled page that names it, to be titled on its page; returns its id. */
-    newSkill: (id: string) => call<string>("agent_new_skill", { id }),
-    /** Move it to the Trash, with its skills, notes, runs, Inbox items and own databases. */
-    remove: (id: string) => call<void>("agent_delete", { id }),
-    /** Save its notes edited from `base`. */
-    writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
-    /** Have the AI write the line on what the agent does again, after its skill `skill` (or a page under it) was changed by hand. */
-    summarize: (id: string, skill: string) => call<void>("agent_summarize", { id, skill }),
-    /** What it may use on this device besides the pages (src-tauri/src/agents/device.rs). */
-    device: (id: string) => call<DeviceAccess>("agent_device", { id }),
-    /** Set what it may use on this device; returns it as kept. */
-    setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
-    /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
-    addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
-    /** When its skill `skill` starts by itself; no days: never. A new schedule runs on this device. */
-    setSchedule: (id: string, skill: string, days: string[], times: string[]) =>
-      call<void>("agent_set_schedule", { id, skill, days, times }),
-    /** Run the schedule of its skill `skill` on this device from now on. */
-    takeSchedule: (id: string, skill: string) => call<void>("agent_take_schedule", { id, skill }),
+  return {
+    ...api,
+    db: databaseApi(call),
+    chat: chatApi,
+    agents: agentApi(call, addAsset),
+    inbox: inboxApi(call),
+    ai: askApi(call),
   };
-  /** The space's part of the Inbox: what its agents have for a person (src-tauri/src/inbox.rs). */
-  const inboxApi = {
-    /** The open items, the last updated first. */
-    list: () => call<InboxItem[]>("inbox_list"),
-    /** Mark an agent's item done: it leaves the Inbox, on every device. */
-    done: (agent: string, id: string) => call<void>("inbox_done", { agent, id }),
-    /**
-     * Answer the decisions of an agent's items, one or several at once:
-     * they leave the Inbox, and the agent carries on from the answers in
-     * the new chat `chat`, which shows `said` as what was asked. As a
-     * chat's question, `onProgress` gets what happens and the turn comes
-     * back at the end. Answers that don't reach the agent put the items
-     * back.
-     */
-    answer: (
-      chat: string,
-      agent: string,
-      answers: { id: string; options: string[] }[],
-      said: string,
-      onProgress: (progress: ChatProgress) => void,
-    ) => {
-      const channel = new Channel<ChatProgress>();
-      channel.onmessage = onProgress;
-      return call<ChatTurn>("inbox_answer", { chat, agent, answers, said, onProgress: channel });
-    },
-  };
-  /** The connected AI, asked about this space. */
-  const askApi = {
-    /**
-     * Ask the connected AI about the workspace. `onEvent` gets the answer
-     * as it's written; the whole answer (Markdown) comes back at the end.
-     */
-    ask: (prompt: string, onEvent: (event: AiEvent) => void) => {
-      const channel = new Channel<AiEvent>();
-      channel.onmessage = onEvent;
-      return call<{ text: string }>("ai_ask", { prompt, onEvent: channel }).then((answer) => answer.text);
-    },
-    /**
-     * Have the connected AI rewrite `text`, a piece of a page as Markdown, as
-     * `instruction` says: a writing command on selected text
-     * (src-tauri/src/ai/writing.rs). `onText` gets what's written so far; all
-     * of it comes back at the end. It only answers: it can't reach the workspace.
-     */
-    write: (instruction: string, text: string, onText: (soFar: string) => void) => {
-      const channel = new Channel<string>();
-      let soFar = "";
-      channel.onmessage = (piece) => onText((soFar += piece));
-      return call<string>("ai_write", { instruction, text, onText: channel });
-    },
-  };
-  return { ...api, db: dbApi, chat: chatApi, agents: agentApi, inbox: inboxApi, ai: askApi };
-}
-
-/**
- * What a database column holds; see docsync::database. "title" is a
- * database's title column: one per database, whose cell is the row page's
- * title. The times are the row's own and can't be set.
- */
-export type ColumnType =
-  | "title"
-  | "text"
-  | "number"
-  | "checkbox"
-  | "select"
-  | "multi_select"
-  | "date"
-  | "url"
-  | "relation"
-  | "created_time"
-  | "edited_time";
-
-/**
- * A cell's stored value: a string (text, url, select, "YYYY-MM-DD" date),
- * number (also a time, in milliseconds), boolean, or a list of strings
- * (a multi-select's choices, a relation's row ids).
- */
-export type CellValue = string | number | boolean | string[];
-
-export interface DatabaseSummary {
-  id: string;
-  name: string;
-  columns: number;
-  rows: number;
-}
-
-export interface Column {
-  id: string;
-  name: string;
-  type: ColumnType;
-  /** Sort key for the column order; null sorts last. */
-  position: number | null;
-  /** The choices of a select or multi-select column. */
-  options: string[];
-  /** The colours given to choices, by choice; see OPTION_COLORS in databases.ts. */
-  colors: Record<string, string>;
-  /** The database whose rows a relation column's cells are. */
-  database: string | null;
-  /**
-   * A relation column of another database (or this one) that links here,
-   * shown with the rows that link to each row. Its cells can be set; its
-   * name and type are changed over there.
-   */
-  backlink: boolean;
-}
-
-/** A database that relation columns link to, with its rows' titles. */
-export interface Related {
-  name: string;
-  rows: { id: string; name: string }[];
-}
-
-export interface Row {
-  id: string;
-  /** Sort key for the row order (the order a database's `rows` are in); null sorts last. */
-  position: number | null;
-  /** Sort keys in views ordered by hand (a board's cards), by view id; see boards.ts. */
-  positions: Record<string, number>;
-  /**
-   * Keyed by column id; an empty cell has no key. May hold cells of removed
-   * columns, or a value of another type than its column's after a type change.
-   */
-  cells: Record<string, unknown>;
-}
-
-export interface Database {
-  id: string;
-  name: string;
-  /** In display order. */
-  columns: Column[];
-  /** In display order. */
-  rows: Row[];
-  /** The databases its relation columns link to, by id. */
-  related: Record<string, Related>;
-  /** The database's folder on disk. */
-  path: string;
-}
-
-export interface ColumnChange {
-  name?: string;
-  type?: ColumnType;
-  position?: number;
-  options?: string[];
-  /** The database a relation column links to. */
-  database?: string;
 }
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -789,123 +605,7 @@ export const devApi = {
   showLogFile: () => invoke<void>("show_log_file"),
 };
 
-/** Whether an AI provider can work on this device right now. */
-export type AiStatus =
-  /** It isn't on this device. */
-  | { state: "missing" }
-  /** It's here, but not signed in. */
-  | { state: "signedOut"; version: string }
-  /** `account` is whose account it uses; `plan` is "Claude Pro", when there is one. */
-  | { state: "ready"; version: string; account: string | null; plan: string | null }
-  /** It's here, but something is wrong with it. */
-  | { state: "broken"; problem: string };
-
-/** An AI the app can work with (src-tauri/src/ai.rs): Claude, for now. */
-export interface AiProvider {
-  id: string;
-  name: string;
-  /** One sentence: what it is and whose account it uses. */
-  description: string;
-  /** Where to get it when it isn't on this device. */
-  getUrl: string;
-  status: AiStatus;
-  /** The person said the app may use it, on this device. */
-  connected: boolean;
-}
-
-/** What happens while the AI answers: the next piece of text, or a workspace tool it started using. */
-type AiEvent = { type: "text"; text: string } | { type: "tool"; name: string };
-
-export const aiApi = {
-  providers: () => invoke<AiProvider[]>("ai_providers"),
-  /** Let the app use a provider that's ready. */
-  connect: (id: string) => invoke<AiProvider>("ai_connect", { id }),
-  /** Stop the app from using it. The provider's own sign-in stays. */
-  disconnect: (id: string) => invoke<AiProvider>("ai_disconnect", { id }),
-  /** Opens the provider's sign-in in the browser; resolves when that's done or cancelled. */
-  signIn: (id: string) => invoke<AiProvider>("ai_sign_in", { id }),
-  signInCancel: () => invoke<void>("ai_sign_in_cancel"),
-  /** Stop the answer being written here or for a writing command. A chat's has `chat.stop`. */
-  stop: () => invoke<void>("ai_stop"),
-  /** What Sawyer may use on this device, besides the pages. */
-  sawyerDevice: () => invoke<DeviceAccess>("sawyer_device"),
-  /** Set what Sawyer may use on this device; returns it as kept. */
-  setSawyerDevice: (access: DeviceAccess) => invoke<DeviceAccess>("sawyer_set_device", { access }),
-};
-
 export type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSummary, ChatTurn };
-
-/** Whether the AI may use something on this device, and whether it asks first (src-tauri/src/ai/device.rs). */
-export type Allow = "off" | "ask" | "always";
-
-/** A folder outside the spaces the AI may work in: it reads there freely, and changes files asking first unless `always`. */
-export interface DeviceFolder {
-  path: string;
-  always: boolean;
-}
-
-/** What Sawyer or an agent may use on this device, besides the pages. Files in a folder of its own it always has. */
-export interface DeviceAccess {
-  commands: Allow;
-  web: Allow;
-  folders: DeviceFolder[];
-}
-
-/** An agent of a space, as the sidebar and the agent panel's picker show it. */
-export interface AgentSummary {
-  id: string;
-  name: string;
-  /** One line on what it does. */
-  description: string;
-  /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
-  icon: string | null;
-  /** When its skills start by themselves (schedules.ts). */
-  schedules: Schedule[];
-}
-
-/** When a skill starts by itself, and the one device that starts it (src-tauri/src/agents/schedule.rs). */
-export interface Schedule {
-  /** The skill, by its page's id. */
-  skill: string;
-  /** "mon" to "sun", Monday first. */
-  days: string[];
-  /** "HH:MM", earliest first, on that device's clock. */
-  times: string[];
-  /** The device that runs it, by id (`WorkspaceInfo.deviceId`), and what it was called. */
-  device: string;
-  deviceName: string;
-}
-
-/** An item in the Inbox: what an agent has for a person, as it reported it. */
-export interface InboxItem {
-  id: string;
-  /** The agent it belongs to, by id. */
-  agent: string;
-  title: string;
-  /** One line for the list. */
-  summary: string;
-  /** Why it waits for a person; null in one with a decision that says it all, or one from before that's only to read. */
-  needs: string | null;
-  /** The pages it is about, by id. */
-  about: string[];
-  /** What it shows, as the agent wrote it (`blockOf` in inbox.ts reads one). */
-  blocks: unknown[];
-  /** The one thing it asks, as the agent wrote it (`decisionOf` in inbox.ts); null when it asks nothing. */
-  decision: unknown;
-  /** What the last update changed; null when it hasn't been updated. */
-  changed: string | null;
-  /** Seconds since the Unix epoch. */
-  made: number;
-  updated: number;
-}
-
-
-
-/** An agent as its page shows it. Its skills are pages (`PageSummary.agent`). */
-export interface AgentDetails extends AgentSummary {
-  /** What people told it about its work, as Markdown. */
-  notes: string;
-}
 
 /** Release builds download a newer version at once and install it when asked: see src-tauri/src/updater.rs. */
 /** A newer version (updater.rs `AppUpdate`). */

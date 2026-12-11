@@ -129,7 +129,8 @@ Right after step 4 and in this order, so both can be used daily.
       [agents-design.md](agents-design.md#open-issues); #179 stays open
       for the notes until then.
 - [ ] **Running an agent.** Start an agent from a conversation: a skill's button
-      on the pages the agent works on, "Run" on the skill's page, or a
+      on the pages the agent works on, "Run" on the skill's page (there,
+      and on its row in the sidebar, as a chat for now), or a
       message to it. Its changes go
       straight in, as the chat's do, until drafts arrive below. An agent's
       scripts need the harness's own tools for files and commands, so its

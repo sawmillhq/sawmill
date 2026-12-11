@@ -8,7 +8,7 @@ use docsync::{Workspace, layout};
 use serde_json::{Value, json};
 
 use super::{Tools, optional, page_kind, required};
-use crate::commands::{CmdResult, check_icon, text};
+use crate::commands::{CmdResult, check_icon, check_icon_in, text};
 use crate::tree;
 
 pub(super) fn definitions() -> Vec<Value> {
@@ -128,17 +128,7 @@ impl Tools {
             Some(_) => return Err("“icon” is text: an emoji or “fluent:<name>”.".into()),
         };
         if let Some(Some(icon)) = icon {
-            check_icon(icon)?;
-            if let Some(file) = icon.strip_prefix("assets/")
-                && !self
-                    .engine
-                    .root()
-                    .join(layout::WORKSPACE_ASSETS)
-                    .join(file)
-                    .is_file()
-            {
-                return Err("The space has no such image: give an emoji or “fluent:<name>”.".into());
-            }
+            check_icon_in(&self.engine.root().join(layout::WORKSPACE_ASSETS), icon)?;
         }
         if name.is_none() && icon.is_none() {
             return Err("Nothing to change: give a name, an icon or both.".into());
@@ -181,7 +171,7 @@ impl Looks {
                 _ => return Err("“icon” is text: an emoji, “fluent:<name>” or “assets/<file>”.".into()),
             };
             if let Some(icon) = &icon {
-                crate::commands::check_icon(icon)?;
+                check_icon(icon)?;
             }
             looks.icon = Some(icon);
         }
@@ -205,20 +195,9 @@ impl Looks {
 
     pub(super) fn apply(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
         if let Some(icon) = &self.icon {
-            // As add_file gives it: URI-encoded, as a link is.
-            // Decoded, it names a file in the page's assets/ and nowhere else.
-            if let Some(file) = icon.as_deref().and_then(|i| i.strip_prefix("assets/"))
-                && !percent_encoding::percent_decode_str(file)
-                    .decode_utf8()
-                    .is_ok_and(|file| {
-                        !file.contains(['/', '\\'])
-                            && file != ".."
-                            && ws.page_assets_dir(id).join(&*file).is_file()
-                    })
-            {
-                return Err(format!(
-                    "The page has no file “{file}” in its assets: add it with add_file first."
-                ));
+            if let Some(icon) = icon {
+                check_icon_in(&ws.page_assets_dir(id), icon)
+                    .map_err(|e| format!("{e} Add it to the page with add_file first."))?;
             }
             ws.set_page_icon(id, icon.as_deref()).map_err(text)?;
         }

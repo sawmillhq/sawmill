@@ -4,13 +4,14 @@
 // chat with it. Each agent's skills (pages that name it) are listed under
 // it, and the pages under a skill under that, as pages are in Library's
 // tree; they open in the page view. "+" beside an agent makes a new skill,
-// and beside a skill or a page under one a page under it. They're dragged
+// and beside a skill or a page under one a page under it; a skill's ▷ runs
+// it, as "Run" on its page does. They're dragged
 // as Library's pages are: put in order, under another skill, onto another
 // agent of the same space, or between skills to become one. A folded agent
 // or page held over opens. "…" or a right-click on an agent, a skill or a
 // page opens its menu (pageRows.tsx).
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useRef, useState } from "react";
-import { Bot, ChevronDown, ChevronRight, Plus, SquarePen, Zap } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Play, Plus, SquarePen, Zap } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -39,6 +40,8 @@ interface AgentListProps {
   onOpenPage: (space: string, id: string) => void;
   /** Make a skill of `agent`, or with `parent` a page under that one. */
   onNewSkill: (space: string, agent: string, parent?: string) => void;
+  /** Start a skill of `agent`. */
+  onRun: (space: string, agent: string, skill: PageSummary) => void;
   /** Make a new agent that lives in `space`. */
   onNew: (space: string) => void;
   /** A new chat with an agent. */
@@ -57,7 +60,7 @@ const rowStart = (depth: number) => SKILL_INDENT + depth * LEVEL;
 
 type Drag = TreeDrag<SkillDrop, PageMove>;
 
-export function AgentList({ spaces, agents, pages, open, selected, onSelect, onOpenPage, onNewSkill, onNew, onChat, onMove }: AgentListProps) {
+export function AgentList({ spaces, agents, pages, open, selected, onSelect, onOpenPage, onNewSkill, onRun, onNew, onChat, onMove }: AgentListProps) {
   const expanded = agentsOpen.use() === "on";
   // Agents whose skills, and skills whose pages, are folded away; every one shows them at first, as pages do.
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
@@ -330,6 +333,7 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
                     onFold={(id, shut) => fold(`${key}\n${id}`, shut)}
                     onOpen={(id) => onOpenPage(space.path, id)}
                     onNew={(parent) => onNewSkill(space.path, agent.id, parent)}
+                    onRun={(skill) => onRun(space.path, agent.id, skill)}
                   />
                 )}
               </li>
@@ -370,6 +374,7 @@ function PagesUnder({
   onFold,
   onOpen,
   onNew,
+  onRun,
 }: {
   pages: PageSummary[];
   /** Every page of the space, to find the pages under these. */
@@ -393,6 +398,8 @@ function PagesUnder({
   onOpen: (id: string) => void;
   /** A new page under `parent`. */
   onNew: (parent: string) => void;
+  /** For the skills (not the pages under them): start one. */
+  onRun?: (skill: PageSummary) => void;
 }) {
   return (
     <ul className="tree-level" aria-label={label}>
@@ -450,6 +457,11 @@ function PagesUnder({
                   <span className={"tree-title" + (page.title ? "" : " untitled")}>{title}</span>
                   {/* A skill with its own icon still shows it's one, after its title: the pages under it don't. */}
                   {page.kind === "skill" && page.icon && <Zap className="tree-skill" size={12} aria-label="Skill" />}
+                </button>
+              )}
+              {onRun && (
+                <button className="icon-button row-action" title="Run" aria-label={`Run ${title}`} onClick={() => onRun(page)}>
+                  <Play size={14} />
                 </button>
               )}
               <RowPageMenu rows={rows} rowKey={key} space={space} page={page} />
