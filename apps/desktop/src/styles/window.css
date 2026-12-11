@@ -272,14 +272,10 @@ body.resizing {
 
 /* ---- workspaces in the sidebar (SpaceHeader.tsx) -------------------------- */
 
-/* The favorites, the agents and each space. */
-.tree > section + section {
-  margin-top: 6px;
-}
-
 /* The icon of a section that isn't a space, where a space has its avatar. */
 .section-icon {
   flex: none;
+  margin: 0 1px;
   color: var(--muted);
 }
 
@@ -294,6 +290,7 @@ body.resizing {
   align-items: center;
   gap: 1px;
   height: 30px;
+  margin-bottom: 2px;
   padding-right: 2px;
   border-radius: 6px;
 }
@@ -307,21 +304,33 @@ body.resizing {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   height: 100%;
-  padding: 0 4px 0 2px;
+  padding: 0 4px 0 8px;
   border: 0;
   background: none;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 
+/* As a row's chevron (.disclosure): in the icon's place, under the pointer or keyboard focus. */
 .space-chevron {
   flex: none;
   display: inline-flex;
-  width: 14px;
+  justify-content: center;
+  width: 18px;
+  margin-right: -26px;
   color: var(--muted);
+  visibility: hidden;
+}
+
+.space-header:is(:hover, :has(:focus-visible)) .space-chevron {
+  visibility: visible;
+}
+
+.space-header:is(:hover, :has(:focus-visible)) .space-chevron + * {
+  visibility: hidden;
 }
 
 .space-name {
@@ -354,7 +363,7 @@ body.resizing {
 }
 
 .space-header.closed .workspace-avatar {
-  margin-right: 6px;
+  margin: 0 7px 0 8px;
   opacity: 0.6;
 }
 
@@ -383,8 +392,7 @@ body.resizing {
   margin-left: 20px;
 }
 
-.space-add {
-  margin-top: 8px;
+.tree-new.space-add {
   padding-left: 8px;
 }
 
@@ -536,19 +544,30 @@ body.resizing {
   display: none;
 }
 
-/* A row outside the part of the sidebar that scrolls: Search, the Inbox, "New chat", the Trash. */
+/*
+ * A row outside the part of the sidebar that scrolls: Search, the Inbox, "New chat", the Trash.
+ * Every line of the sidebar lines up with these: 8px in, its icon in an 18px place 8px further,
+ * and its text 8px after that; what's under a space or a section one level (14px) further in.
+ * And every line is 30px high, 2px under the one before.
+ */
 .sidebar-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  height: 30px;
   margin: 0 8px 2px;
-  padding: 4px 8px;
+  padding: 0 8px;
   border: 0;
   border-radius: 6px;
   background: none;
   color: var(--muted);
   cursor: pointer;
   text-align: left;
+}
+
+.sidebar-row > svg:first-child {
+  flex: none;
+  margin: 0 1px;
 }
 
 .sidebar-row:hover {
@@ -652,7 +671,7 @@ body.resizing {
   position: relative;
   flex: 1;
   overflow-y: auto;
-  padding: 0 6px 12px;
+  padding: 0 8px 12px;
 }
 
 .tree-level {
@@ -665,7 +684,8 @@ body.resizing {
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 28px;
+  height: 30px;
+  margin-bottom: 2px;
   padding-right: 4px;
   border-radius: 6px;
   cursor: pointer;
@@ -713,14 +733,15 @@ body.dragging-page * {
   -webkit-user-select: none;
 }
 
-body.dragging-page .tree-row .row-action {
+body.dragging-page .tree-row .row-action,
+body.dragging-page .tree-row .disclosure {
   visibility: hidden;
 }
 
 /* Where a dragged page would go between two others, with a dot where it starts. */
 .tree-drop {
   position: absolute;
-  right: 6px;
+  right: 8px;
   height: 2px;
   margin-top: -1px;
   border-radius: 1px;
@@ -796,7 +817,9 @@ body.dragging-page .tree-row .row-action {
 .tree-icon {
   display: inline-flex;
   flex: none;
-  margin: 0 5px 0 1px;
+  justify-content: center;
+  width: 16px;
+  margin: 0 7px 0 1px;
   color: var(--muted);
 }
 
@@ -804,11 +827,11 @@ body.dragging-page .tree-row .row-action {
 .tree-new {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
-  height: 28px;
-  margin-top: 2px;
-  padding: 0 8px 0 26px;
+  height: 30px;
+  margin-bottom: 2px;
+  padding: 0 8px 0 22px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -817,22 +840,54 @@ body.dragging-page .tree-row .row-action {
   cursor: pointer;
 }
 
+.tree-new > svg {
+  flex: none;
+  margin: 0 2px;
+}
+
 .tree-new:hover {
   background: var(--hover);
   color: var(--text);
 }
 
+/*
+ * The chevron that shows or hides what's under a row, as in Notion: only on a
+ * row with something under it, and only under the pointer or keyboard focus,
+ * in its icon's place. It takes no room of its own: the margins put it over
+ * the icon that follows.
+ */
 .disclosure {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  border: 0;
-  background: none;
-  width: 16px;
+  width: 20px;
+  height: 20px;
+  margin: 0 -21px 0 -1px;
   padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
   color: var(--muted);
   cursor: pointer;
-  font-size: 11px;
+  visibility: hidden;
+}
+
+/* On the row's own hover colour, a shade deeper. */
+.disclosure:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+
+.tree-row:is(:hover, :has(:focus-visible)) > .disclosure {
+  visibility: visible;
+}
+
+.tree-row:is(:hover, :has(:focus-visible)) > .disclosure ~ .tree-icon,
+.tree-row:is(:hover, :has(:focus-visible)) > .disclosure ~ .row-button > .tree-icon {
+  visibility: hidden;
 }
 
 .tree-title {
@@ -894,10 +949,15 @@ button.tree-row.row-button {
   visibility: visible;
 }
 
-/* A favorite or a conversation has nothing to fold: its icon lines up with the pages' and the agents'. */
+/* A favorite or a conversation: its icon lines up with the pages' and the agents'. */
 .favorites .tree-row,
 .activity .tree-row {
-  padding-left: 26px;
+  padding-left: 22px;
+}
+
+/* "All activity" has no icon: its text lines up with the titles above it. */
+.activity .activity-all {
+  padding-left: 48px;
 }
 
 /* Sawyer has no picture of its own: the sparkles, as in the chat's picker. */

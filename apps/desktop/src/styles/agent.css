@@ -2,7 +2,7 @@
 
 /* Rows like the pages', lined up with them: an agent's row, and its skills under it. */
 .agents .tree-row {
-  padding-left: 8px;
+  padding-left: 22px;
 }
 
 /* Without an icon of its own, the robot, in the accent colour. */
