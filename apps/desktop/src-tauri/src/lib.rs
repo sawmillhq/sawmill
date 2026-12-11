@@ -224,6 +224,8 @@ pub fn run() {
             databases::delete_column,
             databases::add_row,
             databases::set_cell,
+            databases::change_option,
+            databases::set_option_color,
             databases::set_row_positions,
             databases::delete_row,
             ai::ai_providers,

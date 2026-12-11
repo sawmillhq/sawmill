@@ -18,6 +18,10 @@ export interface PropertyActions {
   update: (key: string, change: ColumnChange) => void;
   remove: (key: string) => void;
   set: (key: string, value: CellValue | null) => void;
+  /** Rename a choice of a property, for every row; null removes it. */
+  changeOption: (key: string, option: string, to: string | null) => void;
+  /** Give a choice a colour; null gives it back the one its place gives it. */
+  setOptionColor: (key: string, option: string, color: string | null) => void;
   onError: (message: string) => void;
 }
 
@@ -91,7 +95,14 @@ export function PageProperties({
             <Cell
               column={column}
               value={properties.values[column.id]}
+              related={properties.related}
               onChange={(value) => actions.set(column.id, value)}
+              choices={{
+                rename: (option, to) => actions.changeOption(column.id, option, to),
+                remove: (option) => actions.changeOption(column.id, option, null),
+                color: (option, color) => actions.setOptionColor(column.id, option, color),
+                reorder: (options) => actions.update(column.id, { options }),
+              }}
               onError={actions.onError}
               onEnter={(from) => from.blur()}
             />

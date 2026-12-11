@@ -16,9 +16,10 @@ pub(super) fn definitions() -> Vec<Value> {
     });
     let kinds = json!({
         "type": "string",
-        "enum": ["text", "number", "checkbox", "select", "date", "url"],
+        "enum": ["text", "number", "checkbox", "select", "multi_select", "date", "url", "relation", "created_time", "edited_time"],
     });
-    let options = json!({ "type": "array", "items": { "type": "string" }, "description": "A select column's choices, in order: all of them." });
+    let options = json!({ "type": "array", "items": { "type": "string" }, "description": "A select or multi-select column's choices, in order: all of them." });
+    let linked = json!({ "type": "string", "description": "A relation column's: the id of the database it links to (it may be this one)." });
     let with = |more: Value| {
         let mut properties = database.clone();
         properties
@@ -37,6 +38,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     "name": { "type": "string" },
                     "type": with_description(&kinds, "“text” if left out."),
                     "options": options,
+                    "linked_database": linked,
                 })),
                 "required": ["database", "name"],
             },
@@ -53,6 +55,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     "name": { "type": "string", "description": "A new name." },
                     "type": kinds,
                     "options": options,
+                    "linked_database": linked,
                 })),
                 "required": ["database", "column"],
             },
@@ -94,18 +97,24 @@ impl Tools {
         let name = name_of(required(args, "name")?, "column")?;
         let kind = column_type(optional(args, "type").unwrap_or("text"))?;
         let options = options(args)?;
+        let linked = optional(args, "linked_database").map(String::from);
+        if kind == docsync::database::ColumnType::Relation && linked.is_none() {
+            return Err("Say which database a relation links to, with its id in “linked_database”.".into());
+        }
         let schema = schema_of(&self.ws(), db)?;
         if column_in(&schema.columns, &name).is_some() {
             return Err(format!("“{}” has a column “{name}” already.", schema.name));
         }
         self.edit(&format!("Add “{name}” to “{}”", schema.name), |edit| {
             let ws = edit.workspace();
+            let change = ColumnChange {
+                options,
+                database: linked,
+                ..Default::default()
+            };
+            databases::check_linked_database(ws, &change)?;
             let id = ws.add_column(db, &name, kind).map_err(text)?;
-            if let Some(options) = options {
-                let change = ColumnChange {
-                    options: Some(options),
-                    ..Default::default()
-                };
+            if change != ColumnChange::default() {
                 ws.update_column(db, &id, &change).map_err(text)?;
             }
             Ok(())
@@ -126,6 +135,7 @@ impl Tools {
             kind: optional(args, "type").map(column_type).transpose()?,
             position: None,
             options: options(args)?,
+            database: optional(args, "linked_database").map(String::from),
         };
         if change == ColumnChange::default() {
             return Err("Nothing to change: give a name, a type or options.".into());
@@ -138,6 +148,7 @@ impl Tools {
         self.edit(&format!("Change “{}” in {what}", column.name), |edit| {
             let ws = edit.workspace();
             databases::check_title_change(ws, db, &column.id, Some(&change))?;
+            databases::check_linked_database(ws, &change)?;
             ws.update_column(db, &column.id, &change).map_err(text)
         })?;
         let changed = schema_of(&self.ws(), db)?
@@ -181,6 +192,9 @@ fn column_json(column: &Column) -> Value {
     let mut entry = json!({ "column": column.name, "type": column.kind.as_str() });
     if !column.options.is_empty() {
         entry["options"] = column.options.clone().into();
+    }
+    if let Some(database) = &column.database {
+        entry["linked_database"] = database.clone().into();
     }
     entry
 }

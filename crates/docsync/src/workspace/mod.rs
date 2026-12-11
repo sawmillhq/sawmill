@@ -15,6 +15,9 @@ use crate::{Error, Result, front_matter, json_merge};
 
 mod databases;
 mod migrations;
+mod relations;
+
+pub use relations::Backlink;
 mod skill_folders;
 
 pub(crate) use skill_folders::legacy_skill;
@@ -276,6 +279,7 @@ impl Workspace {
         self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
             meta.insert(PAGE_NAME.into(), title.into());
             meta.remove(OLD_PAGE_NAME);
+            mark_edited(meta);
         })?;
         crate::links::retitle_links(self, crate::links::Target::Page(id), &old, title)?;
         Ok(())
@@ -305,6 +309,7 @@ impl Workspace {
     pub fn set_page_property(&self, id: &str, key: &str, value: Value) -> Result<()> {
         self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
             object_field(meta, "properties").insert(key.into(), value);
+            mark_edited(meta);
         })
     }
 
@@ -312,6 +317,7 @@ impl Workspace {
     pub fn clear_page_property(&self, id: &str, key: &str) -> Result<()> {
         self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
             object_field(meta, "properties").remove(key);
+            mark_edited(meta);
         })
     }
 
@@ -338,13 +344,12 @@ impl Workspace {
     /// A page's icon: `icon` in its meta.json (see [`page_icon`]). `None`
     /// removes it.
     pub fn set_page_icon(&self, id: &str, icon: Option<&str>) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| match icon {
-            Some(icon) => {
-                meta.insert(PAGE_ICON.into(), icon.into());
-            }
-            None => {
-                meta.remove(PAGE_ICON);
-            }
+        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+            match icon {
+                Some(icon) => meta.insert(PAGE_ICON.into(), icon.into()),
+                None => meta.remove(PAGE_ICON),
+            };
+            mark_edited(meta);
         })
     }
 
@@ -353,8 +358,13 @@ impl Workspace {
         fs::read_to_string(&path).at(&path)
     }
 
+    /// Write a page's text. A row's edited time changes with it.
     pub fn write_body(&self, id: &str, body: &str) -> Result<()> {
-        self.write_file(&self.page_dir(id).join(PAGE_BODY), body.as_bytes())
+        self.write_file(&self.page_dir(id).join(PAGE_BODY), body.as_bytes())?;
+        if self.find_row(id).is_some() {
+            self.update_json(&self.page_dir(id).join(PAGE_META), mark_edited)?;
+        }
+        Ok(())
     }
 
     /// Move YAML front matter at the top of the page's body into its
@@ -626,6 +636,22 @@ pub fn row_database(meta: &Value) -> Option<&str> {
 /// Where a new row goes: the time it was added, so rows stay in that order.
 fn next_row_position() -> f64 {
     next_ms() as f64
+}
+
+/// The time in milliseconds.
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+/// Set a row's edited time (see [`crate::database`]) in its meta.json;
+/// other pages have none.
+fn mark_edited(meta: &mut Map<String, Value>) {
+    if let Some(row) = meta.get_mut(ROW_FIELD).and_then(Value::as_object_mut) {
+        row.insert("edited".into(), now_ms().into());
+    }
 }
 
 /// The time in milliseconds, but always after the last one handed out

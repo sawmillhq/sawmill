@@ -35,7 +35,8 @@ use crate::{databases, search, tree};
 use docsync::links;
 
 use cells::{
-    cell_equals, cells_for, column_in, column_list, column_named, columns_json, compare_cells, schema_of,
+    cell_equals, cell_for_agent, cells_for, column_in, column_list, column_named, columns_json,
+    compare_cells, schema_of,
 };
 pub use itself::{For, NEW_AGENT};
 
@@ -68,8 +69,10 @@ pub fn definitions(who: &For) -> Value {
 fn workspace_definitions() -> Value {
     let page_id = json!({ "type": "string", "description": "The page's id." });
     let cells = "an object of column name → value. Text, select and url values are strings, a \
-                 number is a number, a checkbox true or false, a date \"YYYY-MM-DD\". A select \
-                 value that isn't an option yet becomes one.";
+                 number is a number, a checkbox true or false, a date \"YYYY-MM-DD\". A \
+                 multi-select is a list of strings, a relation a list of ids of rows of the \
+                 database it links to. A select value that isn't an option yet becomes one. \
+                 Created and edited times can't be set.";
     json!([
         {
             "name": "list_pages",
@@ -188,10 +191,11 @@ fn workspace_definitions() -> Value {
                                 "name": { "type": "string" },
                                 "type": {
                                     "type": "string",
-                                    "enum": ["text", "number", "checkbox", "select", "date", "url", "title"],
+                                    "enum": ["text", "number", "checkbox", "select", "multi_select", "date", "url", "relation", "created_time", "edited_time", "title"],
                                     "description": "“text” if left out. “title” renames the title column instead of adding one.",
                                 },
-                                "options": { "type": "array", "items": { "type": "string" }, "description": "A select column's choices." },
+                                "options": { "type": "array", "items": { "type": "string" }, "description": "A select or multi-select column's choices." },
+                                "linked_database": { "type": "string", "description": "A relation column's: the id of the database it links to." },
                             },
                             "required": ["name"],
                         },
@@ -607,6 +611,8 @@ impl Tools {
                 if !column.options.is_empty() {
                     change.options = Some(column.options.clone());
                 }
+                change.database = column.database.clone();
+                databases::check_linked_database(ws, &change)?;
                 if change != ColumnChange::default() {
                     ws.update_column(&db, &id, &change).map_err(text)?;
                 }
@@ -710,7 +716,7 @@ impl Tools {
                 let cells: Map<String, Value> = schema
                     .columns
                     .iter()
-                    .filter_map(|c| Some((c.name.clone(), row.cells.get(&c.id)?.clone())))
+                    .filter_map(|c| Some((c.name.clone(), cell_for_agent(c.kind, row.cells.get(&c.id)?))))
                     .collect();
                 json!({ "id": row.id, "cells": cells })
             })
@@ -770,6 +776,8 @@ struct NewColumn {
     name: String,
     kind: ColumnType,
     options: Vec<String>,
+    /// A relation's database.
+    database: Option<String>,
 }
 
 /// The “columns” argument of create_database. A title column renames the
@@ -802,10 +810,17 @@ fn new_columns(value: Option<&Value>) -> CmdResult<Vec<NewColumn>> {
                     .collect()
             })
             .unwrap_or_default();
+        let database = column["linked_database"].as_str().map(String::from);
+        if kind == ColumnType::Relation && database.is_none() {
+            return Err(format!(
+                "Say which database “{name}” links to, with its id in “linked_database”."
+            ));
+        }
         columns.push(NewColumn {
             name,
             kind,
             options: databases::clean_options(options),
+            database,
         });
     }
     Ok(columns)
@@ -854,7 +869,8 @@ fn named_properties(properties: Properties) -> Value {
         .columns
         .iter()
         .map(|column| {
-            let value = properties.values.get(&column.id).cloned();
+            let kind = ColumnType::parse(column.kind).unwrap_or(ColumnType::Text);
+            let value = properties.values.get(&column.id).map(|v| cell_for_agent(kind, v));
             (column.name.clone(), value.unwrap_or(Value::Null))
         })
         .collect();

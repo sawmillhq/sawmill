@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::database::{ColumnChange, ColumnType, Schema};
+use docsync::database::{ColumnChange, ColumnType, Schema, parse_backlink_id};
+use docsync::workspace::Backlink;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tauri::State;
@@ -33,6 +34,28 @@ pub struct ColumnInfo {
     /// Sort key for the column order, for moving a column between two others.
     pub(crate) position: Option<f64>,
     pub(crate) options: Vec<String>,
+    /// The colours chosen for choices, by choice.
+    pub(crate) colors: BTreeMap<String, String>,
+    /// The database whose rows a relation column's cells are.
+    pub(crate) database: Option<String>,
+    /// A relation column of another database (or this one), shown here
+    /// with the rows that link to each row ([`docsync::workspace::Backlink`]).
+    /// Its cells can be set; its name and type are changed over there.
+    pub(crate) backlink: bool,
+}
+
+/// A database that relation columns link to: its rows' titles, for
+/// showing the links and choosing them.
+#[derive(Debug, Serialize)]
+pub struct Related {
+    name: String,
+    rows: Vec<RelatedRow>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RelatedRow {
+    id: String,
+    name: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -53,12 +76,10 @@ pub struct Database {
     name: String,
     columns: Vec<ColumnInfo>,
     rows: Vec<RowInfo>,
+    /// The databases its relation columns link to, by id.
+    related: BTreeMap<String, Related>,
     /// Where it is on disk, for the developer panel.
     path: String,
-}
-
-fn column_info(schema: &Schema) -> Vec<ColumnInfo> {
-    columns_info(&schema.columns)
 }
 
 pub(crate) fn columns_info(columns: &[docsync::database::Column]) -> Vec<ColumnInfo> {
@@ -70,8 +91,72 @@ pub(crate) fn columns_info(columns: &[docsync::database::Column]) -> Vec<ColumnI
             kind: c.kind.as_str(),
             position: c.position,
             options: c.options.clone(),
+            colors: c.colors.clone(),
+            database: c.database.clone(),
+            backlink: false,
         })
         .collect()
+}
+
+/// The columns that show the relations linking to `db`, after its own.
+pub(crate) fn backlink_columns(backlinks: &[Backlink]) -> Vec<ColumnInfo> {
+    backlinks
+        .iter()
+        .map(|b| ColumnInfo {
+            id: b.id.clone(),
+            name: b.name.clone(),
+            kind: ColumnType::Relation.as_str(),
+            position: None,
+            options: Vec::new(),
+            colors: BTreeMap::new(),
+            database: Some(b.database.clone()),
+            backlink: true,
+        })
+        .collect()
+}
+
+/// A row's cells in the backlink columns: the rows that link to it.
+pub(crate) fn backlink_cells(backlinks: &[Backlink], row: &str, cells: &mut Map<String, Value>) {
+    for backlink in backlinks {
+        if let Some(from) = backlink.rows.get(row) {
+            cells.insert(backlink.id.clone(), from.clone().into());
+        }
+    }
+}
+
+/// The databases `columns` link to, with their rows' titles. A database
+/// that's gone is left out, and its links aren't shown.
+pub(crate) fn related(ws: &Workspace, columns: &[ColumnInfo]) -> BTreeMap<String, Related> {
+    let mut related = BTreeMap::new();
+    for db in columns.iter().filter(|c| c.kind == ColumnType::Relation.as_str()) {
+        let Some(id) = db.database.as_ref().filter(|id| !related.contains_key(*id)) else {
+            continue;
+        };
+        let (Ok(schema), Ok(rows)) = (ws.read_schema(id), ws.read_rows(id)) else {
+            continue;
+        };
+        let title = schema.title_column().map(|c| c.id.clone()).unwrap_or_default();
+        let rows = rows
+            .into_iter()
+            .map(|row| RelatedRow {
+                name: row
+                    .cells
+                    .get(&title)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+                id: row.id,
+            })
+            .collect();
+        related.insert(
+            id.clone(),
+            Related {
+                name: schema.name,
+                rows,
+            },
+        );
+    }
+    related
 }
 
 fn list(ws: &Workspace) -> CmdResult<Vec<DatabaseSummary>> {
@@ -105,17 +190,24 @@ fn read(ws: &Workspace, id: &str) -> CmdResult<Database> {
     }
     let schema = ws.read_schema(id).map_err(text)?;
     let rows = ws.read_rows(id).map_err(text)?;
+    let backlinks = ws.backlinks(id).map_err(text)?;
+    let mut columns = columns_info(&schema.columns);
+    columns.extend(backlink_columns(&backlinks));
     Ok(Database {
         id: id.to_string(),
         name: schema.name.clone(),
-        columns: column_info(&schema),
+        related: related(ws, &columns),
+        columns,
         rows: rows
             .into_iter()
-            .map(|r| RowInfo {
-                id: r.id,
-                position: r.position,
-                positions: r.view_positions,
-                cells: r.cells,
+            .map(|mut r| {
+                backlink_cells(&backlinks, &r.id, &mut r.cells);
+                RowInfo {
+                    id: r.id,
+                    position: r.position,
+                    positions: r.view_positions,
+                    cells: r.cells,
+                }
             })
             .collect(),
         path: ws
@@ -168,6 +260,16 @@ pub(crate) fn check_title_change(
     Ok(())
 }
 
+/// Refuse a relation to a database that isn't there.
+pub(crate) fn check_linked_database(ws: &Workspace, change: &ColumnChange) -> CmdResult<()> {
+    match &change.database {
+        Some(db) if db.contains(['/', '\\', '.']) || !ws.database_exists(db) => {
+            Err("That database no longer exists.".into())
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Trimmed, without empty or repeated choices, in the order given.
 pub(crate) fn clean_options(options: Vec<String>) -> Vec<String> {
     let mut clean: Vec<String> = Vec::new();
@@ -188,8 +290,16 @@ pub(crate) fn create(ws: &Workspace, name: &str) -> CmdResult<String> {
     Ok(id)
 }
 
-/// Set a cell, or empty it with `None` (or an empty string). A select
-/// value that isn't a choice yet becomes one.
+/// Whether a value empties a cell: none, null, "" or an empty list.
+fn is_empty_value(value: &Value) -> bool {
+    value.is_null() || value.as_str() == Some("") || value.as_array().is_some_and(Vec::is_empty)
+}
+
+/// Set a cell, or empty it with `None` (or an empty string or list). A
+/// select or multi-select value that isn't a choice yet becomes one. A
+/// relation's cell holds rows of the database it links to; one of a column
+/// that shows the links back ([`backlink_columns`]) sets which rows link to
+/// this one. Created and edited times can't be set.
 pub(crate) fn write_cell(
     ws: &Workspace,
     db: &str,
@@ -201,27 +311,76 @@ pub(crate) fn write_cell(
         return Err("This row no longer exists.".into());
     }
     let schema = ws.read_schema(db).map_err(text)?;
-    let col = schema.column(column).ok_or("This column no longer exists.")?;
-    let value = value.filter(|v| !v.is_null() && v.as_str() != Some(""));
+    let value = value.filter(|v| !is_empty_value(v));
+    let Some(col) = schema.column(column) else {
+        return write_backlinks(ws, db, row, column, value);
+    };
+    if col.kind.is_computed() {
+        return Err(format!("“{}” is kept by Sawmill and can't be changed.", col.name));
+    }
     let Some(value) = value else {
         return ws.clear_cell(db, row, column).map_err(text);
     };
     if !col.kind.accepts(&value) {
         return Err(format!("“{value}” isn't a valid {} value.", col.kind.as_str()));
     }
-    if col.kind == ColumnType::Select {
-        let choice = value.as_str().unwrap_or_default();
-        if !col.options.iter().any(|o| o == choice) {
+    match col.kind {
+        ColumnType::Select | ColumnType::MultiSelect => {
+            let given = value.as_array().cloned().unwrap_or_else(|| vec![value.clone()]);
             let mut options = col.options.clone();
-            options.push(choice.to_string());
-            let change = ColumnChange {
-                options: Some(options),
-                ..Default::default()
-            };
-            ws.update_column(db, column, &change).map_err(text)?;
+            for choice in given.iter().filter_map(Value::as_str) {
+                if !options.iter().any(|o| o == choice) {
+                    options.push(choice.to_string());
+                }
+            }
+            if options != col.options {
+                let change = ColumnChange {
+                    options: Some(options),
+                    ..Default::default()
+                };
+                ws.update_column(db, column, &change).map_err(text)?;
+            }
         }
+        ColumnType::Relation => {
+            let target = col
+                .database
+                .as_deref()
+                .ok_or_else(|| format!("“{}” doesn't link to a database yet.", col.name))?;
+            check_rows_of(ws, target, &value)?;
+        }
+        _ => {}
     }
     ws.set_cell(db, row, column, value).map_err(text)
+}
+
+/// Set the rows that link to `row` through the relation `column` is the
+/// backlink of.
+fn write_backlinks(ws: &Workspace, db: &str, row: &str, column: &str, value: Option<Value>) -> CmdResult<()> {
+    let (source, _) = parse_backlink_id(column).ok_or("This column no longer exists.")?;
+    let value = value.unwrap_or_else(|| Value::Array(Vec::new()));
+    if !value.as_array().is_some_and(|rows| rows.is_empty()) && !ColumnType::Relation.accepts(&value) {
+        return Err(format!("“{value}” isn't a list of rows."));
+    }
+    check_rows_of(ws, source, &value)?;
+    let from: Vec<String> = value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|id| id.as_str().map(String::from))
+        .collect();
+    ws.set_backlinks(db, row, column, &from)
+        .map_err(|_| "This column no longer exists.".to_string())
+}
+
+/// Refuse a list with a row that isn't one of `db`'s.
+fn check_rows_of(ws: &Workspace, db: &str, rows: &Value) -> CmdResult<()> {
+    for id in rows.as_array().into_iter().flatten() {
+        let id = id.as_str().unwrap_or_default();
+        if !ws.row_exists(db, id) {
+            return Err(format!("“{id}” isn't a row of the database this links to."));
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -331,17 +490,20 @@ pub async fn update_column(
     kind: Option<String>,
     position: Option<f64>,
     options: Option<Vec<String>>,
+    database: Option<String>,
 ) -> CmdResult<()> {
     let change = ColumnChange {
         name: name.map(|n| name_of(&n, "column")).transpose()?,
         kind: kind.map(|k| column_type(&k)).transpose()?,
         position: position.filter(|p| p.is_finite()),
         options: options.map(clean_options),
+        database,
     };
     let (engine, edited) = state.engine(&workspace)?;
     blocking("update_column", move || {
         let ws = Workspace::new(engine.root());
         check_title_change(&ws, &db, &column, Some(&change))?;
+        check_linked_database(&ws, &change)?;
         ws.update_column(&db, &column, &change).map_err(text)?;
         devlog::debug("app", format!("Database {db}: changed column {column}"));
         edited();
@@ -363,6 +525,70 @@ pub async fn delete_column(
         check_title_change(&ws, &db, &column, None)?;
         ws.remove_column(&db, &column).map_err(text)?;
         devlog::info("app", format!("Database {db}: removed column {column}"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
+/// Rename a choice of a select or multi-select column everywhere, or
+/// remove it from the column and every row with `to` left out.
+pub(crate) fn change_choice(
+    ws: &Workspace,
+    db: &str,
+    column: &str,
+    option: &str,
+    to: Option<&str>,
+) -> CmdResult<()> {
+    let to = to.map(|t| name_of(t, "choice")).transpose()?;
+    ws.change_option(db, column, option, to.as_deref()).map_err(text)
+}
+
+#[tauri::command]
+pub async fn change_option(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    db: String,
+    column: String,
+    option: String,
+    to: Option<String>,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    blocking("change_option", move || {
+        change_choice(
+            &Workspace::new(engine.root()),
+            &db,
+            &column,
+            &option,
+            to.as_deref(),
+        )?;
+        let did = if to.is_some() { "renamed" } else { "removed" };
+        devlog::debug("app", format!("Database {db}: {did} a choice of column {column}"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
+/// Give a choice a colour, or the one its place gives it with `None`.
+#[tauri::command]
+pub async fn set_option_color(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    db: String,
+    column: String,
+    option: String,
+    color: Option<String>,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    blocking("set_option_color", move || {
+        Workspace::new(engine.root())
+            .set_option_color(&db, &column, &option, color.as_deref())
+            .map_err(text)?;
+        devlog::debug(
+            "app",
+            format!("Database {db}: coloured a choice of column {column}"),
+        );
         edited();
         Ok(())
     })
@@ -556,6 +782,111 @@ mod tests {
             ws.read_schema(&db).unwrap().column(&status).unwrap().options,
             ["Doing"]
         );
+    }
+
+    #[test]
+    fn tags_become_choices_and_times_cant_be_set() {
+        let (_dir, ws) = workspace();
+        let db = create(&ws, "T").unwrap();
+        let tags = ws.add_column(&db, "Tags", ColumnType::MultiSelect).unwrap();
+        let made = ws.add_column(&db, "Made", ColumnType::CreatedTime).unwrap();
+        let row = ws.add_row(&db, Map::new()).unwrap();
+        write_cell(&ws, &db, &row, &tags, Some(json!(["a", "b"]))).unwrap();
+        assert_eq!(
+            ws.read_schema(&db).unwrap().column(&tags).unwrap().options,
+            ["a", "b"]
+        );
+        assert!(write_cell(&ws, &db, &row, &tags, Some(json!(["a", "a"]))).is_err());
+        write_cell(&ws, &db, &row, &tags, Some(json!([]))).unwrap();
+        let cells = read(&ws, &db).unwrap().rows.remove(0).cells;
+        assert!(!cells.contains_key(&tags));
+        assert!(cells[&made].is_i64());
+        assert!(write_cell(&ws, &db, &row, &made, Some(json!(1))).is_err());
+    }
+
+    #[test]
+    fn a_relation_is_shown_and_set_from_the_database_it_links_to() {
+        let (_dir, ws) = workspace();
+        let projects = create(&ws, "Projects").unwrap();
+        let tasks = create(&ws, "Tasks").unwrap();
+        let project = ws.add_column(&tasks, "Project", ColumnType::Relation).unwrap();
+        let task = ws.add_row(&tasks, Map::new()).unwrap();
+        let site = ws.add_row(&projects, Map::new()).unwrap();
+        ws.set_title(&site, "Site").unwrap();
+        // Not linked to a database yet, then linked.
+        assert!(write_cell(&ws, &tasks, &task, &project, Some(json!([site]))).is_err());
+        let gone = ColumnChange {
+            database: Some("gone".into()),
+            ..Default::default()
+        };
+        assert!(check_linked_database(&ws, &gone).is_err());
+        let linked = ColumnChange {
+            database: Some(projects.clone()),
+            ..Default::default()
+        };
+        ws.update_column(&tasks, &project, &linked).unwrap();
+        assert!(write_cell(&ws, &tasks, &task, &project, Some(json!([task]))).is_err());
+        write_cell(&ws, &tasks, &task, &project, Some(json!([site]))).unwrap();
+
+        let shown = read(&ws, &tasks).unwrap();
+        assert_eq!(shown.related[&projects].rows[0].name, "Site");
+        // From the other side: a column of its own, which can be emptied.
+        let other = read(&ws, &projects).unwrap();
+        let backlink = other.columns.last().unwrap();
+        assert!(backlink.backlink);
+        assert_eq!(
+            (backlink.name.as_str(), backlink.database.as_deref()),
+            ("Tasks", Some(tasks.as_str()))
+        );
+        assert_eq!(other.rows[0].cells[&backlink.id], json!([task]));
+        write_cell(&ws, &projects, &site, &backlink.id, None).unwrap();
+        assert!(ws.read_row(&tasks, &task).unwrap().cells.get(&project).is_none());
+    }
+
+    #[test]
+    fn a_choice_is_renamed_or_removed_in_every_row() {
+        let (_dir, ws) = workspace();
+        let db = create(&ws, "Tasks").unwrap();
+        let tags = ws.add_column(&db, "Tags", ColumnType::MultiSelect).unwrap();
+        let change = ColumnChange {
+            options: Some(vec!["web".into(), "urgent".into(), "site".into()]),
+            ..Default::default()
+        };
+        ws.update_column(&db, &tags, &change).unwrap();
+        let a = ws.add_row(&db, Map::new()).unwrap();
+        let b = ws.add_row(&db, Map::new()).unwrap();
+        ws.set_cell(&db, &a, &tags, json!(["web", "urgent"])).unwrap();
+        ws.set_cell(&db, &b, &tags, json!(["web", "site"])).unwrap();
+
+        // Renamed to one it has already: the two become one.
+        assert!(change_choice(&ws, &db, &tags, "web", Some(" ")).is_err());
+        change_choice(&ws, &db, &tags, "web", Some(" site ")).unwrap();
+        assert_eq!(
+            ws.read_schema(&db).unwrap().column(&tags).unwrap().options,
+            ["site", "urgent"]
+        );
+        assert_eq!(
+            ws.read_row(&db, &a).unwrap().cells[&tags],
+            json!(["site", "urgent"])
+        );
+        assert_eq!(ws.read_row(&db, &b).unwrap().cells[&tags], json!(["site"]));
+
+        ws.set_option_color(&db, &tags, "site", Some("purple")).unwrap();
+        assert!(ws.set_option_color(&db, &tags, "site", Some("teal")).is_err());
+        change_choice(&ws, &db, &tags, "site", Some("web")).unwrap();
+        let column = read(&ws, &db).unwrap().columns.remove(1);
+        assert_eq!(
+            column.colors,
+            BTreeMap::from([("web".to_string(), "purple".to_string())])
+        );
+        change_choice(&ws, &db, &tags, "web", None).unwrap();
+        assert!(read(&ws, &db).unwrap().columns[1].colors.is_empty());
+        assert_eq!(
+            ws.read_schema(&db).unwrap().column(&tags).unwrap().options,
+            ["urgent"]
+        );
+        assert_eq!(ws.read_row(&db, &a).unwrap().cells[&tags], json!(["urgent"]));
+        assert!(!ws.read_row(&db, &b).unwrap().cells.contains_key(&tags));
     }
 
     #[test]

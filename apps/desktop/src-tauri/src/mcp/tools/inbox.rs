@@ -356,7 +356,7 @@ impl Tools {
 }
 
 /// Seconds since the Unix epoch as "2026-12-02 14:05" (UTC).
-fn utc(secs: i64) -> String {
+pub(super) fn utc(secs: i64) -> String {
     let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Howard Hinnant's days-to-civil: the date of a day count.
     let z = days + 719_468;

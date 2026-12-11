@@ -23,6 +23,7 @@ import { Backlinks } from "./Backlinks.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 import { keepPlace } from "./pageScroll.ts";
+import { renamedColors, renamedOptions, withChoice } from "./databases.ts";
 
 export interface PageViewHandle {
   /** Write unsaved edits (title and body). */
@@ -290,6 +291,38 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           return { ...p, values };
         },
         () => api.setProperty(id, key, value),
+      ),
+    changeOption: (key, option, to) =>
+      void editProperties(
+        (p) => {
+          const value = withChoice(p.values[key], option, to);
+          const values = { ...p.values };
+          if (value === undefined) delete values[key];
+          else values[key] = value;
+          const columns = p.columns.map((c) =>
+            c.id === key
+              ? { ...c, options: renamedOptions(c.options, option, to), colors: renamedColors(c.colors, option, to) }
+              : c,
+          );
+          return { ...p, columns, values };
+        },
+        async () => {
+          if (initial.row) await api.db.changeOption(initial.row.database, key, option, to);
+        },
+      ),
+    setOptionColor: (key, option, color) =>
+      void editProperties(
+        (p) => ({
+          ...p,
+          columns: p.columns.map((c) => {
+            if (c.id !== key) return c;
+            const { [option]: _, ...colors } = c.colors;
+            return { ...c, colors: color === null ? colors : { ...colors, [option]: color } };
+          }),
+        }),
+        async () => {
+          if (initial.row) await api.db.setOptionColor(initial.row.database, key, option, color);
+        },
       ),
     onError,
   };

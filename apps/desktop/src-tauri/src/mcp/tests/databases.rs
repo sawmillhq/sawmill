@@ -111,6 +111,67 @@ fn an_agent_adds_and_changes_columns() {
 }
 
 #[test]
+fn an_agent_tags_rows_and_links_them_to_another_database() {
+    let mut agent = Agent::new();
+    let (db, _, rows) = tasks(&mut agent);
+    let projects = agent.ask("create_database", json!({ "name": "Projects" }));
+    let projects = projects["database"].as_str().unwrap().to_string();
+    let site = agent.ask(
+        "add_rows",
+        json!({ "database": projects, "rows": [{ "Name": "Site" }] }),
+    );
+    let site = site["rows"][0].as_str().unwrap().to_string();
+    agent.ask(
+        "add_column",
+        json!({ "database": db, "name": "Tags", "type": "multi_select" }),
+    );
+    agent.ask(
+        "add_column",
+        json!({ "database": db, "name": "Project", "type": "relation", "linked_database": projects }),
+    );
+    agent.ask(
+        "add_column",
+        json!({ "database": db, "name": "Made", "type": "created_time" }),
+    );
+    agent.ask(
+        "update_row",
+        json!({ "row": rows[0], "cells": { "Tags": ["urgent", "web"], "Project": [site] } }),
+    );
+
+    let read = agent.ask(
+        "query_database",
+        json!({ "database": db, "where": { "Tags": "web" } }),
+    );
+    assert_eq!(read["total"], 1);
+    let cells = &read["rows"][0]["cells"];
+    assert_eq!(cells["Tags"], json!(["urgent", "web"]));
+    assert_eq!(cells["Project"], json!([site]));
+    // A time reads as a date, "2026-12-02 14:05".
+    assert_eq!(cells["Made"].as_str().unwrap().len(), 16);
+    let columns = read["columns"].as_array().unwrap();
+    assert_eq!(columns[2]["options"], json!(["urgent", "web"]));
+    assert_eq!(columns[3]["linked_database"], json!(projects));
+
+    for (cells, why) in [
+        (json!({ "Made": "2026-01-01" }), "can't be set"),
+        (json!({ "Project": [rows[1]] }), "isn't a row of the database"),
+        (json!({ "Tags": "web" }), "a list of different choices"),
+    ] {
+        let refused = agent
+            .call("update_row", json!({ "row": rows[0], "cells": cells }))
+            .unwrap_err();
+        assert!(refused.contains(why), "{refused}");
+    }
+    let refused = agent
+        .call(
+            "add_column",
+            json!({ "database": db, "name": "Other", "type": "relation" }),
+        )
+        .unwrap_err();
+    assert!(refused.contains("linked_database"), "{refused}");
+}
+
+#[test]
 fn an_agent_sets_a_rows_properties() {
     let mut agent = Agent::new();
     let plan = agent.ask("create_page", json!({ "title": "Plan" }))["id"]

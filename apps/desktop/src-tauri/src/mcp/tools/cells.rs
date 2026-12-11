@@ -28,6 +28,9 @@ pub(super) fn columns_json(schema: &Schema) -> Value {
             if !column.options.is_empty() {
                 entry["options"] = column.options.clone().into();
             }
+            if let Some(database) = &column.database {
+                entry["linked_database"] = database.clone().into();
+            }
             entry
         })
         .collect()
@@ -68,7 +71,11 @@ pub(super) fn cells_for(schema: &Schema, row: &Value) -> CmdResult<Vec<(String, 
     let mut out = Vec::new();
     for (name, value) in cells {
         let column = column_named(schema, name)?;
-        let value = Some(value.clone()).filter(|v| !v.is_null() && v.as_str() != Some(""));
+        if column.kind.is_computed() {
+            return Err(format!("“{}” is kept by Sawmill and can't be set.", column.name));
+        }
+        let value = Some(value.clone())
+            .filter(|v| !v.is_null() && v.as_str() != Some("") && v.as_array().is_none_or(|a| !a.is_empty()));
         if let Some(value) = value.as_ref().filter(|value| !column.kind.accepts(value)) {
             return Err(format!(
                 "{value} doesn't fit “{}”, which takes {}.",
@@ -90,13 +97,30 @@ pub(super) fn expected(kind: ColumnType) -> &'static str {
         ColumnType::Number => "a number (not in quotes)",
         ColumnType::Checkbox => "true or false (not in quotes)",
         ColumnType::Date => "a date as \"YYYY-MM-DD\"",
+        ColumnType::MultiSelect => "a list of different choices, as text",
+        ColumnType::Relation => "a list of ids of rows of the database it links to",
+        ColumnType::CreatedTime | ColumnType::EditedTime => "nothing: Sawmill keeps it",
+    }
+}
+
+/// A cell as an agent reads it: times as dates (UTC), the rest as stored.
+pub(super) fn cell_for_agent(kind: ColumnType, value: &Value) -> Value {
+    match (kind, value.as_i64()) {
+        (ColumnType::CreatedTime | ColumnType::EditedTime, Some(ms)) => {
+            super::inbox::utc(ms.div_euclid(1000)).into()
+        }
+        _ => value.clone(),
     }
 }
 
 /// Whether a cell is what a query asks for. Text ignores case, null (or
-/// "") asks for an empty cell, and an unticked checkbox is often empty.
+/// "") asks for an empty cell, and an unticked checkbox is often empty. A
+/// list (tags, links) matches one of its items.
 pub(super) fn cell_equals(cell: Option<&Value>, wanted: &Value) -> bool {
     match (cell, wanted) {
+        (Some(Value::Array(items)), wanted) if !wanted.is_array() => {
+            items.iter().any(|item| cell_equals(Some(item), wanted))
+        }
         (None, Value::Null | Value::Bool(false)) => true,
         (None, Value::String(wanted)) => wanted.is_empty(),
         (Some(Value::String(cell)), Value::String(wanted)) => cell.to_lowercase() == wanted.to_lowercase(),

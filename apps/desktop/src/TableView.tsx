@@ -47,8 +47,8 @@ export function TableView({
 
   const sortColumn = sort && database.columns.find((c) => c.id === sort.column);
   const rows = useMemo(
-    () => (sortColumn && sort ? sortRows(database.rows, sortColumn, sort.direction) : database.rows),
-    [database.rows, sortColumn, sort],
+    () => (sortColumn && sort ? sortRows(database.rows, sortColumn, sort.direction, database.related) : database.rows),
+    [database.rows, database.related, sortColumn, sort],
   );
 
   // A new row: put the cursor in its name once it's shown, wherever that column is.
@@ -149,7 +149,14 @@ export function TableView({
                   <Cell
                     column={column}
                     value={row.cells[column.id]}
+                    related={database.related}
                     onChange={(value) => actions.setCell(row.id, column.id, value)}
+                    choices={{
+                      rename: (option, to) => actions.changeOption(column.id, option, to),
+                      remove: (option) => actions.changeOption(column.id, option, null),
+                      color: (option, color) => actions.setOptionColor(column.id, option, color),
+                      reorder: (options) => actions.updateColumn(column.id, { options }),
+                    }}
                     onError={actions.onError}
                     onEnter={moveDown}
                   />
@@ -224,8 +231,11 @@ function ColumnHeader({
     setPlace({ left: Math.min(r.left, window.innerWidth - 260), top: r.bottom + 4 });
   }, [open]);
 
+  // A column that shows another database's relation sits after this one's own.
+  const movable = !column.backlink;
+  const ownColumns = columns.filter((c) => !c.backlink).length;
   const move = (to: number) => {
-    actions.updateColumn(column.id, { position: movedPosition(columns, index, to) });
+    actions.updateColumn(column.id, { position: movedPosition(columns.filter((c) => !c.backlink), index, to) });
     onOpen(false);
   };
 
@@ -265,13 +275,17 @@ function ColumnHeader({
             <MenuItem icon={<ArrowUp size={14} />} label="Sort ascending" onClick={() => (onSort("asc"), close())} />
             <MenuItem icon={<ArrowDown size={14} />} label="Sort descending" onClick={() => (onSort("desc"), close())} />
             {sort && <MenuItem icon={<X size={14} />} label="Clear sort" onClick={() => (onSort(null), close())} />}
-            <MenuItem icon={<ArrowLeft size={14} />} label="Move left" disabled={index === 0} onClick={() => move(index - 1)} />
-            <MenuItem
-              icon={<ArrowRight size={14} />}
-              label="Move right"
-              disabled={index === columns.length - 1}
-              onClick={() => move(index + 1)}
-            />
+            {movable && (
+              <MenuItem icon={<ArrowLeft size={14} />} label="Move left" disabled={index === 0} onClick={() => move(index - 1)} />
+            )}
+            {movable && (
+              <MenuItem
+                icon={<ArrowRight size={14} />}
+                label="Move right"
+                disabled={index >= ownColumns - 1}
+                onClick={() => move(index + 1)}
+              />
+            )}
           </ColumnMenu>
         </div>
       )}

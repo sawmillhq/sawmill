@@ -547,11 +547,9 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       "Date is before today", "Checkbox is unchecked"), all of which must
       hold. Kept in the view in the page's `meta.json`. A card dragged on a
       board into a lane the filter hides disappears, as in Notion.
-- [ ] **More column types.** Multi-select (tags), relation (a link to rows
-      of another database, shown both ways), created time and last
-      edited time. Person comes with People in step 7; formulas and
-      rollups later. Each needs a merge rule in `docsync::database`
-      (multi-select merges as a set) and a cell in `DatabaseCell`.
+- [x] **More column types.** (#318) Multi-select, relation (shown both ways),
+      created and edited time. Person comes with People in step 7;
+      formulas, rollups and grouping a board by tags later.
 - [x] **Page icons.** (#163, #165) An icon or emoji (Microsoft's Fluent sets) or
       an uploaded image per page, picked above the title and shown in the
       sidebar, the breadcrumb and search; workspaces have one too. Still to

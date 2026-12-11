@@ -1,13 +1,15 @@
-// A column's menu: rename it, change its type, edit a select's choices, and
-// delete it, with room for more items (sorting and moving, in the table).
-// The table's column headers and a row's properties use it; on a row's page a
-// column is called a property. A database's title column ("Name") can only
-// be renamed and moved, as in Notion.
-import { type ReactNode, useState } from "react";
+// A column's menu: rename it, change its type, edit a select's choices or
+// say which database a relation links to, and delete it, with room for more
+// items (sorting and moving, in the table). The table's column headers and a
+// row's properties use it; on a row's page a column is called a property. A
+// database's title column ("Name") can only be renamed and moved, as in
+// Notion. A column that shows another database's relation is changed there.
+import { type ReactNode, useEffect, useState } from "react";
 import { Trash2, X } from "lucide-react";
-import type { Column, ColumnChange } from "./api.ts";
+import type { Column, ColumnChange, DatabaseSummary } from "./api.ts";
 import { TYPE_ICONS } from "./DatabaseCell.tsx";
-import { COLUMN_TYPES, optionTone } from "./databases.ts";
+import { COLUMN_TYPES, pillClass } from "./databases.ts";
+import { useSpace } from "./space.ts";
 
 export function ColumnMenu({
   column,
@@ -27,6 +29,17 @@ export function ColumnMenu({
   children?: ReactNode;
 }) {
   const title = column.type === "title";
+  if (column.backlink)
+    return (
+      <>
+        <div className="db-menu-note">
+          {TYPE_ICONS.relation(14)}
+          <span>The rows that link here from another {what}. Rename or delete it in the database it comes from.</span>
+        </div>
+        {children && <div className="menu-separator" role="separator" />}
+        {children}
+      </>
+    );
   return (
     <>
       <ColumnName column={column} label={`${what[0].toUpperCase()}${what.slice(1)} name`} onRename={(name) => onChange({ name })} onDone={onClose} />
@@ -43,7 +56,12 @@ export function ColumnMenu({
           <span className="menu-label">{label}</span>
         </button>
       ))}
-      {column.type === "select" && <Choices options={column.options} onChange={(options) => onChange({ options })} />}
+      {(column.type === "select" || column.type === "multi_select") && (
+        <Choices column={column} onChange={(options) => onChange({ options })} />
+      )}
+      {column.type === "relation" && (
+        <LinkedDatabase database={column.database} onChange={(database) => onChange({ database })} />
+      )}
       <div className="menu-separator" role="separator" />
       {children}
       {children && !title && <div className="menu-separator" role="separator" />}
@@ -123,8 +141,46 @@ function ColumnName({
   );
 }
 
+/** Which database a relation column links to. */
+function LinkedDatabase({ database, onChange }: { database: string | null; onChange: (database: string) => void }) {
+  const space = useSpace();
+  const [databases, setDatabases] = useState<DatabaseSummary[] | null>(null);
+  useEffect(() => {
+    let current = true;
+    space.db
+      .list()
+      .then((list) => current && setDatabases(list))
+      .catch(() => current && setDatabases([]));
+    return () => {
+      current = false;
+    };
+  }, [space]);
+  return (
+    <>
+      <div className="db-menu-title">Links to</div>
+      <select
+        className="input db-linked-database"
+        aria-label="Links to"
+        value={database ?? ""}
+        disabled={!databases}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+      >
+        <option value="" disabled>
+          {databases ? "Choose a database" : "Reading the databases…"}
+        </option>
+        {databases?.map((db) => (
+          <option key={db.id} value={db.id}>
+            {db.name || "Untitled"}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
 /** A select column's choices: remove one, or type a new one. */
-function Choices({ options, onChange }: { options: string[]; onChange: (options: string[]) => void }) {
+function Choices({ column, onChange }: { column: Column; onChange: (options: string[]) => void }) {
+  const options = column.options;
   const [draft, setDraft] = useState("");
   const add = () => {
     const choice = draft.trim();
@@ -136,7 +192,7 @@ function Choices({ options, onChange }: { options: string[]; onChange: (options:
       <div className="db-menu-title">Choices</div>
       <div className="db-choices">
         {options.map((option) => (
-          <span key={option} className={`db-pill tone-${optionTone(option, options)}`}>
+          <span key={option} className={`db-pill ${pillClass(option, column)}`}>
             {option}
             <button
               className="db-pill-remove"

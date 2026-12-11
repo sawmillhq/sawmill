@@ -13,7 +13,7 @@ import {
   type Row,
   errorText,
 } from "./api.ts";
-import { newColumnName } from "./databases.ts";
+import { newColumnName, renamedColors, renamedOptions, withChoice } from "./databases.ts";
 import { useSpace } from "./space.ts";
 
 /** `cells` with one set, or emptied with null. */
@@ -26,6 +26,10 @@ function withCell(cells: Row["cells"], column: string, value: CellValue | null):
 
 export interface DatabaseActions {
   setCell: (row: string, column: string, value: CellValue | null) => void;
+  /** Rename a choice in the column and every row; null removes it from both. */
+  changeOption: (column: string, option: string, to: string | null) => void;
+  /** Give a choice a colour; null gives it back the one its place gives it. */
+  setOptionColor: (column: string, option: string, color: string | null) => void;
   /**
    * Move a row in a view ordered by hand (a card on a board): to another
    * lane (`cell`), to other places (`positions`, by row id), or both.
@@ -120,6 +124,38 @@ export function useDatabase(
           rows: d.rows.map((r) => (r.id === row ? { ...r, cells: withCell(r.cells, column, value) } : r)),
         }),
         () => dbApi.setCell(db.id, row, column, value),
+      ),
+    changeOption: (column, option, to) =>
+      void edit(
+        (d) => ({
+          ...d,
+          columns: d.columns.map((c) =>
+            c.id === column
+              ? { ...c, options: renamedOptions(c.options, option, to), colors: renamedColors(c.colors, option, to) }
+              : c,
+          ),
+          rows: d.rows.map((r) => {
+            const next = withChoice(r.cells[column], option, to);
+            if (next === r.cells[column]) return r;
+            const cells = { ...r.cells };
+            if (next === undefined) delete cells[column];
+            else cells[column] = next;
+            return { ...r, cells };
+          }),
+        }),
+        () => dbApi.changeOption(db.id, column, option, to),
+      ),
+    setOptionColor: (column, option, color) =>
+      void edit(
+        (d) => ({
+          ...d,
+          columns: d.columns.map((c) => {
+            if (c.id !== column) return c;
+            const { [option]: _, ...colors } = c.colors;
+            return { ...c, colors: color === null ? colors : { ...colors, [option]: color } };
+          }),
+        }),
+        () => dbApi.setOptionColor(db.id, column, option, color),
       ),
     moveRow: (row, cell, view, positions) =>
       void edit(
