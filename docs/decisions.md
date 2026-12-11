@@ -9,6 +9,48 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-11: A skill is a page
+
+An agent's skills were files in the open Agent Skills format, shown in
+the page editor ([agents-design.md](agents-design.md#skills)). Using
+them showed the cost: a skill looked like a page and didn't behave as
+one.
+
+- **Everything was built twice, or missing.** The editor's wiring, links,
+  backlinks, following a rename, the Trash and the sidebar's rows each
+  had a second form for skills. A click below the text made no new block
+  there, a skill held no images, and a link to a page under a skill was
+  an address, which `[[` didn't offer.
+- **The format gave nothing back.** No harness loads a skill from its
+  folder: the app hands the skills over in the prompt and by a tool. The
+  format's `name` couldn't be the title, and its `description` is for
+  picking a skill from a list, which the app doesn't do.
+
+Decided:
+
+- **A skill is an ordinary page that names its agent,** as an agent's
+  table is an ordinary database that does. The pages its steps point to
+  are its subpages. It stays under its agent in Work's sidebar, with
+  "Run" and its schedule at the top.
+- **A skill has no description.** Its title says what it is. Built the
+  same day: the line is gone from the skill's page, from what the AI
+  writes after a change, from the agent's prompt and from its tools.
+- **The open format is given up for an agent's own skills,** which
+  reverses "Readable by any harness" of 2026-12-01 (#191). A page is
+  still a plain Markdown file. The app's built-in skills stay as they
+  are.
+- **Existing skills are moved by a new workspace format,** with ids
+  worked out from what they were, so two devices make the same pages.
+
+Not done instead: teaching the skill files each thing pages do. One step
+of that was built first, the shared editor component (#291), and it
+stays useful for the notes.
+
+What moved: [three items](roadmap.md#first-the-email-agent-and-the-video-pipeline)
+join step 5, before "Running an agent", since "Run" and the schedule go
+on a skill's page. #179 (conflict blocks in a skill) is solved by it for
+skills and stays open for the notes.
+
 ## 2026-12-10: Two modes, Work and Library
 
 Later the same day as

@@ -70,7 +70,6 @@ fn a_new_agent_is_made_then_changed() {
     let skill = json!({
         "id": "check-hook",
         "title": "Check the hook",
-        "description": "Checks a script's first lines.",
         "instructions": "Read the first lines.\n\n",
     });
     for (tool, arguments) in [
@@ -115,14 +114,6 @@ fn a_new_agent_is_made_then_changed() {
     skill["instructions"] = json!("Read the first three lines.");
     assert_eq!(agent.ask("write_skill", skill.clone())["new"], false);
     assert_eq!(ws.list_skills(&id).unwrap().len(), 1);
-    let mut long = skill.clone();
-    long["description"] = json!("x".repeat(1025));
-    assert!(
-        agent
-            .call("write_skill", long)
-            .unwrap_err()
-            .contains("at most 1024")
-    );
     skill["id"] = json!("Check Hook");
     assert!(
         agent
@@ -241,7 +232,7 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
         For::Agent(ws.create_agent("Script coach", "").unwrap())
     });
     let other = other.unwrap();
-    let skill = |id: &str| json!({ "id": id, "title": id, "description": "", "instructions": "Do it." });
+    let skill = |id: &str| json!({ "id": id, "title": id, "instructions": "Do it." });
     agent.ask("write_skill", skill("check-hook"));
     // Another agent's skill, deleted by the person.
     let ws = agent.ws();

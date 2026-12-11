@@ -378,8 +378,9 @@ the open space (`--agent new`), and from then on the chat is with the new
 agent. With an agent chosen, the picker also leads to its page
 (`src/AgentPage.tsx`), an overview where its name and icon are changed by
 hand, and "Edit" opens a skill or its notes in the page editor
-(`src/AgentDocView.tsx`). The lines on what it and each skill do are
-always the AI's: written again when a skill is left changed. What an agent
+(`src/AgentDocView.tsx`), through the component pages use
+(`src/PageBody.tsx`). The line on what it does is always the AI's:
+written again when a skill is left changed; a skill has none. What an agent
 has for you later goes in the Inbox (below).
 
 In a chat, Sawyer and each agent also work on this device: Claude Code gets

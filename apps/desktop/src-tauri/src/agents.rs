@@ -58,13 +58,12 @@ pub struct AgentDetails {
     pub notes: String,
 }
 
-/// One of an agent's skills, whole: its label, what it does, its
-/// instructions and the other files in its folder.
+/// One of an agent's skills, whole: its label, its instructions and the
+/// other files in its folder.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SkillDetails {
     pub id: String,
     pub title: String,
-    pub description: String,
     /// Its `SKILL.md` without the front matter, as Markdown, as written.
     pub instructions: String,
     /// The pages beside it, with their text.
@@ -229,7 +228,6 @@ pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
                 instructions: skill.instructions,
                 id: skill.id,
                 title: skill.title,
-                description: skill.description,
             }
         })
         .collect();
@@ -287,9 +285,6 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
                 "\n\n<skill id=\"{}\" title=\"{}\">\n",
                 skill.id, skill.title
             ));
-            if !skill.description.is_empty() {
-                text.push_str(&format!("{}\n\n", skill.description));
-            }
             text.push_str(skill.instructions.trim());
             let pages = pages(ws, id, &skill.id);
             if !pages.is_empty() {
@@ -686,7 +681,7 @@ mod tests {
             .unwrap();
         let full = instructions(&ws, &id).unwrap();
         assert!(full.contains(
-            "<skill id=\"check-hook\" title=\"Check the hook\">\nChecks a script's first lines.\n\nRead the first lines.\n\nPages beside it, to read with read_skill when the steps need them:\n- reference/openings.md (Openings)\n</skill>"
+            "<skill id=\"check-hook\" title=\"Check the hook\">\nRead the first lines.\n\nPages beside it, to read with read_skill when the steps need them:\n- reference/openings.md (Openings)\n</skill>"
         ));
         assert!(full.contains("<notes>\n- Keep it short.\n</notes>"));
 
@@ -727,7 +722,6 @@ mod tests {
             [SkillDetails {
                 id: "check-hook".into(),
                 title: "Check the hook".into(),
-                description: "Checks a script's first lines.".into(),
                 instructions: "Read the first lines.".into(),
                 pages: vec![SkillPageText {
                     page: SkillPage {
