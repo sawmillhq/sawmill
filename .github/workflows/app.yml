@@ -3,10 +3,10 @@ name: App
 # The desktop app (apps/desktop). Separate from ci.yml because it needs a
 # newer Rust than docsync's minimum and the WebView libraries on Linux.
 # Not on pushes to main: a PR's run already tests the result of merging it.
-# rustfmt.toml is listed because it also sets the app's Rust formatting.
+# rustfmt.toml is in the list of files below because it also sets the app's
+# Rust formatting.
 on:
   pull_request:
-    paths: ["apps/desktop/**", "crates/docsync/**", "rustfmt.toml", "packages/editor/**", ".github/workflows/app.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -18,8 +18,33 @@ env:
   RUST_BACKTRACE: "1"
 
 jobs:
+  # Every PR runs this workflow, so its checks always report and branch
+  # protection can require them. The jobs below only do their work when the
+  # PR touches their files (a skipped job counts as passed).
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.files.outputs.run }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # A manual run tests everything.
+          if [ -z "$PR" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
+          if grep -qE '^(apps/desktop/|crates/docsync/|packages/editor/|rustfmt\.toml$|\.github/workflows/app\.yml$)' <<< "$files"; then run=true; else run=false; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   check:
-    name: Lint and test
+    name: "App: lint and test"
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
