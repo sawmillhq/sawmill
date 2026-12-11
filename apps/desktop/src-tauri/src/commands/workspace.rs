@@ -255,7 +255,7 @@ pub async fn set_workspace_icon(
 ) -> CmdResult<WorkspaceInfo> {
     let icon = icon.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
     if let Some(icon) = &icon {
-        pages::check_icon(icon)?;
+        pages::check_icon_in(&workspace.join(docsync::layout::WORKSPACE_ASSETS), icon)?;
     }
     state.with(&workspace, |s| s.set_icon(icon.as_deref()))?
 }

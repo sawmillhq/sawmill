@@ -1,9 +1,10 @@
 //! Reading and changing pages.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use docsync::conflicts::find_conflicts;
 use docsync::{PageWrite, VersionLabel, Workspace};
+use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use tauri::State;
 
@@ -426,14 +427,13 @@ pub async fn set_page_icon(
     icon: Option<String>,
 ) -> CmdResult<()> {
     let icon = icon.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
-    if let Some(icon) = &icon {
-        check_icon(icon)?;
-    }
     let (engine, edited) = state.engine(&workspace)?;
     blocking("set_page_icon", move || {
-        Workspace::new(engine.root())
-            .set_page_icon(&id, icon.as_deref())
-            .map_err(text)?;
+        let ws = Workspace::new(engine.root());
+        if let Some(icon) = &icon {
+            check_icon_in(&ws.page_assets_dir(&id), icon)?;
+        }
+        ws.set_page_icon(&id, icon.as_deref()).map_err(text)?;
         devlog::debug(
             "app",
             format!("Page {id}: icon {}", icon.as_deref().unwrap_or("removed")),
@@ -463,6 +463,22 @@ pub(crate) fn check_icon(icon: &str) -> CmdResult<()> {
     } else {
         Err("That isn't an icon, an emoji or an uploaded image.".into())
     }
+}
+
+/// Refuse an icon that isn't one (see [`check_icon`]), or an uploaded image
+/// that isn't in `assets`: the page's own assets folder, or the space's.
+pub(crate) fn check_icon_in(assets: &Path, icon: &str) -> CmdResult<()> {
+    check_icon(icon)?;
+    let Some(file) = icon.strip_prefix("assets/") else {
+        return Ok(());
+    };
+    // URI-encoded, as a link to it is. Decoded, it names a file in
+    // `assets` and nowhere else.
+    let decoded = percent_decode_str(file).decode_utf8_lossy();
+    if decoded.contains(['/', '\\']) || decoded == ".." || !assets.join(&*decoded).is_file() {
+        return Err(format!("There's no image “{decoded}” to use as the icon."));
+    }
+    Ok(())
 }
 
 /// Delete a page with the pages inside it, to the Trash. A database page
@@ -503,8 +519,19 @@ pub async fn resolve_conflict(
 
 #[cfg(test)]
 mod tests {
-    use super::{check_icon, display_option};
+    use super::{check_icon, check_icon_in, display_option};
     use serde_json::json;
+
+    #[test]
+    fn an_uploaded_icon_is_one_its_assets_folder_holds() {
+        let assets = tempfile::tempdir().unwrap();
+        std::fs::write(assets.path().join("my logo.png"), b"png").unwrap();
+        assert!(check_icon_in(assets.path(), "assets/my%20logo.png").is_ok());
+        assert!(check_icon_in(assets.path(), "🚀").is_ok());
+        assert!(check_icon_in(assets.path(), "assets/other.png").is_err());
+        assert!(check_icon_in(assets.path(), "assets/%2E%2E").is_err());
+        assert!(check_icon_in(assets.path(), "assets/a%2Fb.png").is_err());
+    }
 
     #[test]
     fn an_icon_is_an_emoji_a_named_icon_or_an_image_of_the_page() {
