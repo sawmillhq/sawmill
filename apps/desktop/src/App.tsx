@@ -38,9 +38,9 @@ import { TrashView } from "./TrashView.tsx";
 import { log } from "./devlog.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageView, type PageViewHandle } from "./PageView.tsx";
-import { type Beside, CHAT_HOST, chatKey, pageHost, sidePageShown } from "./panes.ts";
+import { WORK_HOST, chatKey, pageHost } from "./panes.ts";
 import { linkTarget } from "./links.ts";
-import { type Mode, lastIn, modeOf } from "./modes.ts";
+import { type Mode, chatOnReturn, lastIn, modeOf, pageGoes, spaceOf, useLeft } from "./modes.ts";
 import { displayOrder, trail } from "./pageTree.ts";
 import { chatPlace } from "./preferences.ts";
 import { Search } from "./Search.tsx";
@@ -52,6 +52,7 @@ import { Sidebar } from "./Sidebar.tsx";
 import { useChatWidth, useSidePageWidth, useSidePaneLayout, useSidebarLayout } from "./sidebarLayout.ts";
 import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
+import { useSidePage } from "./sidePane.ts";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
 import { spaceActions } from "./spaceActions.ts";
@@ -193,16 +194,18 @@ function WorkspaceView({
   const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!(selected || openAgent || inbox || activityShown));
   const chatWidth = useChatWidth();
   const sidePageWidth = useSidePageWidth();
+  // The mode of what the main pane holds: the sidebar lists what it is about (modes.ts).
+  const mode = modeOf(chatMain ? "chat" : activityShown ? "activity" : inbox ? "inbox" : openAgent ? "agent" : selected ? "page" : null);
   // A page in the side pane, beside what the main pane holds: a database's
-  // row beside its database page, or a page beside the conversation. It
-  // lies over a conversation that's in the side pane.
-  const [sidePage, setSidePage] = useState<Beside | null>(null);
+  // row beside its database page in Library, a document beside anything
+  // in Work. It lies over a conversation that's in the side pane.
+  const side = useSidePage(mode, current.path, selected?.space === current.path ? selected.page : null);
   const [chatOpened, setChatOpened] = useState(0);
   // Show the conversation, with the keyboard in it: beside what's open,
   // in place of a page that was there, unless it fills the window already.
   const showChat = () => {
     if (!chatMain) {
-      setSidePage(null);
+      side.close();
       chatPlace.set("side");
     }
     setChatOpened((n) => n + 1);
@@ -304,10 +307,8 @@ function WorkspaceView({
   }, []);
 
   // An AI agent shows a page: it may have just made it, so the list first.
-  // Beside the conversation, when that fills the window.
   const showPage = useRef<(space: string, id: string) => void>(() => {});
-  showPage.current = (space, id) =>
-    void reload(space).then(() => (chatMain && space === current.path ? openBeside(id) : select(space, id)));
+  showPage.current = (space, id) => void reload(space).then(() => openPage(space, id));
   useEffect(() => {
     const unlisten = events.onShowPage((space, id) => showPage.current(space, id));
     return () => void unlisten.then((f) => f());
@@ -334,14 +335,9 @@ function WorkspaceView({
   }, [pages, selected, openPaths]);
 
   useEffect(() => {
-    if (selected) keepLastPage(selected.space, selected.page);
-    // A page opened, however it was: in place of an agent's page or the Inbox.
-    if (selected) {
-      setOpenAgent(null);
-      setInbox(null);
-      setActivityShown(false);
-      keepLastAgent(selected.space, null);
-    }
+    if (!selected) return;
+    keepLastPage(selected.space, selected.page);
+    keepLastAgent(selected.space, null);
   }, [selected]);
   useEffect(() => {
     if (!openAgent) return;
@@ -369,6 +365,17 @@ function WorkspaceView({
     expand(space);
   }, [added, openPaths]);
 
+  // Before the main pane shows something else: the open page is saved, and
+  // what the switch between the modes asked for happens with the change.
+  const withNext = useRef<(() => void) | null>(null);
+  const afterSave = async (change: () => void) => {
+    await page.current?.flush();
+    // In one step, so the window never shows the one without the other.
+    withNext.current?.();
+    withNext.current = null;
+    change();
+  };
+
   // What's opened from the conversation that fills the window, or from the
   // page beside it, takes the main pane without putting the conversation
   // away: that moves beside it.
@@ -377,49 +384,53 @@ function WorkspaceView({
   };
 
   // A page in the main pane. `keepChat`: see `keepChatBeside`.
-  const select = async (space: string, id: string | null, find: string | null = null, keepChat = false) => {
-    await page.current?.flush();
-    if (keepChat && id) keepChatBeside();
-    setSidePage(null);
-    setReveal(find);
-    setChosenSpace(space);
-    setSelected(id ? { space, page: id } : null);
-  };
+  const select = (space: string, id: string | null, find: string | null = null, keepChat = false) =>
+    afterSave(() => {
+      if (keepChat && id) keepChatBeside();
+      side.put("library", null);
+      setReveal(find);
+      setChosenSpace(space);
+      setSelected(id ? { space, page: id } : null);
+      // In place of an agent's page, the Inbox or Activity, in the same step: the window is in Library at once.
+      setOpenAgent(null);
+      setInbox(null);
+      setActivityShown(false);
+    });
 
   // An agent's page, or with `doc` one of its skills or a new one.
-  const selectAgent = async (space: string, id: string, doc?: AgentDoc, keepChat = false) => {
-    await page.current?.flush();
-    if (keepChat) keepChatBeside();
-    setSidePage(null);
-    setChosenSpace(space);
-    setSelected(null);
-    setOpenAgent({ space, agent: id, doc });
-  };
+  const selectAgent = (space: string, id: string, doc?: AgentDoc, keepChat = false) =>
+    afterSave(() => {
+      if (keepChat) keepChatBeside();
+      setChosenSpace(space);
+      setSelected(null);
+      setOpenAgent({ space, agent: id, doc });
+    });
 
-  // The conversation in the main pane, with the window's width, in place of what was there.
-  const fillChat = async () => {
-    await page.current?.flush();
-    setSidePage(null);
-    setSelected(null);
-    setOpenAgent(null);
-    setInbox(null);
-    setActivityShown(false);
-    chatPlace.set("main");
-    setChatOpened((n) => n + 1);
-  };
+  // The conversation in the main pane, with the window's width, in place
+  // of what was there. `swap`: from "Fill the window" on a conversation
+  // beside a page, which crosses to Work with the two in each other's place.
+  const fillChat = (swap = false) =>
+    afterSave(() => {
+      if (swap && selected?.space === current.path) side.put("work", { space: selected.space, host: WORK_HOST, page: selected.page });
+      setSelected(null);
+      setOpenAgent(null);
+      setInbox(null);
+      setActivityShown(false);
+      chatPlace.set("main");
+      setChatOpened((n) => n + 1);
+    });
 
   // The Inbox, in place of a page: its list, or with `item` one item, in
   // its space, so its links and the chat beside it are that space's.
-  const openInbox = async (item: ItemRef | null = null) => {
-    await page.current?.flush();
-    setSidePage(null);
-    setSelected(null);
-    setOpenAgent(null);
-    setActivityShown(false);
-    if (item) setChosenSpace(item.space);
-    // Only what says which item it is: the history compares places.
-    setInbox({ item: item && { space: item.space, agent: item.agent, id: item.id } });
-  };
+  const openInbox = (item: ItemRef | null = null) =>
+    afterSave(() => {
+      setSelected(null);
+      setOpenAgent(null);
+      setActivityShown(false);
+      if (item) setChosenSpace(item.space);
+      // Only what says which item it is: the history compares places.
+      setInbox({ item: item && { space: item.space, agent: item.agent, id: item.id } });
+    });
   const openItem = useCallback((item: ItemRef | null) => void openInbox(item), []);
 
   // A conversation from Activity, filling the window, in its space.
@@ -429,14 +440,13 @@ function WorkspaceView({
     void fillChat();
   };
   // Every conversation, in place of a page.
-  const openActivity = async () => {
-    await page.current?.flush();
-    setSidePage(null);
-    setSelected(null);
-    setOpenAgent(null);
-    setInbox(null);
-    setActivityShown(true);
-  };
+  const openActivity = () =>
+    afterSave(() => {
+      setSelected(null);
+      setOpenAgent(null);
+      setInbox(null);
+      setActivityShown(true);
+    });
   const deleteChat = chatRemoval({ showing: showingChat, startNew: (agent) => setChatWith({ agent }), listChats, setError });
   const onShowingChat = useCallback(
     (chat: string | null) => setShowingChat(chat ? { space: currentRef.current, chat } : null),
@@ -457,11 +467,7 @@ function WorkspaceView({
     setSpaces,
     updateInfo,
     setError,
-    show: (space, id) => {
-      setReveal(null);
-      setChosenSpace(space);
-      setSelected({ space, page: id });
-    },
+    show: (space, id) => openPage(space, id),
     expand,
   });
 
@@ -493,24 +499,14 @@ function WorkspaceView({
         reload,
         setError,
       });
-  // The page in the side pane, shown only while what it was opened beside
-  // is still in the main pane: opening another page there puts it away.
-  const sideHost = chatMain ? CHAT_HOST : selected?.space === current.path ? pageHost(selected.page) : null;
-  const shownSide = sidePageShown(sidePage, current.path, sideHost);
-  const closeSide = useCallback(() => setSidePage(null), []);
-  // Put away, it slides out. Opening it in the main pane ("Fill the
-  // window") takes it away at once.
-  const sideSlide = useSlide<HTMLElement>(!!shownSide);
-  const lastSide = useRef(sidePage);
-  if (shownSide) lastSide.current = sidePage;
-  const sidePageId = shownSide ?? (sideSlide.closing ? sidePageShown(lastSide.current, current.path, sideHost) : null);
-  /** Open a page beside what the main pane holds, in place of one that's there. */
-  const openBeside = (id: string) => {
-    if (sideHost) setSidePage({ space: current.path, host: sideHost, page: id });
-  };
+  // A page that is asked for: beside what Work holds, or in Library's main pane (modes.ts).
+  const openPage = (space: string, id: string, find: string | null = null) =>
+    pageGoes(mode, space, current.path) === "beside" ? side.open(id, find) : void select(space, id, find);
   /**
    * Open a page in the main pane, from a row of the database there or from
    * the side pane; its title may be new, so the page list is read first.
+   * From Work's side pane that crosses to Library, where the conversation
+   * that filled the window is beside the page.
    */
   const openRow = (row: string) => void reload(current.path).then(() => select(current.path, row, null, true));
   // The first page is on screen (or there's none to show): the first syncs
@@ -585,30 +581,38 @@ function WorkspaceView({
         : place.kind === "agent"
           ? !!agents[place.space]?.some((a) => a.id === place.agent)
           : !place.item || shownInbox.some((item) => sameItem(item, place.item!));
-  const show = (place: Place) => {
-    if (place.kind === "chat") void fillChat();
-    else if (place.kind === "page") void select(place.space, place.page);
-    else if (place.kind === "agent") void selectAgent(place.space, place.agent, place.doc);
-    else if (place.kind === "activity") void openActivity();
-    else void openInbox(place.item);
-  };
-  const { backTo, forwardTo, goTo, places } = useHistory(shownPlace, stillThere, show);
-  // The sidebar lists what the main pane's mode is about (modes.ts). Its
-  // switch leads to where the other mode was left: Work starts on the
-  // Inbox, Library on the page last open here, or on none.
-  // A skill being made is no place, but it is an agent's.
-  const mode = modeOf(shownPlace?.kind ?? (openAgent ? "agent" : null));
-  const switchMode = async (to: Mode) => {
+  const show = (place: Place) =>
+    place.kind === "chat"
+      ? fillChat()
+      : place.kind === "page"
+        ? select(place.space, place.page)
+        : place.kind === "agent"
+          ? selectAgent(place.space, place.agent, place.doc)
+          : place.kind === "activity"
+            ? openActivity()
+            : openInbox(place.item);
+  const { backTo, forwardTo, goTo, places } = useHistory(shownPlace, stillThere, (place) => void show(place));
+  // The sidebar's switch leads to where the other mode was left: Work
+  // starts on the Inbox, Library on the page last open here, or on none.
+  // The conversation is beside again if it was, showing the one it showed.
+  const left = useLeft(mode, chatNow, showingChat);
+  const switchMode = (to: Mode) => {
     if (to === mode) return;
     const last = lastIn(to, places, stillThere);
-    if (last) return show(last);
-    if (to === "work") return openInbox();
+    const chatAt = chatOnReturn(last, left[to]);
+    const was = chatAt !== "off" && left[to].showing;
+    const showsIt = was && showingChat?.space === was.space && showingChat.chat === was.chat;
+    const row = was && !showsIt && activityRows.find((r) => r.space === was.space && r.id === was.chat);
+    if (chatAt === "main") return row ? openChat(row) : void fillChat();
+    const space = spaceOf(last) ?? current.path;
+    withNext.current = () => {
+      chatPlace.set(chatAt);
+      if (row && row.space === space) setChatWith({ agent: row.agent, chat: row.id });
+    };
+    if (last) return void show(last);
+    if (to === "work") return void openInbox();
     const page = readLastPage(current.path);
-    await select(current.path, page && shownPages.some((p) => p.id === page) ? page : null);
-    setOpenAgent(null);
-    setInbox(null);
-    setActivityShown(false);
-    if (chatPlace.get() === "main") chatPlace.set("off");
+    void select(current.path, page && shownPages.some((p) => p.id === page) ? page : null);
   };
 
   const step = (by: 1 | -1) => {
@@ -628,7 +632,7 @@ function WorkspaceView({
 
   const runSearch = (action: SearchAction) => {
     setDialog(null);
-    if (action.kind === "openPage") void select(action.space, action.id, action.reveal ?? null);
+    if (action.kind === "openPage") openPage(action.space, action.id, action.reveal ?? null);
     else void create(current.path, null, action.title);
   };
 
@@ -639,17 +643,17 @@ function WorkspaceView({
     [shownPages, shownAgents, reloadCurrent],
   );
 
-  // A link goes there in the pane it's in. `beside`: it's in the side pane,
-  // or in the conversation that fills the window, so the page it leads to
-  // opens in the side pane. An agent's page is always in the main pane.
+  // A link to a page goes there in the pane it's in (`beside`: it's in the
+  // side pane), and from Work beside what's there. An agent's page is
+  // always in the main pane.
   const openLink = async (href: string, beside = false) => {
     let target = linkTarget(href, shownPages, shownAgents);
     // A page made a moment ago ("/page" in the editor, or by an agent) that the list doesn't have yet.
     if (target.kind === "none" && /\/page\.md([?#]|$)/.test(href)) target = linkTarget(href, await reload(current.path), shownAgents);
     log("info", "ui", `Link clicked: ${href} (${target.kind})`);
     if (target.kind === "page") {
-      if (beside && sideHost) openBeside(target.id);
-      else void select(current.path, target.id);
+      if (beside) side.open(target.id);
+      else openPage(current.path, target.id);
     } else if (target.kind === "agent")
       void selectAgent(current.path, target.agent, target.skill ? { kind: "skill", id: target.skill } : undefined, beside);
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
@@ -662,7 +666,7 @@ function WorkspaceView({
     // In a code block, ⌘/ comments lines out, as in a code editor.
     showShortcuts: () => (inCodeBlock() ? false : setDialog((d) => (d === "shortcuts" ? null : "shortcuts"))),
     openSettings: () => (dialog === "settings" ? setDialog(null) : openSettings()),
-    toggleChat: () => (chatKey(chatNow, !!shownSide) === "close" ? chatPlace.set("off") : showChat()),
+    toggleChat: () => (chatKey(chatNow, !!side.shown) === "close" ? chatPlace.set("off") : showChat()),
     newPage: () => void create(current.path, null),
     newSubpage: selectedPage ? () => void create(current.path, selectedPage) : undefined,
     previousPage: () => step(-1),
@@ -676,24 +680,24 @@ function WorkspaceView({
     },
     // The side pane's page fills the window; a row that does goes back
     // beside its database; or the conversation beside fills the window.
-    togglePeek: shownSide
-      ? () => openRow(shownSide)
+    togglePeek: side.shown
+      ? () => openRow(side.shown!)
       : shownRow
         ? () => {
             const { space } = selected!;
             void select(space, shownRow.parent!).then(() =>
-              setSidePage({ space, host: pageHost(shownRow.parent!), page: shownRow.id }),
+              side.put("library", { space, host: pageHost(shownRow.parent!), page: shownRow.id }),
             );
           }
         : chatNow === "side"
-          ? () => void fillChat()
+          ? () => void fillChat(true)
           : undefined,
     toggleDevPanel: dev.enabled ? dev.toggle : undefined,
     toggleDevPanelSize: dev.enabled ? dev.toggleSize : undefined,
   });
 
   // What the side pane shows: a page lies over the conversation there.
-  const sideKind = shownSide ? "page" : chatNow === "side" ? "chat" : null;
+  const sideKind = side.shown ? "page" : chatNow === "side" ? "chat" : null;
   const { sideOver, columns } = useSidePaneLayout(
     sidebar.hidden ? 0 : sidebar.width,
     sideKind,
@@ -734,7 +738,7 @@ function WorkspaceView({
       >
         <Sidebar
           mode={mode}
-          onMode={(to) => void switchMode(to)}
+          onMode={switchMode}
           spaces={spaces}
           pages={pages}
           statuses={statuses}
@@ -822,7 +826,7 @@ function WorkspaceView({
                     setChatWith({ agent: item.agent, draft: chatAbout(item) });
                     showChat();
                   }}
-                  onOpenPage={(id) => void select(current.path, id)}
+                  onOpenPage={(id) => openPage(current.path, id)}
                   onOpenLink={openLink}
                 />
               ) : openAgent && openAgent.space === current.path && openAgent.doc ? (
@@ -872,7 +876,7 @@ function WorkspaceView({
                   }}
                   onError={setError}
                   onOpenPage={openRow}
-                  onPeekPage={openBeside}
+                  onPeekPage={side.open}
                   reader={reader}
                   linkable={linkable}
                 />
@@ -889,11 +893,12 @@ function WorkspaceView({
             </div>
           </main>
         )}
-        {sidePageId && (
+        {side.id && (
           <SidePage
-            id={sidePageId}
+            id={side.id}
+            reveal={side.find}
             pageRef={sidePageRef}
-            slide={sideSlide}
+            slide={side.slide}
             width={sidePageWidth.width}
             onResize={sidePageWidth.setWidth}
             diskVersion={diskVersion}
@@ -902,9 +907,9 @@ function WorkspaceView({
             onOpenLink={(href) => void openLink(href, true)}
             onRenamed={reloadCurrent}
             onError={setError}
-            onOpenPage={openBeside}
-            onFill={() => openRow(sidePageId)}
-            onClose={closeSide}
+            onOpenPage={side.open}
+            onFill={() => openRow(side.id!)}
+            onClose={side.close}
           />
         )}
         {chatUsed && (
@@ -916,17 +921,17 @@ function WorkspaceView({
             place={chatPane}
             nav={nav}
             notices={notices}
-            onFill={() => void fillChat()}
+            onFill={() => void fillChat(true)}
             width={chatWidth.width}
             onResize={chatWidth.setWidth}
             pages={shownPages}
             // What the conversation is about: the page in the other pane.
-            page={chatMain ? shownSide : selectedPage}
+            page={mode === "work" ? side.shown : selectedPage}
             spaceName={current.name}
             aiVersion={aiVersion}
             onBeforeAsk={flush}
             onOpenLink={(href) => void openLink(href, chatMain)}
-            onOpenPage={(id) => (chatMain ? openBeside(id) : void select(current.path, id))}
+            onOpenPage={(id) => openPage(current.path, id)}
             onOpenAgent={(id) => void selectAgent(current.path, id, undefined, true)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatPlace.set("off")}
