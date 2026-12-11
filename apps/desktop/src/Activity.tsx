@@ -69,10 +69,12 @@ export function ActivityList({
     <section className="activity" aria-label="Activity">
       <div className="space-header">
         <button className="space-toggle" aria-expanded={expanded} onClick={() => activityListOpen.set(expanded ? "off" : "on")}>
-          <span className="space-chevron" aria-hidden>
-            {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          </span>
-          <ActivityIcon className="section-icon" size={18} aria-hidden />
+          {rows.length > 0 && (
+            <span className="space-chevron" aria-hidden>
+              {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            </span>
+          )}
+          <ActivityIcon className="section-icon" size={16} aria-hidden />
           <span className="space-name">Activity</span>
         </button>
         {!expanded && (

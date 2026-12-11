@@ -15,7 +15,7 @@ import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
 
 /** The indent of each level, and of the first. */
 const INDENT = 14;
-const PAD = 8;
+const PAD = 22;
 
 type Drag = TreeDrag<PageDrop, PageMove>;
 
@@ -200,17 +200,18 @@ function TreeItem({
         data-depth={depth}
         onPointerDown={(e) => pointer(e, page)}
       >
-        <button
-          className="disclosure"
-          aria-label={open ? "Collapse" : "Expand"}
-          style={{ visibility: kids.length ? "visible" : "hidden" }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggle(page.id);
-          }}
-        >
-          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </button>
+        {kids.length > 0 && (
+          <button
+            className="disclosure"
+            aria-label={open ? "Collapse" : "Expand"}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle(page.id);
+            }}
+          >
+            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+        )}
         <TreeIcon page={page} hasPages={kids.length > 0} />
         <span className={"tree-title" + (page.title ? "" : " untitled")}>{page.title || "Untitled"}</span>
         <button

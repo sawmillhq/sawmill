@@ -132,7 +132,6 @@ export function SpaceHeader({
   if (!info) {
     return (
       <div className="space-header closed" title={entry.missing ? `Not found at ${entry.path}` : entry.path}>
-        <span className="space-chevron" aria-hidden />
         <WorkspaceAvatar name={entry.name} size={18} />
         <span className="space-name">{entry.name}</span>
         <span className="space-note">{entry.missing ? "Not found" : "Didn't open"}</span>

@@ -162,7 +162,7 @@ export function Sidebar(props: SidebarProps) {
         <div className="sidebar-content" style={{ width: props.width }}>
           <SidebarTitleBar />
           <button className="sidebar-row" title={tip("Search", "search")} onClick={props.onSearch}>
-            <Search size={14} aria-hidden />
+            <Search size={16} aria-hidden />
             <span>Search</span>
             <kbd>{keysLabel(SHORTCUTS.search.keys)}</kbd>
           </button>
@@ -182,7 +182,7 @@ export function Sidebar(props: SidebarProps) {
               aria-current={props.inboxOpen ? "page" : undefined}
               onClick={props.onOpenInbox}
             >
-              <Inbox size={14} aria-hidden />
+              <Inbox size={16} aria-hidden />
               <span>Inbox</span>
               {props.inboxCount > 0 && (
                 <span className="sidebar-count" aria-label={`${props.inboxCount} to look at`}>
@@ -197,7 +197,7 @@ export function Sidebar(props: SidebarProps) {
                 aria-current={props.scheduled.open ? "page" : undefined}
                 onClick={props.scheduled.onOpen}
               >
-                <CalendarClock size={14} aria-hidden />
+                <CalendarClock size={16} aria-hidden />
                 <span>Scheduled</span>
               </button>
               <button className="icon-button" title="New schedule" aria-label="New schedule" onClick={props.scheduled.onNew}>
@@ -288,7 +288,7 @@ export function Sidebar(props: SidebarProps) {
                   </section>
                 );
               })}
-              {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 3), left: 6 }} aria-hidden />}
+              {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 3), left: 8 }} aria-hidden />}
               {order.drag && (
                 <div className="tree-ghost space-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
                   <WorkspaceAvatar name={dragged?.name ?? ""} icon={dragged?.info?.icon} workspace={dragged?.path} size={16} />
@@ -301,7 +301,7 @@ export function Sidebar(props: SidebarProps) {
               </button>
             </nav>
             <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
-              <Trash2 size={14} aria-hidden />
+              <Trash2 size={16} aria-hidden />
               <span>Trash</span>
             </button>
           </div>

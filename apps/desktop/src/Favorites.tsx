@@ -31,7 +31,7 @@ export function Favorites({ favorites, selected, several, onSelect, onRemove }: 
           <span className="space-chevron" aria-hidden>
             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </span>
-          <Star className="section-icon" size={18} aria-hidden />
+          <Star className="section-icon" size={16} aria-hidden />
           <span className="space-name">Favorites</span>
         </button>
       </div>

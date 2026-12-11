@@ -585,6 +585,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       session already (pageScroll.ts); the cursor and selection come back
       too. And the page you leave stays on screen until the next one is
       read, rather than a blank page in between.
+- [x] **Chevrons on hover, as in Notion.** (#325, PR #326)
 
 ### History
 

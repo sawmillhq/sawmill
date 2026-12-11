@@ -45,15 +45,13 @@ interface AgentListProps {
   onMove: (space: string, id: string, move: PageMove) => void;
 }
 
-/** Where a skill's icon is, under its agent, as a page's under a page (PageTree.tsx). */
-const SKILL_INDENT = 40;
+/** Where a skill's row starts, one level in from its agent's, as a page's under a page (PageTree.tsx). */
+const SKILL_INDENT = 36;
 /** Each level further in: a page under a skill, and under that. */
 const LEVEL = 14;
-/** The room a row's fold button takes before its icon. */
-const DISCLOSURE = 18;
 
 /** Where a row of a skill, or of a page under one, starts. */
-const rowStart = (depth: number) => SKILL_INDENT + depth * LEVEL - DISCLOSURE;
+const rowStart = (depth: number) => SKILL_INDENT + depth * LEVEL;
 
 type Drag = TreeDrag<SkillDrop, PageMove>;
 
@@ -233,7 +231,7 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
           <span className="space-chevron" aria-hidden>
             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </span>
-          <Bot className="section-icon" size={18} aria-hidden />
+          <Bot className="section-icon" size={16} aria-hidden />
           <span className="space-name">Agents</span>
         </button>
         {newAgent("icon-button space-action", <Plus size={15} />)}
@@ -254,15 +252,16 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
                   data-space={space.path}
                   data-agent={agent.id}
                 >
-                  <button
-                    className="disclosure"
-                    aria-label={unfolded ? "Hide skills" : "Show skills"}
-                    aria-expanded={skills.length ? unfolded : undefined}
-                    style={{ visibility: skills.length ? "visible" : "hidden" }}
-                    onClick={() => fold(key, unfolded)}
-                  >
-                    {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                  </button>
+                  {skills.length > 0 && (
+                    <button
+                      className="disclosure"
+                      aria-label={unfolded ? "Hide skills" : "Show skills"}
+                      aria-expanded={unfolded}
+                      onClick={() => fold(key, unfolded)}
+                    >
+                      {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    </button>
+                  )}
                   <button
                     className="row-button"
                     title={[`Lives in “${space.name}”`, agent.description].filter(Boolean).join("\n")}
@@ -399,15 +398,16 @@ function PagesUnder({
               data-depth={depth}
               onPointerDown={(e) => onPress(e, page)}
             >
-              <button
-                className="disclosure"
-                aria-label={shown ? "Hide pages" : "Show pages"}
-                aria-expanded={under.length ? shown : undefined}
-                style={{ visibility: under.length ? "visible" : "hidden" }}
-                onClick={() => onFold(page.id, shown)}
-              >
-                {shown ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              </button>
+              {under.length > 0 && (
+                <button
+                  className="disclosure"
+                  aria-label={shown ? "Hide pages" : "Show pages"}
+                  aria-expanded={shown}
+                  onClick={() => onFold(page.id, shown)}
+                >
+                  {shown ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+              )}
               <button
                 className="row-button"
                 aria-current={on ? "page" : undefined}
