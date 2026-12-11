@@ -371,10 +371,15 @@ pages/<other-id>/            a page under it: "parent": "<page-id>"
   linked from the steps. Only the page directly under the agent is a
   skill, with a button; the ones under it are read when the steps need
   them.
-- **Moving makes and unmakes one,** later. A page dragged onto an agent
-  becomes its skill, and a skill dragged into the page tree becomes an
-  ordinary page: the move sets or clears `agent`. A handbook page that
-  turned into a procedure needs no copy.
+- **Moving makes and unmakes one.** In Work's sidebar a page under a
+  skill dragged onto an agent, or between its skills, becomes a skill; a
+  skill dragged onto another agent moves to it, and one dropped on a
+  page under an agent becomes a page under that one (#306). Library and
+  Work never show at once, so a page from Library becomes a skill, and a
+  skill a page in Library, by a menu command (later): "Make a skill
+  of…" and "Make it a page in…". Each sets or clears `agent`; the pages
+  under it go along. A handbook page that turned into a procedure needs
+  no copy.
 
 What is different from other pages, and nothing else:
 

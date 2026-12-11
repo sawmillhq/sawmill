@@ -9,6 +9,24 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-11: Skills move by dragging in Work, and to and from Library by a menu
+
+"Moving makes and unmakes one" (#292) was planned as a drag: a page from
+Library's tree onto an agent, a skill back into the tree. Since the
+window got two modes (2026-12-10) the sidebar shows either Library's
+trees or Work's agents, never both, so there is nothing to drag between.
+
+Decided:
+
+- **Within Work, dragging as in Library** (#306): skills and the pages
+  under them in order, a page to another skill, a skill to another agent
+  of the space, a page between skills to become one. Moving a skill to
+  another agent was part of #292's step and goes here.
+- **Across the modes, a menu command:** "Make a skill of…" on a page,
+  "Make it a page in…" on a skill. A drag that switches the mode while
+  held over the switch was turned down: hard to find, fiddly, and it
+  mixes the two modes the switch keeps apart.
+
 ## 2026-12-11: A skill is a page
 
 An agent's skills were files in the open Agent Skills format, shown in

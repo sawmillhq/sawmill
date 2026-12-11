@@ -111,7 +111,7 @@ impl Tools {
             .collect();
         let title = super::shown(&page.title).to_string();
         self.edit(&format!("Move page “{title}”"), |edit| {
-            tree::move_page(edit.workspace(), id, parent, &positions)
+            tree::move_page(edit.workspace(), id, parent, None, &positions)
         })?;
         Ok(json!({ "id": id, "parent": parent }))
     }

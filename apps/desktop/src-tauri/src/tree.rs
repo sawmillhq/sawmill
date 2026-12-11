@@ -119,10 +119,16 @@ fn belong_to_agents(pages: &mut [PageSummary]) {
 /// again to make room. A position of `None` removes it. Refuses rows, a
 /// parent that is a row or doesn't exist, and a parent inside the page
 /// itself.
+///
+/// With `agent`, the page goes to the top level as that agent's skill,
+/// the pages under it with it. A skill moved under a page of an agent's
+/// stops being one: it belongs to the agent through that page. Otherwise
+/// the agent a page names is left as it is.
 pub fn move_page(
     ws: &Workspace,
     id: &str,
     parent: Option<&str>,
+    agent: Option<&str>,
     positions: &BTreeMap<String, Option<f64>>,
 ) -> Result<(), String> {
     let pages = list_pages(ws).map_err(|e| e.to_string())?;
@@ -138,6 +144,14 @@ pub fn move_page(
             return Err("A page can't go inside itself or a page inside it.".into());
         }
     }
+    if let Some(agent) = agent {
+        if parent.is_some() {
+            return Err("A skill is directly under its agent.".into());
+        }
+        if !ws.agent_exists(agent) {
+            return Err("The agent to move it to no longer exists.".into());
+        }
+    }
     for (page, position) in positions {
         if find(page).is_none() {
             return Err("A page next to it no longer exists.".into());
@@ -151,6 +165,13 @@ pub fn move_page(
         .copied()
         .unwrap_or_else(|| find(id).and_then(|p| p.position));
     ws.move_page(id, parent, own).map_err(|e| e.to_string())?;
+    let names_one = ws
+        .read_page_meta(id)
+        .is_ok_and(|meta| page_agent(&meta).is_some());
+    let under_agent = parent.and_then(find).is_some_and(|p| p.agent.is_some());
+    if agent.is_some() || (names_one && under_agent) {
+        ws.set_page_agent(id, agent).map_err(|e| e.to_string())?;
+    }
     for (page, position) in positions.iter().filter(|(page, _)| *page != id) {
         ws.set_page_position(page, *position).map_err(|e| e.to_string())?;
     }
@@ -318,6 +339,45 @@ mod tests {
     }
 
     #[test]
+    fn a_move_makes_a_skill_of_another_agent_or_a_page_under_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let email = ws.create_agent("Email", "").unwrap();
+        let video = ws.create_agent("Video", "").unwrap();
+        let reply = ws.create_skill(&email, "Reply", "").unwrap();
+        let tone = ws.create_page("Tone", Some(&reply)).unwrap();
+        let cut = ws.create_skill(&video, "Cut", "").unwrap();
+        let none = BTreeMap::new();
+        let get = |id: &str| list_pages(&ws).unwrap().into_iter().find(|p| p.id == id).unwrap();
+
+        // A skill to another agent, with the page under it.
+        move_page(&ws, &reply, None, Some(&video), &none).unwrap();
+        assert_eq!(
+            (get(&reply).kind, get(&reply).agent),
+            ("skill", Some(video.clone()))
+        );
+        assert_eq!(
+            (get(&tone).parent, get(&tone).agent),
+            (Some(reply.clone()), Some(video.clone()))
+        );
+
+        // A page under a skill becomes a skill of its own.
+        move_page(&ws, &tone, None, Some(&email), &none).unwrap();
+        assert_eq!(
+            (get(&tone).kind, get(&tone).parent, get(&tone).agent),
+            ("skill", None, Some(email.clone()))
+        );
+
+        // A skill under another skill's page stops being one.
+        move_page(&ws, &cut, Some(&tone), None, &none).unwrap();
+        assert_eq!((get(&cut).kind, get(&cut).agent), ("page", Some(email.clone())));
+        assert!(page_agent(&ws.read_page_meta(&cut).unwrap()).is_none());
+
+        assert!(move_page(&ws, &cut, Some(&tone), Some(&email), &none).is_err());
+        assert!(move_page(&ws, &cut, None, Some("gone"), &none).is_err());
+    }
+
+    #[test]
     fn keeps_a_valid_tree() {
         let mut pages = vec![page("a", None), page("b", Some("a")), page("c", Some("b"))];
         normalize_parents(&mut pages);
@@ -454,7 +514,7 @@ mod tests {
         let x = ws.create_page("x", Some(&top)).unwrap();
         let moved = ws.create_page("Moved", None).unwrap();
         let positions = BTreeMap::from([(moved.clone(), Some(0.5)), (x.clone(), Some(1.0))]);
-        move_page(&ws, &moved, Some(&top), &positions).unwrap();
+        move_page(&ws, &moved, Some(&top), None, &positions).unwrap();
         let pages = list_pages(&ws).unwrap();
         let get = |id: &str| pages.iter().find(|p| p.id == id).unwrap();
         assert_eq!(get(&moved).parent.as_deref(), Some(top.as_str()));
@@ -463,7 +523,7 @@ mod tests {
 
         // Back to the top level, with no position: last there, by name.
         let cleared = BTreeMap::from([(moved.clone(), None)]);
-        move_page(&ws, &moved, None, &cleared).unwrap();
+        move_page(&ws, &moved, None, None, &cleared).unwrap();
         let meta = ws.read_page_meta(&moved).unwrap();
         assert!(meta["parent"].is_null() && meta.get("position").is_none());
     }
@@ -475,9 +535,9 @@ mod tests {
         let top = ws.create_page("Top", None).unwrap();
         let child = ws.create_page("Child", Some(&top)).unwrap();
         let none = BTreeMap::new();
-        assert!(move_page(&ws, &top, Some(&child), &none).is_err());
-        assert!(move_page(&ws, &top, Some(&top), &none).is_err());
-        assert!(move_page(&ws, &top, Some("gone"), &none).is_err());
+        assert!(move_page(&ws, &top, Some(&child), None, &none).is_err());
+        assert!(move_page(&ws, &top, Some(&top), None, &none).is_err());
+        assert!(move_page(&ws, &top, Some("gone"), None, &none).is_err());
         assert_eq!(
             ws.read_page_meta(&top).unwrap()["parent"],
             serde_json::Value::Null

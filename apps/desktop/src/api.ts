@@ -456,9 +456,12 @@ function makeSpaceApi(workspace: string) {
     /** Copy the file at `path` in the workspace (`pages/` + `assetPath`) to `dest`. */
     savePageAsset: (path: string, dest: string) => call<void>("save_page_asset", { path, dest }),
     createPage: (title: string, parent: string | null) => call<string>("create_page", { title, parent }),
-    /** Put a page under `parent` (null: the top level) with these positions; null removes one. */
-    movePage: (id: string, parent: string | null, positions: Record<string, number | null>) =>
-      call<void>("move_page", { id, parent, positions }),
+    /**
+     * Put a page under `parent` (null: the top level) with these positions;
+     * null removes one. With `agent`, it goes to the top level as that agent's skill.
+     */
+    movePage: (id: string, parent: string | null, positions: Record<string, number | null>, agent?: string) =>
+      call<void>("move_page", { id, parent, positions, agent: agent ?? null }),
     importMarkdown: (sources: string[], parent: string | null) =>
       call<ImportResult>("import_markdown", { sources, parent }),
     /** A page that shows a database. With no databases yet in the workspace it gets a new one; otherwise it asks. */

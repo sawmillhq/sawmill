@@ -40,7 +40,7 @@ export function spaceActions({ flush, reload, refresh, setSpaces, updateInfo, se
 
   const movePage = async (space: string, id: string, move: PageMove) => {
     try {
-      await spaceApi(space).movePage(id, move.parent, move.positions);
+      await spaceApi(space).movePage(id, move.parent, move.positions, move.agent);
     } catch (e) {
       setError(failed("move the page", e));
     }
