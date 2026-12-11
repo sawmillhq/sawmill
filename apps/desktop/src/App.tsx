@@ -761,7 +761,7 @@ function WorkspaceView({
           statuses={statuses}
           current={current.path}
           selected={selected}
-          favorites={favoritePages(open, pages)}
+          favorites={favoritePages(open, pages, agents)}
           onRemoveFavorite={(space, id) => setFavorite(space, id, false)}
           agents={agents}
           openAgent={openAgent}
@@ -879,6 +879,7 @@ function WorkspaceView({
                   onDisplay={onDisplay}
                   onLoaded={onShown}
                   onLeftChanged={skillLeft}
+                  about={openSkill?.id === selectedPage ? shownAgents.find((a) => a.id === openSkill.agent)?.description : undefined}
                   onDeleted={async () => {
                     // An agent's page: its agent's page shows in its place.
                     if (openSkill?.agent) void selectAgent(current.path, openSkill.agent);

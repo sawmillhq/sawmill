@@ -776,6 +776,18 @@ body.dragging-page .tree-row .row-action {
   color: var(--muted);
 }
 
+/* After a title: whose a favorite is (an agent's), and that a row with its own icon is a skill. */
+.tree-detail,
+.tree-skill {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.tree-skill {
+  flex: none;
+  margin-left: 6px;
+}
+
 /* A row that is a button (a skill), or the button in one, beside its other buttons (an agent, a favorite). */
 .row-button {
   border: 0;
