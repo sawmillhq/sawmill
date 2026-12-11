@@ -43,7 +43,11 @@ both. Universal macOS builds aren't supported yet. On Linux, install
   (`src/DeleteWorkspace.tsx`).
 - **Pages.** A page tree (pages whose parent was deleted on another device
   show at the top level), a title, and the editor. Create, rename and delete
-  pages. Drag the sidebar's edge to resize it (double-click resets it); its
+  pages. Drag a page to move it, as in Notion's sidebar: onto a page to put
+  it inside, between two to put it there, below a list's last page to take
+  it out, far right to go in a level (`src/treeDrag.tsx`,
+  `src/treeGaps.ts`); an agent's skills are dragged the same way in Work.
+  Drag the sidebar's edge to resize it (double-click resets it); its
   width and whether it's shown are kept per device.
 - **Title bar.** The app draws its own (`src/TitleBar.tsx`): the sidebar
   button, always in the same spot (the sidebar slides open and closed);

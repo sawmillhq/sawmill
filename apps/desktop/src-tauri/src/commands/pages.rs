@@ -323,19 +323,27 @@ pub async fn create_page(
     .await
 }
 
-/// Move a page in the sidebar: under `parent` (null: the top level), with
-/// the positions that put it in its place (see `tree::move_page`).
+/// Move a page in the sidebar: under `parent` (null: the top level), or
+/// with `agent` to be that agent's skill, with the positions that put it
+/// in its place (see `tree::move_page`).
 #[tauri::command]
 pub async fn move_page(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
     parent: Option<String>,
+    agent: Option<String>,
     positions: std::collections::BTreeMap<String, Option<f64>>,
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("move_page", move || {
-        tree::move_page(&Workspace::new(engine.root()), &id, parent.as_deref(), &positions)?;
+        tree::move_page(
+            &Workspace::new(engine.root()),
+            &id,
+            parent.as_deref(),
+            agent.as_deref(),
+            &positions,
+        )?;
         devlog::info("app", format!("Moved page {id}"));
         edited();
         Ok(())

@@ -1,35 +1,23 @@
 // The pages in the sidebar, as a tree. Clicking a page opens it and shows
-// the pages inside it; clicking the open page again shows or hides them. Drag a page to move it: onto
-// another page to put it inside, between two to put it there, or below the
-// tree to move it to the top level. Esc puts it back.
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+// the pages inside it; clicking the open page again shows or hides them.
+// Drag a page to move it: onto another page to put it inside, or between
+// two to put it there: at the end of a list, out of it; far to the right,
+// into the list above (treeGaps.ts). A folded page held over opens. Esc
+// puts it back.
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet, Zap } from "lucide-react";
 import type { PageSummary } from "./api.ts";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
 import { childrenOf } from "./pageTree.ts";
 import { PageIcon } from "./IconPicker.tsx";
-
-/** How far the pointer moves before a press on a page becomes a drag. */
-const DRAG_DISTANCE = 4;
-
-/** Within this distance of the tree's top or bottom, a drag scrolls it. */
-const SCROLL_EDGE = 32;
+import { useTreeDrag, type DropLine, type TreeDrag } from "./treeDrag.tsx";
+import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
 
 /** The indent of each level, and of the first. */
 const INDENT = 14;
 const PAD = 8;
 
-interface Drag {
-  id: string;
-  title: string;
-  x: number;
-  y: number;
-  /** Where it would land, and what that changes; null for nowhere. */
-  drop: PageDrop | null;
-  move: PageMove | null;
-  /** Where the line showing a drop between pages goes, in the tree's coordinates. */
-  line: { top: number; left: number } | null;
-}
+type Drag = TreeDrag<PageDrop, PageMove>;
 
 export function PageTree({
   pages,
@@ -48,9 +36,6 @@ export function PageTree({
   const shown = useMemo(() => pages.filter((p) => p.kind !== "row"), [pages]);
   const children = useMemo(() => childrenOf(shown), [shown]);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const press = useRef<{ id: string; title: string; x: number; y: number } | null>(null);
-  const dragging = useRef<Drag | null>(null);
   const tree = useRef<HTMLUListElement>(null);
 
   const toggle = (id: string) =>
@@ -62,8 +47,8 @@ export function PageTree({
 
   const expand = (id: string) => setClosed((now) => (now.has(id) ? new Set([...now].filter((c) => c !== id)) : now));
 
-  /** The drop at (x, y) for page `id`, and where its line goes. */
-  const dropAt = (id: string, x: number, y: number): Pick<Drag, "drop" | "line"> => {
+  /** The drop at (x, y) for page `id`, dragged from `startX`, and where its line goes. */
+  const dropAt = (id: string, x: number, y: number, startX: number): { drop: PageDrop | null; line: DropLine | null } => {
     const list = tree.current;
     const nav = list?.closest<HTMLElement>(".tree");
     const box = nav?.getBoundingClientRect();
@@ -72,122 +57,63 @@ export function PageTree({
     if (!list || !nav || !box || !space || x < box.left || x > box.right || y > Math.min(box.bottom, space.bottom))
       return { drop: null, line: null };
     const origin = box.top - nav.scrollTop;
-    const rows = [...list.querySelectorAll<HTMLElement>("[data-page]")];
-    const between = (parent: string | null, before: string | null, edge: number, depth: number) => {
-      const others = (children.get(parent) ?? []).filter((p) => p.id !== id);
-      const at = before === null ? others.length : others.findIndex((p) => p.id === before);
-      return { drop: { parent, index: at }, line: { top: edge - origin, left: PAD + depth * INDENT } };
+    const rows = [...list.querySelectorAll<HTMLElement>("[data-page]")].map((el) => ({
+      id: el.dataset.page!,
+      parent: el.dataset.parent || null,
+      depth: Number(el.dataset.depth),
+      rect: el.getBoundingClientRect(),
+    }));
+    const side = sideways(x, startX);
+    const dragged = rows.find((r) => r.id === id) ?? null;
+    // The gap above row `at` (rows.length: below the last); `lower`: the pointer is in its lower part.
+    const gap = (at: number, lower: boolean) => {
+      const level = gapLevel(rows.slice(0, at), rows[at] ?? null, dragged, lower, side);
+      const index = indexAfter(children.get(level.parent) ?? [], level.after, id);
+      const edge = at > 0 ? rows[at - 1].rect.bottom : rows[0].rect.top;
+      const line = { top: edge - origin, left: PAD + level.depth * INDENT };
+      return { drop: level.inside ? { inside: level.inside } : { parent: level.parent, index }, line };
     };
-    for (const row of rows) {
-      const rect = row.getBoundingClientRect();
-      if (y < rect.top || y >= rect.bottom) continue;
-      const page = row.dataset.page!;
-      const parent = row.dataset.parent || null;
-      const depth = Number(row.dataset.depth);
-      const part = (y - rect.top) / rect.height;
-      if (part < 0.25) return between(parent, page, rect.top, depth);
-      if (part <= 0.75) return { drop: { inside: page }, line: null };
-      // Below an open page with pages inside: first among those.
-      const kids = (children.get(page) ?? []).filter((p) => p.id !== id);
-      if (row.dataset.open === "true" && kids.length) return between(page, kids[0].id, rect.bottom, depth + 1);
-      const others = (children.get(parent) ?? []).filter((p) => p.id !== id);
-      const next = others[others.findIndex((p) => p.id === page) + 1];
-      return between(parent, next?.id ?? null, rect.bottom, depth);
-    }
-    // Above the first page: first; below the last: last at the top level.
-    const first = rows[0]?.getBoundingClientRect();
-    const last = rows[rows.length - 1]?.getBoundingClientRect();
-    if (first && y < first.top) return between(null, rows[0].dataset.page!, first.top, 0);
-    if (last && y >= last.bottom) return between(null, null, last.bottom, 0);
-    return { drop: null, line: null };
+    if (!rows.length) return { drop: null, line: null };
+    const at = rows.findIndex((r) => y < r.rect.bottom);
+    if (at < 0) return gap(rows.length, true);
+    const { rect } = rows[at];
+    const part = (y - rect.top) / rect.height;
+    if (part < 0.25) return gap(at, true);
+    // Its own row's middle: where it is.
+    if (rows[at].id === id && part <= 0.75) return { drop: null, line: null };
+    if (part <= 0.75) return { drop: { inside: rows[at].id }, line: null };
+    return gap(at + 1, false);
   };
 
-  const dragTo = (base: Pick<Drag, "id" | "title">, x: number, y: number) => {
-    const { drop, line } = dropAt(base.id, x, y);
-    const move = drop && planMove(pages, base.id, drop);
-    // A drop that changes nothing, or isn't allowed, shows nothing.
-    const next: Drag = { ...base, x, y, drop: move ? drop : null, move, line: move ? line : null };
-    dragging.current = next;
-    setDrag(next);
-  };
-
-  const stopDrag = () => {
-    press.current = null;
-    dragging.current = null;
-    setDrag(null);
-  };
-
-  // While dragging: scroll the tree when the pointer is near its top or
-  // bottom, and Esc puts the page back.
-  const active = drag !== null;
-  useEffect(() => {
-    if (!active) return;
-    let frame = requestAnimationFrame(function step() {
-      const d = dragging.current;
-      const nav = tree.current?.closest<HTMLElement>(".tree");
-      if (d && nav) {
-        const rect = nav.getBoundingClientRect();
-        const by = d.y < rect.top + SCROLL_EDGE ? -6 : d.y > rect.bottom - SCROLL_EDGE ? 6 : 0;
-        const before = nav.scrollTop;
-        nav.scrollTop += by;
-        if (nav.scrollTop !== before) dragTo(d, d.x, d.y);
-      }
-      frame = requestAnimationFrame(step);
-    });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      stopDrag();
-    };
-    window.addEventListener("keydown", onKey, true);
-    document.body.classList.add("dragging-page");
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey, true);
-      document.body.classList.remove("dragging-page");
-    };
-  }, [active]);
-
-  const pointer = {
-    onPointerDown: (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => {
-      // The buttons on a row do their own thing.
-      if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
-      // No text selection: it would follow the pointer over the sidebar.
-      e.preventDefault();
-      press.current = { id: page.id, title: page.title || "Untitled", x: e.clientX, y: e.clientY };
-      e.currentTarget.setPointerCapture(e.pointerId);
-    },
-    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
-      const p = press.current;
-      if (!p) return;
-      if (!dragging.current && Math.hypot(e.clientX - p.x, e.clientY - p.y) < DRAG_DISTANCE) return;
-      dragTo(p, e.clientX, e.clientY);
-    },
-    onPointerUp: () => {
-      const p = press.current;
-      const d = dragging.current;
-      stopDrag();
-      if (!p) return;
-      if (!d) {
-        // A click opens the page and shows the pages inside it; clicking
-        // the open page again shows or hides them.
-        if (children.get(p.id)?.length) {
-          if (p.id === selected) toggle(p.id);
-          else expand(p.id);
-        }
-        return onSelect(p.id);
-      }
-      if (!d.move || !d.drop) return;
+  const { drag, start, overlay } = useTreeDrag<PageDrop, PageMove>({
+    scroller: () => tree.current?.closest<HTMLElement>(".tree") ?? null,
+    dropAt,
+    plan: (id, drop) => planMove(pages, id, drop),
+    folded: (drop) =>
+      "inside" in drop && closed.has(drop.inside) && children.get(drop.inside)?.length
+        ? { key: drop.inside, open: () => expand(drop.inside) }
+        : null,
+    onDrop: (id, drop, move) => {
       // Open the page it went into, so it can be seen there.
-      const into = "inside" in d.drop ? d.drop.inside : d.drop.parent;
+      const into = "inside" in drop ? drop.inside : drop.parent;
       if (into) expand(into);
-      onMove(d.id, d.move);
+      onMove(id, move);
     },
-    onLostPointerCapture: () => {
-      // Pointer up has already run when the drag ended normally.
-      if (press.current) stopDrag();
+    onClick: (id) => {
+      // A click opens the page and shows the pages inside it; clicking
+      // the open page again shows or hides them.
+      if (children.get(id)?.length) {
+        if (id === selected) toggle(id);
+        else expand(id);
+      }
+      onSelect(id);
     },
+  });
+
+  const pointer = (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => {
+    // The buttons on a row do their own thing.
+    if ((e.target as HTMLElement).closest("button")) return;
+    start(e, page.id, page.title || "Untitled");
   };
 
   return (
@@ -208,12 +134,7 @@ export function PageTree({
           />
         ))}
       </ul>
-      {drag?.line && <div className="tree-drop" style={{ top: Math.max(1, drag.line.top), left: drag.line.left + 6 }} aria-hidden />}
-      {drag && (
-        <div className="tree-ghost" style={{ left: drag.x + 12, top: drag.y + 8 }} aria-hidden>
-          {drag.title}
-        </div>
-      )}
+      {overlay}
     </>
   );
 }
@@ -238,12 +159,7 @@ export function PageSummaryIcon({ page, size, hasPages = false }: { page: PageSu
   return <Kind size={size - 1} aria-hidden />;
 }
 
-type Pointer = {
-  onPointerDown: (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => void;
-  onPointerMove: (e: ReactPointerEvent<HTMLElement>) => void;
-  onPointerUp: () => void;
-  onLostPointerCapture: () => void;
-};
+type Pointer = (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => void;
 
 function TreeItem({
   page,
@@ -282,11 +198,7 @@ function TreeItem({
         data-page={page.id}
         data-parent={page.parent ?? ""}
         data-depth={depth}
-        data-open={open}
-        onPointerDown={(e) => pointer.onPointerDown(e, page)}
-        onPointerMove={pointer.onPointerMove}
-        onPointerUp={pointer.onPointerUp}
-        onLostPointerCapture={pointer.onLostPointerCapture}
+        onPointerDown={(e) => pointer(e, page)}
       >
         <button
           className="disclosure"

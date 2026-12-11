@@ -1,5 +1,6 @@
 // Moving pages in the sidebar by dragging, kept apart from React so it can
-// be tested: what a drop does to a page's parent and position.
+// be tested: what a drop does to a page's parent and position, in Library's
+// tree and among the agents' skills in Work.
 import type { PageSummary } from "./api.ts";
 import { childrenOf, pagesInside } from "./pageTree.ts";
 import { dropPositions } from "./positions.ts";
@@ -11,10 +12,27 @@ import { dropPositions } from "./positions.ts";
  */
 export type PageDrop = { inside: string } | { parent: string | null; index: number };
 
-/** What a drop changes: the page's parent, and positions by page id (null removes one). */
+/**
+ * Where a page dragged among the agents' skills would land: inside a skill
+ * or a page under one (last, among the pages nobody arranged); onto an
+ * agent, as one of its skills nobody arranged; among an agent's skills,
+ * before the one at `index` of those other than itself; or among the
+ * pages under `parent`, likewise.
+ */
+export type SkillDrop =
+  | { inside: string }
+  | { agent: string }
+  | { agent: string; index: number }
+  | { parent: string; index: number };
+
+/**
+ * What a drop changes: the page's parent, and positions by page id (null
+ * removes one). With `agent` it becomes that agent's skill.
+ */
 export interface PageMove {
   parent: string | null;
   positions: Record<string, number | null>;
+  agent?: string;
 }
 
 const key = (p: PageSummary) => p.position ?? Infinity;
@@ -40,4 +58,28 @@ export function planMove(pages: PageSummary[], id: string, drop: PageDrop): Page
     if (at === drop.index) return null;
   }
   return { parent: drop.parent, positions: dropPositions(others, drop.index, page, key) };
+}
+
+/** An agent's skills, in sidebar order. */
+export function skillsOf(pages: PageSummary[], agent: string): PageSummary[] {
+  return pages.filter((p) => p.kind === "skill" && p.agent === agent);
+}
+
+/**
+ * What dropping page `id` (a skill, or a page under one) at `drop` changes,
+ * or null when it changes nothing or isn't allowed. `pages` are one space's,
+ * in sidebar order.
+ */
+export function planSkillMove(pages: PageSummary[], id: string, drop: SkillDrop): PageMove | null {
+  const shown = pages.filter((p) => p.kind !== "row");
+  const page = shown.find((p) => p.id === id);
+  if (!page?.agent) return null;
+  // Inside a page or among the pages under one, as in Library's tree.
+  if (!("agent" in drop)) return planMove(shown, id, drop);
+  const already = page.kind === "skill" && page.agent === drop.agent;
+  if (!("index" in drop)) return already ? null : { parent: null, agent: drop.agent, positions: { [id]: null } };
+  const skills = skillsOf(shown, drop.agent);
+  if (already && skills.findIndex((p) => p.id === id) === drop.index) return null;
+  const others = skills.filter((p) => p.id !== id);
+  return { parent: null, agent: drop.agent, positions: dropPositions(others, drop.index, page, key) };
 }

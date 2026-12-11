@@ -204,6 +204,7 @@ export function Sidebar(props: SidebarProps) {
                   onNewSkill={props.onNewSkill}
                   onNew={props.onNewAgent}
                   onChat={(space, agent) => props.onNewChat({ space, agent })}
+                  onMove={props.onMove}
                 />
               )}
             </nav>
