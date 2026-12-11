@@ -9,7 +9,7 @@
 // agent of the same space, or between skills to become one. A folded agent
 // or page held over opens.
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useRef, useState } from "react";
-import { Bot, ChevronDown, ChevronRight, Plus, SquarePen } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Plus, SquarePen, Zap } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -419,6 +419,8 @@ function PagesUnder({
               >
                 <TreeIcon page={page} hasPages={under.length > 0} />
                 <span className={"tree-title" + (page.title ? "" : " untitled")}>{title}</span>
+                {/* A skill with its own icon still shows it's one, after its title: the pages under it don't. */}
+                {page.kind === "skill" && page.icon && <Zap className="tree-skill" size={12} aria-label="Skill" />}
               </button>
               <button
                 className="icon-button row-action"

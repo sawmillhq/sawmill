@@ -515,6 +515,15 @@ window opens it as one.
   Library by "Move to an agent…" and "Move to Library…" in "…" in the
   page's title bar (`PageMenu.tsx`). `tree::move_page` takes who the page
   belongs to after the move (`Owner`): as it is, an agent, or Library.
+- **Its look** (#313). A skill's own icon, or a page's under it, is
+  chosen as a page's. Wherever it's listed its agent is beside it: under
+  it in Work's sidebar (where a skill with its own icon has a muted
+  lightning after its title, as one without has it for its icon), named
+  in ⌘K, `[[`, the link's card, "Linked from" and Favorites, and before
+  it in the title bar. Nothing is drawn on the icon: a mark there read as
+  a notification. Under its
+  title its page shows the line the AI wrote on what its agent does, the
+  one written again after a skill is left changed.
 
 ### The agent page
 

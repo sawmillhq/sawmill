@@ -121,11 +121,8 @@ Right after step 4 and in this order, so both can be used daily.
       In order, under another skill, to another agent of the space.
 - [x] **A skill is a page: a menu makes and unmakes one.** (#292, PR #308) "…" in
       the page's title bar: "Move to an agent…", "Move to Library…".
-- [ ] **A skill's look.** Its own icon, or one for each page under it, as
-      a page's, while it still shows that it's an agent's skill (a mark on
-      the icon, or its agent beside it). The line the AI writes when a
-      skill is left changed may show on the skill itself after all, under
-      its title.
+- [ ] **A skill's look.** (#313) Its own icon, with its agent beside
+      it; its agent's line under its title.
 - [ ] **The notes as a page,** if wanted: the last text of an agent that
       is a file of its own, shown in the page editor through the shared
       component (#291). Open in

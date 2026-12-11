@@ -30,3 +30,12 @@ test("a favorite knows whether pages are inside it; a database's rows don't coun
   const pages = { "/a": [page("parent"), page("kid", "parent"), page("db", null, "database"), page("row", "db", "row")] };
   expect(favoritePages(open, pages).map((f) => f.hasPages)).toEqual([true, false, false]);
 });
+
+test("an agent's skill, or a page under one, names its agent", () => {
+  const open = [space("/a", ["skill", "under", "plain"])];
+  const pages = {
+    "/a": [{ ...page("skill", null, "skill"), agent: "ag" }, { ...page("under", "skill"), agent: "ag" }, page("plain")],
+  };
+  const agents = { "/a": [{ id: "ag", name: "Mail", description: "", icon: null }] };
+  expect(favoritePages(open, pages, agents).map((f) => f.agent)).toEqual(["Mail", "Mail", undefined]);
+});

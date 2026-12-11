@@ -50,6 +50,8 @@ interface PageViewProps {
   onDeleted: () => void;
   /** Left after it was changed here: a skill's agent gets its line written again. */
   onLeftChanged?: () => void;
+  /** A skill: the line the AI wrote on what its agent does, shown under the title. */
+  about?: string;
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
@@ -97,7 +99,7 @@ export function PageView(props: PageViewProps) {
   return <LoadedPage {...props} initial={page} />;
 }
 
-function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
+function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
   const [title, setTitle] = useState(initial.title);
   // The conflict blocks in the file, and how many the editor shows as blocks right now.
   const [conflicts, setConflicts] = useState<Conflict[]>(initial.conflicts);
@@ -361,6 +363,11 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           </span>
         )}
       </header>
+      {about && (
+        <p className="page-about muted" title="Written by the AI after a skill changes">
+          {about}
+        </p>
+      )}
       {properties && <PageProperties properties={properties} database={initial.row?.name ?? ""} actions={propertyActions} />}
       <ConflictPanel
         conflicts={conflicts}

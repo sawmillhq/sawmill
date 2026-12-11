@@ -37,7 +37,7 @@ export function Favorites({ favorites, selected, several, onSelect, onRemove }: 
       </div>
       {expanded && (
         <ul className="tree-level">
-          {favorites.map(({ space, page, hasPages }) => {
+          {favorites.map(({ space, page, hasPages, agent }) => {
             const on = selected?.space === space.path && selected.page === page.id;
             const title = page.title || "Untitled";
             return (
@@ -53,7 +53,10 @@ export function Favorites({ favorites, selected, several, onSelect, onRemove }: 
                     <SpaceContext.Provider value={space.path}>
                       <TreeIcon page={page} hasPages={hasPages} />
                     </SpaceContext.Provider>
-                    <span className={"tree-title" + (page.title ? "" : " untitled")}>{title}</span>
+                    <span className={"tree-title" + (page.title ? "" : " untitled")}>
+                      {title}
+                      {agent && <span className="tree-detail"> · {agent}</span>}
+                    </span>
                   </button>
                   <button
                     className="icon-button row-action"

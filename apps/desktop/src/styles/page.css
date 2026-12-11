@@ -241,6 +241,16 @@
   outline: none;
 }
 
+/* A skill: the line on what its agent does, as the AI wrote it. */
+.page-header:has(+ .page-about) {
+  margin-bottom: 6px;
+}
+
+.page-about {
+  margin: 0 0 20px;
+  font-size: 13px;
+}
+
 .save-problem {
   font-size: 12px;
   color: var(--muted);
