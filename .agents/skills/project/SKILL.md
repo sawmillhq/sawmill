@@ -240,10 +240,12 @@ What the `release` skill needs to know here, and what it does differently:
   and `latest.json` (without that one, installed apps don't update).
 - The names come from the workflow's `releaseAssetNamePattern`;
   tauri-action v1 would otherwise put the version in them. Its
-  `latest.json` links to `api.github.com/.../releases/assets/<id>`, not the
-  download page: the updater asks for `application/octet-stream`, which
-  GitHub redirects to the file. `curl -sSIL -H 'Accept:
-  application/octet-stream' <url>` ends in a 200 with the file's size.
+  `latest.json` links to `api.github.com/.../releases/assets/<id>`, which
+  GitHub refuses with 403 once a network has used its 60 unauthenticated
+  API requests an hour, so updates failed (#310). A step after it puts
+  each file's download link (`github.com/.../releases/download/<tag>/...`)
+  in its place. Check: `latest.json` names only `github.com` links, and
+  `curl -sSIL <url>` ends in a 200 with the file's size.
 
 ## Architecture
 
