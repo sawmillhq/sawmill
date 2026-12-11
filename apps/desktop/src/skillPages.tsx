@@ -2,9 +2,11 @@
 // window does for them beyond what it does for any page. A new one is made
 // untitled and opened to be titled, and after one is left changed the AI
 // writes its agent's line again. They open in Work's main pane (App.tsx),
-// with their agent's line and their schedule under the title, and start by
-// themselves on this device when their schedule says so (schedules.ts).
+// with "Run", their agent's line and their schedule under the title, and
+// start by themselves on this device when their schedule says so
+// (schedules.ts).
 import { useMemo } from "react";
+import { Play } from "lucide-react";
 import { type AgentSummary, type PageSummary, type WorkspaceInfo, errorText, failed, spaceApi } from "./api.ts";
 import { log } from "./devlog.ts";
 import { skillOf } from "./pageTree.ts";
@@ -26,9 +28,11 @@ interface SkillPagesDeps {
   /** An agent changed: the sidebar and the open view read it again. */
   agentChanged: () => void;
   setError: (message: string | null) => void;
+  /** Start a skill: a new chat with its agent, asked to do it. */
+  run: (space: string, agent: string, skill: PageSummary) => void;
 }
 
-export function useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError }: SkillPagesDeps) {
+export function useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError, run }: SkillPagesDeps) {
   useSchedules(open, agents, pages, setError);
   // The skill the open page is or is under, which has its agent.
   const openSkill = selected ? skillOf(pages[selected.space] ?? [], selected.page) : undefined;
@@ -54,8 +58,15 @@ export function useSkillPages({ open, pages, agents, selected, reload, select, a
     /** For the open page's view, when it's a skill: what shows under its title. */
     skillHeading: {
       about: skillAgent?.description,
-      top: skillAgent && info && skill && (
-        <SkillSchedule space={info.path} here={info.deviceId} agent={skillAgent} skill={skill} onChanged={agentChanged} onError={setError} />
+      top: skillAgent && info && openSkill && (
+        <>
+          <div className="skill-run">
+            <button className="button" title={`Ask ${skillAgent.name} to do this now`} onClick={() => run(info.path, skillAgent.id, openSkill)}>
+              <Play size={14} aria-hidden /> Run
+            </button>
+          </div>
+          <SkillSchedule space={info.path} here={info.deviceId} agent={skillAgent} skill={openSkill.id} onChanged={agentChanged} onError={setError} />
+        </>
       ),
     },
     /** A new skill of `agent`, or with `parent` a page under one: made untitled, and opened to be titled. */

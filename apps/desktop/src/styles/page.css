@@ -251,9 +251,17 @@
   font-size: 13px;
 }
 
-/* A skill's schedule (SkillSchedule.tsx), as a property under its title. */
+/* "Run" on a skill's page (skillPages.tsx), then its schedule (SkillSchedule.tsx) as a property, under its title. */
+.skill-run {
+  margin: -12px 0 8px;
+}
+
 .page-properties.skill-schedule {
   margin-top: -12px;
+}
+
+.skill-run + .page-properties.skill-schedule {
+  margin-top: 0;
 }
 
 .page-property-name.skill-schedule-name {

@@ -167,6 +167,11 @@ function writeSeen(seen: Record<string, Seen>) {
   }
 }
 
+/** What "Run" asks the agent, as the chat shows it. */
+export function runQuestion(title: string): string {
+  return `Do your skill “${title || "Untitled"}” now.`;
+}
+
 /** What a scheduled start asks the agent, as the chat shows it. */
 export function scheduledQuestion(title: string): string {
   return `Do your skill “${title || "Untitled"}” now, on its schedule.`;

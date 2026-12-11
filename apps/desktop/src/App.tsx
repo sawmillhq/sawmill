@@ -41,6 +41,7 @@ import { useChatWidth, useSidePageWidth, useSidePaneLayout, useSidebarLayout } f
 import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
+import { runQuestion } from "./schedules.ts";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
@@ -187,7 +188,7 @@ function WorkspaceView({
     setChatOpened((n) => n + 1);
   };
   // A new chat with an agent (or one making an agent), until the chat has started it.
-  const [chatWith, setChatWith] = useState<{ agent: string | null; chat?: string; draft?: string } | null>(null);
+  const [chatWith, setChatWith] = useState<{ agent: string | null; chat?: string; draft?: string; ask?: string } | null>(null);
   const clearChatWith = useCallback(() => setChatWith(null), []);
   // The chat the conversation shows, in the current space; null: a new one.
   const [showingChat, setShowingChat] = useState<{ space: string; chat: string } | null>(null);
@@ -477,7 +478,15 @@ function WorkspaceView({
     reloadCurrent();
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
-  const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError });
+  // "Run" on a skill: a new chat with its agent, in its space, asked to do
+  // it, filling the window.
+  const runSkill = (space: string, agent: string, skill: PageSummary) => {
+    log("info", "agents", `Running skill ${skill.id} of agent ${agent}`);
+    setChosenSpace(space);
+    setChatWith({ agent, ask: runQuestion(skill.title) });
+    void fillChat();
+  };
+  const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError, run: runSkill });
   // What the title bar's Trash button and ⌘⇧⌫ move to the Trash: the open page (a skill too) or agent.
   const removeShown = selectedPage
     ? () => void page.current?.remove()
@@ -745,6 +754,7 @@ function WorkspaceView({
           openAgent={openAgent}
           onSelectAgent={(space, id) => void selectAgent(space, id)}
           onNewSkill={(space, agent, parent) => void newSkill(space, agent, parent)}
+          onRunSkill={runSkill}
           onNewAgent={(space) => void newAgent(space)}
           inboxCount={shownInbox.length}
           inboxOpen={!!inbox}
