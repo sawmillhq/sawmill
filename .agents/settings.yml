@@ -8,7 +8,7 @@ skills:
 #   ref: main                             # its branch, or a tag or commit to pin
 #   use: all                              # or a list: [guidelines, housekeeping, release]
   ignore: [site-audit, ui-consistency]   # the ones this project doesn't use: [site-audit, ui-consistency]
-#   updates: review                       # review | merge: whether the daily update PR waits for you or merges itself
+  updates: merge                         # review | merge: whether the daily update PR waits for you or merges itself
 
 # branch: main                            # the branch work starts from and merges into
 # merge-method: merge                     # merge | squash | rebase: how a PR lands on it
