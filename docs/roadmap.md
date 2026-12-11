@@ -585,10 +585,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       session already (pageScroll.ts); the cursor and selection come back
       too. And the page you leave stays on screen until the next one is
       read, rather than a blank page in between.
-- [ ] **Chevrons on hover, as in Notion.** (#325) Every row in the sidebar, the
-      spaces and sections at the top level too, shows its icon, not the
-      chevron that opens what's under it. Hovering the row puts the
-      chevron in the icon's place, and only if there is something under it.
+- [x] **Chevrons on hover, as in Notion.** (#325, PR #326)
 
 ### History
 
