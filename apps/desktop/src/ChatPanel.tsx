@@ -129,10 +129,10 @@ interface ChatPanelProps {
   /**
    * A chat to show: with `chat`, that one (from Activity); otherwise a new
    * one with this agent (null: Sawyer), or making one (`NEW_AGENT`), with
-   * what the question starts with if it's about something. Null: none
-   * asked for.
+   * what the question starts with if it's about something, or with `ask`
+   * asked at once (a skill's "Run"). Null: none asked for.
    */
-  startWith: { agent: string | null; chat?: string; draft?: string } | null;
+  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
   /** The chat showing changed; null: a new one, not asked in yet. */
@@ -186,6 +186,19 @@ export function ChatPanel(props: ChatPanelProps) {
     input.current?.focus();
   };
 
+  /** Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it. */
+  const begin = (question: string, withAgent: string | null, inChat: string | null = null) => {
+    const id = inChat ?? newChatId();
+    setChat(id);
+    setAgent(withAgent);
+    if (!inChat) setTurns([]);
+    setProblem(null);
+    following.current = true;
+    const where = { workspace, chat: id, agent: withAgent };
+    void answers.ask(chatApi.ask, where, question, page, onBeforeAsk);
+    if (!inChat) answers.name(where, question, chatApi.name);
+  };
+
   const listAgents = () => agentApi.list().then(setAgents, () => {});
   // Who the chat showing is with: a "New agent" chat is with the agent it
   // made once it has.
@@ -214,6 +227,11 @@ export function ChatPanel(props: ChatPanelProps) {
     started.current = true;
     if (startWith.chat) {
       open({ id: startWith.chat, agent: startWith.agent });
+      onStarted();
+      return;
+    }
+    if (startWith.ask) {
+      begin(startWith.ask, startWith.agent);
       onStarted();
       return;
     }
@@ -284,14 +302,8 @@ export function ChatPanel(props: ChatPanelProps) {
       });
       return;
     }
-    const id = chat ?? newChatId();
-    setChat(id);
     setDraft("");
-    setProblem(null);
-    following.current = true;
-    const where = { workspace, chat: id, agent };
-    void answers.ask(chatApi.ask, where, question, page, onBeforeAsk);
-    if (!chat) answers.name(where, question, chatApi.name);
+    begin(question, agent, chat);
   };
 
   /** Talk to someone else: in a new chat, unless this one hasn't started. */

@@ -47,6 +47,8 @@ interface SidebarProps {
   onSelectAgent: (space: string, id: string) => void;
   /** Make a skill of `agent`, or with `parent` a page under one of its skills or their pages. */
   onNewSkill: (space: string, agent: string, parent?: string) => void;
+  /** Start a skill: a new chat with its agent, filling the window. */
+  onRunSkill: (space: string, agent: string, skill: PageSummary) => void;
   /** Make a new agent that lives in `space`. */
   onNewAgent: (space: string) => void;
   /** How many items the Inbox holds, over every open space. */
@@ -224,6 +226,7 @@ export function Sidebar(props: SidebarProps) {
                   onSelect={props.onSelectAgent}
                   onOpenPage={props.onSelect}
                   onNewSkill={props.onNewSkill}
+                  onRun={props.onRunSkill}
                   onNew={props.onNewAgent}
                   onChat={(space, agent) => props.onNewChat({ space, agent })}
                   onMove={props.onMove}

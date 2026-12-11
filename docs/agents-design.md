@@ -401,7 +401,9 @@ What is different from other pages, and nothing else:
 - **Its own properties.** At the top of a skill's page: "Run", which starts
   it, and its schedule, if it has one ("Runs: weekdays 8:00 and 16:00, on
   Anna's Mac mini"). A schedule always names one skill, so it shows there
-  rather than on the agent.
+  rather than on the agent. Its row in Work's sidebar has "Run" too, beside
+  "+", while pointed at. Until runs arrive, "Run" is a new chat with the
+  agent asking it to do the skill, filling the window (2026-12-11).
 - **Changing one.** By hand, or by asking the agent while its page is open.
   What the agent changes shows as a suggestion to accept or discard, the
   way a writing command's result does.
@@ -1067,7 +1069,7 @@ property on the skill's page.
   beside it, and "New schedule" there, give any agent's skill a schedule
   in a dialog, on this device.
 - **Until runs arrive** a scheduled start is a chat with the agent asking
-  it to do the skill, as "Run" will be; it shows with the other chats, and
+  it to do the skill, as "Run" is; it shows with the other chats, and
   its questions wait in it as theirs do.
 - **Pausing the agent** stops its schedules.
 - **The limit:** nothing runs while that device is off or the app is
