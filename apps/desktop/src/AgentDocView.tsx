@@ -1,8 +1,8 @@
 // One of an agent's skills open in the page editor, from the sidebar: saved
 // as it's typed, and merged with a change made meanwhile (the agent's own, or
 // a sync), as a page is (pageSaver.ts). Its notes are edited the same way, on
-// its page (AgentPage.tsx). A skill's title is changed here too; its line, and
-// the agent's, are the AI's: they're written again when the skill is left
+// its page (AgentPage.tsx). A skill's title is changed here too; the line on
+// what the agent does is the AI's: it's written again when a skill is left
 // changed (src-tauri/src/agents/summary.rs). The pages beside a skill (its
 // folder's other Markdown files, which its steps link to) are under it in the
 // sidebar and open here too, edited the same way; a link to one in the text
@@ -11,20 +11,17 @@
 // from that; so is a new page beside a skill ("+" beside the skill), as its
 // file's name does.
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { PageEditor, Writer } from "@sawmill/editor";
-import { PageEditorView } from "@sawmill/editor/react";
+import type { PageEditor } from "@sawmill/editor";
 import { ChevronLeft, FileText } from "lucide-react";
-import { type AgentDetails, aiApi, errorText, failed } from "./api.ts";
+import { type AgentDetails, errorText, failed } from "./api.ts";
 import { Backlinks } from "./Backlinks.tsx";
 import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
 import { type Place, pathBeside } from "./links.ts";
-import { type Linkable, usePageLinks } from "./pageLinks.tsx";
-import { useLinkPreview } from "./LinkPreview.tsx";
+import { PageBody } from "./PageBody.tsx";
+import type { Linkable } from "./pageLinks.tsx";
 import { PageSaver } from "./pageSaver.ts";
-import { renderCalloutIconPicker } from "./IconPicker.tsx";
-import { iconPicture, useFindEmoji } from "./icons.ts";
 import { useKeptPlace } from "./pageScroll.ts";
 import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
@@ -187,11 +184,8 @@ function LoadedDoc({
       </button>
       {gone && <div className="banner banner-warn">This skill was removed meanwhile. Your latest edits weren't saved.</div>}
       <header className="page-header">
-        <TextField className="page-title" label="Title" value={skill?.title ?? ""} onSave={(t) => void retitle(t)} />
+        <TextField className="page-title" label="Title" value={skill?.title ?? ""} goesOn onSave={(t) => void retitle(t)} />
       </header>
-      <p className="agent-page-about" title="Written by the AI from the instructions">
-        {skill?.description || "What it does is written by the AI once you leave it."}
-      </p>
       {editor}
       {skill && skill.files.length > 0 && (
         <section className="agent-skill-files">
@@ -207,8 +201,9 @@ function LoadedDoc({
 }
 
 /**
- * A skill's instructions or the agent's notes in the page editor: saved as
- * it's typed, and merged with a newer version on disk (`latest`).
+ * A skill's instructions, a page beside it or the agent's notes, edited as
+ * a page is (PageBody.tsx): saved as it's typed, and merged with a newer
+ * version on disk (`latest`).
  */
 export function AgentTextEditor({
   agent,
@@ -233,14 +228,9 @@ export function AgentTextEditor({
   onGone: () => void;
   onOpenLink: (href: string) => void;
 } & Pick<AgentDocViewProps, "onError" | "linkable">) {
-  const api = useSpace();
-  const agents = api.agents;
-  // Whether anything was written: a skill left changed gets its lines written again.
+  const agents = useSpace().agents;
+  // Whether anything was written: after a skill is left changed, the agent's line is written again.
   const changed = useRef(false);
-  const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
-  const findEmoji = useFindEmoji();
-  const pageLinks = usePageLinks(placeOf(agent, doc), linkable, onError);
-  const linkPreview = useLinkPreview(linkable);
 
   const [saver] = useState(
     () =>
@@ -268,14 +258,14 @@ export function AgentTextEditor({
     if (latest !== null) void saver.refresh({ body: latest, conflicts: [] });
   }, [latest, saver]);
 
-  // Leaving: save, then have the AI write the skill's line and the agent's again.
+  // Leaving: save, then have the AI write the agent's line again.
   useEffect(
     () => () => {
       void saver.flush().then(() => {
         if (!changed.current) return;
         onChanged();
         if (doc.kind === "skill") {
-          agents.summarize(agent, doc.id).then(onChanged, (e) => log("warn", "ai", `No new lines for skill ${doc.id}: ${errorText(e)}`));
+          agents.summarize(agent, doc.id).then(onChanged, (e) => log("warn", "ai", `No new line for the agent after skill ${doc.id}: ${errorText(e)}`));
         }
       });
     },
@@ -283,17 +273,14 @@ export function AgentTextEditor({
   );
 
   return (
-    <PageEditorView
+    <PageBody
+      place={placeOf(agent, doc)}
+      linkable={linkable}
+      onError={onError}
       markdown={initial}
       onReady={(editor: PageEditor) => saver.attach(editor)}
       onChange={() => saver.changed()}
       onOpenLink={onOpenLink}
-      writer={writer}
-      findEmoji={findEmoji}
-      pageLinks={pageLinks}
-      renderLinkPreview={linkPreview}
-      renderIconPicker={renderCalloutIconPicker}
-      iconPicture={iconPicture}
     />
   );
 }

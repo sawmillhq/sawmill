@@ -350,16 +350,19 @@ In Library:
 +-----------------+---------------------------+---------------------+
 ```
 
-Built so far: the two panes, with a conversation or a page in the side
-one and a conversation filling the main one, and the two sidebars with
-their switch (#287), without runs in Activity and the Inbox's key. The
-sidebar shows the mode of what the main pane holds, and the switch leads
-to the place of the other mode that was open last: the Inbox when Work
-has none yet, the page last open when Library has none. Not built: each
-mode keeping its own panes. Until then a page opened from Work takes the
-main pane, the sidebar follows it to Library, and a conversation that
-filled the window is put away. The Inbox still shows an item in the
-list's place. The steps from there to here are in the
+Built so far: the two panes, the two sidebars with their switch (#287),
+and each mode with its own panes (#289), without runs in Activity and the
+Inbox's key. The sidebar shows the mode of what the main pane holds, and
+the switch leads to the place of the other mode that was open last: the
+Inbox when Work has none yet, the page last open when Library has none.
+A page asked for from Work opens beside what Work holds: from search, a
+link, an Inbox item's page, a page an agent shows, or a new page. The
+switch puts a mode back as it was left: its place, the page beside it,
+and the conversation beside it if there was one, showing the one it
+showed. Not built: a page of another space beside in Work, which opens
+in Library still (#290); each mode's own widths; and a page beside kept
+over a restart. The Inbox still shows an item in the list's place. The
+steps from there to here are in the
 [roadmap](roadmap.md#the-window-in-panes).
 
 ### Two modes

@@ -13,7 +13,6 @@ A link in your skills or your notes to a page (`…/<page id>/page.md`) is part 
 
 - **One job,** one the person asks for by name. What holds for all your jobs goes in your notes, not in every skill.
 - **Its title is a button's label:** a few words, in sentence case, that say the job (“Check the hook”, “Draft replies”).
-- **Its description says what it does and when to use it,** in a sentence or two, so it's picked for the right request.
 - **Its steps are numbered and written to yourself:** what to read, what to do, what to give back, and when to report in the Inbox. Name the pages, databases and scripts it uses.
 - **A script it runs** is named in the steps with how to run it, what it needs and what comes back, so the job works on any device.
 - **Fix or remove what proves wrong.** A step that didn't work, or a note that no longer holds, is changed when the person says so, not left beside the right one.

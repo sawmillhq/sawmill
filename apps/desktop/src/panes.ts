@@ -1,8 +1,9 @@
 // The window's panes: one thing, or two side by side (product-design.md,
 // "Panes"). The main pane holds a page, the Inbox, an agent or the
 // conversation. The side pane holds a page opened beside what's in the
-// main one (a database's row, a page the conversation changed) or the
-// conversation. This is the logic, apart from how it's drawn (App.tsx).
+// main one (a database's row in Library, a document in Work) or the
+// conversation. This is the logic, apart from how it's drawn (App.tsx);
+// which mode the main pane's thing belongs to is in modes.ts.
 
 /** Where the conversation shows: filling the main pane, beside it, or put away. */
 export type ChatPlace = "main" | "side" | "off";
@@ -19,16 +20,21 @@ export const MAIN_ROOM = 420;
 /**
  * A page in the side pane. It was opened from what the main pane held then
  * (`host`), and shows only while that is still there: a row goes when
- * another page takes its database's place.
+ * another page takes its database's place. `find`: text to select in it,
+ * when it was opened from a search.
  */
 export interface Beside {
   space: string;
   host: string;
   page: string;
+  find?: string | null;
 }
 
-/** The conversation in the main pane, as a side page's `host`. */
-export const CHAT_HOST = "chat";
+/**
+ * Work as a side page's `host`, whatever its main pane holds: a document
+ * beside stays from one conversation to the next, and to the Inbox.
+ */
+export const WORK_HOST = "work";
 
 /** A page in the main pane, as a side page's `host`. */
 export const pageHost = (page: string) => `page:${page}`;

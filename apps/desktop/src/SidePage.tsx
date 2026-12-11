@@ -1,6 +1,6 @@
 // A page in the side pane, beside what the main pane holds: a database's
-// row beside its database page, or a page the conversation changed beside
-// the conversation (panes.ts). Its bar has the side pane's two buttons:
+// row beside its database page in Library, or a document beside what Work
+// holds (panes.ts). Its bar has the side pane's two buttons:
 // "Fill the window" (or ⌘⇧↩) opens it in the main pane, and Esc or the
 // close button puts it away. A link in it goes there in this pane.
 import type { Reader } from "@sawmill/editor";
@@ -18,6 +18,7 @@ const typing = () => !!document.activeElement?.closest("input, textarea, select,
 
 export function SidePage({
   id,
+  reveal,
   pageRef,
   slide,
   width,
@@ -33,6 +34,8 @@ export function SidePage({
   onClose,
 }: {
   id: string;
+  /** Text to select once it loads, when it was opened from a search. */
+  reveal?: string | null;
   /** The page's handle, to save it before it's read. */
   pageRef: Ref<PageViewHandle>;
   /** It slides in from the right edge, and back out. */
@@ -82,6 +85,7 @@ export function SidePage({
               ref={pageRef}
               id={id}
               diskVersion={diskVersion}
+              reveal={reveal}
               onOpenLink={onOpenLink}
               onRenamed={onRenamed}
               display={display}

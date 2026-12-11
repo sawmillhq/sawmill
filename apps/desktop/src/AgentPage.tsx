@@ -117,19 +117,22 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
 
 /**
  * A name edited in place, as a page's title is: saved when it loses focus or
- * with Enter, and put back with Escape or when emptied.
+ * with Enter, and put back with Escape or when emptied. `goesOn`: Enter goes
+ * on to the text under it, as from a page's title.
  */
 export function TextField({
   className,
   label,
   value,
   autoFocus,
+  goesOn,
   onSave,
 }: {
   className: string;
   label: string;
   value: string;
   autoFocus?: boolean;
+  goesOn?: boolean;
   onSave: (value: string) => void;
 }) {
   const [text, setText] = useState(value);
@@ -155,7 +158,8 @@ export function TextField({
         if (e.key === "Escape") setText(value);
         // Saves as it loses focus; after the render, so after Escape there's nothing to save.
         const field = e.currentTarget;
-        setTimeout(() => field.blur());
+        const text = e.key === "Enter" && goesOn ? field.closest(".page")?.querySelector<HTMLElement>(".page-editor .ProseMirror") : null;
+        setTimeout(() => (text ? text.focus() : field.blur()));
       }}
     />
   );

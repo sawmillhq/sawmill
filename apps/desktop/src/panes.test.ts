@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_HOST, MAIN_ROOM, chatKey, chatPlaceOf, pageHost, sideLiesOver, sidePageShown } from "./panes.ts";
+import { WORK_HOST, MAIN_ROOM, chatKey, chatPlaceOf, pageHost, sideLiesOver, sidePageShown } from "./panes.ts";
 
 describe("chatPlaceOf", () => {
   it("reads where the conversation was left", () => {
@@ -23,15 +23,15 @@ describe("sidePageShown", () => {
 
   it("puts it away when something else takes the main pane", () => {
     expect(sidePageShown(row, "/s", pageHost("scripts"))).toBeNull();
-    expect(sidePageShown(row, "/s", CHAT_HOST)).toBeNull();
+    expect(sidePageShown(row, "/s", WORK_HOST)).toBeNull();
     expect(sidePageShown(row, "/s", null)).toBeNull();
     expect(sidePageShown(row, "/other", pageHost("videos"))).toBeNull();
     expect(sidePageShown(null, "/s", pageHost("videos"))).toBeNull();
   });
 
   it("shows a page beside the conversation that changed it", () => {
-    const changed = { space: "/s", host: CHAT_HOST, page: "ep42" };
-    expect(sidePageShown(changed, "/s", CHAT_HOST)).toBe("ep42");
+    const changed = { space: "/s", host: WORK_HOST, page: "ep42" };
+    expect(sidePageShown(changed, "/s", WORK_HOST)).toBe("ep42");
     expect(sidePageShown(changed, "/s", pageHost("ep42"))).toBeNull();
   });
 

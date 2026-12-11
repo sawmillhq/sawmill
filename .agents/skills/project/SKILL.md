@@ -394,6 +394,12 @@ For the `architecture` skill:
   shows the open page's space: `SpaceContext` says which. A command with
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
+- Text written as a page is goes through one component, `PageBody`
+  (PageBody.tsx): a page, an agent's skill, a page beside a skill and an
+  agent's notes. What every one of them should get when editing goes
+  there (as writing on below the text did, writeOnBelow.ts), not in
+  `PageView` or `AgentDocView`: those pass on only what differs, such as
+  saving and images.
 - Page views (`PageView`, `DatabasePageView`) have effects on their props
   (`initial`, `onDisplay`, `reread`) that set state in `App`. Pass them
   stable values (`useMemo`, `useCallback`), never `{ ...page }` or an
@@ -570,6 +576,17 @@ For the `architecture` skill:
   `@tauri-apps/api/mocks`. A `Channel` argument arrives as the object: call
   its `onmessage`. `setUpTheme` needs a real window: set
   `document.documentElement.dataset.theme` instead.
+- The whole window mounts the same way, to walk through the panes and
+  the two modes: `<App />` with `<Dialogs />`, `mockWindows("main")`, and
+  `mockIPC(handler, { shouldMockEvents: true })` answering
+  `open_workspaces`, `list_pages`, `read_page`, `agent_list`,
+  `agent_read`, `inbox_list`, `chat_list`, `chat_read` and
+  `ai_providers`, with null for the rest.
+- What the main pane holds is several pieces of state (App.tsx), and the
+  mode follows from them. An opener sets them all in one step
+  (`afterSave`): a piece left for an effect to clear gives a render in
+  between, in the old mode, and what a mode remembers as it's left
+  (`useLeft`) is read from the last render in that mode.
 - A provider asked without the workspace's tools (`Request::tools` false,
   as the writing commands do) starts no MCP server, so the real `claude`
   can be tried from a throwaway cargo test as it is: call

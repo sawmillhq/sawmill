@@ -109,10 +109,58 @@ Right after step 4 and in this order, so both can be used daily.
       picker; any agent changes its own skills and notes when asked.
 - [x] **Agent settings.** (#174, #178) The agent's page as an overview:
       name and icon by hand, skills and notes edited in the page editor,
-      the lines on what they do always the AI's.
+      the line on what the agent does always the AI's.
 - [x] **Tools and files on the device** (#253, #255).
 - [x] **Panes.** (#273, PR #274) Next: "Anything beside anything", below.
 - [x] **Built-in skills.** (#284, PR #286) Next: #285.
+- [ ] **A skill is a page: stored as pages.** (#292) The window looks
+      the same after this step; what is underneath changes
+      ([agents-design.md](agents-design.md#skills)).
+      - A new workspace format: a page names its agent in its
+        `meta.json`, as an agent's table does.
+      - Existing skills and the Markdown files beside them become pages,
+        with ids worked out from what they were, so two devices make the
+        same pages. The other files in a skill's folder become files of
+        its page.
+      - Links to and between them are written again as page links, and a
+        `schedule` that names a skill follows.
+      - The agent's prompt reads the pages. It makes a skill with one
+        tool of its own and reads and changes it with the page tools,
+        which refuse a page of another agent. The tools for a skill's
+        file go, and the built-in skills that name them are written
+        again.
+      - Deleting an agent takes its skills to the Trash and brings them
+        back with it. A skill whose agent is gone shows as an ordinary
+        page.
+      - Search, backlinks and following a rename read a skill as the
+        page it is; their own forms for a skill's file go.
+      - [markdown.md](markdown.md) and
+        [architecture.md](architecture.md) describe the new format.
+- [ ] **A skill is a page: opened as pages.** (#292) What makes the
+      links work as a page's.
+      - A skill opens in the page view, in Work, with its agent before
+        it in the bar; the separate view for skills goes. Back and
+        forward, and the conversation's "About" line, take it as a page.
+      - It is under its agent in Work's sidebar with its subpages, and
+        Library's page tree leaves it out. "+" beside an agent makes a
+        skill, "+" beside a skill a page under it.
+      - `[[` offers skills and the pages under them as pages, from
+        anywhere, and a new title after `[[` in a skill makes a page
+        under it. The card on a link, "Linked from" and search show them
+        with their agent's name.
+      - A skill's page has images, files, conflict blocks (#179, for
+        skills) and an icon, and goes to the Trash by itself.
+      - After a skill is left changed, the AI still writes the agent's
+        line again.
+- [ ] **A skill is a page: moving makes and unmakes one.** (#292) A page
+      dragged onto an agent becomes its skill; a skill dragged into the
+      page tree becomes an ordinary page; a skill moves from one agent
+      to another.
+- [ ] **The notes as a page,** if wanted: the last text of an agent that
+      is a file of its own, shown in the page editor through the shared
+      component (#291). Open in
+      [agents-design.md](agents-design.md#open-issues); #179 stays open
+      for the notes until then.
 - [ ] **Running an agent.** Start an agent from a conversation: a skill's button
       on the pages the agent works on, "Run" on the skill's page, or a
       message to it. Its changes go
@@ -131,9 +179,10 @@ Right after step 4 and in this order, so both can be used daily.
       scopes the agent may use.
 - [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
       agents; "New agent" asks which space it lives in.
-- [x] **Skills as pages.** (#184, #185) An agent's skills under it in the
-      sidebar, opening in the page editor; "+" makes a new one. "Run" and
-      the schedule on a skill's page come with the two items they need.
+- [x] **Skills in the page editor.** (#184, #185) An agent's skills under
+      it in the sidebar, opening in the page editor; "+" makes a new one.
+      "Run" and the schedule on a skill's page come with the two items
+      they need. They become real pages with "A skill is a page", above.
 - [ ] **The agent page.** A page, not tabs: its picture, name and
       description; properties in plain words (where it lives, what it asks
       first, connections, how long finished items are kept); its notes as
@@ -200,13 +249,7 @@ follows in this order, each useful without the next.
       exist. The agents move below the spaces, folded
       ([product-design.md](product-design.md#the-sidebar)).
 - [x] **Two sidebars.** (#287, PR #288)
-- [ ] **Each mode its own panes.** The main pane holds only the mode's own
-      kind: the Inbox, a conversation, an agent or a skill in Work, a
-      page or a database in Library. Something of the other kind opens
-      beside, and stays while the sidebar is walked. Each mode remembers
-      what its panes held; "Fill the window" on the side pane crosses to
-      the other mode, with the two in each other's place
-      ([product-design.md](product-design.md#panes)).
+- [x] **Each mode its own panes.** (#289, PR #293) Next: #290.
 - [ ] **The Inbox beside its item.** An item opens in the side pane and
       the list keeps its place; the conversation about an item is in the
       item. An empty Inbox shows what is at work, and, once there are runs

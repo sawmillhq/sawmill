@@ -67,8 +67,14 @@ developer mode ([In the window](#in-the-window)).
   Events, and runs while every laptop is closed, come with runners
   ([roadmap step 9](roadmap.md#9-triggers-and-runners)).
 - **A skill is both the instruction and the button** (2026-11-30): a
-  Markdown file to read, and what starts the job. It has an id that never
+  text to read, and what starts the job. It has an id that never
   changes and a title, which is the label used everywhere
+  ([Skills](#skills)).
+- **A skill is a page** (2026-12-11, to build): an ordinary page that
+  names its agent, with the pages its steps point to under it. It is
+  edited, linked, searched, moved and deleted as any page is, so nothing
+  is built twice. It is no longer a file in the open Agent Skills format,
+  and it has no description: its title says what it is
   ([Skills](#skills)).
 - **Every run leaves a record that syncs** (2026-11-30), so each device
   shows what happened, not only the one the run was on, and the Inbox is
@@ -145,6 +151,7 @@ agents/<agent-id>/
   agent.json                     manifest: name, description, icon, ...
   skills/<skill-id>/SKILL.md     agent instructions, one job each, with
                                  the files they point to beside them
+                                 (until a skill is a page, see Skills)
   notes.md                       feedback, read at the start of every run
   runs/<run-id>.json             what each run did, one file per run
   inbox/<item-id>.json           what it has for a person, one file per
@@ -235,7 +242,7 @@ What the parts are for:
 |---|---|
 | `name`, `description` | Who the agent is, with a picture in `assets/` |
 | `harness` | Which harness runs it: `claude-code` or `codex` |
-| skills | `SKILL.md` files in the open Agent Skills format, so they also work in Claude Code and Codex outside the app. Each is one job, with an id and a title, and shows as a button ([Skills](#skills)) |
+| skills | One job each, with an id and a title, shown as a button. For now `SKILL.md` files in the open Agent Skills format; they become pages that name the agent, as its tables are databases that do ([Skills](#skills)) |
 | notes | `notes.md`, in plain Markdown: what holds for all its work, the feedback people gave, and links to the ordinary pages it must follow. A handbook page on refunds is then documentation for people and an instruction for the agent at once ([Notes](#notes)) |
 | runs | A record of each run, written by the device it ran on ([Runs and the Inbox](#runs-and-the-inbox)) |
 | inbox | Its Inbox items: what it has for a person, as a report it keeps up to date ([Inbox items](#inbox-items)) |
@@ -323,46 +330,65 @@ over it, which becomes a conversation in a pane.
 
 ### Skills
 
-A skill is one job, such as "Check the hook". It is a Markdown file, and it
-is also what shows as a button.
+A skill is one job, such as "Check the hook". It is a page, and it is also
+what shows as a button.
 
-- **An id and a title.** The id is the skill's folder name (`check-hook`),
-  made when the skill is and never changed, so a schedule or a workflow
-  step that names the skill keeps working. The title ("Check the hook") is
-  the label used everywhere: on the button, in the agent's page, the
-  activity and the Inbox. Changing it changes nothing else.
-- **A page under its agent** (decided on 2026-12-01). In the sidebar each
-  agent's skills are listed under it, like pages under a page. One click
-  opens the skill as a page: its title, and the body of its `SKILL.md`
-  without the frontmatter, to read and edit like any page. "+" beside the
-  agent makes a new one; its id comes from the first title. The pages
-  beside a `SKILL.md` (its folder's other Markdown files, which its steps
-  link to) are listed under it in the same way and open in the page editor
-  too (#284). Its other files (scripts, templates) don't show in the
-  sidebar, only in developer mode. Built on 2026-12-01: the sidebar lists the skills by
-  title and folds them away as a page's are, and a new skill is given its
-  title first, from which its id is made (`check-the-hook`, with a number
-  after when that's taken); its instructions are written after.
-- **Readable by any harness** (2026-12-01, #191). A `SKILL.md` is a valid
-  skill in the open Agent Skills format (agentskills.io), so Codex or
-  another harness can use it as well as Claude Code, in the app or outside
-  it. `name` is the id; `description` is what it does and when to use it,
-  at most 1,024 characters, and the title stands in for it until one is
-  written, since the format requires one (the app then shows none). The
-  title is in `metadata.title`, as the format has no field for a label.
-  Fields the app doesn't use (`license`, `compatibility`, `allowed-tools`,
-  other `metadata`) stay when the app rewrites the file:
+Decided on 2026-12-11: **a skill is an ordinary page.** Until then a
+skill was a `SKILL.md` in the agent's folder, shown in the page editor.
+That made two of everything a page has: the editor's wiring, links,
+backlinks, following a rename, the Trash, the sidebar's rows. What was
+added to pages later was missing from skills or built again: writing on
+below the text, images, conflict blocks (#179), a link to a page under a
+skill. As a page a skill gets all of it, now and later. What is built
+today is under [Built so far](#built-so-far-skills-as-files).
 
-  ```text
-  ---
-  name: check-hook
-  description: "Checks a script's first lines: do they make someone keep watching?"
-  metadata:
-    title: "Check the hook"
-  ---
+```text
+pages/<page-id>/page.md      the steps, as any page's text
+pages/<page-id>/meta.json    {"name": "Check the hook", "agent": "<agent-id>", ...}
+pages/<other-id>/            a page under it: "parent": "<page-id>"
+```
 
-  Read the script...
-  ```
+- **A page that names its agent.** `agent` in a page's `meta.json` makes
+  it that agent's skill, the way `agent` in a database's `schema.json`
+  makes it the agent's table ([The format](#the-format)). The pages under
+  a skill are its subpages and belong to the agent through it. Nothing of
+  a skill is left in the agent's folder.
+- **An id and a title.** The id is the page's, random and never changed,
+  so a schedule or a workflow step that names the skill keeps working.
+  The title ("Check the hook") is the page's name, the label used
+  everywhere: on the button, in the sidebar, the activity and the Inbox.
+- **No description** (2026-12-11). The agent's prompt holds its skills
+  whole, so nothing picks a skill by a line about it, and to a person the
+  title says what it is. The line the AI wrote under a skill's title is
+  gone. The agent keeps its own line, which lists and pickers show.
+- **Everything a page has.** The same editor, with images and files,
+  toggles, conflict blocks and an icon. `[[` links to it from any page,
+  skill or notes, and from it to any of them; a new title after `[[`
+  makes a page under it. Links follow a rename, "Linked from" lists what
+  points to it, search finds it, and it goes to the Trash and comes back
+  as a page does.
+- **Pages under it** hold what the steps point to and is too long for
+  them: a checklist, examples, a policy for that one job. They are
+  ordinary subpages, made with "+" beside the skill or with `[[`, and
+  linked from the steps. Only the page directly under the agent is a
+  skill, with a button; the ones under it are read when the steps need
+  them.
+- **Moving makes and unmakes one,** later. A page dragged onto an agent
+  becomes its skill, and a skill dragged into the page tree becomes an
+  ordinary page: the move sets or clears `agent`. A handbook page that
+  turned into a procedure needs no copy.
+
+What is different from other pages, and nothing else:
+
+| | A skill | Any other page |
+|---|---|---|
+| **Listed** | Under its agent, in Work's sidebar; Library's page tree leaves it out | In Library's page tree |
+| **Mode** | Work: it opens in Work's main pane, with its agent before it in the bar | Library |
+| **At the top** | "Run" and its schedule | The page's properties, when it's a row |
+| **Read by** | Its agent, which has it in its prompt | Whoever opens or is linked to it |
+| **Changed by** | People, and its own agent when asked; no other agent | People, and any agent that may write in the space |
+| **Deleted** | By itself, or with its agent: they go to the Trash and come back together | By itself |
+
 - **Its own properties.** At the top of a skill's page: "Run", which starts
   it, and its schedule, if it has one ("Runs: weekdays 8:00 and 16:00, on
   Anna's Mac mini"). A schedule always names one skill, so it shows there
@@ -381,17 +407,60 @@ is also what shows as a button.
   Marketing"), since it can't change that page
   ([product-design.md](product-design.md#access-across-spaces)).
 
-The top of a skill's file:
+**For the agent.** Its prompt holds each skill whole, by the page's id
+and title, with the pages under it listed by title. It reads those with
+the tool that reads any page, and follows a link in a skill as it follows
+any link to a page. It makes a skill with one tool of its own, a page
+under itself, and changes it with the page tools, which refuse a page
+that belongs to another agent. The tools for a skill's file
+(`write_skill`, `write_skill_page`, `delete_skill`) go; `read_skill`
+stays for the app's [built-in skills](#built-in-skills), which are not
+pages.
 
-```markdown
----
-name: check-hook
-description: Checks whether a script's first lines make someone keep
-  watching. Use on a video's script.
-metadata:
-  title: Check the hook
----
-```
+**No longer an Agent Skills file.** Decided on 2026-12-01 (#191), a
+skill was a valid skill in the open format (agentskills.io), so another
+harness could load it from its folder. That is given up:
+
+- **No harness loaded one from disk.** In the app the prompt and a tool
+  hand the skills over, for Claude Code and Codex alike.
+- **The format's own fields went unused.** `name` had to equal the
+  folder's name, so the title lived in `metadata`; `description` exists
+  for picking a skill from a list, which the app doesn't do.
+- **A page is still a plain Markdown file,** which any tool reads. A
+  skill can't be dropped into `.claude/skills` as it is any more. If
+  that is wanted, "Export as an Agent Skill" writes the folder, and
+  importing one makes a skill; neither is planned.
+
+The app's built-in skills stay Agent Skills files inside the app
+([Built-in skills](#built-in-skills)): nobody edits those in the window.
+
+**What a skill's folder held.** Markdown files become pages under the
+skill. Code belongs in the agent's `scripts/` already
+([Built-in skills](#built-in-skills)). Anything else (a template, a
+picture) becomes a file of the page, as an attachment is.
+
+**In sync.** A page is an entity already, so a skill merges, conflicts
+and comes back as pages do. An agent deleted on one device while a skill
+of it changed on another: the skill's page comes back, and with no agent
+to name it shows in Library as an ordinary page, so nothing is lost.
+
+**Moving what exists** is a new workspace format, as rows becoming pages
+was (format 2). When a space is opened, joined or synced:
+
+- **Each `skills/<id>/SKILL.md` becomes a page** with the title from its
+  front matter and the agent's id, and each Markdown file beside it a
+  page under that. The new ids are worked out from the agent's id, the
+  skill's and the file's path, so two devices that move the same space
+  make the same pages and their work merges.
+- **Links are written again** as links to pages: the ones between a skill
+  and its pages, and the ones to a skill from pages, notes and other
+  skills.
+- **What names a skill by id follows:** `schedule` and, later, a workflow
+  step.
+- **The description and the other front matter are dropped,** and the
+  empty `skills/` folder is removed.
+- **An older version of the app** refuses a space in the newer format
+  and asks to be updated, as with every format change.
 
 Why an agent has several skills, when a skill already holds the steps of a
 job: a skill holds only the procedure. What the job runs with belongs to the
@@ -403,12 +472,40 @@ goes in that skill, what holds for all of them in the notes or a property,
 and work that needs other access or another audience is another agent. Many
 agents will have one skill, and that's fine.
 
-The title can't be the format's own `name`. The
-[open format](https://agentskills.io/specification) requires `name` to
-equal the folder's name, in lowercase letters, digits and hyphens, and has
-no field for a label. It does give `metadata` to an app for properties of
-its own, so the title goes there and the file still works in other tools. A
-skill without a title shows its id, made readable ("Check hook").
+#### Built so far: skills as files
+
+What the app does until a skill is a page.
+
+- **A file under its agent.** `agents/<agent-id>/skills/<skill-id>/SKILL.md`,
+  in the open Agent Skills format: `name` is the id (the folder's name,
+  made from the first title, such as `check-the-hook`), the title is in
+  `metadata.title`, and `description` holds the title, since the format
+  requires one. A description written before 2026-12-11 stays in the
+  file; the app doesn't read, show or write one any more.
+
+  ```text
+  ---
+  name: check-hook
+  description: "Check the hook"
+  metadata:
+    title: "Check the hook"
+  ---
+
+  Read the script...
+  ```
+- **In the sidebar and the editor** (2026-12-01). Each agent's skills are
+  listed under it and fold away as a page's do. One opens in the page
+  editor: its title, and the body of its `SKILL.md` without the front
+  matter. "+" beside the agent makes a new one, its title first.
+- **Pages beside a skill** (#284): the other Markdown files in its
+  folder, listed under it and edited the same way. Their titles are the
+  files' names made readable. A link to one is a path (`reference/tone.md`),
+  not a page link: `[[` doesn't offer it and nothing lists what links to
+  it. Its other files are listed on the skill's page, to read.
+- **The same editor as a page** (#291, 2026-12-11): a skill, a page
+  beside it and the notes go through the component pages use, so what is
+  added to editing a page reaches them. Images, conflict blocks and the
+  page's own display options still need the page itself.
 
 ### The agent page
 
@@ -435,9 +532,10 @@ editor, both saved as they're typed and merged with a change made
 meanwhile as a page is (the page's list of skills went once the sidebar
 had them, the same day); a skill's title is changed there too, and the files beside its `SKILL.md` that aren't
 pages are listed under it, to read (text as it is, the rest by name).
-The lines on what the agent and each skill do are the AI's and never
-edited by hand: after a skill is left changed, the AI writes its line and
-the agent's again (`src-tauri/src/agents/summary.rs`). The name at the top
+The line on what the agent does is the AI's and never edited by hand:
+after a skill is left changed, the AI writes it again
+(`src-tauri/src/agents/summary.rs`). Until 2026-12-11 each skill had
+such a line too ([Skills](#skills)). The name at the top
 of the agent panel leads to the page too ("Agent settings" in its picker),
 and the icon shows wherever the agent does.
 
@@ -1053,7 +1151,9 @@ pages beside it listed by path and title. In the window the pages are under
 their skill in the sidebar and are edited in the page editor, merged as a
 page is; a link to one in the skill opens it. "+" beside a skill makes
 one: its title first, which names its file (`tone-guide.md`), then its
-text. Deleting one by hand comes later.
+text. Deleting one by hand comes later. When a skill is a page
+([Skills](#skills)) these are its subpages, and the tools above give way
+to the page tools.
 
 ## Harnesses: Claude Code and Codex
 
@@ -1196,6 +1296,19 @@ work as they are. What assumes notes:
   [product-design.md](product-design.md#access-across-spaces)), and a
   shared definition with personal data (a team email assistant where
   everyone connects their own mailbox).
+- **The notes as a page.** With skills as pages, the notes are the one
+  text of an agent that is still a file of its own (`notes.md`), shown
+  in the page editor. Whether the agent itself becomes a page, with the
+  notes as its text and the skills under it by `parent`, isn't settled:
+  its properties are the app's to enforce and must not be editable as
+  text.
+- **A page under an agent that is no skill.** Something every skill of
+  an agent points to, such as a tone guide, now goes in the notes or
+  under one of the skills. Whether an agent needs pages of its own
+  without a button isn't settled.
+- **A skill in Library.** Search finds a skill from either mode and
+  opens it in Work. Whether Library's tree should show an agent's pages
+  too, folded away, waits for use.
 - **Where a skill shows.** `works_on` is per agent, so all of an agent's
   skills show on the same pages; whether a skill needs a place of its own
   isn't settled.
@@ -1237,10 +1350,6 @@ work as they are. What assumes notes:
   strangers are, and both are the one action "send an email". For that
   the agent would have to name the kind of thing it asks, and the app
   count by that name.
-- **The lines on what each skill does.** The AI writes a line for each
-  skill and for the agent after every change, and nobody edits them by
-  hand. Now that a skill is a page that's easy to read and edit, that line
-  may not be needed, or the agent's description may be enough.
 - **Files or tools in a draft.** Nothing else writes a draft's files, so
   the harness could edit pages there as plain files, which is what
   harnesses are best at. But new pages and rows need ids and the exact JSON

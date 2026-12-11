@@ -590,7 +590,7 @@ function makeSpaceApi(workspace: string) {
       call<TextWrite>("agent_write_skill_page", { id, skill, page, base, body }),
     /** Save its notes edited from `base`. */
     writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
-    /** Have the AI write the skill's line and the agent's again, after the skill was changed by hand. */
+    /** Have the AI write the line on what the agent does again, after one of its skills was changed by hand. */
     summarize: (id: string, skill: string) => call<void>("agent_summarize", { id, skill }),
     /** What it may use on this device besides the pages (src-tauri/src/agents/device.rs). */
     device: (id: string) => call<DeviceAccess>("agent_device", { id }),
@@ -853,7 +853,6 @@ export interface AgentDetails extends AgentSummary {
 export interface SkillDetails {
   id: string;
   title: string;
-  description: string;
   /** Its `SKILL.md` without the front matter, as Markdown, as written. */
   instructions: string;
   /** The pages beside it, with their text. */
