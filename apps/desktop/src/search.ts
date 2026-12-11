@@ -1,7 +1,7 @@
 // The search palette's results (⌘K), grouped in sections. Each kind of thing
 // that can be found (pages by title, text in pages, and later databases,
 // rows, …) adds a section here; the palette only shows them.
-import type { PageSummary, TextMatch } from "./api.ts";
+import type { AgentSummary, PageSummary, TextMatch } from "./api.ts";
 import { ancestry, search as searchTitles, titleRank } from "./pageTree.ts";
 
 export type SearchAction =
@@ -10,7 +10,7 @@ export type SearchAction =
 
 export interface SearchResult {
   key: string;
-  icon: "page" | "database" | "text" | "create";
+  icon: "page" | "database" | "skill" | "text" | "create";
   /** The page's own icon, shown instead of `icon` (see `PageSummary.icon`). */
   pageIcon?: { space: string; page: string; icon: string };
   title: string;
@@ -31,6 +31,8 @@ export interface SearchSpace {
   path: string;
   name: string;
   pages: PageSummary[];
+  /** Its agents: a skill, or a page under one, shows its agent's name. */
+  agents?: AgentSummary[];
 }
 
 const MAX_TITLES = 30;
@@ -49,7 +51,7 @@ export function searchSections(
   const several = spaces.length > 1;
   const where = (space: SearchSpace, path?: string) =>
     [several ? space.name : null, path || null].filter(Boolean).join(" · ") || undefined;
-  const pathOf = (space: SearchSpace, id: string) => ancestry(space.pages, id).join(" / ");
+  const pathOf = (space: SearchSpace, id: string) => ancestry(space.pages, id, space.agents).join(" / ");
   const sections: SearchSection[] = [];
 
   // Best matches first, from any space; a tie keeps the spaces' order.
@@ -62,7 +64,7 @@ export function searchSections(
       label: q ? "Pages" : "All pages",
       results: titled.map(({ space, page }) => ({
         key: `page:${space.path}\n${page.id}`,
-        icon: page.kind === "database" ? "database" : "page",
+        icon: page.kind === "database" ? "database" : page.kind === "skill" ? "skill" : "page",
         pageIcon: page.icon ? { space: space.path, page: page.id, icon: page.icon } : undefined,
         title: page.title || "Untitled",
         detail: where(space, pathOf(space, page.id)),

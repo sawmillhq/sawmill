@@ -1,7 +1,6 @@
-// "Linked from …" at the bottom of a page, an agent's page or a skill: the
-// pages, agents' notes and skills that link to it, each with the sentence
-// around its link. Clicking one goes there.
-import { Zap } from "lucide-react";
+// "Linked from …" at the bottom of a page (a skill too) or an agent's page:
+// the pages, agents' skills and notes that link to it, each with the
+// sentence around its link. Clicking one goes there.
 import { type ReactNode, useEffect, useState } from "react";
 import { type Backlink, errorText } from "./api.ts";
 import { log } from "./devlog.ts";
@@ -20,7 +19,7 @@ interface BacklinksProps {
   onOpenLink: (href: string) => void;
 }
 
-/** What links here, shown: its kind, name, icon and, for a skill, its agent. */
+/** What links here, shown: its kind, name, icon and, for an agent's page, its agent. */
 interface Shown extends Backlink {
   kind: "page" | "agent" | "skill";
   title: string;
@@ -49,16 +48,15 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
     const { from } = link;
     if ("page" in from) {
       const page = linkable.pages.find((p) => p.id === from.page);
-      return page ? [{ ...link, kind: "page", title: page.title || "Untitled", untitled: !page.title, icon: <PageSummaryIcon page={page} size={15} /> }] : [];
+      if (!page) return [];
+      const kind = page.kind === "skill" ? "skill" : "page";
+      const detail = linkable.agents.find((a) => a.id === page.agent)?.name;
+      return [{ ...link, kind, title: page.title || "Untitled", untitled: !page.title, detail, icon: <PageSummaryIcon page={page} size={15} /> }];
     }
     const agent = linkable.agents.find((a) => a.id === from.agent);
     if (!agent) return [];
-    if (!from.skill) {
-      const icon = <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={15} />;
-      return [{ ...link, kind: "agent", title: agent.name || "Untitled agent", untitled: !agent.name, detail: "Notes", icon }];
-    }
-    const skill = agent.skills.find((s) => s.id === from.skill);
-    return skill ? [{ ...link, kind: "skill", title: skill.title || "Untitled", untitled: !skill.title, detail: agent.name, icon: <Zap size={14} aria-hidden /> }] : [];
+    const icon = <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={15} />;
+    return [{ ...link, kind: "agent", title: agent.name || "Untitled agent", untitled: !agent.name, detail: "Notes", icon }];
   });
   if (shown.length === 0) return null;
   return (

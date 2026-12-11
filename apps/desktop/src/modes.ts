@@ -12,11 +12,11 @@ export type Mode = "work" | "library";
 /**
  * The mode of what the main pane holds (null: nothing). A page is
  * Library's, and so is an empty pane, which offers a page to start with;
- * the Inbox, a conversation, Activity and an agent with its skills are
- * Work's.
+ * the Inbox, a conversation, Activity, an agent and its skills (pages of
+ * the agent) are Work's.
  */
-export function modeOf(main: Place["kind"] | null): Mode {
-  return main === null || main === "page" ? "library" : "work";
+export function modeOf(main: Place | null): Mode {
+  return main === null || (main.kind === "page" && !main.agent) ? "library" : "work";
 }
 
 /**
@@ -26,7 +26,7 @@ export function modeOf(main: Place["kind"] | null): Mode {
  */
 export function lastIn(mode: Mode, places: Place[], exists: (place: Place) => boolean): Place | null {
   for (let i = places.length - 1; i >= 0; i--) {
-    if (modeOf(places[i].kind) === mode && exists(places[i])) return places[i];
+    if (modeOf(places[i]) === mode && exists(places[i])) return places[i];
   }
   return null;
 }

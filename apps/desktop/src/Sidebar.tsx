@@ -1,8 +1,7 @@
 import { CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquareTerminal, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { ActivityList } from "./Activity.tsx";
 import type { ActivityRow, Who } from "./activity.ts";
-import type { AgentDoc } from "./AgentDocView.tsx";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
@@ -27,13 +26,13 @@ interface SidebarProps {
   onMode: (mode: Mode) => void;
   /** Every space on this device, in order; open ones have `info`. */
   spaces: WorkspaceEntry[];
-  /** Each open space's pages, by its folder. */
+  /** Each open space's pages, by its folder; its agents' skills too. */
   pages: Record<string, PageSummary[]>;
   /** Each open space's sync status, by its folder. */
   statuses: Record<string, SyncStatus | null>;
   /** The open page's space. */
   current: string;
-  /** The open page. */
+  /** The open page (an agent's skill, or a page under one, too). */
   selected: { space: string; page: string } | null;
   /** This person's favorite pages, from every open space. */
   favorites: Favorite[];
@@ -41,9 +40,11 @@ interface SidebarProps {
   onRemoveFavorite: (space: string, page: string) => void;
   /** Each open space's agents, by its folder. */
   agents: Record<string, AgentSummary[]>;
-  /** The agent whose page is open, or with `doc` one of its skills. */
-  openAgent: { space: string; agent: string; doc?: AgentDoc } | null;
-  onSelectAgent: (space: string, id: string, doc?: AgentDoc) => void;
+  /** The agent whose page is open. */
+  openAgent: { space: string; agent: string } | null;
+  onSelectAgent: (space: string, id: string) => void;
+  /** Make a skill of `agent`, or with `parent` a page under one of its skills or their pages. */
+  onNewSkill: (space: string, agent: string, parent?: string) => void;
   /** Make a new agent that lives in `space`. */
   onNewAgent: (space: string) => void;
   /** How many items the Inbox holds, over every open space. */
@@ -140,6 +141,11 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
  */
 export function Sidebar(props: SidebarProps) {
   const { spaces, pages, statuses, selected, mode } = props;
+  // Library's trees leave out the agents' skills: those are under their agent, in Work.
+  const library = useMemo(
+    () => Object.fromEntries(Object.entries(pages).map(([path, list]) => [path, list.filter((p) => !p.agent)])),
+    [pages],
+  );
   const order = useSpaceDrag(
     spaces.map((s) => s.path),
     props.onReorder,
@@ -190,8 +196,12 @@ export function Sidebar(props: SidebarProps) {
                 <AgentList
                   spaces={open.map((s) => s.workspace)}
                   agents={props.agents}
+                  pages={pages}
                   open={props.openAgent}
+                  selected={selected}
                   onSelect={props.onSelectAgent}
+                  onOpenPage={props.onSelect}
+                  onNewSkill={props.onNewSkill}
                   onNew={props.onNewAgent}
                   onChat={(space, agent) => props.onNewChat({ space, agent })}
                 />
@@ -237,14 +247,14 @@ export function Sidebar(props: SidebarProps) {
                       <>
                         <SpaceContext.Provider value={path}>
                           <PageTree
-                            pages={pages[path] ?? []}
+                            pages={library[path] ?? []}
                             selected={selected?.space === path ? selected.page : null}
                             onSelect={(id) => props.onSelect(path, id)}
                             onCreate={(parent) => props.onCreate(path, parent)}
                             onMove={(id, move) => props.onMove(path, id, move)}
                           />
                         </SpaceContext.Provider>
-                        {!pages[path]?.some((p) => p.kind !== "row") && (
+                        {!library[path]?.some((p) => p.kind !== "row") && (
                           <button className="tree-new" onClick={() => props.onCreate(path, null)}>
                             <Plus size={14} aria-hidden />
                             <span>New page</span>

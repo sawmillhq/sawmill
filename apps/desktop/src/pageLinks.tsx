@@ -1,8 +1,7 @@
-// "[[" in the editor: what to link to in the space (its pages, and its
-// agents' notes and skills), and a new page with the typed title. Pages,
-// an agent's notes and its skills all link this way.
+// "[[" in the editor: what to link to in the space (its pages, its agents'
+// skills and the pages under them among them, and its agents), and a new
+// page with the typed title. Pages and an agent's notes link this way.
 import type { PageChoice, PageLinks } from "@sawmill/editor/react";
-import { Zap } from "lucide-react";
 import { useMemo } from "react";
 import { type AgentSummary, type PageSummary, failed } from "./api.ts";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -23,9 +22,10 @@ export interface Linkable {
 const MAX_CHOICES = 20;
 
 /**
- * "[[" in the text of `from`: the space's other pages, its agents and
- * their skills, best match first; and a new page with the typed title (in
- * a page: a subpage of it; elsewhere, at the top).
+ * "[[" in the text of `from`: the space's other pages (a skill, or a page
+ * under one, with its agent's name) and its agents, best match first; and
+ * a new page with the typed title (in a page: a subpage of it, so under a
+ * skill in a skill; elsewhere, at the top).
  */
 export function usePageLinks(from: Place, linkable: Linkable, onError: (message: string) => void): PageLinks {
   const api = useSpace();
@@ -36,24 +36,19 @@ export function usePageLinks(from: Place, linkable: Linkable, onError: (message:
       title: p.title,
       href: hrefTo({ page: p.id }, from),
       icon: <PageSummaryIcon page={p} size={15} />,
+      detail: linkable.agents.find((a) => a.id === p.agent)?.name,
     });
     const agentChoices = (query: string) =>
-      linkable.agents.flatMap((agent) => [
-        {
-          title: agent.name,
-          place: { agent: agent.id },
-          detail: "Agent",
-          icon: <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={14} />,
-        },
-        ...agent.skills.map((skill) => ({
-          title: skill.title,
-          place: { agent: agent.id, skill: skill.id },
-          detail: agent.name,
-          icon: <Zap size={14} aria-hidden />,
-        })),
-      ])
-        .filter((c) => !self(c.place) && (!query || titleRank(c.title, query) >= 0))
-        .map(({ place, ...c }): PageChoice => ({ ...c, href: hrefTo(place, from) }));
+      linkable.agents
+        .filter((agent) => !self({ agent: agent.id }) && (!query || titleRank(agent.name, query) >= 0))
+        .map(
+          (agent): PageChoice => ({
+            title: agent.name,
+            href: hrefTo({ agent: agent.id }, from),
+            detail: "Agent",
+            icon: <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={14} />,
+          }),
+        );
     return {
       find: (typed) => {
         const query = typed.trim();

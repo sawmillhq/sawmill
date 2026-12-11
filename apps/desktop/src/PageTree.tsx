@@ -3,7 +3,7 @@
 // another page to put it inside, between two to put it there, or below the
 // tree to move it to the top level. Esc puts it back.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet, Zap } from "lucide-react";
 import type { PageSummary } from "./api.ts";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
 import { childrenOf } from "./pageTree.ts";
@@ -229,12 +229,12 @@ export function TreeIcon({ page, hasPages }: { page: PageSummary; hasPages: bool
 
 /**
  * A page's icon wherever pages are listed: its own (`size`), or a slightly
- * smaller one for its kind: a database, a page with pages under it
- * (`hasPages`), or a page.
+ * smaller one for its kind: a database, an agent's skill, a page with pages
+ * under it (`hasPages`), or a page.
  */
 export function PageSummaryIcon({ page, size, hasPages = false }: { page: PageSummary; size: number; hasPages?: boolean }) {
   if (page.icon) return <PageIcon icon={page.icon} page={page.id} size={size} />;
-  const Kind = page.kind === "database" ? Sheet : hasPages ? Files : FileText;
+  const Kind = page.kind === "database" ? Sheet : page.kind === "skill" ? Zap : hasPages ? Files : FileText;
   return <Kind size={size - 1} aria-hidden />;
 }
 

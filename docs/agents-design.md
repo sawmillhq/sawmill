@@ -338,7 +338,7 @@ backlinks, following a rename, the Trash, the sidebar's rows. What was
 added to pages later was missing from skills or built again: writing on
 below the text, images, conflict blocks (#179), a link to a page under a
 skill. As a page a skill gets all of it, now and later. What is built
-today is under [Built so far](#built-so-far-skills-stored-as-pages).
+today is under [Built so far](#built-so-far-skills-as-pages).
 
 ```text
 pages/<page-id>/page.md      the steps, as any page's text
@@ -470,10 +470,10 @@ goes in that skill, what holds for all of them in the notes or a property,
 and work that needs other access or another audience is another agent. Many
 agents will have one skill, and that's fine.
 
-#### Built so far: skills stored as pages
+#### Built so far: skills as pages
 
 Built on 2026-12-11 (#292), format 4: a skill is stored as a page, and the
-window still shows it as before.
+window opens it as one.
 
 - **A page that names its agent** (`docsync::skills`). `agent` in its
   `meta.json`, the agent's prompt holding it whole with the pages under it
@@ -485,13 +485,24 @@ window still shows it as before.
   Trash brings an old folder back. A page already made is kept as it is,
   so an edit an older version made to the old `SKILL.md` after that is
   dropped.
-- **In the window, as before.** Library's page tree leaves skills and the
-  pages under them out (`tree::library`). Each agent's skills are listed
-  under it in Work's sidebar and open in the agent's own view, which
-  writes the page's text; a link to one opens it there. "Opened as
-  pages", the next step in the roadmap, makes that view a page's.
-- **Search and "Linked from"** find a skill as a page and show it at its
-  agent.
+- **Opened as pages.** The page list names the agent of a skill and of
+  every page under one (`agent`, `tree::list_pages`). Library's page tree
+  leaves those out; Work's sidebar lists each agent's skills under it,
+  with the pages under them at any depth, and they open in the page view
+  in Work's main pane, with the agent before them in the title bar. "+"
+  beside an agent makes an untitled skill, and beside a skill or a page
+  under one a page under it, opened to be titled (`skillPages.ts`). The
+  agent's own view for skills is gone, and so are its commands: a skill
+  is saved, renamed, given an icon and moved to the Trash as a page is.
+  After a skill, or a page under it, is left changed, the AI writes the
+  agent's line again.
+- **Links, search and "Linked from"** take a skill as a page: `[[` offers
+  it and the pages under it from anywhere, a new title after `[[` in one
+  makes a page under it, and the link's card, ⌘K and "Linked from" show
+  it with its agent's name. A file of an old skill that its steps didn't
+  link to is still in the page's `assets/`, but no longer listed.
+- **Not yet:** moving a page onto an agent to make it a skill, and a skill
+  into the page tree to make it a page (the next step in the roadmap).
 
 ### The agent page
 
@@ -516,8 +527,8 @@ goes in the agent's `assets/`) and name are changed in place, its notes
 are edited right on its page and a skill (from the sidebar) in the page
 editor, both saved as they're typed and merged with a change made
 meanwhile as a page is (the page's list of skills went once the sidebar
-had them, the same day); a skill's title is changed there too, and the files of its page are
-listed under it, to read (text as it is, the rest by name).
+had them, the same day). Since 2026-12-11 a skill opens as the page it is
+([Built so far](#built-so-far-skills-as-pages)).
 The line on what the agent does is the AI's and never edited by hand:
 after a skill is left changed, the AI writes it again
 (`src-tauri/src/agents/summary.rs`). Until 2026-12-11 each skill had

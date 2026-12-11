@@ -1,15 +1,16 @@
 // Back and forward, as in a browser: the places shown in the main pane (a
-// page, an agent's page or one of its skills, the Inbox, the conversation),
-// in the order they were visited. Kept only while the window is open.
+// page, an agent's skill among them, an agent's page, the Inbox, the
+// conversation), in the order they were visited. Kept only while the window
+// is open.
 
 import { useEffect, useRef, useState } from "react";
 import { listenForSwipes } from "./swipe.ts";
-import type { AgentDoc } from "./AgentDocView.tsx";
 import type { ItemRef } from "./inbox.ts";
 
 export type Place =
-  | { kind: "page"; space: string; page: string }
-  | { kind: "agent"; space: string; agent: string; doc?: AgentDoc }
+  /** With `agent`: the agent's skill, or a page under one, which is Work's. */
+  | { kind: "page"; space: string; page: string; agent?: string }
+  | { kind: "agent"; space: string; agent: string }
   | { kind: "inbox"; item: ItemRef | null }
   /** Every conversation, from the sidebar's "Activity". */
   | { kind: "activity" }
@@ -31,9 +32,22 @@ function samePlace(a: Place | null, b: Place | null): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** `place` is shown now. Something new after going back drops what was ahead, as a browser does. */
+/** The same page, whether or not it was known yet to be an agent's. */
+function samePage(a: Place | undefined, b: Place): boolean {
+  return a?.kind === "page" && b.kind === "page" && a.space === b.space && a.page === b.page;
+}
+
+/**
+ * `place` is shown now. Something new after going back drops what was
+ * ahead, as a browser does. The page shown, learned to be an agent's (or
+ * no longer one), takes the place it had.
+ */
 export function visit(history: History, place: Place): History {
   if (samePlace(history.places[history.at] ?? null, place)) return history;
+  if (samePage(history.places[history.at], place)) {
+    const places = history.places.map((p, i) => (i === history.at ? place : p));
+    return { ...history, places };
+  }
   const places = [...history.places.slice(0, history.at + 1), place].slice(-KEPT);
   return { places, at: places.length - 1 };
 }
@@ -41,8 +55,8 @@ export function visit(history: History, place: Place): History {
 /**
  * Where back (-1) or forward (1) leads from `shown` (null with nothing
  * open), skipping places that are gone; null when there's nowhere.
- * With something other than the history's place shown (nothing, or a skill
- * being made), back starts at that place itself.
+ * With something other than the history's place shown (nothing), back
+ * starts at that place itself.
  */
 export function step(history: History, by: -1 | 1, shown: Place | null, exists: (place: Place) => boolean): number | null {
   const off = !samePlace(history.places[history.at] ?? null, shown);

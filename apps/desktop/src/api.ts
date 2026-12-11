@@ -86,7 +86,12 @@ export interface PageSummary {
    * text. "row": a database's row, which is a page too; the sidebar leaves
    * them out, and their parent is the page that shows their database.
    */
-  kind: "page" | "database" | "row";
+  kind: "page" | "database" | "row" | "skill";
+  /**
+   * The agent a skill (a page that names it), or a page under one, belongs
+   * to: such pages are in Work, under their agent, not in Library's tree.
+   */
+  agent?: string;
   /** The database a database page shows, once chosen. */
   database: string | null;
   /** Where it was put by hand among the pages next to it; pages without one come after, by name. */
@@ -219,7 +224,7 @@ export type WriteResult =
   | { status: "merged"; page: Page }
   | { status: "gone" };
 
-/** What saving a text did: a page's body, an agent's skill or notes. Merged, only the text comes back. */
+/** What saving a text did: a page's body or an agent's notes. Merged, only the text comes back. */
 export type TextWrite =
   | { status: "written"; conflicts: Conflict[] }
   | { status: "merged"; page: Pick<Page, "body" | "conflicts"> }
@@ -439,7 +444,7 @@ function makeSpaceApi(workspace: string) {
     listPages: () => call<PageSummary[]>("list_pages"),
     readPage: (id: string) => call<Page>("read_page", { id }),
     searchText: (query: string) => call<TextMatch[]>("search_text", { query }),
-    /** The pages, agents' notes and skills that link to `to`. */
+    /** The pages (skills too) and agents' notes that link to `to`. */
     backlinks: (to: Place) => call<Backlink[]>("backlinks", { to }),
     writePage: (id: string, base: string, body: string) => call<WriteResult>("write_page", { id, base, body }),
     /** Save a pasted or dropped file in the page's `assets/`; returns the link to it for the page's text. */
@@ -570,27 +575,13 @@ function makeSpaceApi(workspace: string) {
     read: (id: string) => call<AgentDetails>("agent_read", { id }),
     /** Change its name or its icon (null removes it), by hand. The line on what it does is the AI's. */
     set: (id: string, field: "name" | "icon", value: string | null) => call<void>("agent_set", { id, field, value }),
-    /** Give one of its skills a new title. */
-    setSkillTitle: (id: string, skill: string, title: string) =>
-      call<void>("agent_set_skill_title", { id, skill, title }),
-    /** Make a skill titled `title`, with no instructions yet; returns its id, which comes from the title. */
-    newSkill: (id: string, title: string) => call<string>("agent_new_skill", { id, title }),
-    /** Make a page beside skill `skill`, titled `title`, with no text yet; its path comes back. */
-    newSkillPage: (id: string, skill: string, title: string) =>
-      call<string>("agent_new_skill_page", { id, skill, title }),
+    /** Make a skill: an untitled page that names it, to be titled on its page; returns its id. */
+    newSkill: (id: string) => call<string>("agent_new_skill", { id }),
     /** Move it to the Trash, with its skills, notes, runs, Inbox items and own databases. */
     remove: (id: string) => call<void>("agent_delete", { id }),
-    /** Move one of its skills to the Trash. */
-    deleteSkill: (id: string, skill: string) => call<void>("agent_delete_skill", { id, skill }),
-    /** Save a skill's instructions edited from `base`; merged with a change on disk, as a page is. */
-    writeSkill: (id: string, skill: string, base: string, body: string) =>
-      call<TextWrite>("agent_write_skill", { id, skill, base, body }),
-    /** Save a page beside one of its skills, edited from `base`; merged as a page is. */
-    writeSkillPage: (id: string, skill: string, page: string, base: string, body: string) =>
-      call<TextWrite>("agent_write_skill_page", { id, skill, page, base, body }),
     /** Save its notes edited from `base`. */
     writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
-    /** Have the AI write the line on what the agent does again, after one of its skills was changed by hand. */
+    /** Have the AI write the line on what the agent does again, after its skill `skill` (or a page under it) was changed by hand. */
     summarize: (id: string, skill: string) => call<void>("agent_summarize", { id, skill }),
     /** What it may use on this device besides the pages (src-tauri/src/agents/device.rs). */
     device: (id: string) => call<DeviceAccess>("agent_device", { id }),
@@ -807,14 +798,6 @@ export interface AgentSummary {
   description: string;
   /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
   icon: string | null;
-  /** Its skills by title, as the sidebar lists them under it, with the pages under each. A skill is a page: its id is the page's. */
-  skills: { id: string; title: string; pages: SkillPage[] }[];
-}
-
-/** A page under a skill, for what its steps point to. */
-export interface SkillPage {
-  id: string;
-  title: string;
 }
 
 /** An item in the Inbox: what an agent has for a person, as it reported it. */
@@ -842,23 +825,10 @@ export interface InboxItem {
 
 
 
-/** An agent as its page shows it. */
+/** An agent as its page shows it. Its skills are pages (`PageSummary.agent`). */
 export interface AgentDetails extends AgentSummary {
-  skills: SkillDetails[];
   /** What people told it about its work, as Markdown. */
   notes: string;
-}
-
-/** One of an agent's skills, whole. */
-export interface SkillDetails {
-  id: string;
-  title: string;
-  /** Its page's text, as Markdown, as written. */
-  instructions: string;
-  /** The pages under it, with their text. */
-  pages: (SkillPage & { text: string })[];
-  /** Its page's files, by name; `text` is null for one that isn't text, or too long to show. */
-  files: { path: string; text: string | null }[];
 }
 
 /** Release builds update themselves in the background: see src-tauri/src/updater.rs. */

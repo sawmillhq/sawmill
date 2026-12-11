@@ -1,20 +1,13 @@
-// Links between the texts of a space (pages, an agent's notes and its
-// skills), and what clicking a link in one does: open a page or an agent
-// here, or the address in the browser (or mail app).
+// Links between the texts of a space (pages, its agents' skills among
+// them, and an agent's notes), and what clicking a link in one does: open
+// a page or an agent here, or the address in the browser (or mail app).
 import type { AgentSummary, PageSummary } from "./api.ts";
 
 /**
- * A text of the space that links and is linked to: a page, an agent's
- * notes, one of its skills, or with `under` a page under a skill (by its
- * id). A skill and the pages under it are pages too, kept with their agent.
+ * A text of the space that links and is linked to: a page (an agent's
+ * skill, and a page under one, are pages too), or an agent's notes.
  */
-export type Place = { page: string } | { agent: string; skill?: string; under?: string };
-
-/** The page a place is, if it's one: a skill or a page under one is. */
-function pageOf(place: Place): string | null {
-  if ("page" in place) return place.page;
-  return place.under ?? place.skill ?? null;
-}
+export type Place = { page: string } | { agent: string };
 
 /**
  * The address that the text of `from` links to `to` by: the way from its
@@ -23,25 +16,24 @@ function pageOf(place: Place): string | null {
  * the space's top and down, so the address always names the agent.
  */
 export function hrefTo(to: Place, from: Place): string {
-  const [toPage, fromPage] = [pageOf(to), pageOf(from)];
-  if (toPage && fromPage) return `../${toPage}/page.md`;
-  const folder = fromPage ? ["pages", fromPage] : ["agents", (from as { agent: string }).agent];
-  const file = toPage ? ["pages", toPage, "page.md"] : ["agents", (to as { agent: string }).agent, "notes.md"];
+  if ("page" in to && "page" in from) return `../${to.page}/page.md`;
+  const folder = "page" in from ? ["pages", from.page] : ["agents", from.agent];
+  const file = "page" in to ? ["pages", to.page, "page.md"] : ["agents", to.agent, "notes.md"];
   return "../".repeat(folder.length) + file.join("/");
 }
 
 type LinkTarget =
   | { kind: "page"; id: string }
-  | { kind: "agent"; agent: string; skill?: string; under?: string }
+  | { kind: "agent"; agent: string }
   | { kind: "external"; url: string }
   | { kind: "none" };
 
 /**
  * Where a link goes. A link to another page is a relative path containing
  * its id (as `../<id>/page.md` from page.md, which is what other Markdown
- * tools and AI agents write); one to an agent goes through `agents/<id>`.
- * A page that is an agent's skill, or under one, opens with its agent. An
- * address without a scheme, such as "example.com", gets https://.
+ * tools and AI agents write), an agent's skill too; one to an agent goes
+ * through `agents/<id>`. An address without a scheme, such as
+ * "example.com", gets https://.
  */
 export function linkTarget(href: string, pages: PageSummary[], agents: AgentSummary[] = []): LinkTarget {
   const link = href.trim();
@@ -60,11 +52,5 @@ export function linkTarget(href: string, pages: PageSummary[], agents: AgentSumm
   const ids = new Set(pages.map((p) => p.id));
   const id = segments.find((s) => ids.has(s));
   if (id) return { kind: "page", id };
-  for (const agent of agents)
-    for (const skill of agent.skills) {
-      if (segments.includes(skill.id)) return { kind: "agent", agent: agent.id, skill: skill.id };
-      const under = skill.pages.find((p) => segments.includes(p.id));
-      if (under) return { kind: "agent", agent: agent.id, skill: skill.id, under: under.id };
-    }
   return { kind: "none" };
 }

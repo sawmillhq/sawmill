@@ -27,64 +27,16 @@ pub struct AgentSummary {
     pub description: String,
     /// An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder.
     pub icon: Option<String>,
-    /// Its skills by title, as the sidebar lists them under it.
-    pub skills: Vec<SkillSummary>,
 }
 
-/// A skill as the sidebar lists it under its agent, with the pages under
-/// it. Its id is its page's.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SkillSummary {
-    pub id: String,
-    pub title: String,
-    pub pages: Vec<SkillPage>,
-}
-
-/// A page under a skill (`docsync::skills`), for what its steps point to.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SkillPage {
-    pub id: String,
-    pub title: String,
-}
-
-/// An agent as its page shows it: who it is, its skills and its notes.
+/// An agent as its page shows it: who it is and its notes. Its skills are
+/// pages (`docsync::skills`), listed with the others.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AgentDetails {
     #[serde(flatten)]
     pub summary: AgentSummary,
-    pub skills: Vec<SkillDetails>,
     /// What people told it about its work, as Markdown.
     pub notes: String,
-}
-
-/// One of an agent's skills, whole: its label, its steps, the pages under
-/// it and its page's files.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SkillDetails {
-    pub id: String,
-    pub title: String,
-    /// Its page's text, as Markdown, as written.
-    pub instructions: String,
-    /// The pages under it, with their text.
-    pub pages: Vec<SkillPageText>,
-    /// Its page's files: templates, pictures.
-    pub files: Vec<SkillFile>,
-}
-
-/// A page under a skill, whole.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SkillPageText {
-    #[serde(flatten)]
-    pub page: SkillPage,
-    pub text: String,
-}
-
-/// A file of a skill's page, by its name in the page's `assets/`; `text` is
-/// null when it isn't text, or too long to show.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SkillFile {
-    pub path: String,
-    pub text: Option<String>,
 }
 
 /// What a person changes on an agent's page. The line on what it does
@@ -96,7 +48,7 @@ pub enum Field {
     Icon,
 }
 
-/// What saving a skill's instructions or the notes did, as `write_page`
+/// What saving the notes did, as `write_page`
 /// says it for a page: written as given, merged with a change on disk
 /// (`page` is what's there now), or not written, as they're gone.
 #[derive(Debug, Serialize)]
@@ -148,70 +100,19 @@ pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
         .unwrap_or_default()
         .iter()
         .filter_map(|id| ws.read_agent(id).ok())
-        .map(|agent| summary(ws, agent))
+        .map(summary)
         .collect();
     agents.sort_by_key(|agent| agent.name.to_lowercase());
     agents
 }
 
-fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
-    let mut skills: Vec<SkillSummary> = ws
-        .list_skills(&agent.id)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|skill| SkillSummary {
-            pages: pages(ws, &skill.id),
-            id: skill.id,
-            title: skill.title,
-        })
-        .collect();
-    skills.sort_by_key(|skill| skill.title.to_lowercase());
+fn summary(agent: docsync::agent::Agent) -> AgentSummary {
     AgentSummary {
-        skills,
         name: name(&agent),
         id: agent.id,
         description: agent.description,
         icon: agent.icon,
     }
-}
-
-/// The pages under skill `skill`.
-fn pages(ws: &Workspace, skill: &str) -> Vec<SkillPage> {
-    ws.skill_pages(skill)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|page| SkillPage {
-            id: page.id,
-            title: page.title,
-        })
-        .collect()
-}
-
-/// A skill's file longer than this isn't read for showing.
-const SHOWN_FILE_LIMIT: u64 = 256 * 1024;
-
-/// The files of skill `skill`'s page, by name, with the text of those
-/// that are text.
-fn files(ws: &Workspace, skill: &str) -> Vec<SkillFile> {
-    let Ok(entries) = std::fs::read_dir(ws.page_assets_dir(skill)) else {
-        return Vec::new();
-    };
-    let mut files: Vec<SkillFile> = entries
-        .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
-        .filter_map(|entry| {
-            let path = entry.file_name().into_string().ok()?;
-            let small = entry.metadata().is_ok_and(|m| m.len() <= SHOWN_FILE_LIMIT);
-            let text = small
-                .then(|| std::fs::read(entry.path()).ok())
-                .flatten()
-                .and_then(|bytes| String::from_utf8(bytes).ok())
-                .filter(|text| !text.contains('\0'));
-            Some(SkillFile { path, text })
-        })
-        .collect();
-    files.sort_by(|a, b| a.path.cmp(&b.path));
-    files
 }
 
 /// The agent `id`, if the space has it. The id comes from the window, so it
@@ -226,31 +127,8 @@ pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
 /// The agent `id`, for its page; `None` when the space has no such agent.
 pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
     let agent = read(ws, id)?;
-    let skills = ws
-        .list_skills(id)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|skill| {
-            let pages = pages(ws, &skill.id);
-            let files = files(ws, &skill.id);
-            SkillDetails {
-                pages: pages
-                    .into_iter()
-                    .filter_map(|page| {
-                        let text = ws.read_body(&page.id).ok()?;
-                        Some(SkillPageText { page, text })
-                    })
-                    .collect(),
-                files,
-                instructions: skill.instructions,
-                id: skill.id,
-                title: skill.title,
-            }
-        })
-        .collect();
     Some(AgentDetails {
-        summary: summary(ws, agent),
-        skills,
+        summary: summary(agent),
         notes: ws.read_notes(id).unwrap_or_default(),
     })
 }
@@ -303,7 +181,7 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
                 skill.id, skill.title
             ));
             text.push_str(skill.instructions.trim());
-            let pages = pages(ws, &skill.id);
+            let pages = ws.skill_pages(&skill.id).unwrap_or_default();
             if !pages.is_empty() {
                 text.push_str("\n\nPages under it, to read with read_page when the steps need them:");
                 for page in pages {
@@ -384,48 +262,6 @@ pub async fn agent_set(
     .await
 }
 
-/// Save the steps of skill `skill` of agent `id`, edited by hand from
-/// `base`; merged with what changed on disk meanwhile, as a page is.
-#[tauri::command]
-pub async fn agent_write_skill(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    id: String,
-    skill: String,
-    base: String,
-    body: String,
-) -> CmdResult<TextWrite> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_write_skill", move || {
-        let write = write_skill_text(&engine, &id, &skill, &skill, &base, &body)?;
-        devlog::debug(
-            "save",
-            format!("Agent {id}: wrote skill {skill} ({} chars)", body.len()),
-        );
-        edited();
-        Ok(write)
-    })
-    .await
-}
-
-/// Write the text of `page`, skill `skill` of agent `id` or a page under
-/// it, as a page's is written; `Gone` when it's no longer that.
-fn write_skill_text(
-    engine: &docsync::SyncEngine,
-    id: &str,
-    skill: &str,
-    page: &str,
-    base: &str,
-    body: &str,
-) -> CmdResult<TextWrite> {
-    let ws = Workspace::new(engine.root());
-    if ws.skill_of(page).map_err(text)? != Some((id.to_string(), skill.to_string())) {
-        return Ok(TextWrite::Gone);
-    }
-    let write = engine.write_page_body(page, base, body).map_err(text)?;
-    Ok(TextWrite::from(write, body))
-}
-
 /// Save agent `id`'s notes, edited by hand from `base`.
 #[tauri::command]
 pub async fn agent_write_notes(
@@ -448,117 +284,24 @@ pub async fn agent_write_notes(
     .await
 }
 
-/// Save the page `page` under skill `skill` of agent `id`, edited by hand
-/// from `base`; merged with what changed on disk meanwhile, as a page is.
-#[tauri::command]
-pub async fn agent_write_skill_page(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    id: String,
-    skill: String,
-    page: String,
-    base: String,
-    body: String,
-) -> CmdResult<TextWrite> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_write_skill_page", move || {
-        let write = write_skill_text(&engine, &id, &skill, &page, &base, &body)?;
-        devlog::debug(
-            "save",
-            format!(
-                "Agent {id}: wrote page {page} of skill {skill} ({} chars)",
-                body.len()
-            ),
-        );
-        edited();
-        Ok(write)
-    })
-    .await
-}
-
-/// Give skill `skill` of agent `id` a new title, as its button says it.
-pub fn set_skill_title(ws: &Workspace, id: &str, skill: &str, title: &str) -> CmdResult<()> {
+/// Make a skill for agent `id`, untitled and with no steps yet, as a new
+/// page is; returns its id.
+pub fn new_skill(ws: &Workspace, id: &str) -> CmdResult<String> {
     read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
-    let title = title.trim();
-    if title.is_empty() {
-        return Err("The skill needs a title.".into());
-    }
-    ws.read_skill(id, skill).map_err(text)?;
-    ws.set_title(skill, title).map_err(text)
+    ws.create_skill(id, "", "").map_err(text)
 }
 
-#[tauri::command]
-pub async fn agent_set_skill_title(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    id: String,
-    skill: String,
-    title: String,
-) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_set_skill_title", move || {
-        set_skill_title(&Workspace::new(engine.root()), &id, &skill, &title)?;
-        edited();
-        Ok(())
-    })
-    .await
-}
-
-/// Make a skill for agent `id`, titled `title`, with no steps yet; returns
-/// its id.
-pub fn new_skill(ws: &Workspace, id: &str, title: &str) -> CmdResult<String> {
-    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
-    let title = title.trim();
-    if title.is_empty() {
-        return Err("The skill needs a title.".into());
-    }
-    ws.create_skill(id, title, "").map_err(text)
-}
-
-/// Make a page under skill `skill` of agent `id`, titled `title`, with no
-/// text yet; returns its id.
-pub fn new_skill_page(ws: &Workspace, id: &str, skill: &str, title: &str) -> CmdResult<String> {
-    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
-    let title = title.trim();
-    if title.is_empty() {
-        return Err("The page needs a title.".into());
-    }
-    ws.read_skill(id, skill)
-        .map_err(|_| "This skill isn't in the workspace any more.")?;
-    ws.create_page(title, Some(skill)).map_err(text)
-}
-
-/// A new page under skill `skill` of agent `id` ("+" beside the skill in
-/// the sidebar).
-#[tauri::command]
-pub async fn agent_new_skill_page(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    id: String,
-    skill: String,
-    title: String,
-) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_new_skill_page", move || {
-        let page = new_skill_page(&Workspace::new(engine.root()), &id, &skill, &title)?;
-        devlog::debug("app", format!("Agent {id}: made page {page} under skill {skill}"));
-        edited();
-        Ok(page)
-    })
-    .await
-}
-
-/// A new skill for agent `id` ("+" beside it in the sidebar).
+/// A new skill for agent `id` ("+" beside it in the sidebar), to be titled
+/// on its page.
 #[tauri::command]
 pub async fn agent_new_skill(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
-    title: String,
 ) -> CmdResult<String> {
     let (engine, edited) = state.engine(&workspace)?;
     commands::blocking("agent_new_skill", move || {
-        let skill = new_skill(&Workspace::new(engine.root()), &id, &title)?;
+        let skill = new_skill(&Workspace::new(engine.root()), &id)?;
         devlog::debug("app", format!("Agent {id}: made skill {skill}"));
         edited();
         Ok(skill)
@@ -576,28 +319,6 @@ pub async fn agent_delete(state: State<'_, AppState>, workspace: PathBuf, id: St
             ws.delete_agent(&id).map_err(text)
         })?;
         devlog::info("app", format!("Moved agent {id} to the Trash"));
-        edited();
-        Ok(())
-    })
-    .await
-}
-
-/// Delete skill `skill` of agent `id`, to the Trash, with the pages under
-/// it.
-#[tauri::command]
-pub async fn agent_delete_skill(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    id: String,
-    skill: String,
-) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_delete_skill", move || {
-        crate::trash::move_to_trash(&engine, "Move a skill to the Trash", |ws| {
-            ws.read_skill(&id, &skill).map_err(text)?;
-            crate::tree::delete(ws, &skill)
-        })?;
-        devlog::info("app", format!("Agent {id}: moved skill {skill} to the Trash"));
         edited();
         Ok(())
     })
@@ -669,47 +390,15 @@ mod tests {
     }
 
     #[test]
-    fn an_agents_page_has_its_skills_and_notes() {
+    fn an_agents_page_has_its_notes() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_agent("", "Helps write video scripts.").unwrap();
-        let skill = ws
-            .create_skill(&id, "Check the hook", "Read the first lines.")
-            .unwrap();
         ws.add_note(&id, "Keep it short.").unwrap();
-        let openings = ws.create_page("Openings", Some(&skill)).unwrap();
-        ws.write_body(&openings, "Ask a question.").unwrap();
-        ws.add_page_asset(&skill, "words.txt", b"hook").unwrap();
         let agent = details(&ws, &id).unwrap();
         assert_eq!(agent.summary.name, "Untitled agent");
         assert_eq!(agent.summary.description, "Helps write video scripts.");
-        assert_eq!(
-            agent.skills,
-            [SkillDetails {
-                id: skill.clone(),
-                title: "Check the hook".into(),
-                instructions: "Read the first lines.".into(),
-                pages: vec![SkillPageText {
-                    page: SkillPage {
-                        id: openings.clone(),
-                        title: "Openings".into(),
-                    },
-                    text: "Ask a question.".into(),
-                }],
-                files: vec![SkillFile {
-                    path: "words.txt".into(),
-                    text: Some("hook".into()),
-                }],
-            }]
-        );
         assert_eq!(agent.notes, "- Keep it short.\n");
-        assert_eq!(
-            list(&ws)[0].skills[0].pages,
-            [SkillPage {
-                id: openings,
-                title: "Openings".into(),
-            }]
-        );
     }
 
     #[test]
@@ -743,78 +432,14 @@ mod tests {
     }
 
     #[test]
-    fn a_skill_gets_a_new_title_by_hand() {
-        let dir = tempfile::tempdir().unwrap();
-        let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Email", "").unwrap();
-        let reply = ws.create_skill(&id, "Reply", "Write back.\n").unwrap();
-        let page = ws.create_page("Plans", None).unwrap();
-        set_skill_title(&ws, &id, &reply, " Answer an email ").unwrap();
-        let skill = ws.read_skill(&id, &reply).unwrap();
-        assert_eq!(skill.title, "Answer an email");
-        assert_eq!(skill.instructions, "Write back.\n");
-        assert!(set_skill_title(&ws, &id, &reply, " ").is_err());
-        assert!(set_skill_title(&ws, &id, "gone", "X").is_err());
-        assert!(set_skill_title(&ws, &id, &page, "X").is_err(), "not a skill");
-        assert!(set_skill_title(&ws, "nobody", &reply, "X").is_err());
-    }
-
-    #[test]
-    fn the_sidebar_lists_an_agents_skills_by_title() {
-        let dir = tempfile::tempdir().unwrap();
-        let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Email", "").unwrap();
-        let triage = ws.create_skill(&id, "Triage the inbox", "").unwrap();
-        let reply = ws.create_skill(&id, "Answer an email", "").unwrap();
-        let titles: Vec<(String, String)> = list(&ws)[0]
-            .skills
-            .iter()
-            .map(|s| (s.id.clone(), s.title.clone()))
-            .collect();
-        assert_eq!(
-            titles,
-            [
-                (reply, "Answer an email".into()),
-                (triage, "Triage the inbox".into())
-            ]
-        );
-    }
-
-    #[test]
-    fn a_new_skill_is_a_page_of_its_agent() {
+    fn a_new_skill_is_an_untitled_page_of_its_agent() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_agent("Coach", "").unwrap();
-        let made = new_skill(&ws, &id, " Check the hook! ").unwrap();
+        let made = new_skill(&ws, &id).unwrap();
         let skill = ws.read_skill(&id, &made).unwrap();
-        assert_eq!(
-            (skill.title.as_str(), skill.instructions.as_str()),
-            ("Check the hook!", "")
-        );
-        assert_ne!(new_skill(&ws, &id, "Check the hook!").unwrap(), made);
-        assert!(new_skill(&ws, &id, "  ").is_err());
-        assert!(new_skill(&ws, "nobody", "X").is_err());
-    }
-
-    #[test]
-    fn a_new_page_under_a_skill_is_a_subpage_of_it() {
-        let dir = tempfile::tempdir().unwrap();
-        let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Coach", "").unwrap();
-        let skill = new_skill(&ws, &id, "Check the hook").unwrap();
-        let page = new_skill_page(&ws, &id, &skill, " Tone guide ").unwrap();
-        let pages = ws.skill_pages(&skill).unwrap();
-        assert_eq!(
-            pages
-                .iter()
-                .map(|p| (p.id.as_str(), p.title.as_str()))
-                .collect::<Vec<_>>(),
-            [(page.as_str(), "Tone guide")]
-        );
-        assert_eq!(ws.read_body(&page).unwrap(), "");
-        assert!(new_skill_page(&ws, &id, &skill, " ").is_err());
-        assert!(new_skill_page(&ws, &id, "nothing", "X").is_err());
-        let other = ws.create_page("Plans", None).unwrap();
-        assert!(new_skill_page(&ws, &id, &other, "X").is_err(), "not a skill");
+        assert_eq!((skill.title.as_str(), skill.instructions.as_str()), ("", ""));
+        assert_ne!(new_skill(&ws, &id).unwrap(), made);
+        assert!(new_skill(&ws, "nobody").is_err());
     }
 }

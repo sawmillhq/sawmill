@@ -4,6 +4,9 @@ import { hrefTo, linkTarget } from "./links.ts";
 const pages = [
   { id: "p1a2b3", title: "Plans", parent: null, kind: "page" as const, database: null, position: null, icon: null },
   { id: "q9z8y7", title: "Launch", parent: null, kind: "page" as const, database: null, position: null, icon: null },
+  // An agent's skill and a page under it: pages too.
+  { id: "triage", title: "Triage", parent: null, kind: "skill" as const, agent: "mail", database: null, position: null, icon: null },
+  { id: "tone", title: "Tone", parent: "triage", kind: "page" as const, agent: "mail", database: null, position: null, icon: null },
 ];
 
 test("web and mail addresses open outside the app", () => {
@@ -33,12 +36,12 @@ test("anything else does nothing", () => {
 });
 
 const agents = [
-  { id: "mail", name: "Mail", description: "", icon: null, skills: [{ id: "triage", title: "Triage", pages: [{ id: "tone", title: "Tone" }] }] },
+  { id: "mail", name: "Mail", description: "", icon: null },
 ];
 const page = { page: "q9z8y7" };
 const notes = { agent: "mail" };
-const skill = { agent: "mail", skill: "triage" };
-const under = { agent: "mail", skill: "triage", under: "tone" };
+const skill = { page: "triage" };
+const under = { page: "tone" };
 
 test.each([
   [page, { page: "p1a2b3" }, "../q9z8y7/page.md"],
