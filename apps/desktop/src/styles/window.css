@@ -565,6 +565,48 @@ body.resizing {
   flex: 1;
 }
 
+/* A row with a button of its own beside it: "Scheduled" and "New schedule". */
+/* It lights up and shows it's open as one row, the width of the others. */
+.sidebar-split {
+  display: flex;
+  align-items: center;
+  margin: 0 8px 2px;
+  padding-right: 2px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.sidebar-split:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.sidebar-split.selected {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.sidebar-split .sidebar-row,
+.sidebar-split .sidebar-row:hover {
+  flex: 1;
+  margin: 0;
+  background: none;
+  color: inherit;
+}
+
+/* Its button shows on the row under the pointer, as "+" on a space does. */
+.sidebar-split .icon-button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+}
+
+.sidebar-split:hover .icon-button,
+.sidebar-split:focus-within .icon-button {
+  opacity: 1;
+}
+
 .sidebar-footer {
   display: flex;
   align-items: center;
@@ -891,11 +933,25 @@ button.tree-row.row-button {
   margin: 0 2px;
 }
 
-/* "New chat" on "Activity": always in sight, where "+" on a space waits for the pointer. */
-.activity-new {
-  flex: none;
-  width: 24px;
-  height: 24px;
+/*
+ * "New chat", at the top of Work: what Work starts with, so the one big
+ * button in the sidebar. An outline on the sidebar's colour, so it doesn't
+ * compete with the mode that's on above it; only its pen has the accent.
+ */
+.sidebar-new-chat {
+  display: flex;
+  margin: 4px 8px 8px;
+  padding: 7px 12px;
+  /* The sidebar's own colour shows through, as under its rows. */
+  background: transparent;
+}
+
+.sidebar-new-chat:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.sidebar-new-chat svg {
+  color: var(--accent);
 }
 
 /* The signs on "Activity" itself, while its list is folded away. */

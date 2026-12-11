@@ -467,9 +467,11 @@ In Work:
   whole list there. This is what T3 Code's list of threads is.
   In the first round it was one row that opened the list in the main
   pane, so going from one conversation to the next took two steps.
-- **A new chat** starts from the button on Activity's row, always in
-  sight, as "+" on a space makes a page and "+" on Agents an agent. It
-  starts by choosing who to talk to: the agent talked to last is chosen
+- **A new chat** starts from the big "New chat" button at the top of
+  Work's sidebar, since a conversation is what Work starts with: a plain
+  button the width of the sidebar, so it doesn't compete with the mode
+  switch above it (changed on 2026-12-11; before, it was a small button
+  on Activity's row). It starts by choosing who to talk to: the agent talked to last is chosen
   already, or Sawyer when there is none
   ([Conversations](#conversations)). An agent's own row, under Agents,
   starts one with that agent. "New chat" was a row of its own first,

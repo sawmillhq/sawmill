@@ -333,7 +333,7 @@ h3 {
  * control's own transition still wins. Not a menu's rows: their highlight
  * follows the keyboard and the pointer at once.
  */
-:where(button, a, summary, [role="button"], .tree-row, .space-header, .sidebar-row, .inbox-row, .db-list-item, .board-card, .recent-row, .dev-row):where(
+:where(button, a, summary, [role="button"], .tree-row, .space-header, .sidebar-row, .sidebar-split, .inbox-row, .db-list-item, .board-card, .recent-row, .dev-row):where(
     :not(:is(.menu, .page-menu, .page-code-menu, .page-callout-menu, .page-image-crop-menu) *)
   ) {
   transition:

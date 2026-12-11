@@ -2,10 +2,10 @@
 // space's conversations as a list, with the whole of it in the main pane
 // (ActivityView.tsx), and the button that starts a new one with whoever
 // was talked to last. The logic is in activity.ts.
-import { Activity as ActivityIcon, ChevronDown, ChevronRight, CircleCheck, Plus, SquarePen, Sparkles } from "lucide-react";
+import { Activity as ActivityIcon, ChevronDown, ChevronRight, CircleCheck, Sparkles } from "lucide-react";
 import { type ActivityRow, type Who, agentOf, listed, whoName } from "./activity.ts";
 import type { AgentSummary } from "./api.ts";
-import { ASSISTANT, chatWhen } from "./chat.ts";
+import { chatWhen } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { activityListOpen } from "./preferences.ts";
@@ -39,10 +39,9 @@ export function StateSign({ state }: { state: ActivityRow["state"] }) {
 /**
  * "Activity": every space's conversations, those that wait for the person
  * first, then those at work, then the last that finished, and under them a
- * row for all of them (ActivityView.tsx). Its header has the button for a
- * new chat, always in sight, as that is what Work starts with. It folds
- * away as a space does, and then the header has the sign of one that waits
- * or is at work.
+ * row for all of them (ActivityView.tsx). A new chat starts from the
+ * button at the top of Work's sidebar. It folds away as a space does, and
+ * then the header has the sign of one that waits or is at work.
  */
 export function ActivityList({
   rows,
@@ -50,10 +49,8 @@ export function ActivityList({
   spaceName,
   showing,
   allOpen,
-  last,
   onOpen,
   onOpenAll,
-  onNew,
 }: {
   rows: ActivityRow[];
   agents: Agents;
@@ -63,16 +60,11 @@ export function ActivityList({
   showing: { space: string; chat: string } | null;
   /** The Activity view, with every conversation, is what's open. */
   allOpen: boolean;
-  /** Who a new chat is with: whoever was talked to last; null: Sawyer. */
-  last: Who | null;
   onOpen: (row: ActivityRow) => void;
   onOpenAll: () => void;
-  /** A new chat, with whoever was talked to last. */
-  onNew: () => void;
 }) {
   const expanded = activityListOpen.use() === "on";
   const shown = listed(rows);
-  const newTitle = `A new conversation, with ${last ? whoName(agents, last) : ASSISTANT}`;
   return (
     <section className="activity" aria-label="Activity">
       <div className="space-header">
@@ -90,16 +82,7 @@ export function ActivityList({
             )}
           </span>
         )}
-        <button className="icon-button activity-new" title={newTitle} aria-label="New chat" onClick={onNew}>
-          <SquarePen size={15} />
-        </button>
       </div>
-      {expanded && rows.length === 0 && (
-        <button className="tree-new" title={newTitle} onClick={onNew}>
-          <Plus size={14} aria-hidden />
-          <span>New chat</span>
-        </button>
-      )}
       {expanded && rows.length > 0 && (
         <ul className="tree-level">
           {shown.rows.map((row) => {

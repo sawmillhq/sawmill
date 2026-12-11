@@ -595,6 +595,11 @@ function makeSpaceApi(workspace: string) {
     setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
+    /** When its skill `skill` starts by itself; no days: never. A new schedule runs on this device. */
+    setSchedule: (id: string, skill: string, days: string[], times: string[]) =>
+      call<void>("agent_set_schedule", { id, skill, days, times }),
+    /** Run the schedule of its skill `skill` on this device from now on. */
+    takeSchedule: (id: string, skill: string) => call<void>("agent_take_schedule", { id, skill }),
   };
   /** The space's part of the Inbox: what its agents have for a person (src-tauri/src/inbox.rs). */
   const inboxApi = {
@@ -804,6 +809,21 @@ export interface AgentSummary {
   description: string;
   /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
   icon: string | null;
+  /** When its skills start by themselves (schedules.ts). */
+  schedules: Schedule[];
+}
+
+/** When a skill starts by itself, and the one device that starts it (src-tauri/src/agents/schedule.rs). */
+export interface Schedule {
+  /** The skill, by its page's id. */
+  skill: string;
+  /** "mon" to "sun", Monday first. */
+  days: string[];
+  /** "HH:MM", earliest first, on that device's clock. */
+  times: string[];
+  /** The device that runs it, by id (`WorkspaceInfo.deviceId`), and what it was called. */
+  device: string;
+  deviceName: string;
 }
 
 /** An item in the Inbox: what an agent has for a person, as it reported it. */

@@ -222,9 +222,10 @@ the steps that use them:
   "name": "Email",
   "schedule": [
     {
-      "days": "weekdays",
+      "days": ["mon", "tue", "wed", "thu", "fri"],
       "device": "<device-id>",
-      "skill": "triage",
+      "device_name": "Anna's Mac mini",
+      "skill": "<skill page id>",
       "times": ["08:00", "16:00"]
     }
   ],
@@ -1053,6 +1054,21 @@ property on the skill's page.
   the records that there is none for 8:00, and say so with the device that
   should have run it, instead of showing nothing.
 - **The result is an Inbox item,** like any run's, on every device.
+- **How it's kept.** One per skill, in the manifest's `schedule`: the
+  skill's page id, the days (`mon` to `sun`; `"weekdays"` and `"daily"`
+  read too), the times on that device's clock, and the device's id with
+  its name, which that device writes again after a rename. What this
+  device last saw of each schedule, for catching up, stays in its window
+  (`schedules.ts`): a new or changed schedule starts from then, not with a
+  time earlier that day.
+- **All of them in one place.** "Scheduled" in Work's sidebar lists every
+  schedule in the open spaces, the next to run first, with its agent,
+  days, times, device and next time; one opens its skill's page. "+"
+  beside it, and "New schedule" there, give any agent's skill a schedule
+  in a dialog, on this device.
+- **Until runs arrive** a scheduled start is a chat with the agent asking
+  it to do the skill, as "Run" will be; it shows with the other chats, and
+  its questions wait in it as theirs do.
 - **Pausing the agent** stops its schedules.
 - **The limit:** nothing runs while that device is off or the app is
   closed, and it runs on that person's own AI login and keychain. A runner

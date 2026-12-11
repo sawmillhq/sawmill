@@ -349,8 +349,10 @@ What counts as a security problem is in [SECURITY.md](../SECURITY.md).
 
 ## Known limits
 
-- **Agents don't run on their own yet:** no run records written, no
-  schedules, no "asks first" for outside actions
+- **Agents don't run on their own yet:** no run records written and no
+  "asks first" for outside actions. A schedule starts its skill as a chat
+  with the agent, from the window of the one device it names, only while
+  the app is open there (`schedules.ts`)
   ([roadmap step 5](roadmap.md#5-agents-as-files)).
 - **No drafts:** a space has one working copy, and an agent's changes go
   straight in ([agents-design.md](agents-design.md#drafts)).
