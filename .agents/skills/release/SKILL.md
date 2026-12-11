@@ -21,9 +21,17 @@ Release only when the maintainer asks for one.
 
 ## 2. Pick the version
 
-- `git describe --tags --abbrev=0` is the last release; `git log
-  <tag>..HEAD --merges --format='%s%n%b'` lists the PRs since (PRs merge
-  with a merge commit, as "Merging PRs" in `guidelines` says).
+- `git describe --tags --abbrev=0` is the last release. The PRs merged
+  since, however they were merged:
+
+  ```sh
+  gh pr list --state merged --base main --limit 200 \
+    --search "merged:>$(git log -1 --format=%cI <tag>)" \
+    --json number,title,body
+  ```
+
+  The PR the tag itself is on can show up too: it was in the last
+  release, so leave it out. Before the first release, drop `--search`.
 - From 1.0 on: **major** (1.4.2 → 2.0.0) when something people rely on
   stops working the way it did, **minor** for a new feature or change in
   behaviour, **patch** for fixes and upkeep only.
