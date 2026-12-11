@@ -25,6 +25,11 @@ export function parseChangelog(text: string): Release[] {
 
 export const releases = parseChangelog(changelog);
 
+/** The items of a newer version's notes (from latest.json), without what follows them (## Install). */
+export function updateItems(version: string, notes: string): string[] {
+  return parseChangelog(`## ${version}\n${notes}`)[0]!.items;
+}
+
 /** An item's text in pieces: plain, **bold** or `code`. */
 export type Piece = { text: string; style?: "bold" | "code" };
 

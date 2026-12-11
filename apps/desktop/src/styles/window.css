@@ -615,9 +615,37 @@ body.resizing {
   border-top: 1px solid var(--border);
 }
 
-/* "Restart to update" and "What's new": something to look at. */
+/* A newer version and "What's new": something to look at. */
 .sidebar-footer .notice {
   color: var(--accent);
+}
+
+/* An update downloading: the circle fills from the top as it goes. */
+.progress-ring {
+  rotate: -90deg;
+  fill: none;
+  stroke-width: 2;
+}
+
+.progress-ring-track {
+  stroke: var(--border);
+}
+
+.progress-ring-done {
+  stroke: currentColor;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.12s;
+}
+
+/* Without a size to count from, an arc turns. */
+.progress-ring.turning {
+  animation: saw-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-ring.turning {
+    animation: none;
+  }
 }
 
 .tree {

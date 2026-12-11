@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseChangelog, pieces, releases, unseenRelease } from "./releaseNotes.ts";
+import { parseChangelog, pieces, releases, unseenRelease, updateItems } from "./releaseNotes.ts";
 
 const text = `# What's new
 
@@ -21,6 +21,12 @@ describe("release notes", () => {
       { version: "0.3.0", date: "29 November 2026", items: ["**Chat.** Ask things.", "Faster."] },
       { version: "0.2.0", date: "", items: ["First."] },
     ]);
+  });
+
+  it("reads a newer version's notes without the release's install text", () => {
+    const notes = "- **Chat.** Ask things.\n- Faster.\n\n## Install\n\n- Paste this in Terminal";
+    expect(updateItems("0.9.0", notes)).toEqual(["**Chat.** Ask things.", "Faster."]);
+    expect(updateItems("0.9.0", "")).toEqual([]);
   });
 
   it("reads the real changelog", () => {

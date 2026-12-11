@@ -3,6 +3,7 @@ import { type ReactNode, useMemo } from "react";
 import { ActivityList } from "./Activity.tsx";
 import { type ActivityRow, type Who, whoName } from "./activity.ts";
 import { AgentList } from "./AgentList.tsx";
+import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpdates.ts";
 import { ASSISTANT } from "./chat.ts";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
@@ -97,8 +98,6 @@ interface SidebarProps {
   /** Set when the developer panel is available. */
   onOpenDevPanel?: () => void;
   /** A newer version installed in the background, waiting for a restart. */
-  updateVersion: string | null;
-  onRestartToUpdate: () => void;
   /** The running version, when its release notes are still unseen. */
   newNotes: string | null;
   onShowWhatsNew: () => void;
@@ -316,16 +315,7 @@ export function Sidebar(props: SidebarProps) {
                 onOpenSettings={(space) => props.onOpenSettings(space)}
               />
             )}
-            {props.updateVersion && (
-              <button
-                className="icon-button notice"
-                title={`Restart to update to version ${props.updateVersion}`}
-                aria-label="Restart to update"
-                onClick={props.onRestartToUpdate}
-              >
-                <CircleArrowUp size={15} />
-              </button>
-            )}
+            <UpdateButton />
             {props.newNotes && (
               <button
                 className="icon-button notice"
@@ -365,5 +355,45 @@ export function Sidebar(props: SidebarProps) {
         onResize={props.onResize}
       />
     </aside>
+  );
+}
+
+/** A newer version: shows its download, and opens what's new in it. */
+function UpdateButton() {
+  const update = useAppUpdate();
+  if (!update) return null;
+  const { version, status } = update;
+  const busy = status.state === "downloading" || status.state === "installing";
+  const title =
+    status.state === "ready"
+      ? `Version ${version} is installed: restart to use it`
+      : status.state === "failed"
+        ? `Version ${version} couldn't be downloaded: try again`
+        : busy
+          ? `Version ${version}: ${progressText(status)}`
+          : `Version ${version} is available: see what's new`;
+  return (
+    <button className="icon-button notice" title={title} aria-label={title} onClick={() => showUpdate()}>
+      {busy ? <ProgressRing share={downloadShare(status)} /> : <CircleArrowUp size={15} />}
+    </button>
+  );
+}
+
+/** A circle that fills as the download goes; a turning arc while its size isn't known. */
+function ProgressRing({ share }: { share: number | null }) {
+  const r = 6;
+  const around = 2 * Math.PI * r;
+  return (
+    <svg width={15} height={15} viewBox="0 0 15 15" aria-hidden className={`progress-ring${share === null ? " turning" : ""}`}>
+      <circle cx={7.5} cy={7.5} r={r} className="progress-ring-track" />
+      <circle
+        cx={7.5}
+        cy={7.5}
+        r={r}
+        className="progress-ring-done"
+        strokeDasharray={around}
+        strokeDashoffset={around * (1 - (share ?? 0.25))}
+      />
+    </svg>
   );
 }

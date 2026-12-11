@@ -229,6 +229,12 @@ follows in this order, each useful without the next.
       second conversation beside the one that fills the window; and what
       a conversation is about stays in the message box until it's taken
       out, where today it follows the page in the other pane.
+- [ ] **Tabs.** More than one page, skill, agent or conversation open in
+      the main pane, each in its own tab with its own history. There is
+      still one back and one forward button, for the selected tab.
+      ⌘-click or a menu item opens something in a new tab, and ⌘W closes
+      one. The open tabs are kept for each mode, so they are still there
+      after a restart.
 
 ### More than one space
 
@@ -551,6 +557,11 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       sidebar, the breadcrumb and search; workspaces have one too. Still to
       do: in links in the text.
 - [x] **Favorites in the sidebar.** (#204, PR #207)
+- [ ] **A menu for each page and skill.** One `...` menu, in the title
+      bar and on the row in the sidebar (also on right-click): rename,
+      duplicate, add to or remove from Favorites, and move to the Trash,
+      with more to come in the same place. Today these are separate
+      buttons, or missing (duplicating a page).
 - [ ] **More view types.** List and calendar, next to table and board.
 - [x] **Images, the rest.** Resizing, captions, crop, expand and download
       (#90); an "Image" slash command and removing unused files (#188, PR #190).
