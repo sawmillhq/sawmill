@@ -39,22 +39,17 @@ export const inboxOrder = devicePref<InboxOrder>(
   () => {},
 );
 
-/**
- * The items in the order the Inbox lists them: what waits for a person, then what's only to read; in each, by
- * when they were made, in `order`.
- */
-export function grouped(items: SpaceItem[], order: InboxOrder = "oldest"): { title: string; items: SpaceItem[] }[] {
-  const sorted = [...items].sort(
-    (a, b) => (order === "oldest" ? a.made - b.made : b.made - a.made) || a.id.localeCompare(b.id),
-  );
-  return [
-    { title: "Needs you", items: sorted.filter(needsYou) },
-    { title: "To read", items: sorted.filter((item) => !needsYou(item)) },
-  ].filter((group) => group.items.length > 0);
+/** The items in the order the Inbox lists them: by when they were made, in `order`. */
+export function ordered(items: SpaceItem[], order: InboxOrder = "oldest"): SpaceItem[] {
+  return [...items].sort((a, b) => (order === "oldest" ? a.made - b.made : b.made - a.made) || a.id.localeCompare(b.id));
 }
 
-/** Whether an item waits for a person: it says why, or has something to answer. */
-const needsYou = (item: InboxItem) => !!item.needs || !!decisionOf(item.decision);
+/**
+ * Whether an item waits for a person: it says why, or has something to
+ * answer. The Inbox holds only these; agents report nothing else, and an
+ * item that's only to read, from before, is left out.
+ */
+export const needsYou = (item: InboxItem) => !!item.needs || !!decisionOf(item.decision);
 
 /**
  * The one thing an item asks: options to choose one of, or several when
@@ -145,7 +140,7 @@ export type InboxAction =
  * card `cursor`; null when it does nothing. J and K, or the arrows, move
  * between cards; a number chooses that option; Enter sends the card's
  * answer and ⌘Enter everyone's; O opens the item, C chats with its agent
- * and D marks one that's only to read done.
+ * and D marks one with nothing to answer done.
  */
 export function keyAction(
   key: string,
@@ -277,15 +272,6 @@ export function blockOf(raw: unknown): Block {
     if (facts.length) return { type: "facts", facts };
   }
   return { type: "unknown" };
-}
-
-/** The start of what an item says, for its card: its first text, as Markdown; null when it has none. */
-export function previewOf(item: InboxItem): string | null {
-  for (const raw of item.blocks) {
-    const block = blockOf(raw);
-    if (block.type === "text") return block.text;
-  }
-  return null;
 }
 
 /** When an item was last written, for the list: "16:00", "Yesterday", "3 Nov". */

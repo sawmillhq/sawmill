@@ -334,11 +334,26 @@ esac
             device: None,
             conversation,
             record: None,
+            quick: false,
         }
     }
 
     fn after<'a>(arguments: &'a [String], flag: &str) -> &'a str {
         &arguments[arguments.iter().position(|a| a == flag).unwrap() + 1]
+    }
+
+    #[test]
+    fn a_quick_question_goes_to_the_small_model() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        installed.ask(&request(workspace.path(), Conversation::Once));
+        assert!(!installed.arguments().iter().any(|a| a == "--model"));
+        let quick = Request {
+            quick: true,
+            ..request(workspace.path(), Conversation::Once)
+        };
+        installed.ask(&quick);
+        assert_eq!(after(&installed.arguments(), "--model"), "haiku");
     }
 
     #[test]

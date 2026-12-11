@@ -787,12 +787,12 @@ mod tests {
         );
 
         // What it leaves in the Inbox.
-        let report = json!({"name": "hook", "title": "Which hook?"});
+        let report = json!({"name": "hook", "title": "Which hook?", "needs": "Pick one"});
         assert_eq!(
             space.call("report", report.clone()).0,
             changed("Put in the Inbox", Some("Which hook?"))
         );
-        let later = json!({"name": "hook", "title": "Which hook, of three?"});
+        let later = json!({"name": "hook", "title": "Which hook, of three?", "needs": "Pick one"});
         assert_eq!(
             space.call("report", later).0,
             changed("Updated in the Inbox", Some("Which hook, of three?"))

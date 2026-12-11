@@ -237,6 +237,7 @@ pub fn run() {
             chat::chat_list,
             chat::chat_read,
             chat::chat_ask,
+            chat::name::chat_name,
             chat::chat_stop,
             chat::chat_answer,
             chat::chat_steer,

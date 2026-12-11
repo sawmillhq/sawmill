@@ -70,6 +70,7 @@ fn summarize(
         device: None,
         conversation: Conversation::Once,
         record: None,
+        quick: false,
     };
     let answer = match ai::ask(provider, &request, stop, &mut |_| {}) {
         Ended::Answered(answer) => answer.text,

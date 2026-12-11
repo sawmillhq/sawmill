@@ -17,11 +17,13 @@
 //! `.docsync/ai-runs/`, the last few only: for whoever looks into an answer
 //! that went wrong. Like the chats, it holds page text and stays here.
 
+pub mod name;
 mod steps;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use docsync::Workspace;
 use docsync::layout::DEVICE_DIR;
@@ -57,6 +59,10 @@ struct Chat {
     provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conversation: Option<String>,
+    /// A short name the AI gave it (`name.rs`); without one, its first
+    /// question names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
     #[serde(default)]
     turns: Vec<Turn>,
 }
@@ -119,6 +125,17 @@ impl Chat {
             .unwrap_or_default()
     }
 
+    /// Change the chat as it's kept: read, changed and written while no
+    /// other change does the same, so neither is lost (an answer ending
+    /// while the chat is named).
+    fn change(root: &Path, id: &str, change: impl FnOnce(&mut Self)) -> std::io::Result<()> {
+        static CHANGING: Mutex<()> = Mutex::new(());
+        let _changing = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+        let mut chat = Self::load(root, id);
+        change(&mut chat);
+        chat.save(root, id)
+    }
+
     fn save(&self, root: &Path, id: &str) -> std::io::Result<()> {
         fs::create_dir_all(Self::dir(root))?;
         fs::write(
@@ -143,13 +160,17 @@ pub(crate) fn check_id(id: &str) -> CmdResult<()> {
 #[serde(rename_all = "camelCase")]
 pub struct ChatSummary {
     id: String,
-    /// What it's about: its first question, shortened.
+    /// What it's about: the name the AI gave it, or else its first
+    /// question, shortened.
     title: String,
     /// The agent it's with; Sawyer without one.
     agent: Option<String>,
     /// When its last question was asked, in milliseconds since the Unix
     /// epoch.
     asked: u64,
+    /// When the last answer ended, in the same; None in chats kept before
+    /// that was.
+    answered: Option<u64>,
 }
 
 /// How much of a chat's first question names it.
@@ -176,8 +197,12 @@ fn list(root: &Path) -> Vec<ChatSummary> {
             let chat = Chat::load(root, id);
             Some(ChatSummary {
                 id: id.to_string(),
-                title: title(&chat.turns.first()?.question),
+                title: match chat.title {
+                    Some(title) => title,
+                    None => title(&chat.turns.first()?.question),
+                },
                 asked: chat.turns.last()?.asked,
+                answered: chat.turns.last()?.answered,
                 agent: chat.agent,
             })
         })
@@ -334,6 +359,7 @@ pub(crate) fn ask(
             _ => Conversation::New,
         },
         record: Some(record_for(root, asked)),
+        quick: false,
     };
     let mut conversation = None;
     // The agent this chat made, if it made one.
@@ -419,15 +445,16 @@ pub(crate) fn ask(
         );
         give_what_it_read(root, made, folders, &read);
     }
-    // Read again: only this adds to it, but be sure nothing is lost.
-    let mut chat = Chat::load(root, chat_id);
-    chat.agent = made.or(agent);
-    if conversation.is_some() {
-        chat.conversation = conversation;
-        chat.provider = Some(id.to_string());
-    }
-    chat.turns.push(turn.clone());
-    if let Err(e) = chat.save(root, chat_id) {
+    // Read again: it may have been named meanwhile.
+    let kept = Chat::change(root, chat_id, |chat| {
+        chat.agent = made.or(agent);
+        if conversation.is_some() {
+            chat.conversation = conversation;
+            chat.provider = Some(id.to_string());
+        }
+        chat.turns.push(turn.clone());
+    });
+    if let Err(e) = kept {
         crate::devlog::warn("ai", format!("Couldn't keep the chat: {e}"));
     }
     Ok(turn)

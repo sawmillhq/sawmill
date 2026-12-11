@@ -1,22 +1,22 @@
 // The Inbox, in the middle of the window: what the agents of every open
-// space have for you, as a list of cards, and one item opened from it. An
+// space need from you, as a list of cards, and one item opened from it. An
 // item is a report its agent wrote and keeps up to date: a title, its
 // context (who, about what, why it needs you, what changed), blocks drawn
 // here and at most one decision, answered by choosing from its options,
 // which goes to the agent (agents-design.md, "Inbox items"). A card
-// (InboxCard.tsx) holds its item's decision, to answer from the list, with
-// what its agent recommends chosen; the item opened holds all of it. One
+// (InboxCard.tsx) shows all its item says and holds its decision, to answer
+// from the list, with what its agent recommends chosen; the item opened adds
+// its context. One
 // button sends all that's chosen in the cards, and the list works from the
 // keyboard (`keyAction` in inbox.ts). An answer or "Done" takes the item
 // out of the Inbox, on every device.
-import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownNarrowWide, ArrowUpNarrowWide, Check, ChevronLeft, Inbox, MessageSquare, Send } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
-import { answerHtml } from "./chat.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
-import { Card, DecisionView, type From } from "./InboxCard.tsx";
+import { BlockView, Card, DecisionView, type From } from "./InboxCard.tsx";
 import {
   type InboxAction,
   type ItemAnswer,
@@ -24,10 +24,9 @@ import {
   type Picks,
   type SpaceItem,
   answersFor,
-  blockOf,
   chosenIn,
   decisionOf,
-  grouped,
+  ordered,
   inboxOrder,
   itemKey,
   itemWhen,
@@ -93,9 +92,8 @@ export function InboxView(props: InboxViewProps) {
   }, [openKey]);
 
   const order = inboxOrder.use();
-  const groups = grouped(items, order);
   // The cards in the order they show, and the one the keyboard is on.
-  const listed = groups.flatMap((group) => group.items);
+  const listed = ordered(items, order);
   const [cursor, setCursor] = useState<string | null>(null);
   // When its card goes (answered, done), the keyboard is on the one that takes its place.
   const at = useRef(-1);
@@ -164,6 +162,8 @@ export function InboxView(props: InboxViewProps) {
     );
   }
 
+  const all = answersFor(listed, picks);
+  const unchosen = all.answers.filter((answer) => !answer.options.length).length;
   if (items.length === 0) {
     return (
       <div className="empty">
@@ -171,7 +171,7 @@ export function InboxView(props: InboxViewProps) {
           <Inbox size={20} />
         </span>
         <h2>Nothing in your Inbox</h2>
-        <p>What your agents have for you to read or decide on shows here.</p>
+        <p>What your agents need you to decide or do shows here.</p>
       </div>
     );
   }
@@ -188,51 +188,43 @@ export function InboxView(props: InboxViewProps) {
           <span>{order === "oldest" ? "Oldest first" : "Newest first"}</span>
         </button>
       </header>
-      {groups.map((group) => {
-        const all = answersFor(group.items, picks);
-        const open = all.answers.filter((answer) => !answer.options.length).length;
-        return (
-          <section key={group.title} aria-label={group.title}>
-            <h2 className="inbox-group">
-              {group.title} <span className="muted">{group.items.length}</span>
-            </h2>
-            <ul className="inbox-list">
-              {group.items.map((item) => {
-                const ref = { space: item.space, agent: item.agent, id: item.id };
-                const decision = decisionOf(item.decision);
-                return (
-                  <Card
-                    key={itemKey(item)}
-                    item={item}
-                    from={from(item)}
-                    chosen={decision ? chosenIn(item, decision, picks) : []}
-                    focused={itemKey(item) === cursor}
-                    onOpen={() => onOpen(ref)}
-                    onPick={(options) => onPick(item, options)}
-                    onAnswer={(options) => decision && onAnswer([{ ...ref, options, said: saidOf(decision, options) }])}
-                    onChat={() => onChat(item)}
-                    onDone={() => onDone(ref)}
-                  />
-                );
-              })}
-            </ul>
-            {/* In view while its cards are: it stays at the bottom of the window. */}
-            {all.answers.length > 1 && (
-              <div className="inbox-all">
-                <button
-                  className="button primary"
-                  title={`Send what's chosen in each of them (${keysLabel("mod+enter")})`}
-                  disabled={!all.ready}
-                  onClick={() => onAnswer(all.answers)}
-                >
-                  <Send size={15} aria-hidden /> Send all {all.answers.length} answers
-                </button>
-                {open > 0 && <span className="muted small">{open === 1 ? "1 still needs a choice" : `${open} still need a choice`}</span>}
-              </div>
-            )}
-          </section>
-        );
-      })}
+      <ul className="inbox-list">
+        {listed.map((item) => {
+          const ref = { space: item.space, agent: item.agent, id: item.id };
+          const decision = decisionOf(item.decision);
+          return (
+            <Card
+              key={itemKey(item)}
+              item={item}
+              from={from(item)}
+              chosen={decision ? chosenIn(item, decision, picks) : []}
+              focused={itemKey(item) === cursor}
+              onOpen={() => onOpen(ref)}
+              onPick={(options) => onPick(item, options)}
+              onAnswer={(options) => decision && onAnswer([{ ...ref, options, said: saidOf(decision, options) }])}
+              onChat={() => onChat(item)}
+              onDone={() => onDone(ref)}
+              onOpenLink={props.onOpenLink}
+            />
+          );
+        })}
+      </ul>
+      {/* In view while the cards are: it stays at the bottom of the window. */}
+      {all.answers.length > 1 && (
+        <div className="inbox-all">
+          <button
+            className="button primary"
+            title={`Send what's chosen in each of them (${keysLabel("mod+enter")})`}
+            disabled={!all.ready}
+            onClick={() => onAnswer(all.answers)}
+          >
+            <Send size={15} aria-hidden /> Send all {all.answers.length} answers
+          </button>
+          {unchosen > 0 && (
+            <span className="muted small">{unchosen === 1 ? "1 still needs a choice" : `${unchosen} still need a choice`}</span>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -330,32 +322,4 @@ function ItemView({
       )}
     </article>
   );
-}
-
-/** One block of an item, as its agent wrote it. */
-function BlockView({ block: raw, onOpenLink }: { block: unknown; onOpenLink: (href: string) => void }) {
-  const block = useMemo(() => blockOf(raw), [raw]);
-  const html = useMemo(() => (block.type === "text" ? answerHtml(block.text) : ""), [block]);
-  if (block.type === "facts") {
-    return (
-      <dl className="inbox-facts">
-        {block.facts.map((fact, i) => (
-          <div key={i} className="inbox-fact">
-            <dd>{fact.value}</dd>
-            <dt>{fact.label}</dt>
-          </div>
-        ))}
-      </dl>
-    );
-  }
-  if (block.type === "unknown") return <p className="inbox-block muted small">This part needs a newer version of Sawmill.</p>;
-  // Links open here (a page) or in the browser, never in the window itself.
-  const openLink = (e: MouseEvent) => {
-    const link = (e.target as HTMLElement).closest("a");
-    if (!link) return;
-    e.preventDefault();
-    const href = link.getAttribute("href");
-    if (href) onOpenLink(href);
-  };
-  return <div className="chat-answer inbox-block" onClick={openLink} dangerouslySetInnerHTML={{ __html: html }} />;
 }

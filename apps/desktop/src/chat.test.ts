@@ -258,3 +258,22 @@ test("steering shows at once, and goes again when the answer was done by then", 
   expect(await answers.steer(where, "Hello?", async () => true)).toBe(false);
 });
 
+
+test("a new chat gets a name from the AI, on its answer while it's written and in the list after", async () => {
+  const answers = new Answers();
+  let done: (turn: ChatTurn) => void = () => {};
+  const ask = () => new Promise<ChatTurn>((resolve) => (done = resolve));
+  const where = { workspace: "/a", chat: "1", agent: null };
+  const named: string[] = [];
+  answers.onNamed((space) => named.push(space));
+  const answering = answers.ask(ask, where, "Can you help me reply to Anna about March?", null);
+  answers.name(where, "Can you help me reply to Anna about March?", async () => "Sponsorship reply to Anna");
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(chatsWithAnswers([], answers.all(), "/a")[0].title).toBe("Sponsorship reply to Anna");
+  expect(named).toEqual(["/a"]);
+  // Without a name, its question names it.
+  answers.name(where, "Hello", () => Promise.reject(new Error("No AI")));
+  done(asked("Can you help me reply to Anna about March?"));
+  await answering;
+  expect(named).toEqual(["/a"]);
+});

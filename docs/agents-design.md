@@ -523,7 +523,10 @@ in one list, by name, each with its skills under it; it folds away as a
 space does. It is in Work's sidebar, open: that is the mode for changing
 a skill or making an agent.
 Talking to an agent starts from its row there, or from a new chat
-([product-design.md](product-design.md#the-sidebar), 2026-12-10). Pointing at one says
+([product-design.md](product-design.md#the-sidebar), 2026-12-10). A new chat's
+picker lists every open space's agents too, under each space's name; one
+from another space starts the chat there, with what was being written
+(2026-12-11). Pointing at one says
 which space it lives in, as its page does. One opens its page in the
 middle, with a button that starts a new chat with it in the agent panel.
 "+" there makes a new agent: it first asks which space the agent lives in,
@@ -688,8 +691,11 @@ Inbox's list, not in its place, and the conversation about it is part of
 the item ([product-design.md](product-design.md#the-inbox)). The drawing
 and the keys below are the Inbox as built.
 
-An Inbox item is what an agent has for a person: something to decide, or
-work that's done and worth reading. It belongs to the agent. The agent
+An Inbox item is what an agent needs from a person: something to decide,
+or something only they can do. Decided on 2026-12-11: nothing that's only
+to read, as each cost a click on "Done"; that goes in the conversation or
+a page, and Activity marks the conversation that finished
+([decisions.md](decisions.md)). It belongs to the agent. The agent
 writes it as a short report, and keeps it up to date in later runs.
 
 - **A file of its own,** `agents/<agent-id>/inbox/<item-id>.json`, beside
@@ -771,22 +777,21 @@ conversation.
   that one thing in all it says: its title names it ("Reply to Anna de
   Vries", never "6 replies to approve") and its text shows it. The
   Inbox's list is the queue: the email agent makes an item for each reply
-  to approve, not one item with a list in it, and puts the morning's
-  numbers in an item of their own that's only to read. The agent is told
-  so with the tool; the app can't check it.
+  to approve, not one item with a list in it. The agent is told so with
+  the tool; the app can't check it.
 - **Answered from the list, too.** In the Inbox's list an item is a card
   with its question and its options, so a round of decisions needs no
-  item opened (#206). The card shows the start of the item's first text,
-  so what is decided on (the reply to send, the two openings) can be
-  read there; the card's top row, or that text, opens the item for all
-  of its context. So a question is written to be understood with the
-  title, the summary and the start of the text. A card that asks nothing
+  item opened (#206). The card shows all the item says: its summary, why
+  it needs you, its text and facts, with long text folded behind "Show
+  more" (2026-12-11), so what is decided on (the reply to send, the two
+  openings) is read there. The card's top row opens the item for its
+  context. A card that asks nothing (something only the person can do)
   has "Done" on it.
 - **From the keyboard.** While nothing is being typed: J and K (or the
   arrows) move between cards, a number chooses that option, Enter sends
   the card's answer and ⌘Enter all of them, O opens the item and Esc
-  goes back, C chats with its agent, and D marks an item that's only to
-  read done. The keys show in the keyboard shortcuts overview.
+  goes back, C chats with its agent, and D marks an item with nothing to
+  answer done. The keys show in the keyboard shortcuts overview.
 - **A moment to take it back.** An answer leaves the list at once and
   goes to its agent a few seconds later; until then a small box at the
   bottom of the window says so, with "Undo" (⌘Z), which puts the item back with what was
@@ -911,8 +916,9 @@ An item's file:
 }
 ```
 
-`needs` says why the item waits for a person; one without it and without a
-`decision` is only to read. `decision` has a `question`, and `options`
+`needs` says why the item waits for a person; `report` refuses an item
+without it and without a `decision` (2026-12-11), and the window leaves
+such an item from before out. `decision` has a `question`, and `options`
 (several can be chosen when `multiple` is true; one the agent would
 choose is `recommended`). `answer` is what a person answered: the
 `options` they chose, by their labels. `changed` is

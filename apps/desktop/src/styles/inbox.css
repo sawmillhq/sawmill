@@ -54,8 +54,8 @@
   list-style: none;
 }
 
-/* An item in the list: the row that opens it, then the start of what it
-   says and what it asks, to answer here. */
+/* An item in the list: the row that opens it, then all it says and what it
+   asks, to answer here. */
 .inbox-card {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -69,7 +69,7 @@
   outline-offset: 1px;
 }
 
-/* The row, and "Done" beside it on one that's only to read. */
+/* The row, and "Done" beside it on one with nothing to answer. */
 .inbox-card-top {
   display: flex;
   align-items: center;
@@ -93,7 +93,7 @@
   cursor: pointer;
 }
 
-.inbox-card-top:not(:last-child) .inbox-row {
+.inbox-card-top:has(+ .inbox-card-body:not(:empty)) .inbox-row {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
@@ -131,10 +131,10 @@
 
 .inbox-row-title {
   flex: 1;
+  min-width: 0;
   font-weight: 600;
 }
 
-.inbox-row-title,
 .inbox-row-line {
   min-width: 0;
   overflow: hidden;
@@ -161,24 +161,59 @@
   background: var(--bg);
 }
 
-/* The start of what the item says, set apart from what it asks; more than
-   fits fades out. */
-.inbox-preview {
-  max-height: 84px;
-  margin: 2px 12px 10px 42px;
+/* All the item says, in line with the row's text: its summary, why it
+   needs you, its text and facts, then what it asks. */
+.inbox-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 12px 42px;
+}
+
+.inbox-card-body:empty {
+  display: none;
+}
+
+.inbox-card-body > * {
+  margin: 0;
+}
+
+.inbox-card-needs {
+  font-size: 13px;
+}
+
+.inbox-card-needs .muted {
+  margin-right: 6px;
+}
+
+/* Its text and facts, set apart from what it asks. Long text is folded to
+   its first lines and fades out, with "Show more" to unfold it here. */
+.inbox-card-text {
   padding-left: 10px;
   border-left: 2px solid var(--border);
+}
+
+.inbox-fold:not(.open) {
+  max-height: 240px;
   overflow: hidden;
-  cursor: pointer;
 }
 
-.inbox-preview.cut {
-  mask-image: linear-gradient(#000 50%, transparent);
+.inbox-fold.cut {
+  mask-image: linear-gradient(#000 70%, transparent);
 }
 
-/* The whole of it opens the item. */
-.inbox-preview a {
-  pointer-events: none;
+.inbox-fold > :last-child {
+  margin-bottom: 0;
+}
+
+.inbox-card .inbox-block,
+.inbox-card .inbox-facts {
+  margin-bottom: 10px;
+}
+
+.inbox-more {
+  margin-top: 6px;
+  font-size: 13px;
 }
 
 /* That the row opens the item. */
@@ -269,11 +304,11 @@
 }
 
 /* In a card it's the card's: in line with the row's text, and the question
-   in plain letters below the title. */
+   in plain letters. */
 .inbox-card .inbox-decision {
   gap: 10px;
   margin: 0;
-  padding: 2px 12px 12px 42px;
+  padding: 0;
   border: 0;
   background: none;
 }

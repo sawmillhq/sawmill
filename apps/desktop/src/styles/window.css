@@ -833,6 +833,18 @@ button.tree-row.row-button {
   background: var(--warn);
 }
 
+/* Finished since it was last seen: a tick in green, where the dot would be,
+   and its title in bold, as an unread message. */
+.activity-finished {
+  flex: none;
+  margin: 0 2px;
+  color: var(--green);
+}
+
+.activity-new-answer {
+  font-weight: 600;
+}
+
 /* At work: the spinner, where the dot would be. */
 .activity .saw-spinner {
   flex: none;

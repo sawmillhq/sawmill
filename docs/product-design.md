@@ -437,7 +437,9 @@ side pane. One way of showing a second thing does what took three:
   pane lies over the main one.
 - **No floating chat and no round button.** "Ask" in the main pane's bar
   starts a conversation about what it shows, in the side pane. "New chat"
-  in Work's sidebar starts one in the main pane.
+  in Work's sidebar starts one in the main pane. A chat filling the
+  main pane has no "New chat" of its own in its bar (2026-12-11): the
+  sidebar's is beside it. In the side pane it keeps one.
 
 ### The sidebar
 
@@ -458,7 +460,9 @@ In Work:
   the switch.
 - **Activity:** the conversations and runs of every space, listed right
   in the sidebar: those that wait for a person first, then those at work,
-  then the last that finished, each with its agent's picture. A click
+  then those that finished since they were seen (a green tick and a bold
+  title, until opened), then the last others, each with its agent's
+  picture and a short name the AI gave it (2026-12-11). A click
   opens one in the main pane, and "All activity" under them opens the
   whole list there. This is what T3 Code's list of threads is.
   In the first round it was one row that opened the list in the main

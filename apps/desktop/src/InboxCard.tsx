@@ -1,12 +1,13 @@
-// A card in the Inbox's list: the row that opens its item, the start of
-// what it says, and what it asks, to answer right there (InboxView.tsx).
-// The decision is drawn the same in the item opened.
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+// A card in the Inbox's list: the row that opens its item, then all the
+// item says (its summary, why it needs you, its text and facts, long text
+// folded), and what it asks, to answer right there (InboxView.tsx). The
+// blocks and the decision are drawn the same in the item opened.
+import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, MessageSquare } from "lucide-react";
 import type { AgentSummary, WorkspaceInfo } from "./api.ts";
 import { answerHtml } from "./chat.ts";
 import { AgentIcon } from "./IconPicker.tsx";
-import { type Decision, type SpaceItem, decisionOf, itemWhen, previewOf, wasUpdated } from "./inbox.ts";
+import { type Decision, type SpaceItem, blockOf, decisionOf, itemWhen, wasUpdated } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
 
 /** Who an item is from: its agent, and its space when several are open. */
@@ -26,6 +27,7 @@ export function Card({
   onAnswer,
   onChat,
   onDone,
+  onOpenLink,
 }: {
   item: SpaceItem;
   from: From;
@@ -38,9 +40,9 @@ export function Card({
   onAnswer: (options: string[]) => void;
   onChat: () => void;
   onDone: () => void;
+  onOpenLink: (href: string) => void;
 }) {
   const decision = useMemo(() => decisionOf(item.decision), [item.decision]);
-  const preview = decision && previewOf(item);
   const { agent, name, space } = from;
   const li = useRef<HTMLLIElement>(null);
   // The card the keyboard moves to is in view.
@@ -59,46 +61,92 @@ export function Card({
               <span className="inbox-row-title">{item.title}</span>
               <span className="muted small">{(wasUpdated(item) ? "Updated " : "") + itemWhen(item)}</span>
             </span>
-            <span className="inbox-row-line muted">
-              {[space ? `${name} · ${space.name}` : name, item.changed ?? item.summary].filter(Boolean).join(" · ")}
-            </span>
+            <span className="inbox-row-line muted">{[name, space?.name, item.changed].filter(Boolean).join(" · ")}</span>
           </span>
           <ChevronRight className="inbox-row-open" size={16} aria-hidden />
         </button>
-        {/* Nothing to answer: read, and gone with a click. */}
+        {/* Nothing to answer: done once the person has done what it needs. */}
         {!decision && (
           <button className="button small" title="Take it out of the Inbox, on all your devices (D)" onClick={onDone}>
             <Check size={14} aria-hidden /> Done
           </button>
         )}
       </div>
-      {preview && <Preview text={preview} onOpen={onOpen} />}
-      {decision && (
-        <DecisionView card decision={decision} chosen={chosen} to={name} onPick={onPick} onAnswer={onAnswer} onChat={onChat} />
-      )}
+      <div className="inbox-card-body">
+        {item.summary && <p className="inbox-card-summary">{item.summary}</p>}
+        {item.needs && (
+          <p className="inbox-card-needs">
+            <span className="muted">Needs you</span> {item.needs}
+          </p>
+        )}
+        {item.blocks.length > 0 && (
+          <Folded key={item.updated}>
+            {item.blocks.map((block, i) => (
+              <BlockView key={i} block={block} onOpenLink={onOpenLink} />
+            ))}
+          </Folded>
+        )}
+        {decision && (
+          <DecisionView card decision={decision} chosen={chosen} to={name} onPick={onPick} onAnswer={onAnswer} onChat={onChat} />
+        )}
+      </div>
     </li>
   );
 }
 
-/** The start of what an item says, so what's decided on can be read on its card; a click opens the item for the rest. */
-function Preview({ text, onOpen }: { text: string; onOpen: () => void }) {
-  const html = useMemo(() => answerHtml(text), [text]);
+/**
+ * What an item says, on its card: all of it, unless it's long. Then it's
+ * folded to its first lines, fading out, with "Show more" to unfold it in
+ * place, so it's read without opening the item.
+ */
+function Folded({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  // Whether there's more than fits: then it fades out at the bottom.
-  const [cut, setCut] = useState(false);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
   useLayoutEffect(() => {
     const el = box.current;
-    if (el) setCut(el.scrollHeight > el.clientHeight + 1);
-  }, [html]);
+    if (el && !open) setLong(el.scrollHeight > el.clientHeight + 1);
+  });
   return (
-    <div
-      ref={box}
-      className={"chat-answer inbox-preview" + (cut ? " cut" : "")}
-      title="Open it to read all of it"
-      onClick={onOpen}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <div className="inbox-card-text">
+      <div ref={box} className={"inbox-fold" + (open ? " open" : long ? " cut" : "")}>
+        {children}
+      </div>
+      {long && (
+        <button className="link inbox-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
   );
+}
+
+/** One block of an item, as its agent wrote it: on its card, and in the item opened. */
+export function BlockView({ block: raw, onOpenLink }: { block: unknown; onOpenLink: (href: string) => void }) {
+  const block = useMemo(() => blockOf(raw), [raw]);
+  const html = useMemo(() => (block.type === "text" ? answerHtml(block.text) : ""), [block]);
+  if (block.type === "facts") {
+    return (
+      <dl className="inbox-facts">
+        {block.facts.map((fact, i) => (
+          <div key={i} className="inbox-fact">
+            <dd>{fact.value}</dd>
+            <dt>{fact.label}</dt>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  if (block.type === "unknown") return <p className="inbox-block muted small">This part needs a newer version of Sawmill.</p>;
+  // Links open here (a page) or in the browser, never in the window itself.
+  const openLink = (e: MouseEvent) => {
+    const link = (e.target as HTMLElement).closest("a");
+    if (!link) return;
+    e.preventDefault();
+    const href = link.getAttribute("href");
+    if (href) onOpenLink(href);
+  };
+  return <div className="chat-answer inbox-block" onClick={openLink} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /**
