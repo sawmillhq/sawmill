@@ -13,7 +13,7 @@ side in `apps/desktop/src-tauri`, the window (React, TypeScript) in
 logo, type) is in `brand/`.
 
 This file is Sawmill's own. The `guidelines`, `housekeeping`,
-`architecture` and `release` skills are shared with other repos and come
+`architecture`, `release` and `unattended-work` skills are shared with other repos and come
 from ArjanCodes/agent-baseline (see "Shared skills" in `guidelines`): don't
 edit them here. Where this file says something different from them, it
 wins.
@@ -38,7 +38,6 @@ wins.
   (the workflows are path-filtered), so it would merge before CI
   finishes.
 - After merging, clean up **before** settling or organizing the thread.
-- There is no unattended work here: every PR waits for the maintainer.
 
 ## Setup
 
@@ -99,6 +98,20 @@ For the housekeeping full pass:
   be fixed yet may be one whose fixed version a dependency of ours can't
   use, or whose code isn't in what ships: say so in its issue.
 - **Suppressions** here include `#[allow(...)]` and `@ts-expect-error`.
+
+## Unattended work
+
+A run scheduled in T3 Code takes small issues at night; which kinds merge
+without review is under `unattended` in `.agents/settings.yml`.
+
+- Always for review, here: syncing and anything that writes, moves or
+  deletes the user's pages and files (`crates/docsync`, the page format in
+  `docs/markdown.md`), what an agent or an MCP tool may reach, the
+  commands the app starts, the window's rights (Tauri capabilities, the
+  CSP), and updates, releases and signing (`.github/workflows/`,
+  `tauri.conf.json`).
+- `main` has no required checks (the workflows are path-filtered): merge
+  without review only once every check that ran on the PR has passed.
 
 ## Security
 

@@ -1,0 +1,30 @@
+# The project's settings for the skills in .agents/skills/. No line has to
+# be here: a missing line, or no file at all, means the default, which is
+# the value shown. Take the "# " off a line to change it. What each
+# setting does is under "Settings" in the guidelines skill.
+
+skills:
+#   baseline: ArjanCodes/agent-baseline   # where the shared skills come from, or your fork
+#   ref: main                             # its branch, or a tag or commit to pin
+#   use: all                              # or a list: [guidelines, housekeeping, release]
+  ignore: [site-audit, ui-consistency]   # the ones this project doesn't use: [site-audit, ui-consistency]
+#   updates: review                       # review | merge: whether the daily update PR waits for you or merges itself
+
+# branch: main                            # the branch work starts from and merges into
+# merge-method: merge                     # merge | squash | rebase: how a PR lands on it
+
+involvement:
+#   plan: never                           # never | larger | always: a plan to approve before building
+  review: before-pr                        # on-pr | before-pr | all-but-low-risk: where you look at the work
+#   merge: agent                          # agent | maintainer: who merges an approved PR
+
+# unattended:
+#   # What may merge without review: a list of categories, all or none.
+#   # Off unless named here: docs, seo, new-tests, unused-code, refactors,
+#   # performance, ui-fixes, wording, features, major-updates,
+#   # new-dependencies. The unattended-work skill says what each one covers.
+#   merge-without-review: [dependencies, typos, links, accessibility, bug-fixes, tests, lessons, reverts]
+#   prs-per-run: 5                        # the most PRs one run opens
+#   review-queue: 5                       # with this many PRs waiting for you, a run opens no more for review
+#   max-lines: 300                        # an issue likely to change more is too big for a run
+#   max-lines-unreviewed: 100             # a PR that changes more waits for review
