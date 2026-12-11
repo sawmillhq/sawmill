@@ -119,11 +119,8 @@ Right after step 4 and in this order, so both can be used daily.
       Work, under its agent. Next: moving, below.
 - [x] **Skills in the sidebar: dragging as in Library.** (#306, PR #307)
       In order, under another skill, to another agent of the space.
-- [ ] **A skill is a page: a menu makes and unmakes one.** (#292) Library
-      and Work never show at once, so this can't be a drag. On a page in
-      Library, "Make a skill of…" with the space's agents to choose from;
-      on a skill in Work, "Make it a page in…" with where in Library's
-      tree. The pages under it go with it.
+- [x] **A skill is a page: a menu makes and unmakes one.** (#292) "…" in
+      the page's title bar: "Move to an agent…", "Move to Library…".
 - [ ] **A skill's look.** Its own icon, or one for each page under it, as
       a page's, while it still shows that it's an agent's skill (a mark on
       the icon, or its agent beside it). The line the AI writes when a

@@ -376,10 +376,15 @@ pages/<other-id>/            a page under it: "parent": "<page-id>"
   skill dragged onto another agent moves to it, and one dropped on a
   page under an agent becomes a page under that one (#306). Library and
   Work never show at once, so a page from Library becomes a skill, and a
-  skill a page in Library, by a menu command (later): "Make a skill
-  of…" and "Make it a page in…". Each sets or clears `agent`; the pages
-  under it go along. A handbook page that turned into a procedure needs
-  no copy.
+  skill a page in Library, by a command in "…" in the page's title bar.
+  On a page of Library, "Move to an agent…" lists each agent with its
+  skills and the pages under them: onto an agent it becomes a skill,
+  under a skill or a page of one a page under it. On a skill or a page
+  under one, "Move to Library…" lists Library's tree. Both search. Each
+  sets or clears `agent` as needed (`move_page` with `agent` or
+  `library`), and the window follows the page to the other mode. The
+  pages under it go along. A handbook page that turned
+  into a procedure needs no copy.
 
 What is different from other pages, and nothing else:
 
@@ -506,8 +511,10 @@ window opens it as one.
   makes a page under it, and the link's card, ⌘K and "Linked from" show
   it with its agent's name. A file of an old skill that its steps didn't
   link to is still in the page's `assets/`, but no longer listed.
-- **Not yet:** moving a page onto an agent to make it a skill, and a skill
-  into the page tree to make it a page (the next step in the roadmap).
+- **Moved as pages.** Dragged in Work's sidebar (#306), and to and from
+  Library by "Move to an agent…" and "Move to Library…" in "…" in the
+  page's title bar (`PageMenu.tsx`). `tree::move_page` takes who the page
+  belongs to after the move (`Owner`): as it is, an agent, or Library.
 
 ### The agent page
 

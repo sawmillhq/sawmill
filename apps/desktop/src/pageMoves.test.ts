@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { PageSummary } from "./api.ts";
-import { canMoveInto, planMove, planSkillMove } from "./pageMoves.ts";
+import { agentPlaces, canMoveInto, libraryPlaces, type MovePlace, moveTo, planMove, planSkillMove } from "./pageMoves.ts";
 
 const page = (id: string, parent: string | null = null, position: number | null = null): PageSummary => ({
   id,
@@ -110,4 +110,43 @@ test("a page under a skill moves under another, or becomes a skill", () => {
 
 test("only an agent's pages are dragged among the skills", () => {
   expect(planSkillMove(work, "plans", { agent: "email" })).toBeNull();
+});
+
+const reply = { ...page("reply"), kind: "skill" as const, agent: "email" };
+const tone = { ...page("tone", "reply"), agent: "email" };
+const formal = { ...page("formal", "tone"), agent: "email" };
+const r1 = { ...page("r1", "a"), kind: "row" as const };
+const agentNamed = (id: string) => ({ id, name: id, description: "", icon: null });
+const names = (places: MovePlace[]) =>
+  places.map((p) => [p.kind === "top" ? "top" : p.kind === "agent" ? `agent ${p.agent.id}` : p.page.id, p.depth]);
+
+test("Library's places are its top and its pages in tree order, without the agents' pages or rows", () => {
+  expect(names(libraryPlaces([...pages, reply, tone, r1]))).toEqual([
+    ["top", 0],
+    ["a", 1],
+    ["a1", 2],
+    ["a2", 2],
+    ["b", 1],
+    ["c", 1],
+  ]);
+});
+
+test("Work's places are each agent, with its skills and the pages under them", () => {
+  const all = [...pages, reply, tone, formal, r1];
+  expect(names(agentPlaces(all, [agentNamed("email"), agentNamed("video")]))).toEqual([
+    ["agent email", 0],
+    ["reply", 1],
+    ["tone", 2],
+    ["formal", 3],
+    ["agent video", 0],
+  ]);
+});
+
+test("a move to a place makes a skill, a page under one, or a page of Library", () => {
+  expect(moveTo("b", { kind: "agent", agent: agentNamed("email"), depth: 0 })).toEqual({ parent: null, agent: "email", positions: { b: null } });
+  // Under a skill or a page under one: it belongs to the agent through it.
+  expect(moveTo("b", { kind: "page", page: tone, depth: 2 })).toEqual({ parent: "tone", positions: { b: null } });
+  // Into Library: a skill or a page under one stops being the agent's.
+  expect(moveTo("tone", { kind: "page", page: pages[0], depth: 1 })).toEqual({ parent: "a", library: true, positions: { tone: null } });
+  expect(moveTo("reply", { kind: "top", depth: 0 })).toEqual({ parent: null, library: true, positions: { reply: null } });
 });

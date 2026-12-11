@@ -57,6 +57,8 @@ import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
 import { spaceActions } from "./spaceActions.ts";
 import { useSpaceLists } from "./spaceLists.ts";
+import { PageMenu } from "./PageMenu.tsx";
+import type { PageMove } from "./pageMoves.ts";
 import { type NavProps, PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
@@ -571,6 +573,9 @@ function WorkspaceView({
     void fillChat();
   };
   // The row on show as a page, if it is one, and the database page it belongs to.
+  // The open page, and moving it from the title bar's "…" (PageMenu.tsx), saved first.
+  const openPageSummary = shownPages.find((p) => p.id === selectedPage);
+  const moveOpenPage = (move: PageMove) => void afterSave(() => openPageSummary && void movePage(current.path, openPageSummary.id, move));
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
   // Back and forward through the places shown in the middle (`shownPlace`).
@@ -808,6 +813,7 @@ function WorkspaceView({
               onFavorite={(favorite) => selectedPage && setFavorite(current.path, selectedPage, favorite)}
               display={openDisplay}
               onDisplayChange={(key, value) => void changeDisplay(key, value)}
+              menu={openPageSummary && <PageMenu page={openPageSummary} pages={shownPages} agents={shownAgents} space={current} onMove={moveOpenPage} />}
             />
             {notices}
             <div className="main-scroll">

@@ -917,3 +917,24 @@ button.tree-row.row-button {
 .swipe-arrow[data-ready="yes"]::before {
   border-color: var(--bg);
 }
+
+/* "Move to an agent…" and "Move to Library…" (PageMenu.tsx): a tree of places, searched in a field above it, scrolls on its own. */
+.menu-filter {
+  margin: 4px 2px;
+  font-size: 13px;
+}
+
+.menu-places {
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.menu-places > .menu-item {
+  flex: none;
+}
+
+.menu-empty {
+  padding: 4px 8px 6px;
+}
