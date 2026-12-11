@@ -8,7 +8,8 @@
 // it, as "Run" on its page does. They're dragged
 // as Library's pages are: put in order, under another skill, onto another
 // agent of the same space, or between skills to become one. A folded agent
-// or page held over opens.
+// or page held over opens. "…" or a right-click on an agent, a skill or a
+// page opens its menu (pageRows.tsx).
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useRef, useState } from "react";
 import { Bot, ChevronDown, ChevronRight, Play, Plus, SquarePen, Zap } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
@@ -17,6 +18,7 @@ import { AgentIcon } from "./IconPicker.tsx";
 import { Popover } from "./Popover.tsx";
 import { TreeIcon } from "./PageTree.tsx";
 import { type PageMove, planSkillMove, type SkillDrop, skillsOf } from "./pageMoves.ts";
+import { inRowControl, RowAgentMenu, type RowMenus, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { agentsOpen } from "./preferences.ts";
 import { type DropLine, type TreeDrag, useTreeDrag } from "./treeDrag.tsx";
 import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
@@ -71,6 +73,7 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
       return next;
     });
   const section = useRef<HTMLElement>(null);
+  const rows = useRowMenus();
   // The space of the page being dragged: it only moves within it.
   const from = useRef("");
   const [dragSpace, setDragSpace] = useState("");
@@ -165,9 +168,10 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
   });
 
   const press = (e: ReactPointerEvent<HTMLElement>, space: string, page: PageSummary) => {
-    // The row's other buttons do their own thing; its main one opens it on a click.
+    // The row's other buttons do their own thing, and so do its menu and its title being edited;
+    // its main one opens it on a click.
     const button = (e.target as HTMLElement).closest("button");
-    if (button && !button.classList.contains("row-button")) return;
+    if ((button && !button.classList.contains("row-button")) || inRowControl(e.target)) return;
     from.current = space;
     setDragSpace(space);
     start(e, page.id, page.title || "Untitled");
@@ -247,6 +251,12 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
             const unfolded = !closed.has(key);
             const list = pages[space.path] ?? [];
             const skills = list.filter((p) => p.kind === "skill" && p.agent === agent.id);
+            const rowKey = `agent\n${key}`;
+            const icon = (
+              <span className="tree-icon" aria-hidden>
+                <AgentIcon icon={agent.icon} agent={agent.id} workspace={space.path} size={16} />
+              </span>
+            );
             return (
               <li key={key}>
                 <div
@@ -254,6 +264,7 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
                   data-row
                   data-space={space.path}
                   data-agent={agent.id}
+                  onContextMenu={rows.onContextMenu(rowKey)}
                 >
                   {skills.length > 0 && (
                     <button
@@ -265,21 +276,27 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
                       {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </button>
                   )}
-                  <button
-                    className="row-button"
-                    title={[`Lives in “${space.name}”`, agent.description].filter(Boolean).join("\n")}
-                    aria-current={shown ? "page" : undefined}
-                    onClick={() => {
-                      // As with a page: clicking the open one again shows or hides its skills.
-                      fold(key, shown && unfolded);
-                      onSelect(space.path, agent.id);
-                    }}
-                  >
-                    <span className="tree-icon" aria-hidden>
-                      <AgentIcon icon={agent.icon} agent={agent.id} workspace={space.path} size={16} />
-                    </span>
-                    <span className="tree-title">{agent.name}</span>
-                  </button>
+                  {rows.renaming === rowKey ? (
+                    <>
+                      {icon}
+                      <RowTitleInput rows={rows} space={space.path} agent={agent} />
+                    </>
+                  ) : (
+                    <button
+                      className="row-button"
+                      title={[`Lives in “${space.name}”`, agent.description].filter(Boolean).join("\n")}
+                      aria-current={shown ? "page" : undefined}
+                      onClick={() => {
+                        // As with a page: clicking the open one again shows or hides its skills.
+                        fold(key, shown && unfolded);
+                        onSelect(space.path, agent.id);
+                      }}
+                    >
+                      {icon}
+                      <span className="tree-title">{agent.name}</span>
+                    </button>
+                  )}
+                  <RowAgentMenu rows={rows} rowKey={rowKey} space={space.path} agent={agent} />
                   <button
                     className="icon-button row-action"
                     title={`New chat with ${agent.name}`}
@@ -309,6 +326,7 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
                     agent={agent.id}
                     drag={dragSpace === space.path ? drag : null}
                     onPress={(e, page) => press(e, space.path, page)}
+                    rows={rows}
                     label={`${agent.name}'s skills`}
                     selected={selected?.space === space.path ? selected.page : null}
                     folded={(id) => closed.has(`${key}\n${id}`)}
@@ -349,6 +367,7 @@ function PagesUnder({
   agent,
   drag,
   onPress,
+  rows,
   label,
   selected,
   folded,
@@ -369,6 +388,8 @@ function PagesUnder({
   drag: Drag | null;
   /** A press on a row, which may become a drag. */
   onPress: (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => void;
+  /** Its rows' menus, and the one being renamed, keyed by space and page. */
+  rows: RowMenus;
   label: string;
   /** The page open in the main pane. */
   selected: string | null;
@@ -387,6 +408,7 @@ function PagesUnder({
         const on = selected === page.id;
         const shown = !folded(page.id);
         const title = page.title || "Untitled";
+        const key = `${space}\n${page.id}`;
         return (
           <li key={page.id}>
             <div
@@ -404,6 +426,7 @@ function PagesUnder({
               data-parent={page.parent ?? ""}
               data-depth={depth}
               onPointerDown={(e) => onPress(e, page)}
+              onContextMenu={rows.onContextMenu(key)}
             >
               {under.length > 0 && (
                 <button
@@ -415,25 +438,33 @@ function PagesUnder({
                   {shown ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
-              <button
-                className="row-button"
-                aria-current={on ? "page" : undefined}
-                onClick={() => {
-                  // As with a page: clicking the open one again shows or hides what's under it.
-                  onFold(page.id, on && shown);
-                  onOpen(page.id);
-                }}
-              >
-                <TreeIcon page={page} hasPages={under.length > 0} />
-                <span className={"tree-title" + (page.title ? "" : " untitled")}>{title}</span>
-                {/* A skill with its own icon still shows it's one, after its title: the pages under it don't. */}
-                {page.kind === "skill" && page.icon && <Zap className="tree-skill" size={12} aria-label="Skill" />}
-              </button>
+              {rows.renaming === key ? (
+                <>
+                  <TreeIcon page={page} hasPages={under.length > 0} />
+                  <RowTitleInput rows={rows} space={space} page={page} />
+                </>
+              ) : (
+                <button
+                  className="row-button"
+                  aria-current={on ? "page" : undefined}
+                  onClick={() => {
+                    // As with a page: clicking the open one again shows or hides what's under it.
+                    onFold(page.id, on && shown);
+                    onOpen(page.id);
+                  }}
+                >
+                  <TreeIcon page={page} hasPages={under.length > 0} />
+                  <span className={"tree-title" + (page.title ? "" : " untitled")}>{title}</span>
+                  {/* A skill with its own icon still shows it's one, after its title: the pages under it don't. */}
+                  {page.kind === "skill" && page.icon && <Zap className="tree-skill" size={12} aria-label="Skill" />}
+                </button>
+              )}
               {onRun && (
                 <button className="icon-button row-action" title="Run" aria-label={`Run ${title}`} onClick={() => onRun(page)}>
                   <Play size={14} />
                 </button>
               )}
+              <RowPageMenu rows={rows} rowKey={key} space={space} page={page} />
               <button
                 className="icon-button row-action"
                 title="New page"
@@ -455,6 +486,7 @@ function PagesUnder({
                 agent={agent}
                 drag={drag}
                 onPress={onPress}
+                rows={rows}
                 label={`Pages in ${title}`}
                 selected={selected}
                 folded={folded}

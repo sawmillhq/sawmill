@@ -556,11 +556,8 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       sidebar, the breadcrumb and search; workspaces have one too. Still to
       do: in links in the text.
 - [x] **Favorites in the sidebar.** (#204, PR #207)
-- [ ] **A menu for each page and skill.** One `...` menu, in the title
-      bar and on the row in the sidebar (also on right-click): rename,
-      duplicate, add to or remove from Favorites, and move to the Trash,
-      with more to come in the same place. Today these are separate
-      buttons, or missing (duplicating a page).
+- [x] **A menu for each page and skill.** (#333, PR #338) Agents and spaces
+      have one too.
 - [ ] **More view types.** List and calendar, next to table and board.
 - [x] **Images, the rest.** Resizing, captions, crop, expand and download
       (#90); an "Image" slash command and removing unused files (#188, PR #190).

@@ -508,6 +508,8 @@ function makeSpaceApi(workspace: string) {
       call<void>("set_page_property_value", { id, key, value }),
     /** Renames a page, or sets a row's title cell. */
     renamePage: (id: string, title: string) => call<void>("rename_page", { id, title }),
+    /** A copy of a page, right after it, with the pages inside it and the databases only they show; returns its id. */
+    duplicatePage: (id: string) => call<string>("duplicate_page", { id }),
     /** An emoji, `fluent:<name>`, or `assets/<file>` (from `addPageAsset`); null removes it. */
     setPageIcon: (id: string, icon: string | null) => call<void>("set_page_icon", { id, icon }),
     setPageDisplay: <K extends PageDisplayKey>(id: string, key: K, value: PageDisplay[K]) =>

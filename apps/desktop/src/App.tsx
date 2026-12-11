@@ -8,8 +8,8 @@ import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { showUpdate, useAppUpdates } from "./appUpdates.ts";
 import { type AgentSummary, type PageDisplay, type PageDisplayKey, type PageSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, failed, spaceApi } from "./api.ts";
-import { agentRemoval } from "./agentRemoval.ts";
-import { AgentPage } from "./AgentPage.tsx";
+import { agentActions, agentRemoval } from "./agentRemoval.ts";
+import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
 import { chatRemoval } from "./chatRemoval.ts";
@@ -47,8 +47,7 @@ import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
 import { spaceActions } from "./spaceActions.ts";
 import { useSpaceLists } from "./spaceLists.ts";
-import { PageMenu } from "./PageMenu.tsx";
-import type { PageMove } from "./pageMoves.ts";
+import { PageRowsContext, SpaceAgentMenu, SpacePageMenu } from "./pageRows.tsx";
 import { type NavProps, PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { UpdateDialog } from "./UpdateDialog.tsx";
 import { Welcome } from "./Welcome.tsx";
@@ -234,6 +233,7 @@ function WorkspaceView({
   // Bumped when files change on disk, so the open page rereads its file.
   const [diskVersion, setDiskVersion] = useState(0);
   const page = useRef<PageViewHandle>(null);
+  const agentPage = useRef<AgentPageHandle>(null);
   const sidePageRef = useRef<PageViewHandle>(null);
   const currentRef = useRef(current.path);
   currentRef.current = current.path;
@@ -451,7 +451,7 @@ function WorkspaceView({
     void fillChat();
   };
 
-  const { create, movePage, importPages, changeSpaces, reorderSpaces, setFavorite } = spaceActions({
+  const { create, movePage, importPages, changeSpaces, reorderSpaces, pageActions } = spaceActions({
     flush: async () => page.current?.flush(),
     reload,
     refresh,
@@ -460,6 +460,9 @@ function WorkspaceView({
     setError,
     show: (space, id) => openPage(space, id),
     expand,
+    reread: (space) => space === currentRef.current && setDiskVersion((n) => n + 1),
+    // The open page goes through its view, which knows what shows in its place.
+    removeOpen: (space, id) => space === current.path && id === selectedPage && (removeShown?.(), true),
   });
 
   // Stable for the open page: its views reread when these change.
@@ -487,17 +490,11 @@ function WorkspaceView({
     void fillChat();
   };
   const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError, run: runSkill });
-  // What the title bar's Trash button and ⌘⇧⌫ move to the Trash: the open page (a skill too) or agent.
-  const removeShown = selectedPage
-    ? () => void page.current?.remove()
-    : agentRemoval(openAgent?.space === current.path ? openAgent : null, {
-        agents,
-        spaces: open.map((w) => w.path),
-        selectAgent,
-        openInbox,
-        reload,
-        setError,
-      });
+  // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or agent.
+  const agentDeps = { agents, spaces: open.map((w) => w.path), selectAgent, openInbox, reload, setError };
+  const shownAgent = openAgent?.space === current.path ? openAgent : null;
+  const removeShown = selectedPage ? () => void page.current?.remove() : agentRemoval(shownAgent, agentDeps);
+  const agentMenus = agentActions({ ...agentDeps, open: shownAgent, chat: (space, agent) => newChat({ space, agent }), newSkill, agentChanged });
   // A page that is asked for: beside what Work holds, or in Library's main
   // pane (modes.ts); an agent's skill, or a page under one, in Work's main
   // pane. `list`: the space's pages, newer than what this render has.
@@ -559,10 +556,9 @@ function WorkspaceView({
     setChatWith({ agent: target?.agent ?? null, draft: draft || undefined });
     void fillChat();
   };
-  // The row on show as a page, if it is one, and the database page it belongs to.
-  // The open page, and moving it from the title bar's "…" (PageMenu.tsx), saved first.
+  // The open page, for the title bar's "…"; the row on show as a page, if it is one.
   const openPageSummary = shownPages.find((p) => p.id === selectedPage);
-  const moveOpenPage = (move: PageMove) => void afterSave(() => openPageSummary && void movePage(current.path, openPageSummary.id, move));
+  const openAgentSummary = currentAgents?.find((a) => a.id === shownAgent?.agent);
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
   // Back and forward through the places shown in the middle (`shownPlace`).
@@ -735,6 +731,7 @@ function WorkspaceView({
 
   return (
     <SpaceContext.Provider value={current.path}>
+      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, spaces: open, pages, agents }}>
       <div
         inert={adding}
         className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
@@ -749,7 +746,6 @@ function WorkspaceView({
           current={current.path}
           selected={selected}
           favorites={favoritePages(open, pages, agents)}
-          onRemoveFavorite={(space, id) => setFavorite(space, id, false)}
           agents={agents}
           openAgent={openAgent}
           onSelectAgent={(space, id) => void selectAgent(space, id)}
@@ -800,12 +796,10 @@ function WorkspaceView({
               // While the conversation isn't in sight: put away, or under a page in the side pane.
               ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
               onSelect={(id) => id !== selectedPage && void select(current.path, id)}
-              onDelete={removeShown}
-              favorite={!!selectedPage && current.favorites.includes(selectedPage)}
-              onFavorite={(favorite) => selectedPage && setFavorite(current.path, selectedPage, favorite)}
               display={openDisplay}
               onDisplayChange={(key, value) => void changeDisplay(key, value)}
-              menu={openPageSummary && <PageMenu page={openPageSummary} pages={shownPages} agents={shownAgents} space={current} onMove={moveOpenPage} />}
+              menu={openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} />
+                : openAgentSummary && <SpaceAgentMenu space={current.path} agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
             />
             {notices}
             <div className="main-scroll">
@@ -850,6 +844,7 @@ function WorkspaceView({
               ) : openAgent && openAgent.space === current.path ? (
                 <AgentPage
                   key={`${openAgent.space}\n${openAgent.agent}`}
+                  ref={agentPage}
                   id={openAgent.agent}
                   space={current}
                   diskVersion={diskVersion}
@@ -986,6 +981,7 @@ function WorkspaceView({
           </SpaceContext.Provider>
         )}
       </div>
+      </PageRowsContext.Provider>
       {adding && (
         <Welcome
           onOpened={(w) => {
