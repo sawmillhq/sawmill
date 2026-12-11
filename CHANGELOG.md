@@ -7,6 +7,20 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.8.0 — 11 December 2026
+
+- **Work and Library.** A switch at the top of the sidebar moves between Work (the Inbox, conversations and agents) and Library (your pages). Each keeps its own place, and a page opened from Work opens beside what you're working on.
+- **A skill is a page.** An agent's skills open as pages, with everything a page has: images, `[[` links, "Linked from", search and the Trash. Pages under a skill hold what its steps point to. In Work, drag skills to reorder them, put them under another skill or give them to another agent; "…" in a page's title bar moves a page between Library and an agent. A skill no longer has a description.
+- **Steer an answer.** While Sawyer or an agent is answering, keep typing: it reads what you send at its next step.
+- **Fewer permission questions.** Allowing one file lets it read that folder for the rest of the conversation, and "Allow all of …" gives it the whole project from then on.
+- **Built-in skills.** Every agent knows how to work in Sawmill: it says what it needs before it asks, and keeps its scripts in the space, where they sync.
+- Messages in a conversation show when they were sent and have a copy button; what an answer did on the way folds under "Worked for …" once it's done.
+- Swipe with two fingers to go back and forward. Inbox items are listed oldest first, with a button for newest first.
+- Dragging pages in the sidebar works as in Notion.
+- Spaces move to a new format when this version opens them: update Sawmill on your other devices to keep them syncing.
+- The app is now called Sawmill Beta.
+- Plus smaller improvements to style and wording, and fixes.
+
 ## 0.7.1 — 10 December 2026
 
 - Making a new agent can read the folders you let Sawyer use, and knows that agents can run commands, use the web and work with files, as you allow on their page.
