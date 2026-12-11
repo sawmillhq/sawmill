@@ -19,7 +19,6 @@ import {
   spaceApi,
   updates,
 } from "./api.ts";
-import { type AgentDoc, AgentDocView } from "./AgentDocView.tsx";
 import { agentRemoval } from "./agentRemoval.ts";
 import { AgentPage } from "./AgentPage.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
@@ -53,6 +52,7 @@ import { useChatWidth, useSidePageWidth, useSidePaneLayout, useSidebarLayout } f
 import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
+import { useSkillPages } from "./skillPages.ts";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
 import { spaceActions } from "./spaceActions.ts";
@@ -160,9 +160,8 @@ function WorkspaceView({
 }) {
   const open = spaces.flatMap((s) => (s.info ? [s.info] : []));
   const [selected, setSelected] = useState<Selected | null>(null);
-  // The agent whose page is open in place of a page. With `doc`, one of its
-  // skills is open in the editor instead.
-  const [openAgent, setOpenAgent] = useState<{ space: string; agent: string; doc?: AgentDoc } | null>(null);
+  // The agent whose page is open in place of a page. Its skills are pages: `selected`.
+  const [openAgent, setOpenAgent] = useState<{ space: string; agent: string } | null>(null);
   // The Inbox when it's open in place of a page: its list, or one item.
   const [inbox, setInbox] = useState<{ item: ItemRef | null } | null>(null);
   // The Activity view, with every chat, when it's open in place of a page.
@@ -194,12 +193,6 @@ function WorkspaceView({
   const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!(selected || openAgent || inbox || activityShown));
   const chatWidth = useChatWidth();
   const sidePageWidth = useSidePageWidth();
-  // The mode of what the main pane holds: the sidebar lists what it is about (modes.ts).
-  const mode = modeOf(chatMain ? "chat" : activityShown ? "activity" : inbox ? "inbox" : openAgent ? "agent" : selected ? "page" : null);
-  // A page in the side pane, beside what the main pane holds: a database's
-  // row beside its database page in Library, a document beside anything
-  // in Work. It lies over a conversation that's in the side pane.
-  const side = useSidePage(mode, current.path, selected?.space === current.path ? selected.page : null);
   const [chatOpened, setChatOpened] = useState(0);
   // Show the conversation, with the keyboard in it: beside what's open,
   // in place of a page that was there, unless it fills the window already.
@@ -226,6 +219,24 @@ function WorkspaceView({
   }, []);
   const openPaths = open.map((w) => w.path).join("\n");
   const { pages, statuses, agents, inboxItems, setInboxItems, chats, reload, listChats } = useSpaceLists(openPaths, setError);
+  // The agent a page belongs to, as its skill or under one: it opens in Work's main pane. `list`: a newer page list.
+  const agentOf = (space: string, id: string, list = pages[space]) => list?.find((p) => p.id === id)?.agent;
+  // The place shown in the middle, for back and forward.
+  const shownPlace: Place | null = chatMain
+    ? { kind: "chat" }
+    : activityShown
+      ? { kind: "activity" }
+      : inbox
+        ? { kind: "inbox", item: inbox.item }
+        : openAgent && openAgent.space === current.path
+          ? { kind: "agent", space: openAgent.space, agent: openAgent.agent }
+          : selected && { kind: "page", ...selected, ...(agentOf(selected.space, selected.page) && { agent: agentOf(selected.space, selected.page) }) };
+  // The mode of what the main pane holds: the sidebar lists what it is about (modes.ts).
+  const mode = modeOf(shownPlace);
+  // A page in the side pane, beside what the main pane holds: a database's
+  // row beside its database page in Library, a document beside anything
+  // in Work. It lies over a conversation that's in the side pane.
+  const side = useSidePage(mode, current.path, selected?.space === current.path ? selected.page : null);
   const { doneItem, held, heldAnswers } = useInboxAnswers(setInboxItems, reload, setError);
   const dev = useDevPanel();
   const devSlide = useSlide<HTMLElement>(dev.open);
@@ -308,7 +319,7 @@ function WorkspaceView({
 
   // An AI agent shows a page: it may have just made it, so the list first.
   const showPage = useRef<(space: string, id: string) => void>(() => {});
-  showPage.current = (space, id) => void reload(space).then(() => openPage(space, id));
+  showPage.current = (space, id) => void reload(space).then((list) => openPage(space, id, null, list));
   useEffect(() => {
     const unlisten = events.onShowPage((space, id) => showPage.current(space, id));
     return () => void unlisten.then((f) => f());
@@ -397,13 +408,13 @@ function WorkspaceView({
       setActivityShown(false);
     });
 
-  // An agent's page, or with `doc` one of its skills or a new one.
-  const selectAgent = (space: string, id: string, doc?: AgentDoc, keepChat = false) =>
+  // An agent's page.
+  const selectAgent = (space: string, id: string, keepChat = false) =>
     afterSave(() => {
       if (keepChat) keepChatBeside();
       setChosenSpace(space);
       setSelected(null);
-      setOpenAgent({ space, agent: id, doc });
+      setOpenAgent({ space, agent: id });
     });
 
   // The conversation in the main pane, with the window's width, in place
@@ -482,12 +493,13 @@ function WorkspaceView({
     [selectedPage],
   );
   const reloadCurrent = useCallback(() => void reload(currentRef.current), [reload]);
-  // An agent changed from its page or the editor: the sidebar, and the open view, read it again.
+  // An agent changed from its page: the sidebar, and the open view, read it again.
   const agentChanged = useCallback(() => {
     reloadCurrent();
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
-  // What the title bar's Trash button and ⌘⇧⌫ move to the Trash: the open page, skill or agent.
+  const { openSkill, skillLeft, newSkill } = useSkillPages({ pages, selected, reload, select, agentChanged, setError });
+  // What the title bar's Trash button and ⌘⇧⌫ move to the Trash: the open page (a skill too) or agent.
   const removeShown = selectedPage
     ? () => void page.current?.remove()
     : agentRemoval(openAgent?.space === current.path ? openAgent : null, {
@@ -495,13 +507,14 @@ function WorkspaceView({
         spaces: open.map((w) => w.path),
         selectAgent,
         openInbox,
-        agentChanged,
         reload,
         setError,
       });
-  // A page that is asked for: beside what Work holds, or in Library's main pane (modes.ts).
-  const openPage = (space: string, id: string, find: string | null = null) =>
-    pageGoes(mode, space, current.path) === "beside" ? side.open(id, find) : void select(space, id, find);
+  // A page that is asked for: beside what Work holds, or in Library's main
+  // pane (modes.ts); an agent's skill, or a page under one, in Work's main
+  // pane. `list`: the space's pages, newer than what this render has.
+  const openPage = (space: string, id: string, find: string | null = null, list = pages[space]) =>
+    !agentOf(space, id, list) && pageGoes(mode, space, current.path) === "beside" ? side.open(id, find) : void select(space, id, find);
   /**
    * Open a page in the main pane, from a row of the database there or from
    * the side pane; its title may be new, so the page list is read first.
@@ -560,19 +573,7 @@ function WorkspaceView({
   // The row on show as a page, if it is one, and the database page it belongs to.
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
-  // Back and forward through the places shown in the middle. A skill being
-  // made isn't one: going back to it would start another.
-  const shownPlace: Place | null = chatMain
-    ? { kind: "chat" }
-    : activityShown
-      ? { kind: "activity" }
-      : inbox
-      ? { kind: "inbox", item: inbox.item }
-      : openAgent && openAgent.space === current.path
-        ? openAgent.doc?.kind === "new" || openAgent.doc?.kind === "newPage"
-          ? null
-          : { kind: "agent", space: openAgent.space, agent: openAgent.agent, ...(openAgent.doc && { doc: openAgent.doc }) }
-        : selected && { kind: "page", space: selected.space, page: selected.page };
+  // Back and forward through the places shown in the middle (`shownPlace`).
   const stillThere = (place: Place) =>
     place.kind === "chat" || place.kind === "activity"
       ? true
@@ -587,7 +588,7 @@ function WorkspaceView({
       : place.kind === "page"
         ? select(place.space, place.page)
         : place.kind === "agent"
-          ? selectAgent(place.space, place.agent, place.doc)
+          ? selectAgent(place.space, place.agent)
           : place.kind === "activity"
             ? openActivity()
             : openInbox(place.item);
@@ -612,11 +613,12 @@ function WorkspaceView({
     if (last) return void show(last);
     if (to === "work") return void openInbox();
     const page = readLastPage(current.path);
-    void select(current.path, page && shownPages.some((p) => p.id === page) ? page : null);
+    void select(current.path, page && shownPages.some((p) => p.id === page && !p.agent) ? page : null);
   };
 
   const step = (by: 1 | -1) => {
-    const order = displayOrder(shownPages.filter((p) => p.kind !== "row"));
+    // Library's pages: an agent's skills aren't in its tree.
+    const order = displayOrder(shownPages.filter((p) => p.kind !== "row" && !p.agent));
     if (!order.length) return;
     const at = order.findIndex((p) => p.id === selectedPage);
     const next = at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, at + by));
@@ -628,6 +630,7 @@ function WorkspaceView({
     path: w.path,
     name: w.name,
     pages: pages[w.path] ?? [],
+    agents: agents[w.path] ?? [],
   }));
 
   const runSearch = (action: SearchAction) => {
@@ -644,27 +647,22 @@ function WorkspaceView({
   );
 
   // A link to a page goes there in the pane it's in (`beside`: it's in the
-  // side pane), and from Work beside what's there. An agent's page is
-  // always in the main pane.
+  // side pane), and from Work beside what's there. An agent's page, and
+  // its skills, are always in the main pane.
   const openLink = async (href: string, beside = false) => {
-    let target = linkTarget(href, shownPages, shownAgents);
+    let list = shownPages;
+    let target = linkTarget(href, list, shownAgents);
     // A page made a moment ago ("/page" in the editor, or by an agent) that the list doesn't have yet.
-    if (target.kind === "none" && /\/page\.md([?#]|$)/.test(href)) target = linkTarget(href, await reload(current.path), shownAgents);
+    if (target.kind === "none" && /\/page\.md([?#]|$)/.test(href)) {
+      list = await reload(current.path);
+      target = linkTarget(href, list, shownAgents);
+    }
     log("info", "ui", `Link clicked: ${href} (${target.kind})`);
     if (target.kind === "page") {
-      if (beside) side.open(target.id);
-      else openPage(current.path, target.id);
-    } else if (target.kind === "agent")
-      void selectAgent(
-        current.path,
-        target.agent,
-        target.under && target.skill
-          ? { kind: "page", skill: target.skill, page: target.under }
-          : target.skill
-            ? { kind: "skill", id: target.skill }
-            : undefined,
-        beside,
-      );
+      if (agentOf(current.path, target.id, list)) void select(current.path, target.id, null, beside);
+      else if (beside) side.open(target.id);
+      else openPage(current.path, target.id, null, list);
+    } else if (target.kind === "agent") void selectAgent(current.path, target.agent, beside);
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
@@ -757,7 +755,8 @@ function WorkspaceView({
           onRemoveFavorite={(space, id) => setFavorite(space, id, false)}
           agents={agents}
           openAgent={openAgent}
-          onSelectAgent={(space, id, doc) => void selectAgent(space, id, doc)}
+          onSelectAgent={(space, id) => void selectAgent(space, id)}
+          onNewSkill={(space, agent, parent) => void newSkill(space, agent, parent)}
           onNewAgent={(space) => void newAgent(space)}
           inboxCount={shownInbox.length}
           inboxOpen={!!inbox}
@@ -798,6 +797,8 @@ function WorkspaceView({
             <PageTitleBar
               nav={nav}
               trail={selectedPage ? trail(shownPages, selectedPage) : []}
+              agent={openSkill?.agent ? shownAgents.find((a) => a.id === openSkill.agent) : undefined}
+              onAgent={(id) => void selectAgent(current.path, id)}
               draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
               // While the conversation isn't in sight: put away, or under a page in the side pane.
               ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
@@ -838,19 +839,6 @@ function WorkspaceView({
                   onOpenPage={(id) => openPage(current.path, id)}
                   onOpenLink={openLink}
                 />
-              ) : openAgent && openAgent.space === current.path && openAgent.doc ? (
-                <AgentDocView
-                  key={`${openAgent.space}\n${openAgent.agent}\n${JSON.stringify(openAgent.doc)}`}
-                  agent={openAgent.agent}
-                  doc={openAgent.doc}
-                  diskVersion={diskVersion}
-                  onBack={() => setOpenAgent({ space: openAgent.space, agent: openAgent.agent })}
-                  onChanged={agentChanged}
-                  onOpen={(doc) => setOpenAgent({ ...openAgent, doc })}
-                  onOpenLink={openLink}
-                  onError={setError}
-                  linkable={linkable}
-                />
               ) : openAgent && openAgent.space === current.path ? (
                 <AgentPage
                   key={`${openAgent.space}\n${openAgent.agent}`}
@@ -879,8 +867,11 @@ function WorkspaceView({
                   display={openDisplay}
                   onDisplay={onDisplay}
                   onLoaded={onShown}
+                  onLeftChanged={skillLeft}
                   onDeleted={async () => {
-                    setSelected(null);
+                    // An agent's page: its agent's page shows in its place.
+                    if (openSkill?.agent) void selectAgent(current.path, openSkill.agent);
+                    else setSelected(null);
                     await reload(current.path);
                   }}
                   onError={setError}
@@ -934,14 +925,14 @@ function WorkspaceView({
             width={chatWidth.width}
             onResize={chatWidth.setWidth}
             pages={shownPages}
-            // What the conversation is about: the page in the other pane.
-            page={mode === "work" ? side.shown : selectedPage}
+            // What the conversation is about: the page in the other pane, or in Work's main pane a skill.
+            page={mode === "work" ? (side.shown ?? (openSkill ? selectedPage : null)) : selectedPage}
             spaceName={current.name}
             aiVersion={aiVersion}
             onBeforeAsk={flush}
             onOpenLink={(href) => void openLink(href, chatMain)}
             onOpenPage={(id) => openPage(current.path, id)}
-            onOpenAgent={(id) => void selectAgent(current.path, id, undefined, true)}
+            onOpenAgent={(id) => void selectAgent(current.path, id, true)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatPlace.set("off")}
             startWith={chatWith}

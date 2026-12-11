@@ -176,19 +176,9 @@ pub fn step(
     device: Option<&OnDevice>,
 ) -> Step {
     let pages = tree::list_pages(ws).unwrap_or_default();
-    // What the window opens: an agent's skill and the pages under it aren't
-    // in Library's tree yet.
-    let shown: std::collections::HashSet<String> = tree::library(pages.clone())
-        .into_iter()
-        .map(|page| page.id)
-        .collect();
     let result: Value = serde_json::from_str(result).unwrap_or_default();
     let page = |id: &Value| pages.iter().find(|page| Some(page.id.as_str()) == id.as_str());
-    let link = |id: &Value| {
-        page(id)
-            .map(|page| page.id.clone())
-            .filter(|id| shown.contains(id))
-    };
+    let link = |id: &Value| page(id).map(|page| page.id.clone());
     let titled = |title: &str| Some(if title.is_empty() { "Untitled" } else { title }.to_string());
     let database = |id: &Value| {
         id.as_str()
@@ -297,6 +287,7 @@ pub fn step(
         },
         "make_skill" => Step {
             what: input["title"].as_str().and_then(titled),
+            page: link(&result["id"]),
             changed: true,
             ..only("Added the skill")
         },
@@ -740,14 +731,24 @@ mod tests {
             "make_skill",
             json!({"title": "Check the hook", "text": "Read it."}),
         );
-        assert_eq!(made, changed("Added the skill", Some("Check the hook")));
-        // Its own skill is a page, changed and read as one, but not
-        // opened from the chat: the window shows it under its agent.
+        // Its own skill is a page, made, changed and opened from the chat as one.
+        let id = skill["id"].as_str().map(str::to_string);
+        let at_it = |step: Step| Step {
+            page: id.clone(),
+            ..step
+        };
+        assert_eq!(
+            made,
+            Step {
+                page: id.clone(),
+                ..changed("Added the skill", Some("Check the hook"))
+            }
+        );
         assert_eq!(
             space
                 .call("update_page", json!({"id": skill["id"], "append": "Then cut."}))
                 .0,
-            changed("Changed", Some("Check the hook"))
+            at_it(changed("Changed", Some("Check the hook")))
         );
         assert_eq!(
             space.call("delete_page", json!({"id": skill["id"]})).0,
@@ -761,7 +762,7 @@ mod tests {
         let key = trash["items"][0]["key"].clone();
         assert_eq!(
             space.call("restore_from_trash", json!({"key": key})).0,
-            changed("Restored", Some("Check the hook"))
+            at_it(changed("Restored", Some("Check the hook")))
         );
         // A built-in skill never by its name.
         assert_eq!(

@@ -1,6 +1,6 @@
 // The page editor as the app shows it, wherever text is written as a page
-// is: a page (PageView.tsx), one of an agent's skills, a page beside a
-// skill, an agent's notes (AgentDocView.tsx). What they all get is here, so
+// is: a page (PageView.tsx), an agent's skill among them, and an agent's
+// notes (AgentPage.tsx). What they all get is here, so
 // a change to how a page is edited reaches each of them: the AI's writing
 // commands, "[[" and the links' previews, emoji, callout icons, the toggles
 // left open, and writing on below the text. What only some have is the
@@ -29,8 +29,7 @@ interface PageBodyProps extends Pick<PageEditorViewProps, Passed> {
 }
 
 /** What the open toggles of the text at `place` are kept under: a page's id (a skill is a page), else the agent's. */
-const togglesOf = (place: Place) =>
-  "page" in place ? place.page : (place.under ?? place.skill ?? ["agent", place.agent, "", ""].join("\n"));
+const togglesOf = (place: Place) => ("page" in place ? place.page : ["agent", place.agent, "", ""].join("\n"));
 
 export function PageBody({ place, linkable, onError, onReady, ...passed }: PageBodyProps) {
   const api = useSpace();

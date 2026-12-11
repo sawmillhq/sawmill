@@ -408,11 +408,15 @@ For the `architecture` skill:
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
 - Text written as a page is goes through one component, `PageBody`
-  (PageBody.tsx): a page, an agent's skill, a page under a skill and an
-  agent's notes. What every one of them should get when editing goes
-  there (as writing on below the text did, writeOnBelow.ts), not in
-  `PageView` or `AgentDocView`: those pass on only what differs, such as
-  saving and images.
+  (PageBody.tsx): a page (an agent's skill is one) and an agent's notes.
+  What every one of them should get when editing goes there (as writing
+  on below the text did, writeOnBelow.ts), not in `PageView` or
+  `AgentPage`: those pass on only what differs, such as saving and
+  images.
+- The window's page list holds the agents' skills and the pages under
+  them too, marked with `agent`. What is Library's (its tree,
+  previous/next page, the last page the switch leads to) leaves those
+  out; they open in Work's main pane (`agentOf` in App.tsx).
 - Page views (`PageView`, `DatabasePageView`) have effects on their props
   (`initial`, `onDisplay`, `reread`) that set state in `App`. Pass them
   stable values (`useMemo`, `useCallback`), never `{ ...page }` or an

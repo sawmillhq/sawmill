@@ -1,16 +1,19 @@
 // An agent's page, opened from the sidebar or the chat's picker: who it is
 // and what people told it about its work (its notes, edited right here as a
-// page is), with a button to talk to it. Its skills are listed under it in
-// the sidebar and open in the editor from there (AgentDocView.tsx). Its name
+// page is), with a button to talk to it. Its skills are pages, under it in
+// Work's sidebar, opened in the page view from there. Its name
 // and icon are changed here by hand; the line on what it does is the AI's,
 // never edited by hand (agents-design.md). What it may use on this device
 // besides the pages is set here too (DeviceSettings.tsx).
-import { type KeyboardEvent, useCallback, useEffect, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
+import type { PageEditor } from "@sawmill/editor";
 import { type AgentDetails, type DeviceAccess, type WorkspaceInfo, failed } from "./api.ts";
 import { Backlinks } from "./Backlinks.tsx";
+import { log } from "./devlog.ts";
+import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
-import { AgentTextEditor } from "./AgentDocView.tsx";
+import { PageSaver } from "./pageSaver.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { DeviceSettings } from "./DeviceSettings.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
@@ -99,9 +102,8 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
       <h2>Notes</h2>
       <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
       {gone && <div className="banner banner-warn">This agent was removed meanwhile. Your latest edits weren't saved.</div>}
-      <AgentTextEditor
+      <NotesEditor
         agent={id}
-        doc={{ kind: "notes" }}
         initial={initialNotes}
         latest={agent.notes}
         onChanged={onChanged}
@@ -116,23 +118,81 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
 }
 
 /**
- * A name edited in place, as a page's title is: saved when it loses focus or
- * with Enter, and put back with Escape or when emptied. `goesOn`: Enter goes
- * on to the text under it, as from a page's title.
+ * The agent's notes, edited as a page is (PageBody.tsx): saved as they're
+ * typed, and merged with a newer version on disk (`latest`).
  */
-export function TextField({
+function NotesEditor({
+  agent,
+  initial,
+  latest,
+  onChanged,
+  onGone,
+  onOpenLink,
+  onError,
+  linkable,
+}: {
+  agent: string;
+  /** The notes as first read: the editor loads them once. */
+  initial: string;
+  /** The notes on disk now. */
+  latest: string | null;
+  /** Saved, once they're left. */
+  onChanged: () => void;
+  /** The agent was removed meanwhile: the latest edits weren't saved. */
+  onGone: () => void;
+  onOpenLink: (href: string) => void;
+  onError: (message: string) => void;
+  linkable: Linkable;
+}) {
+  const agents = useSpace().agents;
+  const changed = useRef(false);
+  const [saver] = useState(
+    () =>
+      new PageSaver({
+        base: initial,
+        write: async (base, body) => {
+          const result = await agents.writeNotes(agent, base, body);
+          if (result.status !== "gone") changed.current = true;
+          return result;
+        },
+        log: (message) => log("debug", "save", `Agent ${agent}, notes: ${message}`),
+        onEvent: (event) => {
+          if (event.kind === "gone") onGone();
+        },
+      }),
+  );
+  // A newer version on disk: shown, or merged with what's being typed.
+  useEffect(() => {
+    if (latest !== null) void saver.refresh({ body: latest, conflicts: [] });
+  }, [latest, saver]);
+  // Leaving: save, and the sidebar reads the agent again.
+  useEffect(() => () => void saver.flush().then(() => changed.current && onChanged()), [saver]);
+  return (
+    <PageBody
+      place={{ agent }}
+      linkable={linkable}
+      onError={onError}
+      markdown={initial}
+      onReady={(editor: PageEditor) => saver.attach(editor)}
+      onChange={() => saver.changed()}
+      onOpenLink={onOpenLink}
+    />
+  );
+}
+
+/**
+ * A name edited in place, as a page's title is: saved when it loses focus or
+ * with Enter, and put back with Escape or when emptied.
+ */
+function TextField({
   className,
   label,
   value,
-  autoFocus,
-  goesOn,
   onSave,
 }: {
   className: string;
   label: string;
   value: string;
-  autoFocus?: boolean;
-  goesOn?: boolean;
   onSave: (value: string) => void;
 }) {
   const [text, setText] = useState(value);
@@ -148,7 +208,6 @@ export function TextField({
       aria-label={label}
       placeholder={label}
       value={text}
-      autoFocus={autoFocus}
       spellCheck={false}
       onChange={(e) => setText(e.target.value)}
       onBlur={save}
@@ -158,8 +217,7 @@ export function TextField({
         if (e.key === "Escape") setText(value);
         // Saves as it loses focus; after the render, so after Escape there's nothing to save.
         const field = e.currentTarget;
-        const text = e.key === "Enter" && goesOn ? field.closest(".page")?.querySelector<HTMLElement>(".page-editor .ProseMirror") : null;
-        setTimeout(() => (text ? text.focus() : field.blur()));
+        setTimeout(() => field.blur());
       }}
     />
   );

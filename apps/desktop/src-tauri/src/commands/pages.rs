@@ -140,8 +140,7 @@ fn read_page_from(ws: &Workspace, id: &str) -> CmdResult<Page> {
 pub async fn list_pages(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<PageSummary>> {
     let (engine, _) = state.engine(&workspace)?;
     blocking("list_pages", move || {
-        let pages = tree::list_pages(&Workspace::new(engine.root())).map_err(text)?;
-        Ok(tree::library(pages))
+        tree::list_pages(&Workspace::new(engine.root())).map_err(text)
     })
     .await
 }

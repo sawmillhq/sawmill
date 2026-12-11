@@ -4,12 +4,13 @@
 // windowChrome.ts); on macOS the window's own buttons sit in its top left
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useContext } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Maximize2, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2, X } from "lucide-react";
-import type { PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
-import { PageIcon } from "./IconPicker.tsx";
+import type { AgentSummary, PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
+import { AgentIcon, PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
 import { tip } from "./shortcuts.ts";
+import { SpaceContext } from "./space.ts";
 import { WINDOW_DRAG } from "./windowChrome.ts";
 
 function TitleBar({ className, children }: { className?: string; children?: ReactNode }) {
@@ -127,6 +128,8 @@ export function SidePaneButtons({
 export function PageTitleBar({
   nav,
   trail,
+  agent,
+  onAgent,
   draftTitle,
   ask,
   onSelect,
@@ -139,6 +142,9 @@ export function PageTitleBar({
   nav: NavProps;
   /** The open page and its ancestors, outermost first; empty with no page open. */
   trail: PageSummary[];
+  /** The agent whose skill the open page is, or is under: before the trail, and opened by `onAgent`. */
+  agent?: AgentSummary;
+  onAgent?: (id: string) => void;
   /** The open page's title as it's being typed, before it's saved. */
   draftTitle: string | null;
   /** The button that opens the conversation beside what's shown, while it isn't showing. */
@@ -152,16 +158,23 @@ export function PageTitleBar({
   display: PageDisplay | null;
   onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
 }) {
+  const space = useContext(SpaceContext);
   return (
     <TitleBar className="titlebar-page">
       <NavButtons {...nav} />
       <nav className="breadcrumb" aria-label="Page location">
+        {agent && space && (
+          <button className="breadcrumb-item" title={agent.name} onClick={() => onAgent?.(agent.id)}>
+            <AgentIcon icon={agent.icon} agent={agent.id} workspace={space} size={16} />
+            <span className="breadcrumb-title">{agent.name}</span>
+          </button>
+        )}
         {trail.map((page, i) => {
           const last = i === trail.length - 1;
           const title = (last && draftTitle !== null ? draftTitle : page.title) || "Untitled";
           return (
             <Fragment key={page.id}>
-              {i > 0 && <ChevronRight size={13} className="breadcrumb-sep" aria-hidden />}
+              {(i > 0 || agent) && <ChevronRight size={13} className="breadcrumb-sep" aria-hidden />}
               <button
                 className={"breadcrumb-item" + (last ? " current" : "")}
                 aria-current={last ? "page" : undefined}

@@ -4,15 +4,16 @@ import { NOTHING_LEFT, chatOnReturn, lastIn, leave, modeOf, pageGoes } from "./m
 
 describe("modeOf", () => {
   it("is Library for a page, and for a pane with nothing in it", () => {
-    expect(modeOf("page")).toBe("library");
+    expect(modeOf({ kind: "page", space: "/s", page: "plans" })).toBe("library");
     expect(modeOf(null)).toBe("library");
   });
 
-  it("is Work for the Inbox, a conversation, Activity and an agent", () => {
-    expect(modeOf("inbox")).toBe("work");
-    expect(modeOf("chat")).toBe("work");
-    expect(modeOf("activity")).toBe("work");
-    expect(modeOf("agent")).toBe("work");
+  it("is Work for the Inbox, a conversation, Activity, an agent and its skills", () => {
+    expect(modeOf({ kind: "inbox", item: null })).toBe("work");
+    expect(modeOf({ kind: "chat" })).toBe("work");
+    expect(modeOf({ kind: "activity" })).toBe("work");
+    expect(modeOf({ kind: "agent", space: "/s", agent: "mail" })).toBe("work");
+    expect(modeOf({ kind: "page", space: "/s", page: "reply", agent: "mail" })).toBe("work");
   });
 });
 

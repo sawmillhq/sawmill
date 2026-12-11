@@ -1,6 +1,6 @@
 // The page tree as the sidebar shows it, for the sidebar, previous/next page
 // and the page switcher.
-import type { PageSummary } from "./api.ts";
+import type { AgentSummary, PageSummary } from "./api.ts";
 
 type Children = Map<string | null, PageSummary[]>;
 
@@ -46,8 +46,11 @@ export function pagesInside(pages: PageSummary[], id: string): string[] {
   return out;
 }
 
-/** Titles of a page's ancestors, outermost first. */
-export function ancestry(pages: PageSummary[], id: string): string[] {
+/**
+ * Titles of a page's ancestors, outermost first. A skill, or a page under
+ * one, starts with its agent's name, from `agents` when given.
+ */
+export function ancestry(pages: PageSummary[], id: string, agents: AgentSummary[] = []): string[] {
   const byId = new Map(pages.map((p) => [p.id, p]));
   const titles: string[] = [];
   let current = byId.get(id)?.parent;
@@ -57,7 +60,16 @@ export function ancestry(pages: PageSummary[], id: string): string[] {
     titles.unshift(page.title || "Untitled");
     current = page.parent;
   }
+  const agent = agents.find((a) => a.id === byId.get(id)?.agent);
+  if (agent) titles.unshift(agent.name);
   return titles;
+}
+
+/** The skill page `id` is or is under, if any: the nearest page up from it that is one. */
+export function skillOf(pages: PageSummary[], id: string): PageSummary | undefined {
+  return trail(pages, id)
+    .reverse()
+    .find((p) => p.kind === "skill");
 }
 
 /** A page and its ancestors, outermost first: the breadcrumb in the title bar. */

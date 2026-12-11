@@ -3,7 +3,7 @@ import { type History, type Place, NO_HISTORY, step, visit } from "./history.ts"
 
 const page = (id: string): Place => ({ kind: "page", space: "/s", page: id });
 const agent: Place = { kind: "agent", space: "/s", agent: "mail" };
-const skill: Place = { kind: "agent", space: "/s", agent: "mail", doc: { kind: "skill", id: "reply" } };
+const skill: Place = { kind: "page", space: "/s", page: "reply", agent: "mail" };
 const inbox: Place = { kind: "inbox", item: null };
 const all = () => true;
 
@@ -21,6 +21,12 @@ describe("visit", () => {
     expect(visit(back, page("d")).places).toEqual([page("a"), page("d")]);
     // Going back itself shows the history's place: nothing changes.
     expect(visit(back, page("a"))).toBe(back);
+  });
+
+  it("keeps a page in its place once it's known to be an agent's", () => {
+    const h = visited(agent, page("reply"), skill);
+    expect(h.places).toEqual([agent, skill]);
+    expect(h.at).toBe(1);
   });
 
   it("keeps the last hundred", () => {
@@ -58,7 +64,7 @@ describe("step", () => {
     expect(step(h, -1, inbox, (p) => p.kind === "inbox")).toBeNull();
   });
 
-  it("goes back to the last place from nothing open, or from a skill being made", () => {
+  it("goes back to the last place from nothing open", () => {
     expect(step(h, -1, null, all)).toBe(2);
     // The open page was deleted: the place before it.
     expect(step(h, -1, null, (p) => p.kind !== "inbox")).toBe(1);

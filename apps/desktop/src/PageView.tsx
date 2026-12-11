@@ -48,6 +48,8 @@ interface PageViewProps {
   /** The page was read (or couldn't be). */
   onLoaded?: () => void;
   onDeleted: () => void;
+  /** Left after it was changed here: a skill's agent gets its line written again. */
+  onLeftChanged?: () => void;
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
@@ -95,7 +97,7 @@ export function PageView(props: PageViewProps) {
   return <LoadedPage {...props} initial={page} />;
 }
 
-function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
+function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
   const [title, setTitle] = useState(initial.title);
   // The conflict blocks in the file, and how many the editor shows as blocks right now.
   const [conflicts, setConflicts] = useState<Conflict[]>(initial.conflicts);
@@ -125,11 +127,19 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   // Before the next page replaces it: that moves the scroller.
   useLayoutEffect(() => () => stopKeepingPlace.current?.(), []);
 
+  // Whether its text was written here, and what to do after it's left so.
+  const wrote = useRef(false);
+  const left = useRef(onLeftChanged);
+  left.current = onLeftChanged;
   const [saver] = useState(
     () =>
       new PageSaver({
         base: initial.body,
-        write: (base, body) => api.writePage(id, base, body),
+        write: async (base, body) => {
+          const result = await api.writePage(id, base, body);
+          if (result.status !== "gone") wrote.current = true;
+          return result;
+        },
         log: (message) => log("debug", "save", `Page ${id}: ${message}`),
         onEvent: (event) => {
           switch (event.kind) {
@@ -189,7 +199,10 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       close();
       void saver
         .flush()
-        .then(() => (isPageOpen(key) ? undefined : api.removeUnusedPageAssets(id)))
+        .then(() => {
+          if (wrote.current) left.current?.();
+          return isPageOpen(key) ? undefined : api.removeUnusedPageAssets(id);
+        })
         .catch((e) => log("warn", "save", `Couldn't remove unused files of page ${id}: ${errorText(e)}`));
     };
   }, [saver]);

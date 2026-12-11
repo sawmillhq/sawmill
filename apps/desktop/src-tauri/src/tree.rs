@@ -25,7 +25,8 @@ pub struct PageSummary {
     /// An emoji, `fluent:<name>` for an icon, or `assets/<file>` for an image
     /// (see `docsync::workspace::page_icon`).
     pub icon: Option<String>,
-    /// A skill's agent.
+    /// The agent a skill, or a page under one, belongs to: such a page is
+    /// in Work, under its agent, not in Library's tree.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
 }
@@ -83,6 +84,7 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
         });
     }
     normalize_parents(&mut pages);
+    belong_to_agents(&mut pages);
     pages.sort_by(|a, b| {
         let position = |p: &PageSummary| p.position.unwrap_or(f64::INFINITY);
         position(a)
@@ -92,16 +94,24 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
     Ok(pages)
 }
 
-/// The pages Library's tree shows: all but agents' skills and the pages
-/// under them, which are their agent's (`docs/agents-design.md`, "Skills").
-pub fn library(pages: Vec<PageSummary>) -> Vec<PageSummary> {
-    let skills: Vec<String> = pages
+/// The pages under a skill take its agent, at any depth (rows don't: they
+/// belong to their database). Library's tree leaves out the pages with an
+/// agent (`docs/agents-design.md`, "Skills"). Runs after [`normalize_parents`], so the
+/// parents make a tree.
+fn belong_to_agents(pages: &mut [PageSummary]) {
+    let skills: Vec<(String, String)> = pages
         .iter()
-        .filter(|p| p.kind == "skill")
-        .map(|p| p.id.clone())
+        .filter_map(|p| Some((p.id.clone(), p.agent.clone()?)))
         .collect();
-    let agents: HashSet<String> = skills.iter().flat_map(|skill| subtree(&pages, skill)).collect();
-    pages.into_iter().filter(|p| !agents.contains(&p.id)).collect()
+    for (skill, agent) in skills {
+        let under: HashSet<String> = subtree(pages, &skill).into_iter().collect();
+        for page in pages
+            .iter_mut()
+            .filter(|p| p.kind != "row" && under.contains(&p.id))
+        {
+            page.agent.get_or_insert_with(|| agent.clone());
+        }
+    }
 }
 
 /// Move a page under `parent` (`None`: the top level) and set positions:
@@ -280,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn library_leaves_out_skills_and_the_pages_under_them() {
+    fn skills_and_the_pages_under_them_name_their_agent() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let agent = ws.create_agent("Email", "").unwrap();
@@ -291,15 +301,20 @@ mod tests {
         let left = ws.create_page("Left", None).unwrap();
         ws.set_page_agent(&left, Some("gone")).unwrap();
 
+        let deeper = ws.create_page("Openings", Some(&tone)).unwrap();
         let all = list_pages(&ws).unwrap();
-        let kind = |id: &str| all.iter().find(|p| p.id == id).unwrap().kind;
+        let get = |id: &str| all.iter().find(|p| p.id == id).unwrap();
         assert_eq!(
-            (kind(&skill), kind(&tone), kind(&left)),
+            (get(&skill).kind, get(&tone).kind, get(&left).kind),
             ("skill", "page", "page")
         );
-        let shown: Vec<String> = library(all).into_iter().map(|p| p.id).collect();
-        assert_eq!(shown.len(), 2);
-        assert!(shown.contains(&plans) && shown.contains(&left));
+        for page in [&skill, &tone, &deeper] {
+            assert_eq!(get(page).agent.as_ref(), Some(&agent));
+        }
+        assert_eq!(
+            (get(&plans).agent.as_ref(), get(&left).agent.as_ref()),
+            (None, None)
+        );
     }
 
     #[test]

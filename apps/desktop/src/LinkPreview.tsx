@@ -1,8 +1,7 @@
-// What resting the pointer on a link to a page, an agent or a skill shows in
-// the editor, in place of its address: what it goes to, as a card that opens
+// What resting the pointer on a link to a page (an agent's skill too) or an
+// agent shows in the editor, in place of its address: what it goes to, as a card that opens
 // it (the editor's `renderLinkPreview`).
 import type { RenderLinkPreview } from "@sawmill/editor/react";
-import { Zap } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { AgentSummary, PageSummary } from "./api.ts";
 import { answerHtml } from "./chat.ts";
@@ -22,21 +21,15 @@ export function useLinkPreview(linkable: Linkable): RenderLinkPreview {
   return useCallback(
     (href) => {
       const target = linkTarget(href, pages, agents);
-      if (target.kind === "page") return <PagePreview page={pages.find((p) => p.id === target.id)!} pages={pages} />;
+      if (target.kind === "page") return <PagePreview page={pages.find((p) => p.id === target.id)!} linkable={linkable} />;
       if (target.kind !== "agent") return null;
-      const agent = agents.find((a) => a.id === target.agent)!;
-      const skill = target.skill ? agent.skills.find((s) => s.id === target.skill) : undefined;
-      return skill ? (
-        <Card icon={<Zap size={17} aria-hidden />} title={skill.title} where={`Skill of ${agent.name}`} />
-      ) : (
-        <AgentCard agent={agent} />
-      );
+      return <AgentCard agent={agents.find((a) => a.id === target.agent)!} />;
     },
-    [pages, agents],
+    [linkable],
   );
 }
 
-function PagePreview({ page, pages }: { page: PageSummary; pages: PageSummary[] }) {
+function PagePreview({ page, linkable }: { page: PageSummary; linkable: Linkable }) {
   const api = useSpace();
   const [excerpt, setExcerpt] = useState<string | null>(null);
   const database = page.kind === "database";
@@ -51,7 +44,9 @@ function PagePreview({ page, pages }: { page: PageSummary; pages: PageSummary[] 
       cancelled = true;
     };
   }, [api, page.id, database]);
-  const where = ancestry(pages, page.id).join(" / ");
+  // A skill says whose it is; a page under one starts at its agent.
+  const agent = page.kind === "skill" && linkable.agents.find((a) => a.id === page.agent);
+  const where = agent ? `Skill of ${agent.name}` : ancestry(linkable.pages, page.id, linkable.agents).join(" / ");
   return (
     <Card icon={<PageSummaryIcon page={page} size={18} />} title={page.title || "Untitled"} where={where || undefined}>
       {database ? (

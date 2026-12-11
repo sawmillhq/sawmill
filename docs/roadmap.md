@@ -115,26 +115,21 @@ Right after step 4 and in this order, so both can be used daily.
 - [x] **Built-in skills.** (#284, PR #286) Next: #285.
 - [x] **A skill is a page: stored as pages.** (#292, PR #303) Format 4; the
       window looks the same. Next: opened as pages, below.
-- [ ] **A skill is a page: opened as pages.** (#292) What makes the
-      links work as a page's.
-      - A skill opens in the page view, in Work, with its agent before
-        it in the bar; the separate view for skills goes. Back and
-        forward, and the conversation's "About" line, take it as a page.
-      - It is under its agent in Work's sidebar with its subpages, and
-        Library's page tree leaves it out. "+" beside an agent makes a
-        skill, "+" beside a skill a page under it.
-      - `[[` offers skills and the pages under them as pages, from
-        anywhere, and a new title after `[[` in a skill makes a page
-        under it. The card on a link, "Linked from" and search show them
-        with their agent's name.
-      - A skill's page has images, files, conflict blocks (#179, for
-        skills) and an icon, and goes to the Trash by itself.
-      - After a skill is left changed, the AI still writes the agent's
-        line again.
+- [x] **A skill is a page: opened as pages.** (#292) In the page view, in
+      Work, under its agent. Next: moving, below.
 - [ ] **A skill is a page: moving makes and unmakes one.** (#292) A page
-      dragged onto an agent becomes its skill; a skill dragged into the
-      page tree becomes an ordinary page; a skill moves from one agent
-      to another.
+      dragged onto an agent becomes its skill; a skill dragged into
+      Library's page tree becomes an ordinary page (and its pages with
+      it); a skill moves from one agent to another.
+- [ ] **Skills in the sidebar: dragging as in Library.** The agent's
+      skills and the pages under them are put in order by dragging, and a
+      page under one skill moves to another, as pages do in a space's
+      tree (`PageTree.tsx`, `pageMoves.ts`).
+- [ ] **A skill's look.** Its own icon, or one for each page under it, as
+      a page's, while it still shows that it's an agent's skill (a mark on
+      the icon, or its agent beside it). The line the AI writes when a
+      skill is left changed may show on the skill itself after all, under
+      its title.
 - [ ] **The notes as a page,** if wanted: the last text of an agent that
       is a file of its own, shown in the page editor through the shared
       component (#291). Open in
