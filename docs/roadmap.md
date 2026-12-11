@@ -555,7 +555,7 @@ Picked up after the agents (steps 4 and 5), roughly in this order.
       sidebar, the breadcrumb and search; workspaces have one too. Still to
       do: in links in the text.
 - [x] **Favorites in the sidebar.** (#204, PR #207)
-- [ ] **A menu for each page and skill.** One `...` menu, in the title
+- [ ] **A menu for each page and skill.** (#333) One `...` menu, in the title
       bar and on the row in the sidebar (also on right-click): rename,
       duplicate, add to or remove from Favorites, and move to the Trash,
       with more to come in the same place. Today these are separate

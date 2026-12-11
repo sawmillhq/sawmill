@@ -28,12 +28,21 @@ export function onMenuKeyDown(e: KeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-/** Close a menu on Escape or a click outside `ref`. */
+/**
+ * Close a menu on Escape or a click outside `ref`. A right-click outside
+ * closes it by its `contextmenu` event, not by its press: WebKit may send
+ * those in either order, and the right-click that opened a menu mustn't
+ * close it again.
+ */
 export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
+    const outside = (e: Event) => !ref.current?.contains(e.target as Node);
     const onPointer = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close();
+      if (e.button === 0 && !e.ctrlKey && outside(e)) close();
+    };
+    const onContextMenu = (e: MouseEvent) => {
+      if (outside(e)) close();
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -43,9 +52,11 @@ export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, cl
       }
     };
     document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("contextmenu", onContextMenu, true);
     document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("contextmenu", onContextMenu, true);
       document.removeEventListener("keydown", onKey, true);
     };
   }, [ref, open, close]);

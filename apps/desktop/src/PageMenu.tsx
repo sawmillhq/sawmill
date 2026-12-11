@@ -1,56 +1,114 @@
-// "…" in the page's title bar: what moves a page between Library and Work,
-// which never show at once, so a drag can't. On a page of Library, "Move to
-// an agent…": an agent, to be its skill, or a skill or a page under one, to
-// go under it. On a skill or a page under one, "Move to Library…": where in
+// "…" for a page or a skill: in the title bar for the open page, and on
+// its row in the sidebar, also on a right-click (pageRows.tsx). One menu,
+// the same everywhere, headed by what kind of page it is: rename,
+// duplicate, Favorites, moving it between Library and Work, and the Trash.
+// Moving is what a drag can't do, as Library and Work never show at once:
+// on a page of Library, "Move to an agent…": an agent, to be its skill, or a
+// skill or a page under one, to go under it. On a skill or a page under one, "Move to Library…": where in
 // Library's tree. The pages under it go along (pageMoves.ts).
-import { useState } from "react";
-import { BookOpen, Bot, Ellipsis } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { BookOpen, Bot, Copy, Ellipsis, Pencil, Star, StarOff, Trash2 } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { agentPlaces, libraryPlaces, type MovePlace, moveTo, type PageMove, placeTitle } from "./pageMoves.ts";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { titleRank } from "./pageTree.ts";
-import { Popover } from "./Popover.tsx";
+import { type Point, Popover } from "./Popover.tsx";
 
-type PageMenuSpace = Pick<WorkspaceInfo, "path" | "name" | "icon">;
+export type PageMenuSpace = Pick<WorkspaceInfo, "path" | "name" | "icon">;
+
+/** What the menu does to its page. */
+export interface PageMenuActions {
+  /** Its title, edited in place: in the page, or in its row. */
+  rename: () => void;
+  duplicate: () => void;
+  setFavorite: (favorite: boolean) => void;
+  move: (move: PageMove) => void;
+  remove: () => void;
+}
+
+/** A command in a menu of the sidebar's or the title bar's, with its icon; the first takes the keyboard. */
+export function MenuItem({
+  icon,
+  label,
+  onClick,
+  danger = false,
+  first = false,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  first?: boolean;
+}) {
+  return (
+    <button role="menuitem" className={"menu-item" + (danger ? " danger" : "")} autoFocus={first} onClick={onClick}>
+      <span className="menu-check" aria-hidden>
+        {icon}
+      </span>
+      <span className="menu-label">{label}</span>
+    </button>
+  );
+}
+
+/** What the menu's heading calls each kind of page. */
+const KIND: Record<string, string> = { page: "Page", skill: "Skill", database: "Database", row: "Row" };
 
 export function PageMenu({
   page,
   pages,
   agents,
   space,
-  onMove,
+  favorite,
+  actions,
+  open: controlled,
+  onOpenChange,
+  at,
+  triggerClass = "icon-button",
 }: {
-  /** The open page. */
   page: PageSummary;
   /** Its space's pages and agents. */
   pages: PageSummary[];
   agents: AgentSummary[];
   space: PageMenuSpace;
-  onMove: (move: PageMove) => void;
+  /** It's one of this person's favorites. */
+  favorite: boolean;
+  actions: PageMenuActions;
+  /** Set by a row, which also opens it on a right-click, `at` the pointer. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  at?: Point | null;
+  triggerClass?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   // The first step lists the commands; the second, where it goes.
   const [choosing, setChoosing] = useState(false);
+  const title = page.title || "Untitled";
   // A page of an agent's goes to Library; a page of Library's (no database, no row) to an agent.
   const toLibrary = !!page.agent;
-  if (!toLibrary && page.kind !== "page") return null;
-  const label = toLibrary ? "Move to Library" : "Move to an agent";
+  const movable = toLibrary || page.kind === "page";
+  const moveLabel = toLibrary ? "Move to Library" : "Move to an agent";
+  const item = (icon: ReactNode, label: string, act: () => void, options: { danger?: boolean; first?: boolean } = {}) => (
+    <MenuItem icon={icon} label={label} {...options} onClick={() => (setOpen(false), act())} />
+  );
 
   return (
     <Popover
-      label="Page"
+      label={title}
       open={open}
+      at={at}
       onOpenChange={(on) => {
         setOpen(on);
         setChoosing(false);
       }}
       trigger={(toggle, expanded) => (
         <button
-          className="icon-button"
+          className={triggerClass}
           title="More"
-          aria-label="More"
+          aria-label={`More for “${title}”`}
           aria-haspopup="menu"
           aria-expanded={expanded}
           onClick={toggle}
@@ -62,22 +120,34 @@ export function PageMenu({
       {() =>
         choosing ? (
           <PlaceChoices
-            title={label}
+            title={moveLabel}
             places={toLibrary ? libraryPlaces(pages) : agentPlaces(pages, agents)}
             space={space}
             empty={toLibrary ? "No page found." : agents.length ? "Nothing found." : "This space has no agents yet."}
             onChoose={(place) => {
               setOpen(false);
-              onMove(moveTo(page.id, place));
+              actions.move(moveTo(page.id, place));
             }}
           />
         ) : (
-          <button role="menuitem" className="menu-item" autoFocus onClick={() => setChoosing(true)}>
-            <span className="menu-check" aria-hidden>
-              {toLibrary ? <BookOpen size={14} /> : <Bot size={14} />}
-            </span>
-            <span className="menu-label">{label}…</span>
-          </button>
+          <>
+            <div className="db-menu-title">{KIND[page.kind] ?? "Page"}</div>
+            {item(<Pencil size={14} />, "Rename", actions.rename, { first: true })}
+            {page.kind !== "row" && item(<Copy size={14} />, "Duplicate", actions.duplicate)}
+            {favorite
+              ? item(<StarOff size={14} />, "Remove from Favorites", () => actions.setFavorite(false))
+              : item(<Star size={14} />, "Add to Favorites", () => actions.setFavorite(true))}
+            {movable && (
+              <button role="menuitem" className="menu-item" onClick={() => setChoosing(true)}>
+                <span className="menu-check" aria-hidden>
+                  {toLibrary ? <BookOpen size={14} /> : <Bot size={14} />}
+                </span>
+                <span className="menu-label">{moveLabel}…</span>
+              </button>
+            )}
+            <div className="menu-separator" role="separator" />
+            {item(<Trash2 size={14} />, "Move to Trash", actions.remove, { danger: true })}
+          </>
         )
       }
     </Popover>

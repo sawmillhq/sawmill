@@ -5,7 +5,7 @@
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
 import { Fragment, type ReactNode, useContext } from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Maximize2, PanelLeftClose, PanelLeftOpen, Search, Star, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Maximize2, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import type { AgentSummary, PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { AgentIcon, PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
@@ -123,7 +123,7 @@ export function SidePaneButtons({
 /**
  * Over the main pane, when it holds a page, the Inbox or an agent: back and
  * forward, where the page is in the page tree, and what can be done with
- * it. With the sidebar hidden it also has a search button.
+ * it: how it's shown, and its "…" menu (PageMenu.tsx, AgentMenu.tsx). With the sidebar hidden it also has a search button.
  */
 export function PageTitleBar({
   nav,
@@ -133,9 +133,6 @@ export function PageTitleBar({
   draftTitle,
   ask,
   onSelect,
-  onDelete,
-  favorite,
-  onFavorite,
   display,
   onDisplayChange,
   menu,
@@ -151,14 +148,10 @@ export function PageTitleBar({
   /** The button that opens the conversation beside what's shown, while it isn't showing. */
   ask?: ReactNode;
   onSelect: (id: string) => void;
-  onDelete?: () => void;
-  /** Whether the open page is one of this person's favorites, and the star that changes it. */
-  favorite: boolean;
-  onFavorite: (favorite: boolean) => void;
   /** The open page's display options (null while it loads). */
   display: PageDisplay | null;
   onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
-  /** "…": what else can be done with the open page (PageMenu.tsx). */
+  /** "…": what else can be done with the open page or agent. */
   menu?: ReactNode;
 }) {
   const space = useContext(SpaceContext);
@@ -193,24 +186,8 @@ export function PageTitleBar({
       </nav>
       <div className="spacer" />
       {ask}
-      {trail.length > 0 && (
-        <button
-          className="icon-button favorite-toggle"
-          title={favorite ? "Remove from favorites" : "Add to favorites"}
-          aria-label="Favorite"
-          aria-pressed={favorite}
-          onClick={() => onFavorite(!favorite)}
-        >
-          <Star size={15} />
-        </button>
-      )}
       {trail.length > 0 && <PageStyleMenu display={display} onChange={onDisplayChange} />}
       {menu}
-      {onDelete && (
-        <button className="icon-button danger" title={tip("Move to Trash", "deletePage")} aria-label="Move to Trash" onClick={onDelete}>
-          <Trash2 size={15} />
-        </button>
-      )}
     </TitleBar>
   );
 }

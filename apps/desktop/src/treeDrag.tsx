@@ -142,7 +142,8 @@ export function useTreeDrag<D, M>(options: Options<D, M>) {
   }, [active]);
 
   const start = (e: ReactPointerEvent<HTMLElement>, id: string, title: string) => {
-    if (e.button !== 0) return;
+    // A Control-click is a right-click on macOS: the row's menu, not a drag or opening it.
+    if (e.button !== 0 || e.ctrlKey) return;
     // No text selection: it would follow the pointer over the sidebar.
     e.preventDefault();
     stop();

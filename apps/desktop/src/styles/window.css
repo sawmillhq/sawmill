@@ -143,12 +143,6 @@ body.resizing .layout {
   color: var(--text);
 }
 
-/* The star of a page that's a favorite: filled in, in the brand's amber. */
-.favorite-toggle[aria-pressed="true"] svg {
-  color: var(--brand);
-  fill: currentColor;
-}
-
 /*
  * Shows and hides the sidebar. Always in the same spot, right of the
  * window's buttons, over whichever strip is leftmost.
@@ -300,6 +294,9 @@ body.resizing {
 }
 
 .space-toggle {
+  /* A right-click on the row opens its menu; it mustn't select the name as well. */
+  user-select: none;
+  -webkit-user-select: none;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -372,14 +369,6 @@ body.resizing {
   margin-right: 2px;
   color: var(--muted);
   font-size: 12px;
-}
-
-/* Inside the sidebar, which cuts off anything wider. */
-.space-menu {
-  top: calc(100% + 2px);
-  right: 2px;
-  width: max-content;
-  max-width: calc(100% - 4px);
 }
 
 .space-header .workspace-name {
@@ -495,7 +484,8 @@ body.resizing {
   background: var(--border);
 }
 
-.workspace-name.editing {
+.workspace-name.editing,
+.tree-rename.editing {
   cursor: text;
   background: var(--bg);
   outline: none;
@@ -913,6 +903,11 @@ body.dragging-page .tree-row .disclosure {
   margin-left: 6px;
 }
 
+/* A skill's mark sits right after its name, not at the row's end. */
+.tree-title:has(+ .tree-skill) {
+  flex: 0 1 auto;
+}
+
 /* A row that is a button (a skill), or the button in one, beside its other buttons (an agent, a favorite). */
 .row-button {
   border: 0;
@@ -945,8 +940,21 @@ button.tree-row.row-button {
   height: 22px;
 }
 
-.tree-row:hover .row-action {
+.tree-row:hover .row-action,
+.row-action[aria-expanded="true"] {
   visibility: visible;
+}
+
+/* A page's title being renamed in its row, in place of the title. */
+.tree-row .tree-rename {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
 }
 
 /* A favorite or a conversation: its icon lines up with the pages' and the agents'. */

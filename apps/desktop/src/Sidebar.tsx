@@ -38,8 +38,6 @@ interface SidebarProps {
   selected: { space: string; page: string } | null;
   /** This person's favorite pages, from every open space. */
   favorites: Favorite[];
-  /** Take a page off the favorites. */
-  onRemoveFavorite: (space: string, page: string) => void;
   /** Each open space's agents, by its folder. */
   agents: Record<string, AgentSummary[]>;
   /** The agent whose page is open. */
@@ -157,7 +155,14 @@ export function Sidebar(props: SidebarProps) {
   return (
     // Hidden, it stays in the page (so it can slide closed and open) but
     // can't be clicked or tabbed into.
-    <aside className={`sidebar ${mode}`} inert={props.hidden} aria-hidden={props.hidden || undefined}>
+    // The system's menu (Look Up, Inspect Element) has nothing for the sidebar's
+    // rows; theirs open on a right-click. A text field keeps it, for copy and paste.
+    <aside
+      className={`sidebar ${mode}`}
+      inert={props.hidden}
+      aria-hidden={props.hidden || undefined}
+      onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
+    >
       <div className="sidebar-clip">
         <div className="sidebar-content" style={{ width: props.width }}>
           <SidebarTitleBar />
@@ -239,7 +244,6 @@ export function Sidebar(props: SidebarProps) {
                 selected={selected}
                 several={open.length > 1}
                 onSelect={props.onSelect}
-                onRemove={props.onRemoveFavorite}
               />
               {spaces.map((entry) => {
                 const info = entry.info;

@@ -155,7 +155,10 @@ export function DatabasePageView({
     }
   };
 
-  useImperativeHandle(ref, () => ({ flush: saveTitle, remove }));
+  useImperativeHandle(ref, () => ({ flush: saveTitle, remove, rename: () => {
+      titleInput.current?.focus();
+      titleInput.current?.select();
+    } }));
 
   const activate = (viewId: string) => {
     setActiveId(viewId);

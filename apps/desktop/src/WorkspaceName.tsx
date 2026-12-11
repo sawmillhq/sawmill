@@ -7,15 +7,21 @@ export function renameTo(draft: string, current: string): string | null {
 }
 
 /**
- * Editing the workspace name in the sidebar header: Enter or leaving the
- * field saves, Escape cancels, and an empty name keeps the old one. The name
- * syncs to every device; folders and remotes keep theirs.
+ * Editing a name in place in the sidebar, a workspace's or a page's: Enter
+ * or leaving the field saves, Escape cancels, and an empty name keeps the
+ * old one. A workspace's name syncs to every device; folders and remotes
+ * keep theirs.
  */
-export function WorkspaceNameInput({
+export function NameInput({
   name,
+  label,
+  className,
   onDone,
 }: {
   name: string;
+  /** What the field is for: "Workspace name". */
+  label: string;
+  className: string;
   /** The new name, or null when nothing should change. */
   onDone: (name: string | null) => void;
 }) {
@@ -31,8 +37,8 @@ export function WorkspaceNameInput({
     <input
       autoFocus
       onFocus={(e) => e.currentTarget.select()}
-      className="workspace-name editing"
-      aria-label="Workspace name"
+      className={`${className} editing`}
+      aria-label={label}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => finish(true)}

@@ -612,8 +612,10 @@ developer mode only.
 - **Removing one.** Pause (its schedules stop), Duplicate and Delete are in
   the `...` menu. Delete asks first, and moves the agent to the Trash with
   its skills, notes, runs, Inbox items and its own databases, to restore
-  from there. For now Delete is the title bar's Trash button on its page;
-  the `...` menu is still to come.
+  from there. The menu is on the agent's row in the sidebar (also on a
+  right-click) and in its page's title bar; it has Rename, New chat, New
+  skill and Move to Trash so far, and Pause and Duplicate are still to
+  come.
 
 ### Runs and the Inbox
 

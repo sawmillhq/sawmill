@@ -1,12 +1,13 @@
-// What the sidebar and the keyboard do to the spaces and their pages:
-// making, moving and importing pages, and changing, reordering and
-// favouriting spaces. Each saves the open page first where that matters,
+// What the sidebar, the page menus and the keyboard do to the spaces and
+// their pages: making, renaming, duplicating, moving, deleting and
+// importing pages, favourites, and changing and reordering spaces. Each saves the open page first where that matters,
 // and says in the window's banner what couldn't be done.
 
 import { type WorkspaceEntry, type WorkspaceInfo, type PageSummary, api, failed, spaceApi } from "./api.ts";
 import { message } from "./Dialogs.tsx";
 import { importNotice } from "./importing.ts";
 import type { PageMove } from "./pageMoves.ts";
+import type { PageActions } from "./pageRows.tsx";
 
 export interface SpaceActionsDeps {
   /** Save the open page. */
@@ -22,9 +23,14 @@ export interface SpaceActionsDeps {
   show: (space: string, id: string) => void;
   /** Show a space's page tree. */
   expand: (space: string) => void;
+  /** A page of the space changed here: the open one reads it again. */
+  reread: (space: string) => void;
+  /** Move page `id` to the Trash if it's the open one, and say whether it was. */
+  removeOpen: (space: string, id: string) => boolean;
 }
 
-export function spaceActions({ flush, reload, refresh, setSpaces, updateInfo, setError, show, expand }: SpaceActionsDeps) {
+export function spaceActions(deps: SpaceActionsDeps) {
+  const { flush, reload, refresh, setSpaces, updateInfo, setError, show, expand, reread, removeOpen } = deps;
   const create = async (space: string, parent: string | null, title = "", kind: "page" | "database" = "page") => {
     try {
       await flush();
@@ -43,6 +49,41 @@ export function spaceActions({ flush, reload, refresh, setSpaces, updateInfo, se
       await spaceApi(space).movePage(id, move.parent, move.positions, move.agent, move.library);
     } catch (e) {
       setError(failed("move the page", e));
+    }
+    await reload(space);
+  };
+
+  // From a row's menu: the open page, if it's that one, shows the new title too.
+  const renamePage = async (space: string, id: string, title: string) => {
+    try {
+      await flush();
+      await spaceApi(space).renamePage(id, title);
+      reread(space);
+    } catch (e) {
+      setError(failed("rename the page", e));
+    }
+    await reload(space);
+  };
+
+  // With what was typed last; the copy opens.
+  const duplicatePage = async (space: string, id: string) => {
+    try {
+      await flush();
+      const copy = await spaceApi(space).duplicatePage(id);
+      await reload(space);
+      show(space, copy);
+    } catch (e) {
+      setError(failed("duplicate the page", e));
+    }
+  };
+
+  // Saved first: the open page may be inside it.
+  const removePage = async (space: string, id: string) => {
+    try {
+      await flush();
+      await spaceApi(space).deletePage(id);
+    } catch (e) {
+      setError(failed("move the page to the Trash", e));
     }
     await reload(space);
   };
@@ -84,5 +125,15 @@ export function spaceActions({ flush, reload, refresh, setSpaces, updateInfo, se
       .setFavorite(space, id, favorite)
       .then(updateInfo, (e) => setError(failed(favorite ? "add it to Favorites" : "take it out of Favorites", e)));
 
-  return { create, movePage, importPages, changeSpaces, reorderSpaces, setFavorite };
+  // What a page's menu does, in the title bar and on its row (PageMenu.tsx).
+  const pageActions: PageActions = {
+    rename: (space, id, title) => void renamePage(space, id, title),
+    duplicate: (space, id) => void duplicatePage(space, id),
+    setFavorite,
+    // Saved first: the open page may be the one that moves to the other mode.
+    move: (space, id, move) => void Promise.resolve(flush()).then(() => movePage(space, id, move)),
+    remove: (space, id) => void (removeOpen(space, id) || removePage(space, id)),
+  };
+
+  return { create, movePage, importPages, changeSpaces, reorderSpaces, setFavorite, pageActions };
 }

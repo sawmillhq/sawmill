@@ -28,8 +28,10 @@ import { renamedColors, renamedOptions, withChoice } from "./databases.ts";
 export interface PageViewHandle {
   /** Write unsaved edits (title and body). */
   flush(): Promise<void>;
-  /** Ask, then delete the page. */
+  /** Move the page to the Trash. */
   remove(): Promise<void>;
+  /** Put the keyboard in its title, all of it selected. */
+  rename(): void;
 }
 
 interface PageViewProps {
@@ -187,6 +189,10 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       await Promise.all([saver.flush(), saveTitle()]);
     },
     remove,
+    rename: () => {
+      titleInput.current?.focus();
+      titleInput.current?.select();
+    },
   }));
 
   useEffect(() => {

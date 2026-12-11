@@ -5,7 +5,7 @@
 // and icon are changed here by hand; the line on what it does is the AI's,
 // never edited by hand (agents-design.md). What it may use on this device
 // besides the pages is set here too (DeviceSettings.tsx).
-import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import type { PageEditor } from "@sawmill/editor";
 import { type AgentDetails, type DeviceAccess, type WorkspaceInfo, failed } from "./api.ts";
@@ -20,6 +20,12 @@ import { AgentIcon, IconControl } from "./IconPicker.tsx";
 import { useKeptPlace } from "./pageScroll.ts";
 import { useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
+
+/** What the title bar's menu does to the open agent's page. */
+export interface AgentPageHandle {
+  /** Put the keyboard in its name, all of it selected. */
+  rename(): void;
+}
 
 interface AgentPageProps {
   id: string;
@@ -37,7 +43,14 @@ interface AgentPageProps {
   linkable: Linkable;
 }
 
-export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLink, onError, linkable }: AgentPageProps) {
+export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
+  const nameField = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({
+    rename: () => {
+      nameField.current?.focus();
+      nameField.current?.select();
+    },
+  }));
   const agents = useSpace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
@@ -83,7 +96,7 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
         onSaveImage={(file) => agents.addAsset(id, file)}
       />
       <header className="page-header">
-        <TextField className="page-title" label="Name" value={agent.name} onSave={(name) => void change("name", name)} />
+        <TextField inputRef={nameField} className="page-title" label="Name" value={agent.name} onSave={(name) => void change("name", name)} />
       </header>
       {agent.description && <p className="agent-page-about">{agent.description}</p>}
       <p className="agent-page-home">
@@ -185,11 +198,13 @@ function NotesEditor({
  * with Enter, and put back with Escape or when emptied.
  */
 function TextField({
+  inputRef,
   className,
   label,
   value,
   onSave,
 }: {
+  inputRef?: Ref<HTMLInputElement>;
   className: string;
   label: string;
   value: string;
@@ -204,6 +219,7 @@ function TextField({
   };
   return (
     <input
+      ref={inputRef}
       className={className}
       aria-label={label}
       placeholder={label}

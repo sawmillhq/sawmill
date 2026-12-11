@@ -487,8 +487,8 @@ In Work:
 
 In Library:
 
-- **Favorites:** the pages a person starred in the title bar, from every
-  space in one list, and no row at all while there are none. They are the
+- **Favorites:** the pages a person added with a page's `...` menu, from
+  every space in one list, and no row at all while there are none. They are the
   person's own, and the same on all their devices: each workspace keeps
   them in a file per person
   ([sync-design.md](sync-design.md#on-disk-format)).
@@ -499,6 +499,12 @@ In Library:
   space's row has its menu (rename, a database, importing, settings,
   deleting), and "Add workspace…" ends the list. A page an agent changed
   since the person last saw it has a mark.
+- **A page's menu:** `...` on a page's or a skill's row, a right-click on
+  it, or `...` in the title bar for the open page: rename, duplicate (with
+  the pages inside it, and the databases only they show), add to or remove
+  from Favorites, move it between Library and an agent, and move it to the
+  Trash. Each menu says at its top what it's for (Page, Skill, Agent,
+  Workspace); agents' and spaces' rows open theirs on a right-click too.
 - **The Trash** is the last row: one list of what was deleted in every
   space, by a person or an agent, to restore or delete forever, or "Empty
   Trash" for all of it ([sync-design.md](sync-design.md#the-trash)).

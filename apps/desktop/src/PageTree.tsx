@@ -3,13 +3,15 @@
 // Drag a page to move it: onto another page to put it inside, or between
 // two to put it there: at the end of a list, out of it; far to the right,
 // into the list above (treeGaps.ts). A folded page held over opens. Esc
-// puts it back.
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+// puts it back. "…" or a right-click opens the page's menu (pageRows.tsx).
+import { useContext, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet, Zap } from "lucide-react";
 import type { PageSummary } from "./api.ts";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
 import { childrenOf } from "./pageTree.ts";
 import { PageIcon } from "./IconPicker.tsx";
+import { inRowControl, type RowMenus, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
+import { SpaceContext } from "./space.ts";
 import { useTreeDrag, type DropLine, type TreeDrag } from "./treeDrag.tsx";
 import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
 
@@ -37,6 +39,7 @@ export function PageTree({
   const children = useMemo(() => childrenOf(shown), [shown]);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const tree = useRef<HTMLUListElement>(null);
+  const rows = useRowMenus();
 
   const toggle = (id: string) =>
     setClosed((now) => {
@@ -111,8 +114,8 @@ export function PageTree({
   });
 
   const pointer = (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => {
-    // The buttons on a row do their own thing.
-    if ((e.target as HTMLElement).closest("button")) return;
+    // The buttons on a row do their own thing, and so do its menu and its title being edited.
+    if ((e.target as HTMLElement).closest("button") || inRowControl(e.target)) return;
     start(e, page.id, page.title || "Untitled");
   };
 
@@ -129,6 +132,7 @@ export function PageTree({
             closed={closed}
             drag={drag}
             pointer={pointer}
+            rows={rows}
             onToggle={toggle}
             onCreate={onCreate}
           />
@@ -169,6 +173,7 @@ function TreeItem({
   closed,
   drag,
   pointer,
+  rows,
   onToggle,
   onCreate,
 }: {
@@ -179,12 +184,14 @@ function TreeItem({
   closed: Set<string>;
   drag: Drag | null;
   pointer: Pointer;
+  rows: RowMenus;
   onToggle: (id: string) => void;
   onCreate: (parent: string | null) => void;
 }) {
   const open = !closed.has(page.id);
   const kids = children.get(page.id) ?? [];
   const target = drag?.drop && "inside" in drag.drop && drag.drop.inside === page.id;
+  const space = useContext(SpaceContext) ?? "";
   return (
     <li role="treeitem" aria-expanded={kids.length ? open : undefined} aria-selected={page.id === selected}>
       <div
@@ -199,6 +206,7 @@ function TreeItem({
         data-parent={page.parent ?? ""}
         data-depth={depth}
         onPointerDown={(e) => pointer(e, page)}
+        onContextMenu={rows.onContextMenu(page.id)}
       >
         {kids.length > 0 && (
           <button
@@ -213,7 +221,12 @@ function TreeItem({
           </button>
         )}
         <TreeIcon page={page} hasPages={kids.length > 0} />
-        <span className={"tree-title" + (page.title ? "" : " untitled")}>{page.title || "Untitled"}</span>
+        {rows.renaming === page.id ? (
+          <RowTitleInput rows={rows} space={space} page={page} />
+        ) : (
+          <span className={"tree-title" + (page.title ? "" : " untitled")}>{page.title || "Untitled"}</span>
+        )}
+        <RowPageMenu rows={rows} rowKey={page.id} space={space} page={page} />
         <button
           className="icon-button row-action"
           title="Add a page inside"
@@ -238,6 +251,7 @@ function TreeItem({
               closed={closed}
               drag={drag}
               pointer={pointer}
+              rows={rows}
               onToggle={onToggle}
               onCreate={onCreate}
             />

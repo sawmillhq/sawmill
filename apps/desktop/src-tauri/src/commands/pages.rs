@@ -377,6 +377,20 @@ pub async fn rename_page(
     .await
 }
 
+/// Duplicate a page with the pages inside it, and the databases only they
+/// show, next to it (`Workspace::duplicate_page`). Returns the copy's id.
+#[tauri::command]
+pub async fn duplicate_page(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<String> {
+    let (engine, edited) = state.engine(&workspace)?;
+    blocking("duplicate_page", move || {
+        let copy = Workspace::new(engine.root()).duplicate_page(&id).map_err(text)?;
+        devlog::info("app", format!("Duplicated page {id} as {copy}"));
+        edited();
+        Ok(copy)
+    })
+    .await
+}
+
 /// Change how a page is shown: `key` is "width" or "textSize", and `value`
 /// null puts it back to the default.
 #[tauri::command]

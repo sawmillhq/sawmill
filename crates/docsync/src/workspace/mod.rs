@@ -14,9 +14,11 @@ use crate::layout::{self, DATABASES_DIR, PAGE_BODY, PAGE_META, PAGES_DIR};
 use crate::{Error, Result, front_matter, json_merge};
 
 mod databases;
+mod duplicate;
 mod migrations;
 mod relations;
 
+pub use duplicate::copy_title;
 pub use relations::Backlink;
 mod skill_folders;
 
