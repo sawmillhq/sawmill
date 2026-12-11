@@ -113,7 +113,7 @@ Right after step 4 and in this order, so both can be used daily.
 - [x] **Tools and files on the device** (#253, #255).
 - [x] **Panes.** (#273, PR #274) Next: "Anything beside anything", below.
 - [x] **Built-in skills.** (#284, PR #286) Next: #285.
-- [x] **A skill is a page: stored as pages.** (#292) Format 4; the
+- [x] **A skill is a page: stored as pages.** (#292, PR #303) Format 4; the
       window looks the same. Next: opened as pages, below.
 - [ ] **A skill is a page: opened as pages.** (#292) What makes the
       links work as a page's.
