@@ -837,19 +837,36 @@ export interface AgentDetails extends AgentSummary {
   notes: string;
 }
 
-/** Release builds update themselves in the background: see src-tauri/src/updater.rs. */
+/** Release builds download a newer version at once and install it when asked: see src-tauri/src/updater.rs. */
+/** A newer version (updater.rs `AppUpdate`). */
+export interface AppUpdate {
+  version: string;
+  /** Its release notes, in Markdown. */
+  notes: string;
+  status:
+    | { state: "downloading"; downloaded: number; total: number | null }
+    | { state: "failed"; error: string }
+    | { state: "available" }
+    | { state: "installing" }
+    | { state: "ready" };
+}
+
 /** How "Check for Updates…" went (updater.rs `CheckReport`). */
 export interface UpdateCheck {
   title: string;
   text: string;
-  /** An update is installed: offer to restart into it. */
-  restart: boolean;
+  /** There's a newer version: open it rather than say anything. */
+  available: boolean;
 }
 
 export const updates = {
-  /** The version installed and waiting for a restart, if any. */
-  ready: () => invoke<string | null>("update_ready"),
-  /** Restart into it. Save the open page first. */
+  /** The newer version found, if any, and how far it is. */
+  status: () => invoke<AppUpdate | null>("update_status"),
+  /** Try a failed download again; `onUpdateStatus` tells how far it is. */
+  download: () => invoke<void>("download_update"),
+  /** Install the downloaded version; restart into it after. */
+  install: () => invoke<void>("install_update"),
+  /** Restart into it once installed. Save the open page first. */
   restart: () => invoke<void>("restart_to_update"),
 };
 
@@ -871,9 +888,9 @@ export const events = {
   /** The browser sign-in moved on to GitHub's install page. */
   onGitHubSignInStep: (handler: (step: "install") => void): Promise<UnlistenFn> =>
     listen<"install">("github-sign-in-step", (e) => handler(e.payload)),
-  /** A newer version was installed and runs from the next start. */
-  onUpdateReady: (handler: (version: string) => void): Promise<UnlistenFn> =>
-    listen<string>("update-ready", (e) => handler(e.payload)),
+  /** A newer version was found, or got further on its way. */
+  onUpdateStatus: (handler: (update: AppUpdate | null) => void): Promise<UnlistenFn> =>
+    listen<AppUpdate | null>("update-status", (e) => handler(e.payload)),
   /** "Exit Video Full Screen" in the View menu (macOS), or Escape while a video fills the screen. */
   onExitVideoFullscreen: (handler: () => void): Promise<UnlistenFn> => listen("exit-video-fullscreen", () => handler()),
   /** "Settings…" in the app menu (macOS), which also takes ⌘,. */

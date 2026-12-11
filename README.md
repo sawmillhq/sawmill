@@ -36,9 +36,9 @@ Or install it by hand:
    scroll down to the message about Sawmill and click **Open Anyway**.
    This is needed only once.
 
-After that, Sawmill updates itself: it downloads new versions in the
-background, and a "Restart to update" button appears at the bottom of the
-sidebar when one is ready.
+After that, Sawmill keeps itself up to date: it downloads a new version in
+the background, with its progress at the bottom of the sidebar. Once it's
+there, click the arrow to see what's new and update; the app restarts into it.
 
 If something goes wrong, the log is in Settings › About › Log file.
 

@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ActivityRow, type Who, activity, seenChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
-import { useAppUpdates } from "./appUpdates.ts";
+import { showUpdate, useAppUpdates } from "./appUpdates.ts";
 import {
   type AgentSummary,
   type PageDisplay,
@@ -17,7 +17,6 @@ import {
   events,
   failed,
   spaceApi,
-  updates,
 } from "./api.ts";
 import { agentRemoval } from "./agentRemoval.ts";
 import { AgentPage } from "./AgentPage.tsx";
@@ -26,7 +25,7 @@ import { NEW_AGENT } from "./chat.ts";
 import { chatRemoval } from "./chatRemoval.ts";
 import { useChatPlace } from "./conversationPlace.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
-import { ask, message } from "./Dialogs.tsx";
+import { message } from "./Dialogs.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { favoritePages } from "./favorites.ts";
 import { type Place, useHistory } from "./history.ts";
@@ -60,6 +59,7 @@ import { useSpaceLists } from "./spaceLists.ts";
 import { PageMenu } from "./PageMenu.tsx";
 import type { PageMove } from "./pageMoves.ts";
 import { type NavProps, PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
+import { UpdateDialog } from "./UpdateDialog.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
 import {
@@ -92,16 +92,9 @@ export function App() {
   const beforeRestart = useRef(async () => {});
   // "Check for Updates…" in the app menu, also over the welcome screen.
   useEffect(() => {
-    const unlisten = events.onUpdateChecked(async (report) => {
-      if (!report.restart) return message(report.text, { title: report.title });
-      if (!(await ask(report.text, { title: report.title, okLabel: "Restart now", cancelLabel: "Later" }))) return;
-      try {
-        await beforeRestart.current();
-        await updates.restart();
-      } catch (e) {
-        log("error", "ui", `Couldn't restart to update: ${errorText(e)}`);
-      }
-    });
+    const unlisten = events.onUpdateChecked((report) =>
+      report.available ? showUpdate() : void message(report.text, { title: report.title }),
+    );
     return () => void unlisten.then((f) => f());
   }, []);
 
@@ -127,16 +120,22 @@ export function App() {
   );
 
   if (!spaces) return <div className="splash" />;
-  if (!spaces.some((s) => s.info)) return <Welcome onOpened={opened} />;
   return (
-    <WorkspaceView
-      spaces={spaces}
-      setSpaces={setSpaces}
-      refresh={refresh}
-      added={added}
-      onAdded={opened}
-      beforeRestart={beforeRestart}
-    />
+    <>
+      {spaces.some((s) => s.info) ? (
+        <WorkspaceView
+          spaces={spaces}
+          setSpaces={setSpaces}
+          refresh={refresh}
+          added={added}
+          onAdded={opened}
+          beforeRestart={beforeRestart}
+        />
+      ) : (
+        <Welcome onOpened={opened} />
+      )}
+      <UpdateDialog beforeRestart={beforeRestart} />
+    </>
   );
 }
 
@@ -288,7 +287,7 @@ function WorkspaceView({
     return () => unlisten.forEach((u) => void u.then((f) => f()));
   }, [reload, refresh, updateInfo]);
 
-  const { updateVersion, newNotes, notesShown } = useAppUpdates();
+  const { newNotes, notesShown } = useAppUpdates();
   const showWhatsNew = () => {
     notesShown();
     setDialog("whatsNew");
@@ -298,10 +297,6 @@ function WorkspaceView({
   };
   beforeRestart.current = flush;
   useEffect(() => () => void (beforeRestart.current = async () => {}), [beforeRestart]);
-  const restartToUpdate = async () => {
-    await flush();
-    await updates.restart();
-  };
 
   // The app menu's "Settings…" and "What's New…".
   const coveredNow = useRef(adding);
@@ -797,10 +792,8 @@ function WorkspaceView({
           hidden={sidebar.hidden}
           onResize={sidebar.setWidth}
           onOpenDevPanel={dev.enabled ? dev.toggle : undefined}
-          updateVersion={updateVersion}
           newNotes={newNotes?.version ?? null}
           onShowWhatsNew={showWhatsNew}
-          onRestartToUpdate={() => void restartToUpdate().catch((e) => setError(failed("restart to update", e)))}
         />
         {!chatMain && (
           <main className="main">
