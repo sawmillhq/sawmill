@@ -1,29 +1,25 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { PageEditor, Reader, Writer } from "@sawmill/editor";
-import { PageEditorView } from "@sawmill/editor/react";
+import type { PageEditor, Reader } from "@sawmill/editor";
 import { type Ref, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type Conflict,
   type Page,
   type PageDisplay,
   type PageProperties as Properties,
-  aiApi,
   errorText,
   failed,
 } from "./api.ts";
 import { ConflictPanel } from "./ConflictPanel.tsx";
 import { DatabasePageView } from "./DatabasePageView.tsx";
 import { log } from "./devlog.ts";
-import { PageIconControl, renderCalloutIconPicker, usePageIcon } from "./IconPicker.tsx";
+import { PageBody } from "./PageBody.tsx";
+import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
 import { PageProperties, type PropertyActions } from "./PageProperties.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
-import { type Linkable, usePageLinks } from "./pageLinks.tsx";
+import type { Linkable } from "./pageLinks.tsx";
 import { Backlinks } from "./Backlinks.tsx";
-import { useLinkPreview } from "./LinkPreview.tsx";
-import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
-import { iconPicture, useFindEmoji } from "./icons.ts";
 import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 import { keepPlace } from "./pageScroll.ts";
@@ -128,12 +124,6 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   const stopKeepingPlace = useRef<(() => void) | null>(null);
   // Before the next page replaces it: that moves the scroller.
   useLayoutEffect(() => () => stopKeepingPlace.current?.(), []);
-  // The connected AI, for the editor's writing commands on selected text.
-  // Without one a command says where to connect it.
-  const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);
-  const pageLinks = usePageLinks({ page: id }, linkable, onError);
-  const linkPreview = useLinkPreview(linkable);
-  const findEmoji = useFindEmoji();
 
   const [saver] = useState(
     () =>
@@ -328,17 +318,6 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       className="page"
       data-width={(display ?? initial.display).width ?? undefined}
       data-text-size={(display ?? initial.display).textSize ?? undefined}
-      onMouseDown={(e) => {
-        // A click in the empty space below the last block: write on at the
-        // end, as in Notion. Only on the page's background, never on text,
-        // buttons or the editor's menus.
-        const content = e.currentTarget.querySelector<HTMLElement>(".page-editor .ProseMirror");
-        if (e.button !== 0 || !content || !editorRef.current) return;
-        if (!isBackground(e.target as Element, e.currentTarget)) return;
-        if (e.clientY <= content.getBoundingClientRect().bottom) return;
-        e.preventDefault();
-        editorRef.current.commands.continueAtEnd();
-      }}
     >
       {notice && <div className="banner banner-warn">{notice}</div>}
       <PageIconControl page={id} icon={pageIcon.icon} onChange={pageIcon.change} />
@@ -379,7 +358,10 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         onKeep={(i, v) => void keep(i, v)}
         onShow={() => editorRef.current?.showConflict()}
       />
-      <PageEditorView
+      <PageBody
+        place={{ page: id }}
+        linkable={linkable}
+        onError={onError}
         markdown={initial.body}
         reader={reader}
         onReady={(editor: PageEditor) => {
@@ -399,24 +381,11 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           setConflictsInPage(editor.conflicts.length);
         }}
         onOpenLink={onOpenLink}
-        openToggles={readOpenToggles(id)}
-        onTogglesChange={(open) => keepOpenToggles(id, open)}
         imageSrc={(src) => imageUrl(api.workspace, id, src)}
         addImage={addImage}
         downloadImage={(src) => void downloadImage(src)}
-        writer={writer}
-        findEmoji={findEmoji}
-        pageLinks={pageLinks}
-        renderLinkPreview={linkPreview}
-        renderIconPicker={renderCalloutIconPicker}
-        iconPicture={iconPicture}
       />
       <Backlinks to={{ page: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>
   );
-}
-
-/** Whether `target` is the page's empty background rather than something in it. */
-function isBackground(target: Element, page: Element): boolean {
-  return target === page || target.matches(".page-editor, .page-editor > div:not([class*='page-'])");
 }
