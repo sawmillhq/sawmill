@@ -155,8 +155,9 @@ flowchart LR
   `App.tsx` holds the open spaces, the open page and the panes, with
   hooks beside it for what stands on its own (`spaceLists.ts`,
   `spaceActions.ts`, `inboxAnswers.ts`, …);
-  `api.ts` wraps every command and event, and `spaceApi(path)` /
-  `useSpace()` scope them to one space. Logic sits in plain `.ts` files
+  `api.ts` wraps every command and event (the databases', agents' and
+  AI's in `databaseApi.ts`, `agentApi.ts` and `aiApi.ts` beside it), and
+  `spaceApi(path)` / `useSpace()` scope them to one space. Logic sits in plain `.ts` files
   beside the components and is unit-tested with Vitest.
 - **The editor** (`packages/editor`): Milkdown/ProseMirror, set up so a
   saved page changes only the lines someone edited
