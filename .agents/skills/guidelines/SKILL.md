@@ -124,9 +124,10 @@ the workflow's `skills` line instead.
   merge when the maintainer asks. A diff that undoes something means a
   shared skill was edited here: move that edit first.
 - **With `updates: merge`** the workflow merges that PR itself, unless
-  `merge` is `maintainer`. Nobody checks it first, so when you find that
-  an update clashes with the `project` skill, fix the `project` skill
-  (for review, as a change to the rules may need).
+  `merge` is `maintainer`, once the checks it starts on the PR pass. CI
+  checks the code, not the rules: nobody reads the update first, so when
+  you find that an update clashes with the `project` skill, fix the
+  `project` skill (for review, as a change to the rules may need).
 - **No workflow yet?** Suggest it to the maintainer once, and don't add it
   unasked. Setting it up is in the baseline's README ("Keep the skills up
   to date").
