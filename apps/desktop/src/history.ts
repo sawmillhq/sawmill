@@ -14,6 +14,8 @@ export type Place =
   | { kind: "inbox"; item: ItemRef | null }
   /** Every conversation, from the sidebar's "Activity". */
   | { kind: "activity" }
+  /** Every skill that starts by itself, from the sidebar's "Scheduled". */
+  | { kind: "schedules" }
   /** The conversation, filling the main pane: whichever chat it shows. */
   | { kind: "chat" };
 

@@ -36,6 +36,6 @@ test("an agent's skill, or a page under one, names its agent", () => {
   const pages = {
     "/a": [{ ...page("skill", null, "skill"), agent: "ag" }, { ...page("under", "skill"), agent: "ag" }, page("plain")],
   };
-  const agents = { "/a": [{ id: "ag", name: "Mail", description: "", icon: null }] };
+  const agents = { "/a": [{ id: "ag", name: "Mail", description: "", icon: null, schedules: [] }] };
   expect(favoritePages(open, pages, agents).map((f) => f.agent)).toEqual(["Mail", "Mail", undefined]);
 });

@@ -1,8 +1,9 @@
-import { CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquareTerminal, Trash2 } from "lucide-react";
+import { CalendarClock, CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { ActivityList } from "./Activity.tsx";
-import type { ActivityRow, Who } from "./activity.ts";
+import { type ActivityRow, type Who, whoName } from "./activity.ts";
 import { AgentList } from "./AgentList.tsx";
+import { ASSISTANT } from "./chat.ts";
 import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
 import type { Favorite } from "./favorites.ts";
@@ -52,6 +53,8 @@ interface SidebarProps {
   /** The Inbox is what's open. */
   inboxOpen: boolean;
   onOpenInbox: () => void;
+  /** "Scheduled", every skill that starts by itself, is what's open; and opening it, or "New schedule". */
+  scheduled: { open: boolean; onOpen: () => void; onNew: () => void };
   /** Every space's conversations, those that wait for the person first (activity.ts). */
   activity: ActivityRow[];
   /** The conversation that fills the main pane. */
@@ -167,6 +170,14 @@ export function Sidebar(props: SidebarProps) {
           <ModeSwitch mode={mode} inboxCount={props.inboxCount} onMode={props.onMode} />
           <div className="sidebar-mode" hidden={mode !== "work"}>
             <button
+              className="button sidebar-new-chat"
+              title={tip(`A new conversation, with ${props.talkedToLast ? whoName(props.agents, props.talkedToLast) : ASSISTANT}`, "newChat")}
+              onClick={() => props.onNewChat(null)}
+            >
+              <SquarePen size={15} aria-hidden />
+              <span>New chat</span>
+            </button>
+            <button
               className={"sidebar-row" + (props.inboxOpen ? " selected" : "")}
               title="What your agents have for you"
               aria-current={props.inboxOpen ? "page" : undefined}
@@ -180,6 +191,20 @@ export function Sidebar(props: SidebarProps) {
                 </span>
               )}
             </button>
+            <div className={"sidebar-split" + (props.scheduled.open ? " selected" : "")}>
+              <button
+                className="sidebar-row"
+                title="Every skill that starts by itself"
+                aria-current={props.scheduled.open ? "page" : undefined}
+                onClick={props.scheduled.onOpen}
+              >
+                <CalendarClock size={14} aria-hidden />
+                <span>Scheduled</span>
+              </button>
+              <button className="icon-button" title="New schedule" aria-label="New schedule" onClick={props.scheduled.onNew}>
+                <Plus size={14} />
+              </button>
+            </div>
             <nav className="tree" aria-label="Activity and agents">
               <ActivityList
                 rows={props.activity}
@@ -187,10 +212,8 @@ export function Sidebar(props: SidebarProps) {
                 spaceName={(path) => (open.length > 1 ? open.find((s) => s.workspace.path === path)?.workspace.name : undefined)}
                 showing={props.showingChat}
                 allOpen={props.activityOpen}
-                last={props.talkedToLast}
                 onOpen={props.onOpenChat}
                 onOpenAll={props.onOpenActivity}
-                onNew={() => props.onNewChat(null)}
               />
               {open.length > 0 && (
                 <AgentList

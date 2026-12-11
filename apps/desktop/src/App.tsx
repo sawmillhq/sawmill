@@ -4,21 +4,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ActivityRow, type Who, activity, seenChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
+import { NewSchedule } from "./NewSchedule.tsx";
+import { SchedulesView } from "./SchedulesView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
-import {
-  type AgentSummary,
-  type PageDisplay,
-  type PageDisplayKey,
-  type PageSummary,
-  type WorkspaceEntry,
-  type WorkspaceInfo,
-  api,
-  errorText,
-  events,
-  failed,
-  spaceApi,
-  updates,
-} from "./api.ts";
+import { type AgentSummary, type PageDisplay, type PageDisplayKey, type PageSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, failed, spaceApi, updates } from "./api.ts";
 import { agentRemoval } from "./agentRemoval.ts";
 import { AgentPage } from "./AgentPage.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
@@ -52,7 +41,7 @@ import { useChatWidth, useSidePageWidth, useSidePaneLayout, useSidebarLayout } f
 import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
-import { useSkillPages } from "./skillPages.ts";
+import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
 import { spaceActions } from "./spaceActions.ts";
@@ -62,15 +51,7 @@ import type { PageMove } from "./pageMoves.ts";
 import { type NavProps, PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
-import {
-  keepLastAgent,
-  keepLastPage,
-  keepLastSpace,
-  readLastPage,
-  readLastSpace,
-  useCollapsedSpaces,
-  useStartPlace,
-} from "./windowPlace.ts";
+import { keepLastAgent, keepLastPage, keepLastSpace, readLastPage, readLastSpace, useCollapsedSpaces, useStartPlace } from "./windowPlace.ts";
 
 // The same empty lists every time, so what depends on them isn't redone.
 const NO_PAGES: PageSummary[] = [];
@@ -166,8 +147,8 @@ function WorkspaceView({
   const [openAgent, setOpenAgent] = useState<{ space: string; agent: string } | null>(null);
   // The Inbox when it's open in place of a page: its list, or one item.
   const [inbox, setInbox] = useState<{ item: ItemRef | null } | null>(null);
-  // The Activity view, with every chat, when it's open in place of a page.
-  const [activityShown, setActivityShown] = useState(false);
+  // Activity, with every chat, or "Scheduled", when it's open in place of a page.
+  const [listShown, setListShown] = useState<"activity" | "schedules" | null>(null);
   // The open page's space, or with none open the space last worked in.
   const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
   const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
@@ -182,7 +163,7 @@ function WorkspaceView({
   const [reveal, setReveal] = useState<string | null>(null);
   const sidebar = useSidebarLayout();
   const [error, setErrorState] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | "trash" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | "trash" | "schedule" | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
   // The space Settings shows: the current one unless it was opened from another's menu.
   const [settingsSpace, setSettingsSpace] = useState<string | null>(null);
@@ -192,7 +173,7 @@ function WorkspaceView({
     setDialog("settings");
   };
   const settingsWorkspace = open.find((w) => w.path === settingsSpace) ?? current;
-  const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!(selected || openAgent || inbox || activityShown));
+  const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!(selected || openAgent || inbox || listShown));
   const chatWidth = useChatWidth();
   const sidePageWidth = useSidePageWidth();
   const [chatOpened, setChatOpened] = useState(0);
@@ -226,8 +207,8 @@ function WorkspaceView({
   // The place shown in the middle, for back and forward.
   const shownPlace: Place | null = chatMain
     ? { kind: "chat" }
-    : activityShown
-      ? { kind: "activity" }
+    : listShown
+      ? { kind: listShown }
       : inbox
         ? { kind: "inbox", item: inbox.item }
         : openAgent && openAgent.space === current.path
@@ -355,7 +336,7 @@ function WorkspaceView({
   useEffect(() => {
     if (!openAgent) return;
     setInbox(null);
-    setActivityShown(false);
+    setListShown(null);
     keepLastAgent(openAgent.space, openAgent.agent);
   }, [openAgent]);
 
@@ -407,7 +388,7 @@ function WorkspaceView({
       // In place of an agent's page, the Inbox or Activity, in the same step: the window is in Library at once.
       setOpenAgent(null);
       setInbox(null);
-      setActivityShown(false);
+      setListShown(null);
     });
 
   // An agent's page.
@@ -428,7 +409,7 @@ function WorkspaceView({
       setSelected(null);
       setOpenAgent(null);
       setInbox(null);
-      setActivityShown(false);
+      setListShown(null);
       chatPlace.set("main");
       setChatOpened((n) => n + 1);
     });
@@ -439,7 +420,7 @@ function WorkspaceView({
     afterSave(() => {
       setSelected(null);
       setOpenAgent(null);
-      setActivityShown(false);
+      setListShown(null);
       if (item) setChosenSpace(item.space);
       // Only what says which item it is: the history compares places.
       setInbox({ item: item && { space: item.space, agent: item.agent, id: item.id } });
@@ -452,13 +433,13 @@ function WorkspaceView({
     setChatWith({ agent: row.agent, chat: row.id });
     void fillChat();
   };
-  // Every conversation, in place of a page.
-  const openActivity = () =>
+  // Every conversation, or every schedule, in place of a page.
+  const openList = (kind: "activity" | "schedules") =>
     afterSave(() => {
       setSelected(null);
       setOpenAgent(null);
       setInbox(null);
-      setActivityShown(true);
+      setListShown(kind);
     });
   const deleteChat = chatRemoval({ showing: showingChat, startNew: (agent) => setChatWith({ agent }), listChats, setError });
   const onShowingChat = useCallback(
@@ -500,7 +481,7 @@ function WorkspaceView({
     reloadCurrent();
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
-  const { openSkill, skillLeft, newSkill } = useSkillPages({ pages, selected, reload, select, agentChanged, setError });
+  const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError });
   // What the title bar's Trash button and ⌘⇧⌫ move to the Trash: the open page (a skill too) or agent.
   const removeShown = selectedPage
     ? () => void page.current?.remove()
@@ -581,7 +562,7 @@ function WorkspaceView({
 
   // Back and forward through the places shown in the middle (`shownPlace`).
   const stillThere = (place: Place) =>
-    place.kind === "chat" || place.kind === "activity"
+    place.kind === "chat" || place.kind === "activity" || place.kind === "schedules"
       ? true
       : place.kind === "page"
         ? !!pages[place.space]?.some((p) => p.id === place.page)
@@ -595,8 +576,8 @@ function WorkspaceView({
         ? select(place.space, place.page)
         : place.kind === "agent"
           ? selectAgent(place.space, place.agent)
-          : place.kind === "activity"
-            ? openActivity()
+          : place.kind === "activity" || place.kind === "schedules"
+            ? openList(place.kind)
             : openInbox(place.item);
   const { backTo, forwardTo, goTo, places } = useHistory(shownPlace, stillThere, (place) => void show(place));
   // The sidebar's switch leads to where the other mode was left: Work
@@ -680,6 +661,7 @@ function WorkspaceView({
     showShortcuts: () => (inCodeBlock() ? false : setDialog((d) => (d === "shortcuts" ? null : "shortcuts"))),
     openSettings: () => (dialog === "settings" ? setDialog(null) : openSettings()),
     toggleChat: () => (chatKey(chatNow, !!side.shown) === "close" ? chatPlace.set("off") : showChat()),
+    newChat: () => newChat(null),
     newPage: () => void create(current.path, null),
     newSubpage: selectedPage ? () => void create(current.path, selectedPage) : undefined,
     previousPage: () => step(-1),
@@ -774,8 +756,9 @@ function WorkspaceView({
           activity={activityRows}
           showingChat={chatMain ? showingChat : null}
           onOpenChat={openChat}
-          activityOpen={activityShown}
-          onOpenActivity={() => void openActivity()}
+          activityOpen={listShown === "activity"}
+          onOpenActivity={() => void openList("activity")}
+          scheduled={{ open: listShown === "schedules", onOpen: () => void openList("schedules"), onNew: () => setDialog("schedule") }}
           talkedToLast={lastTalkedTo}
           onNewChat={newChat}
           collapsed={collapsed}
@@ -822,7 +805,17 @@ function WorkspaceView({
             />
             {notices}
             <div className="main-scroll">
-              {activityShown ? (
+              {listShown === "schedules" ? (
+                <SchedulesView
+                  spaces={open}
+                  agents={agents}
+                  pages={pages}
+                  onOpen={(space, id) => void select(space, id)}
+                  onNew={() => setDialog("schedule")}
+                  onChanged={(space) => void reload(space)}
+                  onError={setError}
+                />
+              ) : listShown === "activity" ? (
                 <ActivityView
                   rows={activityRows}
                   agents={agents}
@@ -879,7 +872,7 @@ function WorkspaceView({
                   onDisplay={onDisplay}
                   onLoaded={onShown}
                   onLeftChanged={skillLeft}
-                  about={openSkill?.id === selectedPage ? shownAgents.find((a) => a.id === openSkill.agent)?.description : undefined}
+                  {...skillHeading}
                   onDeleted={async () => {
                     // An agent's page: its agent's page shows in its place.
                     if (openSkill?.agent) void selectAgent(current.path, openSkill.agent);
@@ -971,6 +964,9 @@ function WorkspaceView({
         {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
         {dialog === "trash" && (
           <TrashView spaces={open} onRestored={(space) => void reload(space)} onError={setError} onClose={() => setDialog(null)} />
+        )}
+        {dialog === "schedule" && (
+          <NewSchedule spaces={open} agents={agents} pages={pages} onSaved={(space) => void reload(space)} onClose={() => setDialog(null)} />
         )}
         {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
         {dialog === "settings" && (

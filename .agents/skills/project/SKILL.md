@@ -510,6 +510,9 @@ For the `architecture` skill:
   keyboard test can't show it; click it in the browser tests (browser/).
 - `textarea` doesn't take the app's font by itself (styles/base.css sets
   it for `button` and `input` only): give it `font: inherit`.
+  `select` neither, and WebKit's own look ignores padding: give it
+  `font: inherit` and `appearance: none`, with a chevron of ours
+  (`.new-schedule-picker`, styles/page.css).
 
 ## Trying the MCP server
 

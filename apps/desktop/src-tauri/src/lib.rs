@@ -252,6 +252,8 @@ pub fn run() {
             agents::agent_write_notes,
             agents::device::agent_device,
             agents::device::agent_set_device,
+            agents::schedule::agent_set_schedule,
+            agents::schedule::agent_take_schedule,
             agents::summary::agent_summarize,
             inbox::inbox_list,
             inbox::inbox_done,

@@ -16,6 +16,7 @@ use crate::commands::{self, AppState, CmdResult, Conflict, text};
 use crate::{ai, devlog, inbox};
 
 pub mod device;
+pub mod schedule;
 pub mod summary;
 
 /// An agent in the sidebar and the panel's picker.
@@ -27,6 +28,8 @@ pub struct AgentSummary {
     pub description: String,
     /// An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder.
     pub icon: Option<String>,
+    /// When its skills start by themselves.
+    pub schedules: Vec<schedule::ScheduleInfo>,
 }
 
 /// An agent as its page shows it: who it is and its notes. Its skills are
@@ -100,14 +103,16 @@ pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
         .unwrap_or_default()
         .iter()
         .filter_map(|id| ws.read_agent(id).ok())
-        .map(summary)
+        .map(|agent| summary(ws, agent))
         .collect();
     agents.sort_by_key(|agent| agent.name.to_lowercase());
     agents
 }
 
-fn summary(agent: docsync::agent::Agent) -> AgentSummary {
+fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
+    let schedules = ws.schedules(&agent.id).unwrap_or_default();
     AgentSummary {
+        schedules: schedules.into_iter().map(Into::into).collect(),
         name: name(&agent),
         id: agent.id,
         description: agent.description,
@@ -128,7 +133,7 @@ pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
 pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
     let agent = read(ws, id)?;
     Some(AgentDetails {
-        summary: summary(agent),
+        summary: summary(ws, agent),
         notes: ws.read_notes(id).unwrap_or_default(),
     })
 }

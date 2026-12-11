@@ -1,15 +1,22 @@
 // An agent's skills are pages (docs/agents-design.md, "Skills"): what the
 // window does for them beyond what it does for any page. A new one is made
 // untitled and opened to be titled, and after one is left changed the AI
-// writes its agent's line again. They open in Work's main pane (App.tsx).
+// writes its agent's line again. They open in Work's main pane (App.tsx),
+// with their agent's line and their schedule under the title, and start by
+// themselves on this device when their schedule says so (schedules.ts).
 import { useMemo } from "react";
-import { type PageSummary, errorText, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, type PageSummary, type WorkspaceInfo, errorText, failed, spaceApi } from "./api.ts";
 import { log } from "./devlog.ts";
 import { skillOf } from "./pageTree.ts";
+import { useSchedules } from "./schedules.ts";
+import { SkillSchedule } from "./SkillSchedule.tsx";
 
 interface SkillPagesDeps {
-  /** Each open space's pages, by its folder. */
+  /** The open spaces. */
+  open: WorkspaceInfo[];
+  /** Each open space's pages and agents, by its folder. */
   pages: Record<string, PageSummary[]>;
+  agents: Record<string, AgentSummary[]>;
   /** The page open in the main pane. */
   selected: { space: string; page: string } | null;
   /** Read a space's lists again; resolves to its pages. */
@@ -21,11 +28,15 @@ interface SkillPagesDeps {
   setError: (message: string | null) => void;
 }
 
-export function useSkillPages({ pages, selected, reload, select, agentChanged, setError }: SkillPagesDeps) {
+export function useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError }: SkillPagesDeps) {
+  useSchedules(open, agents, pages, setError);
   // The skill the open page is or is under, which has its agent.
   const openSkill = selected ? skillOf(pages[selected.space] ?? [], selected.page) : undefined;
   const space = selected?.space;
   const [skill, agent] = [openSkill?.id, openSkill?.agent];
+  // On the skill's own page: its agent's line, and its schedule.
+  const info = open.find((w) => w.path === space);
+  const skillAgent = space && skill === selected?.page ? agents[space]?.find((a) => a.id === agent) : undefined;
   /** For the open page: after it's left changed, the agent's line is written again. */
   const skillLeft = useMemo(
     () =>
@@ -40,6 +51,13 @@ export function useSkillPages({ pages, selected, reload, select, agentChanged, s
   return {
     openSkill,
     skillLeft,
+    /** For the open page's view, when it's a skill: what shows under its title. */
+    skillHeading: {
+      about: skillAgent?.description,
+      top: skillAgent && info && skill && (
+        <SkillSchedule space={info.path} here={info.deviceId} agent={skillAgent} skill={skill} onChanged={agentChanged} onError={setError} />
+      ),
+    },
     /** A new skill of `agent`, or with `parent` a page under one: made untitled, and opened to be titled. */
     newSkill: async (space: string, agent: string, parent?: string) => {
       try {

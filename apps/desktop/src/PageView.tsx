@@ -1,7 +1,7 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader } from "@sawmill/editor";
-import { type Ref, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type Ref, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type Conflict,
   type Page,
@@ -52,6 +52,8 @@ interface PageViewProps {
   onLeftChanged?: () => void;
   /** A skill: the line the AI wrote on what its agent does, shown under the title. */
   about?: string;
+  /** What a skill shows under that: its schedule. */
+  top?: ReactNode;
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
@@ -99,7 +101,7 @@ export function PageView(props: PageViewProps) {
   return <LoadedPage {...props} initial={page} />;
 }
 
-function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
+function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, top, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
   const [title, setTitle] = useState(initial.title);
   // The conflict blocks in the file, and how many the editor shows as blocks right now.
   const [conflicts, setConflicts] = useState<Conflict[]>(initial.conflicts);
@@ -368,6 +370,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           {about}
         </p>
       )}
+      {top}
       {properties && <PageProperties properties={properties} database={initial.row?.name ?? ""} actions={propertyActions} />}
       <ConflictPanel
         conflicts={conflicts}
