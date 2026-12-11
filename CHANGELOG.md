@@ -7,6 +7,18 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.9.0 — 11 December 2026
+
+- **Schedules.** A skill can start by itself on set days and times, on one device you choose. Set it under the skill's title; "Scheduled" in Work lists every schedule, the next to run first.
+- **More column types.** Databases get tags (multi-select), relations to rows of another database, and created and edited time. Tags can be searched, reordered, renamed and coloured, and page colours are brighter.
+- **See what's new before updating.** A new version downloads in the background, with its progress on the sidebar's icon. Its notes show first, and it installs only when you choose "Update and restart".
+- **The Inbox holds only what needs you.** Cards show all their text, with "Show more" for long text. Activity marks a chat that finished and hasn't been looked at with a green tick.
+- New chats get a short name of a few words, and "Who you're talking to" lists the agents of every open space.
+- A "New chat" button at the top of Work, also on ⌘⇧O.
+- Favorites names a skill's agent, and a skill's page shows what its agent does under its title.
+- Updates no longer fail with "403 Forbidden".
+- Plus smaller improvements to style, wording and keyboard shortcuts, and fixes.
+
 ## 0.8.0 — 11 December 2026
 
 - **Work and Library.** A switch at the top of the sidebar moves between Work (the Inbox, conversations and agents) and Library (your pages). Each keeps its own place, and a page opened from Work opens beside what you're working on.
