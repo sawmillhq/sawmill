@@ -3,7 +3,7 @@ name: Shared skills
 # The skills that are the same in every repo come from
 # ArjanCodes/agent-baseline: this copies them over once a day and opens a
 # PR when they changed. Change them there, not here; Sawmill's own details
-# are in .agents/skills/project.
+# are in .agents/skills/project. Which ones Sawmill uses: .agents/settings.yml.
 on:
   schedule:
     - cron: "0 6 * * *"
@@ -12,8 +12,6 @@ on:
 jobs:
   sync:
     uses: ArjanCodes/agent-baseline/.github/workflows/sync-skills.yml@main
-    with:
-      skills: guidelines housekeeping architecture release
     permissions:
       contents: write
       pull-requests: write
