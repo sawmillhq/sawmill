@@ -235,6 +235,9 @@ What the `release` skill needs to know here, and what it does differently:
 - The app shows `CHANGELOG.md` under "What's New…" and points out the
   running version's section once after an update, so the section must be
   in the tagged commit.
+- The app shows a newer version's notes before it updates: latest.json's
+  `notes`, which is the release's text. Its `- ` lines up to the next `## `
+  heading are shown, so the release body's "## Install" must stay a heading.
 - The release run takes about 10–15 minutes. `gh release view` should
   list `Sawmill_aarch64.dmg`, `Sawmill_aarch64.app.tar.gz`, its `.sig`,
   and `latest.json` (without that one, installed apps don't update).

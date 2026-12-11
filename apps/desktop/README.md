@@ -170,10 +170,14 @@ checking the result, are in `.agents/skills/release/SKILL.md`. For now it
 builds for Apple Silicon Macs only.
 
 - **Updates.** Release builds check the latest release 20 seconds after
-  starting and every 4 hours (`src-tauri/src/updater.rs`), download and
-  install a newer version in the background, and show an arrow at the
-  bottom of the sidebar: "Restart to update". Otherwise the new version runs
-  from the next start. Update files are signed with a key of our own (the
+  starting and every 4 hours (`src-tauri/src/updater.rs`) and download a
+  newer version at once, its progress shown at the bottom of the sidebar.
+  The icon there opens the version's notes (latest.json's `notes`, the
+  release's text up to "## Install"); "Update and restart" installs it and
+  restarts. Nothing is installed until then. The download waits in the
+  app's cache folder (`update/<version>.update`), so after a restart the
+  first check finds it there and offers it at once, once its signature
+  still matches. Update files are signed with a key of our own (the
   public half is in `tauri.release.conf.json`); the private key and its
   password are the `TAURI_SIGNING_PRIVATE_KEY` and
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets. Losing them means installed

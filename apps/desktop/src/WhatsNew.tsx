@@ -28,7 +28,7 @@ export function WhatsNew({ onClose }: { onClose: () => void }) {
             </h3>
             <ul>
               {r.items.map((item) => (
-                <li key={item}>{pieces(item).map(show)}</li>
+                <ReleaseItem key={item} item={item} />
               ))}
             </ul>
           </section>
@@ -36,6 +36,11 @@ export function WhatsNew({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   );
+}
+
+/** One line of release notes, with its **bold** and `code`. */
+export function ReleaseItem({ item }: { item: string }) {
+  return <li>{pieces(item).map(show)}</li>;
 }
 
 function show(piece: Piece, i: number) {

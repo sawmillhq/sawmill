@@ -260,7 +260,9 @@ pub fn run() {
             commands::dev_log_clear,
             commands::dev_log_add,
             commands::show_log_file,
-            updater::update_ready,
+            updater::update_status,
+            updater::download_update,
+            updater::install_update,
             updater::restart_to_update,
         ])
         .run(context)
