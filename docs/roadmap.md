@@ -181,13 +181,7 @@ Right after step 4 and in this order, so both can be used daily.
       rows and run records are cleared after the agent's "Keep" time
       ([agents-design.md](agents-design.md#keeping-the-data-small)).
 - [ ] **First agent: email.** Triage, drafts and sending after approval.
-- [ ] **Schedules on one device.** (#320) A skill starts on set days and times,
-      shown at the top of the skill's page.
-      Each schedule is tied to a device and runs only while that device is
-      on with the app open; every device shows which one, and can take the
-      schedule over. A missed time is caught up once. "Scheduled" in Work
-      lists them all, and "New schedule" gives any skill one. Moved up from
-      step 9, which keeps what needs a runner.
+- [x] **Schedules on one device.** (#320, PR #322) With "Scheduled" in Work.
 - [ ] **Video pipeline.** The pipeline's scripts, scripts for the videos
       and settings live in the agent's folder; footage and renders stay in
       an ordinary folder outside the workspace, set per device. The
