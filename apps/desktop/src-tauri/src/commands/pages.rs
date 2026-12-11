@@ -324,8 +324,9 @@ pub async fn create_page(
 }
 
 /// Move a page in the sidebar: under `parent` (null: the top level), or
-/// with `agent` to be that agent's skill, with the positions that put it
-/// in its place (see `tree::move_page`).
+/// with `agent` to be that agent's skill, or with `library` out of Work into
+/// Library's tree, with the positions that put it in its place (see
+/// `tree::move_page`).
 #[tauri::command]
 pub async fn move_page(
     state: State<'_, AppState>,
@@ -333,15 +334,22 @@ pub async fn move_page(
     id: String,
     parent: Option<String>,
     agent: Option<String>,
+    library: bool,
     positions: std::collections::BTreeMap<String, Option<f64>>,
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("move_page", move || {
+        let owner = match (&agent, library) {
+            (Some(agent), false) => tree::Owner::Agent(agent),
+            (None, true) => tree::Owner::Library,
+            (None, false) => tree::Owner::Same,
+            (Some(_), true) => return Err("A page goes to an agent or to Library, not both.".into()),
+        };
         tree::move_page(
             &Workspace::new(engine.root()),
             &id,
             parent.as_deref(),
-            agent.as_deref(),
+            owner,
             &positions,
         )?;
         devlog::info("app", format!("Moved page {id}"));

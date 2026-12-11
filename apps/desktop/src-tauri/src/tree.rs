@@ -114,21 +114,32 @@ fn belong_to_agents(pages: &mut [PageSummary]) {
     }
 }
 
+/// Who a moved page belongs to: an agent or Library. The pages under it go
+/// along.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Owner<'a> {
+    /// Whoever it belongs to now, except that a skill moved under a page of
+    /// an agent's stops being one: it belongs to the agent through that page.
+    Same,
+    /// To the top level as that agent's skill.
+    Agent(&'a str),
+    /// To Library's tree: a skill stops being one (it no longer names its
+    /// agent), and the page it goes under, if any, must be Library's.
+    Library,
+}
+
 /// Move a page under `parent` (`None`: the top level) and set positions:
 /// the moved page's, and its new neighbours' when they had to be numbered
 /// again to make room. A position of `None` removes it. Refuses rows, a
 /// parent that is a row or doesn't exist, and a parent inside the page
 /// itself.
 ///
-/// With `agent`, the page goes to the top level as that agent's skill,
-/// the pages under it with it. A skill moved under a page of an agent's
-/// stops being one: it belongs to the agent through that page. Otherwise
-/// the agent a page names is left as it is.
+/// Who the page belongs to after the move: see [`Owner`].
 pub fn move_page(
     ws: &Workspace,
     id: &str,
     parent: Option<&str>,
-    agent: Option<&str>,
+    owner: Owner,
     positions: &BTreeMap<String, Option<f64>>,
 ) -> Result<(), String> {
     let pages = list_pages(ws).map_err(|e| e.to_string())?;
@@ -144,13 +155,20 @@ pub fn move_page(
             return Err("A page can't go inside itself or a page inside it.".into());
         }
     }
-    if let Some(agent) = agent {
-        if parent.is_some() {
-            return Err("A skill is directly under its agent.".into());
+    let under_agent = parent.and_then(find).is_some_and(|p| p.agent.is_some());
+    match owner {
+        Owner::Agent(agent) => {
+            if parent.is_some() {
+                return Err("A skill is directly under its agent.".into());
+            }
+            if !ws.agent_exists(agent) {
+                return Err("The agent to move it to no longer exists.".into());
+            }
         }
-        if !ws.agent_exists(agent) {
-            return Err("The agent to move it to no longer exists.".into());
+        Owner::Library if under_agent => {
+            return Err("The page to move it into is an agent's, not Library's.".into());
         }
+        _ => {}
     }
     for (page, position) in positions {
         if find(page).is_none() {
@@ -168,10 +186,13 @@ pub fn move_page(
     let names_one = ws
         .read_page_meta(id)
         .is_ok_and(|meta| page_agent(&meta).is_some());
-    let under_agent = parent.and_then(find).is_some_and(|p| p.agent.is_some());
-    if agent.is_some() || (names_one && under_agent) {
-        ws.set_page_agent(id, agent).map_err(|e| e.to_string())?;
+    match owner {
+        Owner::Agent(agent) => ws.set_page_agent(id, Some(agent)),
+        Owner::Library if names_one => ws.set_page_agent(id, None),
+        Owner::Same if names_one && under_agent => ws.set_page_agent(id, None),
+        _ => Ok(()),
     }
+    .map_err(|e| e.to_string())?;
     for (page, position) in positions.iter().filter(|(page, _)| *page != id) {
         ws.set_page_position(page, *position).map_err(|e| e.to_string())?;
     }
@@ -351,7 +372,7 @@ mod tests {
         let get = |id: &str| list_pages(&ws).unwrap().into_iter().find(|p| p.id == id).unwrap();
 
         // A skill to another agent, with the page under it.
-        move_page(&ws, &reply, None, Some(&video), &none).unwrap();
+        move_page(&ws, &reply, None, Owner::Agent(&video), &none).unwrap();
         assert_eq!(
             (get(&reply).kind, get(&reply).agent),
             ("skill", Some(video.clone()))
@@ -362,19 +383,69 @@ mod tests {
         );
 
         // A page under a skill becomes a skill of its own.
-        move_page(&ws, &tone, None, Some(&email), &none).unwrap();
+        move_page(&ws, &tone, None, Owner::Agent(&email), &none).unwrap();
         assert_eq!(
             (get(&tone).kind, get(&tone).parent, get(&tone).agent),
             ("skill", None, Some(email.clone()))
         );
 
         // A skill under another skill's page stops being one.
-        move_page(&ws, &cut, Some(&tone), None, &none).unwrap();
+        move_page(&ws, &cut, Some(&tone), Owner::Same, &none).unwrap();
         assert_eq!((get(&cut).kind, get(&cut).agent), ("page", Some(email.clone())));
         assert!(page_agent(&ws.read_page_meta(&cut).unwrap()).is_none());
 
-        assert!(move_page(&ws, &cut, Some(&tone), Some(&email), &none).is_err());
-        assert!(move_page(&ws, &cut, None, Some("gone"), &none).is_err());
+        assert!(move_page(&ws, &cut, Some(&tone), Owner::Agent(&email), &none).is_err());
+        assert!(move_page(&ws, &cut, None, Owner::Agent("gone"), &none).is_err());
+    }
+
+    #[test]
+    fn a_move_to_library_makes_a_page_of_a_skill() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let email = ws.create_agent("Email", "").unwrap();
+        let reply = ws.create_skill(&email, "Reply", "").unwrap();
+        let tone = ws.create_page("Tone", Some(&reply)).unwrap();
+        let handbook = ws.create_page("Handbook", None).unwrap();
+        let none = BTreeMap::new();
+        let get = |id: &str| list_pages(&ws).unwrap().into_iter().find(|p| p.id == id).unwrap();
+
+        // Not into a page of an agent's.
+        assert!(move_page(&ws, &reply, Some(&tone), Owner::Library, &none).is_err());
+
+        // Under a page of Library's, with the page under it.
+        move_page(&ws, &reply, Some(&handbook), Owner::Library, &none).unwrap();
+        assert_eq!(
+            (get(&reply).kind, get(&reply).parent, get(&reply).agent),
+            ("page", Some(handbook.clone()), None)
+        );
+        assert!(page_agent(&ws.read_page_meta(&reply).unwrap()).is_none());
+        assert_eq!((get(&tone).parent, get(&tone).agent), (Some(reply.clone()), None));
+
+        // And back: a skill again, still with the page under it.
+        move_page(&ws, &reply, None, Owner::Agent(&email), &none).unwrap();
+        assert_eq!((get(&reply).kind, get(&reply).parent), ("skill", None));
+        assert_eq!(get(&tone).agent, Some(email.clone()));
+
+        // At Library's top level.
+        move_page(&ws, &reply, None, Owner::Library, &none).unwrap();
+        assert_eq!(
+            (get(&reply).kind, get(&reply).parent, get(&reply).agent),
+            ("page", None, None)
+        );
+
+        // A page under a skill to Library, and from Library under a skill.
+        let reply = ws.create_skill(&email, "Reply", "").unwrap();
+        let tone = ws.create_page("Tone", Some(&reply)).unwrap();
+        let formal = ws.create_page("Formal", Some(&tone)).unwrap();
+        move_page(&ws, &tone, Some(&handbook), Owner::Library, &none).unwrap();
+        assert_eq!(
+            (get(&tone).kind, get(&tone).parent, get(&tone).agent),
+            ("page", Some(handbook.clone()), None)
+        );
+        assert_eq!(get(&formal).agent, None);
+        move_page(&ws, &tone, Some(&reply), Owner::Same, &none).unwrap();
+        assert_eq!((get(&tone).kind, get(&tone).agent), ("page", Some(email.clone())));
+        assert_eq!(get(&formal).agent, Some(email.clone()));
     }
 
     #[test]
@@ -514,7 +585,7 @@ mod tests {
         let x = ws.create_page("x", Some(&top)).unwrap();
         let moved = ws.create_page("Moved", None).unwrap();
         let positions = BTreeMap::from([(moved.clone(), Some(0.5)), (x.clone(), Some(1.0))]);
-        move_page(&ws, &moved, Some(&top), None, &positions).unwrap();
+        move_page(&ws, &moved, Some(&top), Owner::Same, &positions).unwrap();
         let pages = list_pages(&ws).unwrap();
         let get = |id: &str| pages.iter().find(|p| p.id == id).unwrap();
         assert_eq!(get(&moved).parent.as_deref(), Some(top.as_str()));
@@ -523,7 +594,7 @@ mod tests {
 
         // Back to the top level, with no position: last there, by name.
         let cleared = BTreeMap::from([(moved.clone(), None)]);
-        move_page(&ws, &moved, None, None, &cleared).unwrap();
+        move_page(&ws, &moved, None, Owner::Same, &cleared).unwrap();
         let meta = ws.read_page_meta(&moved).unwrap();
         assert!(meta["parent"].is_null() && meta.get("position").is_none());
     }
@@ -535,9 +606,9 @@ mod tests {
         let top = ws.create_page("Top", None).unwrap();
         let child = ws.create_page("Child", Some(&top)).unwrap();
         let none = BTreeMap::new();
-        assert!(move_page(&ws, &top, Some(&child), None, &none).is_err());
-        assert!(move_page(&ws, &top, Some(&top), None, &none).is_err());
-        assert!(move_page(&ws, &top, Some("gone"), None, &none).is_err());
+        assert!(move_page(&ws, &top, Some(&child), Owner::Same, &none).is_err());
+        assert!(move_page(&ws, &top, Some(&top), Owner::Same, &none).is_err());
+        assert!(move_page(&ws, &top, Some("gone"), Owner::Same, &none).is_err());
         assert_eq!(
             ws.read_page_meta(&top).unwrap()["parent"],
             serde_json::Value::Null

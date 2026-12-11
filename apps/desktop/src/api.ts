@@ -458,10 +458,11 @@ function makeSpaceApi(workspace: string) {
     createPage: (title: string, parent: string | null) => call<string>("create_page", { title, parent }),
     /**
      * Put a page under `parent` (null: the top level) with these positions;
-     * null removes one. With `agent`, it goes to the top level as that agent's skill.
+     * null removes one. With `agent`, it goes to the top level as that agent's skill;
+     * with `library`, out of Work into Library's tree, no longer a skill.
      */
-    movePage: (id: string, parent: string | null, positions: Record<string, number | null>, agent?: string) =>
-      call<void>("move_page", { id, parent, positions, agent: agent ?? null }),
+    movePage: (id: string, parent: string | null, positions: Record<string, number | null>, agent?: string, library = false) =>
+      call<void>("move_page", { id, parent, positions, agent: agent ?? null, library }),
     importMarkdown: (sources: string[], parent: string | null) =>
       call<ImportResult>("import_markdown", { sources, parent }),
     /** A page that shows a database. With no databases yet in the workspace it gets a new one; otherwise it asks. */

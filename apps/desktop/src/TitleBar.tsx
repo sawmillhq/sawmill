@@ -138,6 +138,7 @@ export function PageTitleBar({
   onFavorite,
   display,
   onDisplayChange,
+  menu,
 }: {
   nav: NavProps;
   /** The open page and its ancestors, outermost first; empty with no page open. */
@@ -157,6 +158,8 @@ export function PageTitleBar({
   /** The open page's display options (null while it loads). */
   display: PageDisplay | null;
   onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
+  /** "…": what else can be done with the open page (PageMenu.tsx). */
+  menu?: ReactNode;
 }) {
   const space = useContext(SpaceContext);
   return (
@@ -202,6 +205,7 @@ export function PageTitleBar({
         </button>
       )}
       {trail.length > 0 && <PageStyleMenu display={display} onChange={onDisplayChange} />}
+      {menu}
       {onDelete && (
         <button className="icon-button danger" title={tip("Move to Trash", "deletePage")} aria-label="Move to Trash" onClick={onDelete}>
           <Trash2 size={15} />
