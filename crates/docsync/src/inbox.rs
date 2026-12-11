@@ -16,7 +16,6 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 
-use crate::agent::is_skill_id;
 use crate::workspace::{Workspace, list_ids, new_id};
 use crate::{Error, Result};
 
@@ -152,10 +151,16 @@ pub struct Reported {
     pub written: bool,
 }
 
-/// Whether `name` can name an item: what a skill's id allows, lowercase
-/// letters, digits and single hyphens.
+/// Whether `name` can name an item: 1 to 64 lowercase letters, digits and
+/// single hyphens, not at either end.
 pub fn is_item_name(name: &str) -> bool {
-    is_skill_id(name)
+    (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && !name.contains("--")
 }
 
 impl Workspace {

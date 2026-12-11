@@ -14,11 +14,11 @@ its own.
 ```text
 workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"?}
 assets/...                          the workspace's own files (an uploaded icon)
-pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}}
+pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}, "agent"?}
-agents/<agent-id>/agent.json        an agent's manifest, with skills/, notes.md and runs/ beside it
+agents/<agent-id>/agent.json        an agent's manifest, with notes.md, runs/ and inbox/ beside it
 people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
 trash.json                          what was deleted forever: {"forgotten": {"<commit>:<folder>": <when, ms>}}
 .docsync/                           per-device state (where it syncs, AI chats, caches), git-ignored
@@ -38,15 +38,20 @@ The format is designed so most concurrent edits never conflict:
 Everything stays readable and editable without the app.
 
 **The format has a version:** the `"format"` field of `workspace.json`
-(`docsync::WORKSPACE_FORMAT`, now 3; a workspace without the field is
+(`docsync::WORKSPACE_FORMAT`, now 4; a workspace without the field is
 format 1). Format 2 made database rows pages of their own; format 1 kept
 them in `databases/<db-id>/rows/`. Format 3 renamed a page's `title` field
 to `name` and gave every database a title column, whose cell is the row
-page's `name`. The engine moves a
+page's `name`. Format 4 made an agent's skills pages that name it
+(`"agent"` in `meta.json`); format 3 kept each in
+`agents/<agent-id>/skills/<skill-id>/SKILL.md`, with Markdown files and
+other files beside it. Their pages get ids worked out from the old paths,
+so two devices that move the same skills make the same pages, and links
+and schedules that named them follow. The engine moves a
 workspace's files to the current format when it opens, joins or syncs it,
 and moves rows in the old layout that arrive from a device not yet updated
 (`Workspace::move_rows_into_pages`, `Workspace::rename_title_fields`,
-`Workspace::give_databases_titles`). A page that still says `title` (a
+`Workspace::give_databases_titles`, `Workspace::move_skills_into_pages`). A page that still says `title` (a
 hand edit, an agent) reads as its name until then. A change that older versions of the app would misread raises it
 and comes with a migration. A version that finds a newer format than it
 knows changes nothing: it won't open the workspace, join it, or take in
@@ -285,11 +290,11 @@ out when the app next opens the workspace.
 
 ## The Trash
 
-Deleting a page, a database or a skill removes its folder, and nothing more:
+Deleting a page, a database or an agent removes its folder, and nothing more:
 the history keeps the files. The Trash is read from the history
 (`docsync::trash`, `SyncEngine::trash`): the commits that deleted a page's
-`meta.json`, a database's `schema.json`, an agent's `agent.json` or a
-skill's `SKILL.md`, newest first, one `git log` with the deleted files' last versions, read in one
+`meta.json`, a database's `schema.json`, an agent's `agent.json` or, from
+before format 4, a skill's `SKILL.md`, newest first, one `git log` with the deleted files' last versions, read in one
 `git cat-file --batch`. A folder counts once, at its last deletion, and
 only while it's still gone, so what was restored, or kept by a merge with an
 edit from another device (a change beats a deletion), isn't listed. Whatever
@@ -298,9 +303,12 @@ there, with who did it and when.
 
 What one commit deleted together is one item: a page with the pages inside
 it, the databases they showed and those databases' rows. An agent is one
-with its folder (skills, notes, runs, Inbox items) and its own databases. A
-database deleted on its own is an item with its rows, a row deleted from its
-database one, and so is each skill of an agent that's still there. An item's key is
+with its folder (notes, runs, Inbox items), its skills (the pages that name
+it, with the pages under them) and its own databases. A database deleted on
+its own is an item with its rows, a row deleted from its database one, and
+so is each skill of an agent that's still there. A skill whose agent is gone
+waits for the agent and comes back with it; one that came back without it
+(kept by a merge) is an ordinary page. An item's key is
 the commit and its first folder, `<commit>:<folder>`. The window commits
 what's waiting before it deletes, then the deletion on its own
 (`trash::move_to_trash` in the app), so the Trash has the last version and
@@ -316,8 +324,8 @@ the keys, and merges field by field like any JSON. "Empty Trash" does that
 for every item.
 
 Agents have the Trash too (`mcp/tools/trash.rs`): `delete_page`,
-`list_trash` and `restore_from_trash`, and `delete_skill` for their own
-skills. An agent restores pages, databases, rows and its own skills, never
+`list_trash` and `restore_from_trash`; their own skills are pages, deleted
+with `delete_page`. An agent restores pages, databases, rows and its own skills, never
 another agent or its skills; the chat, working for nobody in particular,
 restores anything.
 

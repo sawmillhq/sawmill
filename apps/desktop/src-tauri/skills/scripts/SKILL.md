@@ -23,5 +23,5 @@ Write code when a job is done again and again the same way, or needs a program: 
 ## Before it's done
 
 - **Run it** on real input and look at what came out. Say what you ran and what you saw.
-- **Say how to run it** in the skill that uses it: the command, what it needs and what comes back. A longer description goes in a page beside that skill.
+- **Say how to run it** in the skill that uses it: the command, what it needs and what comes back. A longer description goes in a page under that skill.
 - **Change it in its place.** A new version replaces the old one; don't leave copies beside it.

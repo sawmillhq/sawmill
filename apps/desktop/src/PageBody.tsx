@@ -28,9 +28,9 @@ interface PageBodyProps extends Pick<PageEditorViewProps, Passed> {
   onError: (message: string) => void;
 }
 
-/** What the open toggles of the text at `place` are kept under: a page's id, as before there were others. */
+/** What the open toggles of the text at `place` are kept under: a page's id (a skill is a page), else the agent's. */
 const togglesOf = (place: Place) =>
-  "page" in place ? place.page : ["agent", place.agent, place.skill ?? "", place.file ?? ""].join("\n");
+  "page" in place ? place.page : (place.under ?? place.skill ?? ["agent", place.agent, "", ""].join("\n"));
 
 export function PageBody({ place, linkable, onError, onReady, ...passed }: PageBodyProps) {
   const api = useSpace();

@@ -3,17 +3,19 @@
 //! Nothing is moved anywhere when something is deleted: its folder goes,
 //! and the history keeps it. The Trash is read from the history, as the
 //! commits that deleted a page's `meta.json`, a database's `schema.json`,
-//! an agent's `agent.json` or a skill's `SKILL.md`, newest first, leaving out what's back (restored
+//! an agent's `agent.json` or (before skills were pages) a skill's
+//! `SKILL.md`, newest first, leaving out what's back (restored
 //! here, or kept by a merge with an edit from another device). So whatever
 //! deleted it (the app, an agent, another program, a device that synced) and
 //! however long ago, it's there.
 //!
 //! What one commit deleted together is one item: a page with the pages
 //! inside it, and with the databases they showed and those databases' rows.
-//! An agent is an item with its folder (skills, notes, runs, Inbox items)
-//! and its own databases. A database deleted on its own is an item with its
-//! rows, a row deleted from its database an item, and so is each skill of an
-//! agent that's still there.
+//! An agent is an item with its folder (notes, runs, Inbox items), its
+//! skills with the pages under them, and its own databases. A database
+//! deleted on its own is an item with its rows, a row deleted from its
+//! database an item, and so is each skill of an agent that's still there,
+//! with the pages under it.
 //!
 //! "Delete forever" can't take anything out of the history, so it only takes
 //! the item out of the Trash, on every device: [`layout::TRASH_FILE`] lists
@@ -24,10 +26,11 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::agent::{AGENT_MANIFEST, AGENT_SKILLS, Agent, SKILL_FILE, Skill};
+use crate::agent::{AGENT_MANIFEST, AGENT_SKILLS, Agent, SKILL_FILE};
 use crate::git::{GitBackend, Oid};
 use crate::layout::{self, AGENTS_DIR, DATABASE_SCHEMA, DATABASES_DIR, PAGE_META, PAGES_DIR};
-use crate::workspace::{page_icon, page_name, row_database};
+use crate::skills::page_agent;
+use crate::workspace::{legacy_skill, page_icon, page_name, row_database};
 use crate::{Error, Result, Workspace};
 
 /// The field of [`layout::TRASH_FILE`] that lists what was deleted forever:
@@ -189,6 +192,21 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     }
     let mut claimed_databases = HashSet::new();
     let mut claimed_rows = HashSet::new();
+    let mut placed = HashSet::new();
+    // A page with the pages inside it that went too, each once.
+    let with_pages = |head: usize, folders: &mut Vec<String>, placed: &mut HashSet<usize>| {
+        let mut stack = vec![head];
+        let mut heads = Vec::new();
+        while let Some(i) = stack.pop() {
+            if !placed.insert(i) {
+                continue;
+            }
+            heads.push(i);
+            folders.push(format!("{PAGES_DIR}/{}", pages[i].0));
+            stack.extend(children.get(&pages[i].0).into_iter().flatten().rev());
+        }
+        heads
+    };
     // A database with the rows of it that went too.
     let with_rows = |db: &str, folders: &mut Vec<String>, claimed_rows: &mut HashSet<String>| {
         folders.push(format!("{DATABASES_DIR}/{db}"));
@@ -202,6 +220,11 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     let mut items = Vec::new();
     for (id, manifest) in &agents {
         let mut folders = vec![format!("{AGENTS_DIR}/{id}")];
+        for (i, (_, meta)) in pages.iter().enumerate() {
+            if page_agent(meta) == Some(id.as_str()) {
+                with_pages(i, &mut folders, &mut placed);
+            }
+        }
         for (db, schema) in &databases {
             if schema["agent"].as_str() == Some(id.as_str()) && claimed_databases.insert(db.clone()) {
                 with_rows(db, &mut folders, &mut claimed_rows);
@@ -213,7 +236,6 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
             ..item(DeletedKind::Agent, id, None, &agent.name, &Value::Null, folders)
         });
     }
-    let mut placed = HashSet::new();
     // The pages whose parent stayed head an item each, with those inside
     // them; then any left, which can only be in a loop of parents (a hand
     // edit).
@@ -221,38 +243,27 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         (0..pages.len()).filter(|&i| parent_of(&pages[i].1).is_none_or(|p| !index.contains_key(p.as_str())));
     for head in outside.chain(0..pages.len()) {
         let mut folders = Vec::new();
-        let mut stack = vec![head];
-        while let Some(i) = stack.pop() {
-            if !placed.insert(i) {
-                continue;
-            }
-            let (page, meta) = &pages[i];
-            folders.push(format!("{PAGES_DIR}/{page}"));
-            if let Some(db) = meta["database"]["id"].as_str()
+        for i in with_pages(head, &mut folders, &mut placed) {
+            if let Some(db) = pages[i].1["database"]["id"].as_str()
                 && databases.iter().any(|(id, _)| id == db)
                 && claimed_databases.insert(db.to_string())
             {
                 with_rows(db, &mut folders, &mut claimed_rows);
             }
-            stack.extend(children.get(page).into_iter().flatten().rev());
         }
         if folders.is_empty() {
             continue;
         }
         let (id, meta) = &pages[head];
         let is_database = meta.get("database").is_some_and(Value::is_object);
-        items.push(item(
-            if is_database {
-                DeletedKind::DatabasePage
-            } else {
-                DeletedKind::Page
-            },
-            id,
-            parent_of(meta),
-            page_name(meta),
-            meta,
-            folders,
-        ));
+        let (kind, parent) = match page_agent(meta) {
+            // Its agent is gone, so it comes back with its agent, if at all.
+            Some(agent) if !agent_exists(ws, agent) => continue,
+            Some(agent) => (DeletedKind::Skill, Some(agent.to_string())),
+            None if is_database => (DeletedKind::DatabasePage, parent_of(meta)),
+            None => (DeletedKind::Page, parent_of(meta)),
+        };
+        items.push(item(kind, id, parent, page_name(meta), meta, folders));
     }
     for (id, schema) in &databases {
         if claimed_databases.contains(id) {
@@ -279,16 +290,10 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     }
     for (agent, id, markdown) in &skills {
         // Its agent is gone, so it comes back with its agent, if at all.
-        if !ws
-            .root()
-            .join(AGENTS_DIR)
-            .join(agent)
-            .join(AGENT_MANIFEST)
-            .is_file()
-        {
+        if !agent_exists(ws, agent) {
             continue;
         }
-        let title = Skill::from_markdown(id, markdown).title;
+        let (title, _) = legacy_skill(id, markdown);
         let folder = format!("{AGENTS_DIR}/{agent}/{AGENT_SKILLS}/{id}");
         items.push(item(
             DeletedKind::Skill,
@@ -300,6 +305,14 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         ));
     }
     items
+}
+
+fn agent_exists(ws: &Workspace, agent: &str) -> bool {
+    ws.root()
+        .join(AGENTS_DIR)
+        .join(agent)
+        .join(AGENT_MANIFEST)
+        .is_file()
 }
 
 fn item(

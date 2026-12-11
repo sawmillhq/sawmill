@@ -8,8 +8,8 @@ Tidying changes nothing by itself: you look, then propose, and change only what 
 ## What to look at
 
 1. **Your notes.** A note about one job belongs in that skill's steps. A note that contradicts a skill, or another note, needs the person to say which holds. A note that no longer applies can go.
-2. **Your skills.** Two skills that do the same job, steps that don't match how you now do it, a title that doesn't say the job, and steps long enough to move part into a page beside the skill.
-3. **The pages beside your skills.** One no step links to, and one that says something different from its skill's steps.
+2. **Your skills.** Two skills that do the same job, steps that don't match how you now do it, a title that doesn't say the job, and steps long enough to move part into a page under the skill.
+3. **The pages under your skills.** One no step links to, and one that says something different from its skill's steps.
 4. **Your scripts.** A script no skill uses, one that no longer runs, copies of a script beside it, and files in your scripts folder that don't sync because they're large or look like secrets.
 
 ## What to give back

@@ -52,7 +52,8 @@ classDiagram
         notes.md
     }
     class Skill {
-        skills/id/SKILL.md
+        a Page with meta.agent
+        pages under it
     }
     class InboxItem {
         agents/id/inbox/item.json
@@ -78,7 +79,8 @@ classDiagram
     DatabasePage --|> Page
     Database "1" *-- "*" Row : row.database
     DatabasePage "*" --> "1" Database : shows
-    Agent "1" *-- "*" Skill
+    Skill --|> Page
+    Agent "1" *-- "*" Skill : owns (meta.agent)
     Agent "1" *-- "*" InboxItem
     Agent "1" *-- "*" RunRecord
     Agent "0..1" --> "*" Database : owns (schema.agent)
@@ -92,7 +94,8 @@ classDiagram
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
 | Row | a page whose `meta.json` has `row` | `page_properties.rs` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
-| Agent, skill, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
+| Agent, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
+| Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
 | Inbox item | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
 | Person | `people/<id>/`, and the author of each commit | `docsync::Person`, `person.rs` |

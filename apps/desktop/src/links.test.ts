@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { hrefTo, linkTarget, pathBeside } from "./links.ts";
+import { hrefTo, linkTarget } from "./links.ts";
 
 const pages = [
   { id: "p1a2b3", title: "Plans", parent: null, kind: "page" as const, database: null, position: null, icon: null },
@@ -32,39 +32,32 @@ test("anything else does nothing", () => {
   expect(linkTarget("", pages)).toEqual({ kind: "none" });
 });
 
-const agents = [{ id: "mail", name: "Mail", description: "", icon: null, skills: [{ id: "triage", title: "Triage", pages: [] }] }];
+const agents = [
+  { id: "mail", name: "Mail", description: "", icon: null, skills: [{ id: "triage", title: "Triage", pages: [{ id: "tone", title: "Tone" }] }] },
+];
 const page = { page: "q9z8y7" };
 const notes = { agent: "mail" };
 const skill = { agent: "mail", skill: "triage" };
-const beside = { agent: "mail", skill: "triage", file: "reference/tone.md" };
+const under = { agent: "mail", skill: "triage", under: "tone" };
 
 test.each([
   [page, { page: "p1a2b3" }, "../q9z8y7/page.md"],
   [page, notes, "../../pages/q9z8y7/page.md"],
-  [page, skill, "../../../../pages/q9z8y7/page.md"],
+  [page, skill, "../q9z8y7/page.md"],
   [notes, { page: "p1a2b3" }, "../../agents/mail/notes.md"],
-  [skill, { page: "p1a2b3" }, "../../agents/mail/skills/triage/SKILL.md"],
-  [notes, skill, "../../../../agents/mail/notes.md"],
-  [page, beside, "../../../../../pages/q9z8y7/page.md"],
-  [skill, beside, "../../../../../agents/mail/skills/triage/SKILL.md"],
+  [skill, { page: "p1a2b3" }, "../triage/page.md"],
+  [skill, notes, "../../pages/triage/page.md"],
+  [notes, skill, "../../agents/mail/notes.md"],
+  [page, under, "../q9z8y7/page.md"],
+  [skill, under, "../triage/page.md"],
+  [under, skill, "../tone/page.md"],
 ])("%j is linked to from %j by its way there, which opens it", (to, from, href) => {
   expect(hrefTo(to, from)).toBe(href);
   const target = "page" in to ? { kind: "page", id: to.page } : { kind: "agent", ...to };
   expect(linkTarget(href, pages, agents)).toEqual(target);
 });
 
-test("a link to an agent the space doesn't have does nothing; to a skill it doesn't have, opens the agent", () => {
+test("a link to an agent the space doesn't have does nothing", () => {
   expect(linkTarget("../../agents/gone/notes.md", pages, agents)).toEqual({ kind: "none" });
   expect(linkTarget("../../agents/mail/skills/gone/SKILL.md", pages, agents)).toEqual({ kind: "agent", agent: "mail" });
-});
-
-test("a link in a skill to a page beside it is a path from where the link is", () => {
-  const pages = ["pricing.md", "reference/tone.md"];
-  expect(pathBeside("reference/tone.md", null, pages)).toBe("reference/tone.md");
-  expect(pathBeside("./pricing.md#rules", null, pages)).toBe("pricing.md");
-  expect(pathBeside("../pricing.md", "reference/tone.md", pages)).toBe("pricing.md");
-  expect(pathBeside("tone.md", "reference/tone.md", pages)).toBe("reference/tone.md");
-  for (const other of ["tone.md", "../notes.md", "/pricing.md", "https://example.com/pricing.md", "../../pages/p1a2b3/page.md", "%E0"]) {
-    expect(pathBeside(other, null, pages), other).toBeNull();
-  }
 });

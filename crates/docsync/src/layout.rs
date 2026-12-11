@@ -3,12 +3,11 @@
 //! ```text
 //! workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"}
 //! assets/...                          the workspace's own files (an uploaded icon)
-//! pages/<page-id>/meta.json           name, parent, properties (+ their types), display, database, row
+//! pages/<page-id>/meta.json           name, parent, properties (+ their types), display, database, row, agent
 //! pages/<page-id>/page.md             page body
 //! pages/<page-id>/assets/...          attachments
 //! databases/<db-id>/schema.json       name, columns, and the agent it belongs to
 //! agents/<agent-id>/agent.json        an agent's manifest (see [`crate::agent`])
-//! agents/<agent-id>/skills/<skill-id>/SKILL.md
 //! agents/<agent-id>/notes.md          feedback, read at the start of every run
 //! agents/<agent-id>/runs/<run-id>.json
 //! agents/<agent-id>/inbox/<item-id>.json    what it has for a person (see [`crate::inbox`])
@@ -122,7 +121,7 @@ pub fn conflict_copy_path(path: &str, label: &str, id: &str) -> String {
 }
 
 /// Characters to escape in a link to a file in `assets/`.
-const PATH_UNSAFE: &AsciiSet = &CONTROLS
+pub(crate) const PATH_UNSAFE: &AsciiSet = &CONTROLS
     .add(b' ')
     .add(b'"')
     .add(b'#')

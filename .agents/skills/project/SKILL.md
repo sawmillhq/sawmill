@@ -408,7 +408,7 @@ For the `architecture` skill:
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
 - Text written as a page is goes through one component, `PageBody`
-  (PageBody.tsx): a page, an agent's skill, a page beside a skill and an
+  (PageBody.tsx): a page, an agent's skill, a page under a skill and an
   agent's notes. What every one of them should get when editing goes
   there (as writing on below the text did, writeOnBelow.ts), not in
   `PageView` or `AgentDocView`: those pass on only what differs, such as

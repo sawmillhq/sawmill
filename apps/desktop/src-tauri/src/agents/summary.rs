@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::agent::Skill;
+use docsync::skills::Skill;
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
@@ -149,39 +149,27 @@ mod tests {
         }
     }
 
-    fn skill(id: &str, title: &str, description: &str, instructions: &str) -> Skill {
-        Skill {
-            id: id.into(),
-            title: title.into(),
-            description: description.into(),
-            instructions: instructions.into(),
-        }
-    }
-
     #[test]
     fn a_changed_skill_gets_the_agents_line_written_again() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let agent = ws.create_agent("Email", "Old line").unwrap();
-        ws.write_skill(&agent, &skill("reply", "Reply", "Old", "Write back kindly."))
-            .unwrap();
-        ws.write_skill(&agent, &skill("sort", "Sort", "Files the inbox.", "Sort it."))
-            .unwrap();
+        let reply = ws.create_skill(&agent, "Reply", "Write back kindly.").unwrap();
+        ws.create_skill(&agent, "Sort", "Sort it.").unwrap();
         let provider = Scripted {
             answer: "Here:\n{\"agent\": \"Sorts and answers\\n email.\"}",
             asked: Mutex::new(None),
         };
-        summarize(&provider, &ws, &agent, "reply", &Stop::default()).unwrap();
+        summarize(&provider, &ws, &agent, &reply, &Stop::default()).unwrap();
 
         let (prompt, tools) = provider.asked.lock().unwrap().clone().unwrap();
         assert!(!tools);
         assert!(prompt.contains("- Reply\n- Sort\n"), "{prompt}");
         assert!(prompt.contains("<instructions>\nWrite back kindly.\n</instructions>"));
-        // The skill's file is left as it was.
-        let reply = ws.read_skill(&agent, "reply").unwrap();
+        // The skill is left as it was.
         assert_eq!(
-            (reply.description.as_str(), reply.instructions.as_str()),
-            ("Old", "Write back kindly.")
+            ws.read_skill(&agent, &reply).unwrap().instructions,
+            "Write back kindly."
         );
         assert_eq!(
             ws.read_agent(&agent).unwrap().description,
@@ -194,15 +182,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let agent = ws.create_agent("Email", "Old line").unwrap();
-        ws.write_skill(&agent, &skill("reply", "Reply", "Old", "Write back."))
-            .unwrap();
+        let reply = ws.create_skill(&agent, "Reply", "Write back.").unwrap();
         for answer in ["Sure!", "{\"skill\": \"Answers.\"}", "{\"agent\": \" \"}"] {
             let provider = Scripted {
                 answer,
                 asked: Mutex::new(None),
             };
             assert!(
-                summarize(&provider, &ws, &agent, "reply", &Stop::default()).is_err(),
+                summarize(&provider, &ws, &agent, &reply, &Stop::default()).is_err(),
                 "{answer}"
             );
         }

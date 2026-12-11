@@ -1,5 +1,5 @@
-//! An agent making and changing itself: its name, skills with the pages
-//! beside them, and notes (`tools/itself.rs`).
+//! An agent making and changing itself: its name, skills (pages of its
+//! own) and notes (`tools/itself.rs`).
 
 use std::sync::Arc;
 
@@ -26,10 +26,8 @@ fn only_an_agent_can_change_itself() {
     let own = [
         "create_agent",
         "update_agent",
-        "write_skill",
+        "make_skill",
         "read_skill",
-        "write_skill_page",
-        "delete_skill",
         "update_notes",
         "report",
         "list_reports",
@@ -57,23 +55,17 @@ fn a_new_agent_is_made_then_changed() {
     let own = [
         "create_agent",
         "update_agent",
-        "write_skill",
+        "make_skill",
         "read_skill",
-        "write_skill_page",
-        "delete_skill",
         "update_notes",
         "report",
         "list_reports",
         "withdraw",
     ];
     assert!(names.ends_with(&own.map(String::from)));
-    let skill = json!({
-        "id": "check-hook",
-        "title": "Check the hook",
-        "instructions": "Read the first lines.\n\n",
-    });
+    let skill = json!({ "title": "Check the hook", "text": "Read the first lines.\n\n" });
     for (tool, arguments) in [
-        ("write_skill", skill.clone()),
+        ("make_skill", skill.clone()),
         ("report", json!({ "name": "a", "title": "A" })),
     ] {
         assert_eq!(
@@ -106,66 +98,45 @@ fn a_new_agent_is_made_then_changed() {
     assert!(!tool_names(&mut agent).contains(&"create_agent".to_string()));
     assert_eq!(ws.list_agents().unwrap(), std::slice::from_ref(&id));
 
-    assert_eq!(agent.ask("write_skill", skill.clone())["new"], true);
-    let written = ws.read_skill(&id, "check-hook").unwrap();
+    let made = agent.ask("make_skill", skill)["id"].as_str().unwrap().to_string();
+    let written = ws.read_skill(&id, &made).unwrap();
     assert_eq!(written.title, "Check the hook");
     assert_eq!(written.instructions, "Read the first lines.\n");
-    let mut skill = skill;
-    skill["instructions"] = json!("Read the first three lines.");
-    assert_eq!(agent.ask("write_skill", skill.clone())["new"], false);
-    assert_eq!(ws.list_skills(&id).unwrap().len(), 1);
-    skill["id"] = json!("Check Hook");
     assert!(
         agent
-            .call("write_skill", skill)
-            .unwrap_err()
-            .contains("can't be a skill's id")
+            .call("make_skill", json!({ "title": " ", "text": "x" }))
+            .is_err()
     );
 
-    // Pages beside the skill, for what its steps point to.
-    let page = json!({ "id": "check-hook", "page": "reference/openings.md", "text": "Ask a question.\n\n" });
-    assert_eq!(agent.ask("write_skill_page", page.clone())["new"], true);
-    assert_eq!(agent.ask("write_skill_page", page)["new"], false);
+    // A skill is a page of its own: changed, read and given pages under it
+    // with the page tools.
+    agent.ask(
+        "update_page",
+        json!({ "id": made, "text": "Read the first three lines." }),
+    );
+    let read = agent.call("read_page", json!({ "id": made })).unwrap();
+    assert_eq!(read.last().unwrap(), "Read the first three lines.\n");
+    let page = agent.ask(
+        "create_page",
+        json!({ "title": "Openings", "parent": made, "text": "Ask a question." }),
+    );
+    let pages = ws.skill_pages(&made).unwrap();
     assert_eq!(
-        ws.read_skill_page(&id, "check-hook", "reference/openings.md")
-            .unwrap(),
-        "Ask a question.\n"
+        pages
+            .iter()
+            .map(|p| (p.id.as_str(), p.title.as_str()))
+            .collect::<Vec<_>>(),
+        [(page["id"].as_str().unwrap(), "Openings")]
     );
-    for (path, wrong) in [
-        ("../notes.md", "can't name a page"),
-        ("SKILL.md", "can't name a page"),
-    ] {
-        let page = json!({ "id": "check-hook", "page": path, "text": "x" });
-        assert!(
-            agent.call("write_skill_page", page).unwrap_err().contains(wrong),
-            "{path}"
-        );
-    }
-    let page = json!({ "id": "nothing", "page": "a.md", "text": "x" });
-    assert!(
-        agent
-            .call("write_skill_page", page)
-            .unwrap_err()
-            .contains("no skill")
-    );
+    assert_eq!(ws.list_skills(&id).unwrap().len(), 1);
+
     let read = agent.ask("read_skill", json!({ "id": "sawmill/scripts" }));
     assert_eq!(read["instructions"], crate::ai::skills::SCRIPTS.instructions());
-    let read = agent.ask("read_skill", json!({ "id": "check-hook" }));
-    assert_eq!(read["instructions"], "Read the first three lines.\n");
-    assert_eq!(
-        read["pages"],
-        json!([{ "page": "reference/openings.md", "title": "Openings" }])
-    );
-    let read = agent.ask(
-        "read_skill",
-        json!({ "id": "check-hook", "page": "reference/openings.md" }),
-    );
-    assert_eq!(read["text"], "Ask a question.\n");
     assert!(
         agent
-            .call("read_skill", json!({ "id": "check-hook", "page": "../notes.md" }))
+            .call("read_skill", json!({ "id": made }))
             .unwrap_err()
-            .contains("has no page")
+            .contains("read_page")
     );
 
     agent.ask("update_agent", json!({ "description": "Coaches scripts." }));
@@ -198,7 +169,7 @@ fn a_new_agent_is_made_then_changed() {
     assert!(
         history
             .iter()
-            .any(|line| line.ends_with("| Write skill “Check the hook”"))
+            .any(|line| line.ends_with("| Add skill “Check the hook”"))
     );
 }
 
@@ -232,33 +203,54 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
         For::Agent(ws.create_agent("Script coach", "").unwrap())
     });
     let other = other.unwrap();
-    let skill = |id: &str| json!({ "id": id, "title": id, "instructions": "Do it." });
-    agent.ask("write_skill", skill("check-hook"));
-    // Another agent's skill, deleted by the person.
+    let mine = agent.ask("make_skill", json!({ "title": "check-hook", "text": "Do it." }))["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // Another agent's skill: its own and the person's to change.
     let ws = agent.ws();
-    let theirs = docsync::agent::Skill {
-        id: "reply".into(),
-        title: "Reply".into(),
-        description: String::new(),
-        instructions: String::new(),
-    };
-    let engine = agent.server.tools.engine();
-    engine
+    let theirs = agent
+        .server
+        .tools
+        .engine()
         .edit("Their skill", |edit| {
-            edit.workspace().write_skill(&other, &theirs)
+            edit.workspace().create_skill(&other, "Reply", "")
         })
         .unwrap();
-    engine
-        .edit("Delete it", |edit| edit.workspace().delete_skill(&other, "reply"))
+    for (tool, arguments) in [
+        ("update_page", json!({ "id": theirs, "append": "x" })),
+        ("create_page", json!({ "title": "Mine now", "parent": theirs })),
+        ("delete_page", json!({ "id": theirs })),
+        ("move_page", json!({ "id": theirs, "parent": mine })),
+    ] {
+        assert!(
+            agent
+                .call(tool, arguments)
+                .unwrap_err()
+                .contains("skill of the agent “Email”"),
+            "{tool}"
+        );
+    }
+    // Its own skill stays under it.
+    assert!(
+        agent
+            .call("move_page", json!({ "id": mine, "parent": null }))
+            .unwrap_err()
+            .contains("stays under its agent")
+    );
+    agent
+        .server
+        .tools
+        .engine()
+        .edit("Delete it", |edit| edit.workspace().delete_page(&theirs))
         .unwrap();
 
-    assert!(agent.call("delete_skill", json!({ "id": "reply" })).is_err());
-    let deleted = agent.ask("delete_skill", json!({ "id": "check-hook" }));
+    let deleted = agent.ask("delete_page", json!({ "id": mine }));
     assert_eq!(deleted["title"], "check-hook");
     assert!(ws.list_skills(&agent_id(&agent)).unwrap().is_empty());
     assert_eq!(
         agent.history()[0],
-        "Claude Code <claude-code@agents.invalid> | Move skill “check-hook” to the Trash"
+        "Claude Code <claude-code@agents.invalid> | Move page “check-hook” to the Trash"
     );
 
     let trash = agent.ask("list_trash", json!({}))["items"].clone();
@@ -289,7 +281,7 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
         (Some("skill"), Some("Script coach"))
     );
     assert_eq!(ws.list_skills(&agent_id(&agent)).unwrap().len(), 1);
-    assert!(ws.read_skill(&other, "reply").is_err());
+    assert!(ws.read_skill(&other, &theirs).is_err());
     assert!(
         agent
             .call("restore_from_trash", json!({ "key": "nothing" }))

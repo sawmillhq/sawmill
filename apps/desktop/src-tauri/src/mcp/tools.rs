@@ -70,8 +70,9 @@ fn workspace_definitions() -> Value {
         {
             "name": "list_pages",
             "description": "Every page in the workspace as a flat list, in sidebar order: its id, \
-                            title, icon, parent page and kind (\"page\", or \"database\" for a page \
-                            that shows a database). Rows of databases aren't listed: get them with \
+                            title, icon, parent page and kind (\"page\", \"database\" for a page \
+                            that shows a database, or \"skill\" for an agent's skill, with that \
+                            agent's id). Rows of databases aren't listed: get them with \
                             query_database.",
             "inputSchema": { "type": "object", "properties": {} },
         },
@@ -306,6 +307,22 @@ impl Tools {
         self.engine.edit(message, |edit| Ok(change(edit))).map_err(text)?
     }
 
+    /// Refuse page `id` when it's an agent's skill, or under one, and that
+    /// agent isn't the one these tools work for: only its own agent and
+    /// people change a skill (`docs/agents-design.md`, "Skills").
+    fn may_change(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
+        let Some((agent, _)) = ws.skill_of(id).map_err(text)? else {
+            return Ok(());
+        };
+        if self.who == For::Agent(agent.clone()) {
+            return Ok(());
+        }
+        let name = ws.read_agent(&agent).map(|a| a.name).unwrap_or_default();
+        Err(format!(
+            "This page is a skill of the agent “{name}”, or part of one: only that agent changes it, when the user asks it to."
+        ))
+    }
+
     /// Remember a page's text as it is now, as what the agent last saw.
     fn saw(&mut self, id: &str) {
         let body = self.ws().read_body(id).unwrap_or_default();
@@ -401,6 +418,9 @@ impl Tools {
         let title = required(args, "title")?.trim();
         let parent = optional(args, "parent");
         let body = with_newline(optional(args, "text").unwrap_or_default());
+        if let Some(parent) = parent {
+            self.may_change(&self.ws(), parent)?;
+        }
         let id = self.edit(&format!("Create page “{}”", shown(title)), |edit| {
             let ws = edit.workspace();
             if let Some(parent) = parent {
@@ -431,6 +451,7 @@ impl Tools {
         }
         let ws = self.ws();
         page_kind(&ws, id)?;
+        self.may_change(&ws, id)?;
         let properties = columns::PropertyValues::from_args(&ws, id, args)?;
         if ways == 0 && title.is_none() && looks.is_empty() && properties.is_none() {
             return Err(
@@ -561,6 +582,9 @@ impl Tools {
         let view_args = args.get("view").filter(|v| !v.is_null()).cloned();
         if view_args.as_ref().is_some_and(|v| !v.is_object()) {
             return Err("“view” is an object: {\"type\": \"board\", \"group_by\": …}.".into());
+        }
+        if let Some(parent) = parent {
+            self.may_change(&self.ws(), parent)?;
         }
         self.edit(&format!("Create database “{name}”"), |edit| {
             let ws = edit.workspace();
@@ -805,6 +829,9 @@ fn check_parent(ws: &Workspace, parent: &str) -> CmdResult<()> {
 
 fn page_json(page: &PageSummary) -> Value {
     let mut entry = json!({ "id": page.id, "title": page.title, "kind": page.kind });
+    if let Some(agent) = &page.agent {
+        entry["agent"] = agent.as_str().into();
+    }
     if let Some(icon) = &page.icon {
         entry["icon"] = icon.as_str().into();
     }

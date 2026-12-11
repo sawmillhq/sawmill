@@ -63,6 +63,14 @@ impl Tools {
         let id = required(args, "id")?;
         let ws = self.ws();
         page_kind(&ws, id)?;
+        self.may_change(&ws, id)?;
+        if ws
+            .skill_of(id)
+            .map_err(text)?
+            .is_some_and(|(_, skill)| skill == id)
+        {
+            return Err("A skill stays under its agent: it can't be moved among the pages.".into());
+        }
         // Left out: where it is. Null or "": the top level.
         let parent: Option<Option<&str>> = match args.get("parent") {
             None => None,
@@ -83,6 +91,9 @@ impl Tools {
             .find(|p| p.id == id && p.kind != "row")
             .ok_or("A database row stays in its database: it can't be moved in the sidebar.")?;
         let parent = parent.unwrap_or(page.parent.as_deref());
+        if let Some(parent) = parent {
+            self.may_change(&ws, parent)?;
+        }
         let others: Vec<(&str, f64)> = pages
             .iter()
             .filter(|p| p.kind != "row" && p.id != id && p.parent.as_deref() == parent)

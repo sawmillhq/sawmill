@@ -143,15 +143,13 @@ reuse that.
 ## The format
 
 Built on 2026-11-30 in the `docsync` crate (`crates/docsync/src/agent.rs`):
-reading and writing agents, skills, notes and run records. Nothing writes
-run records yet.
+reading and writing agents, notes and run records. Nothing writes
+run records yet. Its skills are pages that name it (`crates/docsync/src/skills.rs`,
+[Skills](#skills)).
 
 ```text
 agents/<agent-id>/
   agent.json                     manifest: name, description, icon, ...
-  skills/<skill-id>/SKILL.md     agent instructions, one job each, with
-                                 the files they point to beside them
-                                 (until a skill is a page, see Skills)
   notes.md                       feedback, read at the start of every run
   runs/<run-id>.json             what each run did, one file per run
   inbox/<item-id>.json           what it has for a person, one file per
@@ -242,7 +240,7 @@ What the parts are for:
 |---|---|
 | `name`, `description` | Who the agent is, with a picture in `assets/` |
 | `harness` | Which harness runs it: `claude-code` or `codex` |
-| skills | One job each, with an id and a title, shown as a button. For now `SKILL.md` files in the open Agent Skills format; they become pages that name the agent, as its tables are databases that do ([Skills](#skills)) |
+| skills | One job each, with an id and a title, shown as a button: pages whose `meta.json` has `"agent"` set to its id, as its tables are databases that do; not listed in the manifest ([Skills](#skills)) |
 | notes | `notes.md`, in plain Markdown: what holds for all its work, the feedback people gave, and links to the ordinary pages it must follow. A handbook page on refunds is then documentation for people and an instruction for the agent at once ([Notes](#notes)) |
 | runs | A record of each run, written by the device it ran on ([Runs and the Inbox](#runs-and-the-inbox)) |
 | inbox | Its Inbox items: what it has for a person, as a report it keeps up to date ([Inbox items](#inbox-items)) |
@@ -340,7 +338,7 @@ backlinks, following a rename, the Trash, the sidebar's rows. What was
 added to pages later was missing from skills or built again: writing on
 below the text, images, conflict blocks (#179), a link to a page under a
 skill. As a page a skill gets all of it, now and later. What is built
-today is under [Built so far](#built-so-far-skills-as-files).
+today is under [Built so far](#built-so-far-skills-stored-as-pages).
 
 ```text
 pages/<page-id>/page.md      the steps, as any page's text
@@ -472,40 +470,28 @@ goes in that skill, what holds for all of them in the notes or a property,
 and work that needs other access or another audience is another agent. Many
 agents will have one skill, and that's fine.
 
-#### Built so far: skills as files
+#### Built so far: skills stored as pages
 
-What the app does until a skill is a page.
+Built on 2026-12-11 (#292), format 4: a skill is stored as a page, and the
+window still shows it as before.
 
-- **A file under its agent.** `agents/<agent-id>/skills/<skill-id>/SKILL.md`,
-  in the open Agent Skills format: `name` is the id (the folder's name,
-  made from the first title, such as `check-the-hook`), the title is in
-  `metadata.title`, and `description` holds the title, since the format
-  requires one. A description written before 2026-12-11 stays in the
-  file; the app doesn't read, show or write one any more.
-
-  ```text
-  ---
-  name: check-hook
-  description: "Check the hook"
-  metadata:
-    title: "Check the hook"
-  ---
-
-  Read the script...
-  ```
-- **In the sidebar and the editor** (2026-12-01). Each agent's skills are
-  listed under it and fold away as a page's do. One opens in the page
-  editor: its title, and the body of its `SKILL.md` without the front
-  matter. "+" beside the agent makes a new one, its title first.
-- **Pages beside a skill** (#284): the other Markdown files in its
-  folder, listed under it and edited the same way. Their titles are the
-  files' names made readable. A link to one is a path (`reference/tone.md`),
-  not a page link: `[[` doesn't offer it and nothing lists what links to
-  it. Its other files are listed on the skill's page, to read.
-- **The same editor as a page** (#291, 2026-12-11): a skill, a page
-  beside it and the notes go through the component pages use, so what is
-  added to editing a page reaches them. Images, conflict blocks and the
-  page's own display options still need the page itself.
+- **A page that names its agent** (`docsync::skills`). `agent` in its
+  `meta.json`, the agent's prompt holding it whole with the pages under it
+  listed, `make_skill` for a new one and the page tools for the rest. The
+  page tools refuse another agent's skill and the pages under it, and a
+  skill can't be moved out from under its agent.
+- **Moved from the old folders** (`Workspace::move_skills_into_pages`)
+  when a space is opened, joined or synced, and after a restore from the
+  Trash brings an old folder back. A page already made is kept as it is,
+  so an edit an older version made to the old `SKILL.md` after that is
+  dropped.
+- **In the window, as before.** Library's page tree leaves skills and the
+  pages under them out (`tree::library`). Each agent's skills are listed
+  under it in Work's sidebar and open in the agent's own view, which
+  writes the page's text; a link to one opens it there. "Opened as
+  pages", the next step in the roadmap, makes that view a page's.
+- **Search and "Linked from"** find a skill as a page and show it at its
+  agent.
 
 ### The agent page
 
@@ -530,8 +516,8 @@ goes in the agent's `assets/`) and name are changed in place, its notes
 are edited right on its page and a skill (from the sidebar) in the page
 editor, both saved as they're typed and merged with a change made
 meanwhile as a page is (the page's list of skills went once the sidebar
-had them, the same day); a skill's title is changed there too, and the files beside its `SKILL.md` that aren't
-pages are listed under it, to read (text as it is, the rest by name).
+had them, the same day); a skill's title is changed there too, and the files of its page are
+listed under it, to read (text as it is, the rest by name).
 The line on what the agent does is the AI's and never edited by hand:
 after a skill is left changed, the AI writes it again
 (`src-tauri/src/agents/summary.rs`). Until 2026-12-11 each skill had
@@ -983,7 +969,7 @@ place like any page. It can link to the pages the agent must follow (a
 handbook page on refunds), with `[[` as in a page; so can a skill's
 instructions. The agent is told to read a linked page when it applies. The
 other way works too: `[[` in a page offers the space's agents (a link to
-their notes, `agents/<id>/notes.md`) and skills (their `SKILL.md`), which
+their notes, `agents/<id>/notes.md`) and skills (their page), which
 open the agent's page or the skill. Renaming a page, an agent or a skill
 (in the app or by an agent) changes the links that still read its old name,
 in pages, notes and skills alike; a link reworded by hand keeps its text
@@ -1136,24 +1122,19 @@ Built on 2026-12-10 (#284, step 3, `crates/docsync/src/scripts.rs`):
 
 **Read when needed.** The prompt holds who the agent is, the built-in
 skills that always apply and a list of the rest with what each is for. A
-tool reads a skill, and the pages beside it, when the work needs it. The
-pages beside an agent's own skill show under it in the sidebar, for the
+tool reads a skill, and the pages under it, when the work needs it. The
+pages under an agent's own skill show under it in the sidebar, for the
 details a skill points to.
 
-Built on 2026-12-10 for an agent's own skills (#284, step 2). A page
-beside a skill is a Markdown file in its folder besides `SKILL.md`, such
-as `pricing.md` or `reference/tone.md` (`crates/docsync/src/skill_pages.rs`).
-Its title is the file's name made readable ("Tone"), so the file stays
-plain Markdown that other harnesses read as it is. The agent writes one
-with `write_skill_page` and reads a skill or one of its pages with
-`read_skill`; its prompt still holds each of its skills whole, with the
-pages beside it listed by path and title. In the window the pages are under
-their skill in the sidebar and are edited in the page editor, merged as a
-page is; a link to one in the skill opens it. "+" beside a skill makes
-one: its title first, which names its file (`tone-guide.md`), then its
-text. Deleting one by hand comes later. When a skill is a page
-([Skills](#skills)) these are its subpages, and the tools above give way
-to the page tools.
+Built on 2026-12-10 for an agent's own skills (#284, step 2), as Markdown
+files beside a skill's `SKILL.md`; since format 4 (2026-12-11) they are
+pages under the skill (`docsync::skills::skill_pages`). The agent's prompt
+holds each of its skills whole, with the pages under it listed by title
+and id; it reads one with `read_page`, makes one with `create_page` and
+the skill as parent, and changes it with `update_page`. In the window the
+pages are under their skill in the sidebar and are edited in the page
+editor; a link to one in the skill opens it. "+" beside a skill makes
+one, its title first, then its text.
 
 ## Harnesses: Claude Code and Codex
 

@@ -6,7 +6,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use docsync::Workspace;
-use docsync::skill_pages::SkillPage;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -177,8 +176,19 @@ pub fn step(
     device: Option<&OnDevice>,
 ) -> Step {
     let pages = tree::list_pages(ws).unwrap_or_default();
+    // What the window opens: an agent's skill and the pages under it aren't
+    // in Library's tree yet.
+    let shown: std::collections::HashSet<String> = tree::library(pages.clone())
+        .into_iter()
+        .map(|page| page.id)
+        .collect();
     let result: Value = serde_json::from_str(result).unwrap_or_default();
     let page = |id: &Value| pages.iter().find(|page| Some(page.id.as_str()) == id.as_str());
+    let link = |id: &Value| {
+        page(id)
+            .map(|page| page.id.clone())
+            .filter(|id| shown.contains(id))
+    };
     let titled = |title: &str| Some(if title.is_empty() { "Untitled" } else { title }.to_string());
     let database = |id: &Value| {
         id.as_str()
@@ -195,7 +205,7 @@ pub fn step(
     let about_page = |did: &str, id: &Value, changed: bool| Step {
         did: did.to_string(),
         what: page(id).and_then(|page| titled(&page.title)),
-        page: page(id).map(|page| page.id.clone()),
+        page: link(id),
         changed,
         ..Step::default()
     };
@@ -227,7 +237,7 @@ pub fn step(
         "show_page" => about_page("Opened", &input["id"], false),
         "move_page" => about_page("Moved", &input["id"], true),
         // Gone by now: its title is in the result.
-        "delete_page" | "delete_skill" => Step {
+        "delete_page" => Step {
             what: result["title"].as_str().and_then(titled),
             changed: true,
             ..only("Moved to the Trash")
@@ -236,7 +246,7 @@ pub fn step(
         "restore_from_trash" => Step {
             what: result["title"].as_str().and_then(titled),
             // A page (or a row) to open once it's back.
-            page: page(&result["id"]).map(|page| page.id.clone()),
+            page: link(&result["id"]),
             changed: true,
             ..only("Restored")
         },
@@ -254,7 +264,7 @@ pub fn step(
         "list_databases" => only("Looked through the databases"),
         "create_database" => Step {
             what: input["name"].as_str().map(str::to_string),
-            page: page(&result["page"]).map(|page| page.id.clone()),
+            page: link(&result["page"]),
             changed: true,
             ..only("Created the database")
         },
@@ -285,14 +295,10 @@ pub fn step(
                 None => "Changed what it does",
             })
         },
-        "write_skill" => Step {
-            what: input["title"].as_str().map(str::to_string),
+        "make_skill" => Step {
+            what: input["title"].as_str().and_then(titled),
             changed: true,
-            ..only(if result["new"] == false {
-                "Changed the skill"
-            } else {
-                "Added the skill"
-            })
+            ..only("Added the skill")
         },
         "update_notes" => Step {
             changed: true,
@@ -314,29 +320,12 @@ pub fn step(
         },
         "list_reports" => only("Looked through its Inbox items"),
         // A built-in skill is how Sawmill works, which the person never
-        // sees by name; its own are by title.
+        // sees by name.
         "read_skill" => match input["id"].as_str().unwrap_or_default() {
             "sawmill/scripts" => only("Looked up how to write scripts"),
             "sawmill/tidy" => only("Looked up how to tidy up"),
             "sawmill/skills" => only("Looked up how skills work"),
-            id if id.starts_with("sawmill/") => only("Looked up how to work"),
-            id => match input["page"].as_str() {
-                Some(page) => Step {
-                    what: Some(SkillPage::at(page.to_string()).title),
-                    ..only("Read the page")
-                },
-                None => Step {
-                    what: skill_title(ws, id),
-                    ..only("Read the skill")
-                },
-            },
-        },
-        "write_skill_page" => Step {
-            what: input["page"]
-                .as_str()
-                .map(|page| SkillPage::at(page.to_string()).title),
-            changed: true,
-            ..only("Wrote the page")
+            _ => only("Looked up how to work"),
         },
         "withdraw" => Step {
             changed: true,
@@ -365,15 +354,6 @@ pub fn step(
         step.changed = false;
     }
     step
-}
-
-/// The title of a skill `id` of one of the space's agents.
-fn skill_title(ws: &Workspace, id: &str) -> Option<String> {
-    ws.list_agents()
-        .ok()?
-        .iter()
-        .find_map(|agent| ws.read_skill(agent, id).ok())
-        .map(|skill| skill.title)
 }
 
 /// `text` on one line, cut at [`STEP_WHAT`] characters.
@@ -756,17 +736,21 @@ mod tests {
             json!({"name": "Script coach", "description": "Helps with scripts."}),
         );
         assert_eq!(made, changed("Made the agent", Some("Script coach")));
-        let skill = json!({"id": "check-hook", "title": "Check the hook", "description": "", "instructions": "Read it."});
+        let (made, skill) = space.call(
+            "make_skill",
+            json!({"title": "Check the hook", "text": "Read it."}),
+        );
+        assert_eq!(made, changed("Added the skill", Some("Check the hook")));
+        // Its own skill is a page, changed and read as one, but not
+        // opened from the chat: the window shows it under its agent.
         assert_eq!(
-            space.call("write_skill", skill.clone()).0,
-            changed("Added the skill", Some("Check the hook"))
+            space
+                .call("update_page", json!({"id": skill["id"], "append": "Then cut."}))
+                .0,
+            changed("Changed", Some("Check the hook"))
         );
         assert_eq!(
-            space.call("write_skill", skill).0,
-            changed("Changed the skill", Some("Check the hook"))
-        );
-        assert_eq!(
-            space.call("delete_skill", json!({"id": "check-hook"})).0,
+            space.call("delete_page", json!({"id": skill["id"]})).0,
             changed("Moved to the Trash", Some("Check the hook"))
         );
         assert_eq!(
@@ -779,27 +763,7 @@ mod tests {
             space.call("restore_from_trash", json!({"key": key})).0,
             changed("Restored", Some("Check the hook"))
         );
-        // Its own skills and their pages by title; a built-in one never
-        // by its name.
-        assert_eq!(
-            space
-                .call(
-                    "write_skill_page",
-                    json!({"id": "check-hook", "page": "tone-guide.md", "text": "Warm."})
-                )
-                .0,
-            changed("Wrote the page", Some("Tone guide"))
-        );
-        assert_eq!(
-            space.call("read_skill", json!({"id": "check-hook"})).0,
-            did("Read the skill", Some("Check the hook"))
-        );
-        assert_eq!(
-            space
-                .call("read_skill", json!({"id": "check-hook", "page": "tone-guide.md"}))
-                .0,
-            did("Read the page", Some("Tone guide"))
-        );
+        // A built-in skill never by its name.
         assert_eq!(
             space.call("read_skill", json!({"id": "sawmill/scripts"})).0,
             did("Looked up how to write scripts", None)

@@ -113,29 +113,8 @@ Right after step 4 and in this order, so both can be used daily.
 - [x] **Tools and files on the device** (#253, #255).
 - [x] **Panes.** (#273, PR #274) Next: "Anything beside anything", below.
 - [x] **Built-in skills.** (#284, PR #286) Next: #285.
-- [ ] **A skill is a page: stored as pages.** (#292) The window looks
-      the same after this step; what is underneath changes
-      ([agents-design.md](agents-design.md#skills)).
-      - A new workspace format: a page names its agent in its
-        `meta.json`, as an agent's table does.
-      - Existing skills and the Markdown files beside them become pages,
-        with ids worked out from what they were, so two devices make the
-        same pages. The other files in a skill's folder become files of
-        its page.
-      - Links to and between them are written again as page links, and a
-        `schedule` that names a skill follows.
-      - The agent's prompt reads the pages. It makes a skill with one
-        tool of its own and reads and changes it with the page tools,
-        which refuse a page of another agent. The tools for a skill's
-        file go, and the built-in skills that name them are written
-        again.
-      - Deleting an agent takes its skills to the Trash and brings them
-        back with it. A skill whose agent is gone shows as an ordinary
-        page.
-      - Search, backlinks and following a rename read a skill as the
-        page it is; their own forms for a skill's file go.
-      - [markdown.md](markdown.md) and
-        [architecture.md](architecture.md) describe the new format.
+- [x] **A skill is a page: stored as pages.** (#292) Format 4; the
+      window looks the same. Next: opened as pages, below.
 - [ ] **A skill is a page: opened as pages.** (#292) What makes the
       links work as a page's.
       - A skill opens in the page view, in Work, with its agent before
