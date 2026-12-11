@@ -1,8 +1,8 @@
 // What the board view does with rows, kept apart from React so it can be
 // tested: which columns a board can group by, the lanes, the order of the
 // cards and where a dropped one goes, and what a card shows.
-import type { CellValue, Column, Database, Row, View } from "./api.ts";
-import { cellText, fits, optionTone } from "./databases.ts";
+import type { CellValue, Column, Database, Related, Row, View } from "./api.ts";
+import { cellText, fits, listOf, pillClass, rowName, timeText } from "./databases.ts";
 import { dropPositions as placeBetween } from "./positions.ts";
 
 /** Columns a board can group by: one lane per choice, or checked and not. */
@@ -22,8 +22,8 @@ export interface Lane {
   /** What a card dropped in this lane gets; null empties the cell. */
   value: CellValue | null;
   label: string;
-  /** The choice's colour, for select lanes. */
-  tone: number | null;
+  /** The class colouring the choice's pill, for select lanes. */
+  pill: string | null;
   rows: Row[];
 }
 
@@ -38,17 +38,17 @@ export function lanes(rows: Row[], column: Column): Lane[] {
   if (column.type === "checkbox") {
     const checked = (r: Row) => r.cells[column.id] === true;
     return [
-      { key: "", value: null, label: "Not checked", tone: null, rows: rows.filter((r) => !checked(r)) },
-      { key: "true", value: true, label: "Checked", tone: null, rows: rows.filter(checked) },
+      { key: "", value: null, label: "Not checked", pill: null, rows: rows.filter((r) => !checked(r)) },
+      { key: "true", value: true, label: "Checked", pill: null, rows: rows.filter(checked) },
     ];
   }
-  const empty: Lane = { key: "", value: null, label: `No ${column.name}`, tone: null, rows: [] };
+  const empty: Lane = { key: "", value: null, label: `No ${column.name}`, pill: null, rows: [] };
   const byValue = new Map<string, Lane>();
   const lane = (value: string) => ({
     key: `=${value}`,
     value,
     label: value,
-    tone: optionTone(value, column.options),
+    pill: pillClass(value, column),
     rows: [] as Row[],
   });
   for (const option of column.options) byValue.set(option, lane(option));
@@ -105,8 +105,21 @@ export function cardFields(row: Row, columns: Column[], hide: (string | undefine
     });
 }
 
-/** A card field as text: dates the way this device writes them, everything else as stored. */
-export function fieldText(column: Column, value: unknown): string {
+/**
+ * A card field as text: dates and times the way this device writes them,
+ * linked rows by their titles, everything else as stored.
+ */
+export function fieldText(column: Column, value: unknown, related: Record<string, Related> = {}): string {
+  if ((column.type === "created_time" || column.type === "edited_time") && typeof value === "number") {
+    return timeText(value);
+  }
+  if (column.type === "relation") {
+    const target = related[column.database ?? ""];
+    return listOf(value)
+      .map((id) => rowName(target, id))
+      .filter((name) => name !== null)
+      .join(", ");
+  }
   if (column.type === "date" && typeof value === "string" && fits("date", value)) {
     const [y, m, d] = value.split("-").map(Number);
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });

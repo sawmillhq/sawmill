@@ -1,6 +1,20 @@
 import { expect, test } from "vitest";
 import type { Column, Row } from "./api.ts";
-import { cellText, fits, movedPosition, newColumnName, optionTone, parseCell, sortRows } from "./databases.ts";
+import {
+  cellText,
+  fits,
+  listOf,
+  movedOption,
+  movedPosition,
+  pillClass,
+  renamedColors,
+  newColumnName,
+  parseCell,
+  renamedOptions,
+  sortRows,
+  toggled,
+  withChoice,
+} from "./databases.ts";
 
 const row = (id: string, cells: Row["cells"] = {}): Row => ({ id, cells, position: null, positions: {} });
 const col = (id: string, position: number | null, extra: Partial<Column> = {}): Column => ({
@@ -9,6 +23,9 @@ const col = (id: string, position: number | null, extra: Partial<Column> = {}): 
   type: "text",
   position,
   options: [],
+  colors: {},
+  database: null,
+  backlink: false,
   ...extra,
 });
 
@@ -55,9 +72,60 @@ test("moving a column changes only its position, to between its new neighbours",
 test("new columns get a free name, and choices a stable colour", () => {
   expect(newColumnName([col("Name", 0)])).toBe("Column 2");
   expect(newColumnName([{ ...col("x", 0), name: "Column 2" }, col("y", 1)])).toBe("Column 3");
-  const options = ["Idea", "Drafting", "Done"];
-  expect(options.map((o) => optionTone(o, options))).toEqual([1, 2, 3]);
-  expect(optionTone("Other", options)).toBe(optionTone("Other", []));
-  expect(optionTone("Other", options)).toBeGreaterThanOrEqual(1);
-  expect(optionTone("Other", options)).toBeLessThanOrEqual(6);
+  // A choice's own colour comes from its text, so a new order keeps it.
+  const auto = pillClass("Idea", { colors: {} });
+  expect(auto).toMatch(/^color-(gray|brown|orange|yellow|green|blue|purple|pink|red)$/);
+  expect(auto).not.toBe("color-default");
+  expect(pillClass("Idea", { colors: {} })).toBe(auto);
+});
+
+test("tags and links are lists of different strings, toggled one at a time", () => {
+  expect(fits("multi_select", ["a", "b"])).toBe(true);
+  expect(fits("relation", ["a", "a"])).toBe(false);
+  expect(fits("multi_select", [])).toBe(false);
+  expect(fits("created_time", 1_800_000_000_000)).toBe(true);
+  expect(cellText(["a", "b"])).toBe("a, b");
+  // A select retyped as multi-select keeps its value as one tag.
+  expect(listOf("Todo")).toEqual(["Todo"]);
+  expect(listOf(undefined)).toEqual([]);
+  expect(toggled(["a"], "b")).toEqual(["a", "b"]);
+  expect(toggled(["a", "b"], "a")).toEqual(["b"]);
+  expect(toggled(["a"], "a")).toBeNull();
+});
+
+test("linked rows sort by their titles", () => {
+  const project = col("p", null, { type: "relation", database: "projects" });
+  const related = {
+    projects: {
+      name: "Projects",
+      rows: [
+        { id: "x", name: "Website" },
+        { id: "y", name: "App" },
+      ],
+    },
+  };
+  const rows = [row("1", { p: ["x"] }), row("2", {}), row("3", { p: ["y", "gone"] })];
+  expect(sortRows(rows, project, "asc", related).map((r) => r.id)).toEqual(["3", "1", "2"]);
+});
+
+test("a choice renamed or removed changes the column and the cells that have it", () => {
+  expect(renamedOptions(["web", "urgent", "site"], "web", "site")).toEqual(["site", "urgent"]);
+  expect(renamedOptions(["web", "urgent"], "web", null)).toEqual(["urgent"]);
+  expect(withChoice(["web", "site"], "web", "site")).toEqual(["site"]);
+  expect(withChoice(["web"], "web", null)).toBeUndefined();
+  expect(withChoice("web", "web", "www")).toBe("www");
+  const other = ["urgent"];
+  expect(withChoice(other, "web", null)).toBe(other);
+});
+
+test("options are moved, coloured, and keep their colour when renamed", () => {
+  expect(movedOption(["a", "b", "c"], 0, 3)).toEqual(["b", "c", "a"]);
+  expect(movedOption(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+  expect(movedOption(["a", "b", "c"], 1, 2)).toEqual(["a", "b", "c"]);
+  const column = { options: ["a", "b"], colors: { b: "purple", a: "default" } };
+  expect(pillClass("b", column)).toBe("color-purple");
+  expect(pillClass("a", column)).toBe("color-default");
+  expect(pillClass("x", { colors: { x: "teal" } })).toBe(pillClass("x", { colors: {} }));
+  expect(renamedColors({ b: "purple" }, "b", "c")).toEqual({ c: "purple" });
+  expect(renamedColors({ b: "purple" }, "b", null)).toEqual({});
 });

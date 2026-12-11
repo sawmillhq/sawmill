@@ -271,7 +271,14 @@ impl Merger<'_> {
                 }
                 this.newest_side(&c.path, &|blob| this.json_probe(blob, key_path))
             };
-            json_merge::merge(base.as_ref(), &ours_value, &theirs_value, &mut pick)?
+            // A database row's cells and times have rules of their own.
+            let row = |value: &Value| crate::workspace::row_database(value).is_some();
+            let rule: fn(&[String]) -> json_merge::Rule = if row(&ours_value) || row(&theirs_value) {
+                crate::database::merge_rule
+            } else {
+                |_: &[String]| json_merge::Rule::Newest
+            };
+            json_merge::merge(base.as_ref(), &ours_value, &theirs_value, &rule, &mut pick)?
         };
         if c.path == layout::WORKSPACE_FILE {
             fields.retain(|field| field != WORKSPACE_ID);

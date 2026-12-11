@@ -1,5 +1,6 @@
 //! Databases: their columns and rows, and the pages that show them.
 
+use std::collections::BTreeMap;
 use std::fs;
 
 use serde_json::{Map, Value, json};
@@ -8,7 +9,7 @@ use super::{
     PAGE_NAME, ROW_FIELD, TITLE_COLUMN, Workspace, list_ids, new_id, next_row_position, object_field,
     row_database,
 };
-use crate::database::{Column, ColumnChange, ColumnType, Row, Schema, sort_rows};
+use crate::database::{Column, ColumnChange, ColumnType, OPTION_COLORS, Row, Schema, sort_rows};
 use crate::database_page::{DatabasePage, View, ViewType};
 use crate::error::IoContext;
 use crate::layout::{DATABASE_SCHEMA, DATABASES_DIR, PAGE_BODY, PAGE_META};
@@ -110,6 +111,8 @@ impl Workspace {
             kind: ColumnType::Title,
             position: Some(0.0),
             options: Vec::new(),
+            colors: BTreeMap::new(),
+            database: None,
         };
         let columns: Map<String, Value> = std::iter::once(title)
             .chain(columns.iter().enumerate().map(|(i, col)| Column {
@@ -118,6 +121,8 @@ impl Workspace {
                 kind: ColumnType::Text,
                 position: Some(i as f64 + 1.0),
                 options: Vec::new(),
+                colors: BTreeMap::new(),
+                database: None,
             }))
             .map(|column| (column.id.clone(), column.to_json()))
             .collect();
@@ -162,6 +167,8 @@ impl Workspace {
             kind,
             position: Some(schema.next_position()),
             options: Vec::new(),
+            colors: BTreeMap::new(),
+            database: None,
         };
         self.edit_columns(db, |columns| {
             columns.insert(id.clone(), column.to_json());
@@ -188,6 +195,95 @@ impl Workspace {
         change.apply(&mut current);
         self.edit_columns(db, |columns| {
             columns.insert(column.to_string(), current.to_json());
+        })
+    }
+
+    /// Rename a choice of a select or multi-select column to `to`, in its
+    /// options and in every row that has it, or with `None` remove it from
+    /// both. Renamed to a choice it already has, the two become one. Rows
+    /// without it aren't written.
+    pub fn change_option(&self, db: &str, column: &str, option: &str, to: Option<&str>) -> Result<()> {
+        let current = self
+            .read_schema(db)?
+            .column(column)
+            .cloned()
+            .ok_or_else(|| self.schema_error(db, format!("no column {column}")))?;
+        if !matches!(current.kind, ColumnType::Select | ColumnType::MultiSelect) {
+            return Err(self.schema_error(db, format!("column {column} has no choices")));
+        }
+        let mut options: Vec<String> = Vec::new();
+        for o in &current.options {
+            let o = if o == option { to } else { Some(o.as_str()) };
+            if let Some(o) = o.filter(|o| !options.iter().any(|x| x == o)) {
+                options.push(o.to_string());
+            }
+        }
+        let mut colors = current.colors.clone();
+        if let Some(color) = colors.remove(option)
+            && let Some(to) = to
+        {
+            colors.entry(to.to_string()).or_insert(color);
+        }
+        let mut renamed = current.clone();
+        renamed.options = options;
+        renamed.colors = colors;
+        self.edit_columns(db, |columns| {
+            columns.insert(column.to_string(), renamed.to_json());
+        })?;
+        for row in self.read_rows(db)? {
+            let changed = match row.cells.get(column) {
+                Some(Value::String(s)) if s == option => Some(to.map(Value::from)),
+                Some(Value::Array(items)) if items.iter().any(|i| i == option) => {
+                    let mut kept: Vec<Value> = Vec::new();
+                    for item in items {
+                        let item = if item == option {
+                            to.map(Value::from)
+                        } else {
+                            Some(item.clone())
+                        };
+                        if let Some(item) = item.filter(|i| !kept.contains(i)) {
+                            kept.push(item);
+                        }
+                    }
+                    Some((!kept.is_empty()).then_some(Value::Array(kept)))
+                }
+                _ => None,
+            };
+            match changed {
+                Some(Some(value)) => self.set_page_property(&row.id, column, value)?,
+                Some(None) => self.clear_page_property(&row.id, column)?,
+                None => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Give a choice of a column a colour (one of [`OPTION_COLORS`]), or
+    /// with `None` the one its place gives it. Only that choice's colour is
+    /// written.
+    pub fn set_option_color(&self, db: &str, column: &str, option: &str, color: Option<&str>) -> Result<()> {
+        if color.is_some_and(|c| !OPTION_COLORS.contains(&c)) {
+            return Err(self.schema_error(db, format!("no colour {}", color.unwrap_or_default())));
+        }
+        if self.read_schema(db)?.column(column).is_none() {
+            return Err(self.schema_error(db, format!("no column {column}")));
+        }
+        self.edit_columns(db, |columns| {
+            let Some(col) = columns.get_mut(column).and_then(Value::as_object_mut) else {
+                return;
+            };
+            let colors = col.entry("colors").or_insert_with(|| json!({}));
+            if !colors.is_object() {
+                *colors = json!({});
+            }
+            let colors = colors.as_object_mut().expect("object");
+            match color {
+                Some(color) => colors.insert(option.into(), color.into()),
+                None => colors.remove(option),
+            };
+            if colors.is_empty() {
+                col.remove("colors");
+            }
         })
     }
 
@@ -235,12 +331,18 @@ impl Workspace {
             Some(column) => cells.remove(&column),
             None => None,
         };
+        let position = next_row_position();
         let meta = json!({
             "id": row,
             PAGE_NAME: title.as_ref().and_then(Value::as_str).unwrap_or_default(),
             "parent": null,
             "properties": cells,
-            ROW_FIELD: { "database": db, "position": next_row_position() },
+            ROW_FIELD: {
+                "database": db,
+                "position": position,
+                "created": position as i64,
+                "edited": position as i64,
+            },
         });
         self.write_json(&self.page_dir(row).join(PAGE_META), &meta)?;
         self.write_file(&self.page_dir(row).join(PAGE_BODY), b"")
@@ -260,14 +362,14 @@ impl Workspace {
     /// `db`. A meta.json that doesn't parse (a hand edit) is left out rather
     /// than hiding the whole database.
     pub fn read_rows(&self, db: &str) -> Result<Vec<Row>> {
-        let title = self.title_column_id(db);
+        let schema = self.read_schema(db).ok();
         let mut rows = Vec::new();
         for id in self.list_pages()? {
             let Ok(meta) = self.read_page_meta(&id) else {
                 continue;
             };
             if row_database(&meta) == Some(db) {
-                rows.push(Row::from_meta(&id, &meta, title.as_deref()));
+                rows.push(Row::from_meta(&id, &meta, schema.as_ref()));
             }
         }
         sort_rows(&mut rows);
@@ -283,7 +385,7 @@ impl Workspace {
                 message: format!("not a row of database {db}"),
             });
         }
-        Ok(Row::from_meta(row, &meta, self.title_column_id(db).as_deref()))
+        Ok(Row::from_meta(row, &meta, self.read_schema(db).ok().as_ref()))
     }
 
     /// Put a row at `position` in a view that orders its rows by hand (a
@@ -298,19 +400,33 @@ impl Workspace {
 
     /// Set a row's cell: the property of its page, keyed by column id, or
     /// its page's title for the title column.
+    /// Its created and edited times can't be set.
     pub fn set_cell(&self, db: &str, row: &str, column: &str, value: Value) -> Result<()> {
-        if self.title_column_id(db).as_deref() == Some(column) {
-            return self.set_title(row, value.as_str().unwrap_or_default());
+        match self.column_kind(db, column)? {
+            Some(ColumnType::Title) => self.set_title(row, value.as_str().unwrap_or_default()),
+            _ => self.set_page_property(row, column, value),
         }
-        self.set_page_property(row, column, value)
     }
 
     /// Empty a cell: its key is removed, or the title emptied.
     pub fn clear_cell(&self, db: &str, row: &str, column: &str) -> Result<()> {
-        if self.title_column_id(db).as_deref() == Some(column) {
-            return self.set_title(row, "");
+        match self.column_kind(db, column)? {
+            Some(ColumnType::Title) => self.set_title(row, ""),
+            _ => self.clear_page_property(row, column),
         }
-        self.clear_page_property(row, column)
+    }
+
+    /// The type of a column whose cells can be set, if the schema has it;
+    /// an error for one whose cells come from the row.
+    fn column_kind(&self, db: &str, column: &str) -> Result<Option<ColumnType>> {
+        let kind = self
+            .read_schema(db)
+            .ok()
+            .and_then(|s| s.column(column).map(|c| c.kind));
+        if kind.is_some_and(ColumnType::is_computed) {
+            return Err(self.schema_error(db, format!("column {column} can't be set")));
+        }
+        Ok(kind)
     }
 
     /// The id of a database's title column, if it has one.
@@ -319,7 +435,7 @@ impl Workspace {
         schema.title_column().map(|c| c.id.clone())
     }
 
-    fn schema_error(&self, db: &str, message: String) -> Error {
+    pub(super) fn schema_error(&self, db: &str, message: String) -> Error {
         Error::InvalidData {
             path: self.database_dir(db).join(DATABASE_SCHEMA).display().to_string(),
             message,

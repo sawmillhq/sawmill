@@ -42,24 +42,24 @@
   --sawmill-info-soft: #e3edf8;
 
   /* Page colours: text people colour in a page, and its backgrounds. */
-  --sawmill-page-gray: #60656e;
-  --sawmill-page-gray-bg: #e6e8ea;
-  --sawmill-page-brown: #8d5c41;
-  --sawmill-page-brown-bg: #faebe2;
-  --sawmill-page-orange: #a74d02;
-  --sawmill-page-orange-bg: #ffe2ca;
-  --sawmill-page-yellow: #7c6301;
-  --sawmill-page-yellow-bg: #f2e9bf;
-  --sawmill-page-green: #1b6b43;
-  --sawmill-page-green-bg: #ccf3d8;
-  --sawmill-page-blue: #255f9c;
-  --sawmill-page-blue-bg: #d5ebfe;
-  --sawmill-page-purple: #6b4fa0;
-  --sawmill-page-purple-bg: #eae3fe;
-  --sawmill-page-pink: #a33d7a;
-  --sawmill-page-pink-bg: #feddf0;
-  --sawmill-page-red: #b42f25;
-  --sawmill-page-red-bg: #ffe0dc;
+  --sawmill-page-gray: #787774;
+  --sawmill-page-gray-bg: #e3e2e0;
+  --sawmill-page-brown: #9f6b53;
+  --sawmill-page-brown-bg: #eee0da;
+  --sawmill-page-orange: #d9730d;
+  --sawmill-page-orange-bg: #fadec9;
+  --sawmill-page-yellow: #cb912f;
+  --sawmill-page-yellow-bg: #fdecc8;
+  --sawmill-page-green: #448361;
+  --sawmill-page-green-bg: #dbeddb;
+  --sawmill-page-blue: #337ea9;
+  --sawmill-page-blue-bg: #d3e5ef;
+  --sawmill-page-purple: #9065b0;
+  --sawmill-page-purple-bg: #e8deee;
+  --sawmill-page-pink: #c14c8a;
+  --sawmill-page-pink-bg: #f5e0e9;
+  --sawmill-page-red: #d44c47;
+  --sawmill-page-red-bg: #ffe2dd;
 
   /* Fonts. The wordmark itself is outlined in the logo files. */
   --sawmill-font-ui: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -110,22 +110,22 @@
   --sawmill-info: #7fb4f0;
   --sawmill-info-soft: #17294a;
 
-  --sawmill-page-gray: #a9aeb8;
-  --sawmill-page-gray-bg: #323335;
-  --sawmill-page-brown: #d8a385;
-  --sawmill-page-brown-bg: #3c2518;
-  --sawmill-page-orange: #ff933b;
-  --sawmill-page-orange-bg: #4c2904;
-  --sawmill-page-yellow: #d2aa01;
-  --sawmill-page-yellow-bg: #3c3200;
-  --sawmill-page-green: #5fd39a;
-  --sawmill-page-green-bg: #0c3d22;
-  --sawmill-page-blue: #7fb4f0;
-  --sawmill-page-blue-bg: #0c3654;
-  --sawmill-page-purple: #b9a0ee;
-  --sawmill-page-purple-bg: #372a52;
-  --sawmill-page-pink: #f29ac8;
-  --sawmill-page-pink-bg: #4a233d;
-  --sawmill-page-red: #ff8a7a;
-  --sawmill-page-red-bg: #51231f;
+  --sawmill-page-gray: #a3a3a3;
+  --sawmill-page-gray-bg: #5a5a5a;
+  --sawmill-page-brown: #c4917b;
+  --sawmill-page-brown-bg: #603b2c;
+  --sawmill-page-orange: #e8924f;
+  --sawmill-page-orange-bg: #854c1d;
+  --sawmill-page-yellow: #e2b14f;
+  --sawmill-page-yellow-bg: #89632a;
+  --sawmill-page-green: #5fb685;
+  --sawmill-page-green-bg: #2b593f;
+  --sawmill-page-blue: #4fa8e0;
+  --sawmill-page-blue-bg: #28456c;
+  --sawmill-page-purple: #ad7fe0;
+  --sawmill-page-purple-bg: #492f64;
+  --sawmill-page-pink: #e066a8;
+  --sawmill-page-pink-bg: #69314c;
+  --sawmill-page-red: #ef6b64;
+  --sawmill-page-red-bg: #6e3630;
 }

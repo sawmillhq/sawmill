@@ -3,6 +3,7 @@
 //! the row's page id; changing a property changes its database's column,
 //! for every row, which the window says before it deletes one.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use docsync::Workspace;
@@ -13,7 +14,8 @@ use tauri::State;
 
 use crate::commands::{AppState, CmdResult, blocking, text};
 use crate::databases::{
-    ColumnInfo, check_title_change, clean_options, column_type, columns_info, name_of, write_cell,
+    ColumnInfo, Related, backlink_cells, backlink_columns, check_linked_database, check_title_change,
+    clean_options, column_type, columns_info, name_of, related, write_cell,
 };
 use crate::devlog;
 
@@ -24,6 +26,8 @@ pub struct Properties {
     pub(crate) columns: Vec<ColumnInfo>,
     /// Keyed by column id; an empty property has no key.
     pub(crate) values: Map<String, Value>,
+    /// The databases its relations link to, by id.
+    pub(crate) related: BTreeMap<String, Related>,
 }
 
 /// Set on a page that's a row of a database.
@@ -55,11 +59,13 @@ pub fn kind(ws: &Workspace, id: &str) -> CmdResult<Kind> {
 
 /// A row as a page: its title, its meta.json (for display options), and
 /// its database with its properties (the database's columns but the title
-/// column).
+/// column, and the relations that link to it).
 pub fn row_parts(ws: &Workspace, database: &str, row: &str) -> CmdResult<(String, Value, RowOf)> {
     let schema = ws.read_schema(database).map_err(text)?;
     let json = ws.read_page_meta(row).map_err(text)?;
-    let cells = ws.read_row(database, row).map_err(text)?.cells;
+    let mut cells = ws.read_row(database, row).map_err(text)?.cells;
+    let backlinks = ws.backlinks(database).map_err(text)?;
+    backlink_cells(&backlinks, row, &mut cells);
     let title_column = schema.title_column().map(|c| c.id.clone());
     let title = docsync::workspace::page_name(&json).to_string();
     let columns: Vec<Column> = schema
@@ -68,6 +74,8 @@ pub fn row_parts(ws: &Workspace, database: &str, row: &str) -> CmdResult<(String
         .filter(|c| Some(&c.id) != title_column.as_ref())
         .cloned()
         .collect();
+    let mut columns = columns_info(&columns);
+    columns.extend(backlink_columns(&backlinks));
     let values = cells
         .into_iter()
         .filter(|(k, _)| columns.iter().any(|c| &c.id == k))
@@ -79,7 +87,8 @@ pub fn row_parts(ws: &Workspace, database: &str, row: &str) -> CmdResult<(String
             database: database.to_string(),
             name: schema.name,
             properties: Properties {
-                columns: columns_info(&columns),
+                related: related(ws, &columns),
+                columns,
                 values,
             },
         },
@@ -111,6 +120,7 @@ pub(crate) fn add(ws: &Workspace, id: &str, name: &str, kind_name: &str) -> CmdR
 pub(crate) fn update(ws: &Workspace, id: &str, key: &str, change: &ColumnChange) -> CmdResult<()> {
     let database = database_of(ws, id)?;
     check_title_change(ws, &database, key, Some(change))?;
+    check_linked_database(ws, change)?;
     ws.update_column(&database, key, change).map_err(text)
 }
 
@@ -156,12 +166,14 @@ pub async fn update_page_property(
     kind: Option<String>,
     position: Option<f64>,
     options: Option<Vec<String>>,
+    database: Option<String>,
 ) -> CmdResult<()> {
     let change = ColumnChange {
         name: name.map(|n| name_of(&n, "property")).transpose()?,
         kind: kind.map(|k| column_type(&k)).transpose()?,
         position: position.filter(|p| p.is_finite()),
         options: options.map(clean_options),
+        database,
     };
     let (engine, edited) = state.engine(&workspace)?;
     blocking("update_page_property", move || {

@@ -4,6 +4,7 @@ import {
   boardColumn,
   cardFields,
   dropPositions,
+  fieldText,
   lanes,
   newViewName,
   nextViewPosition,
@@ -17,6 +18,9 @@ const col = (id: string, extra: Partial<Column> = {}): Column => ({
   type: "text",
   position: null,
   options: [],
+  colors: {},
+  database: null,
+  backlink: false,
   ...extra,
 });
 const row = (id: string, cells: Record<string, unknown> = {}, extra: Partial<Row> = {}): Row => ({
@@ -43,6 +47,7 @@ test("a board groups by the view's column, else the first select or checkbox col
     id: "db",
     name: "Tasks",
     path: "",
+    related: {},
     rows: [],
     columns: [col("name"), col("done", { type: "checkbox" }), status],
   };
@@ -141,4 +146,11 @@ test("new views get a free name and go last", () => {
   expect(newViewName(views, "Table")).toBe("Table");
   expect(nextViewPosition(views)).toBe(4);
   expect(nextViewPosition([])).toBe(0);
+});
+
+test("a card shows linked rows by their titles and leaves out rows that are gone", () => {
+  const project = col("p", { type: "relation", database: "projects" });
+  const related = { projects: { name: "Projects", rows: [{ id: "x", name: "" }] } };
+  expect(fieldText(project, ["x", "gone"], related)).toBe("Untitled");
+  expect(fieldText(col("t", { type: "created_time" }), 0)).not.toBe("0");
 });

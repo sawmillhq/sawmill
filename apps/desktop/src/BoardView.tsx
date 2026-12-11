@@ -10,7 +10,7 @@
 // Like TableView, it edits nothing itself: every change goes to `actions`.
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Columns3, Maximize2, Plus } from "lucide-react";
-import type { Column, Database, Row, View } from "./api.ts";
+import type { Column, Database, Related, Row, View } from "./api.ts";
 import {
   type Lane,
   boardColumn,
@@ -22,7 +22,7 @@ import {
   viewOrder,
 } from "./boards.ts";
 import { TYPE_ICONS } from "./DatabaseCell.tsx";
-import { type OpenMode, cellText, optionTone, sortRows } from "./databases.ts";
+import { type OpenMode, cellText, listOf, pillClass, sortRows } from "./databases.ts";
 import { ask } from "./Dialogs.tsx";
 import { modHeld } from "./shortcuts.ts";
 import type { DatabaseActions } from "./useDatabase.ts";
@@ -114,9 +114,9 @@ export function BoardView({
   const rows = useMemo(
     () =>
       sortColumn && view.sort
-        ? sortRows(database.rows, sortColumn, view.sort.direction)
+        ? sortRows(database.rows, sortColumn, view.sort.direction, database.related)
         : viewOrder(database.rows, view.id),
-    [database.rows, sortColumn, view.sort, view.id],
+    [database.rows, database.related, sortColumn, view.sort, view.id],
   );
   const lanes = useMemo(() => (column ? toLanes(rows, column) : []), [rows, column]);
   const title = titleColumn(database.columns);
@@ -289,6 +289,7 @@ export function BoardView({
               key={row.id}
               row={row}
               columns={database.columns}
+              related={database.related}
               title={title}
               group={column}
               dragging={self}
@@ -309,8 +310,8 @@ export function BoardView({
             aria-label={lane.label}
           >
             <header className="board-lane-header">
-              {lane.tone ? (
-                <span className={`db-pill tone-${lane.tone}`}>{lane.label}</span>
+              {lane.pill ? (
+                <span className={`db-pill ${lane.pill}`}>{lane.label}</span>
               ) : (
                 <span className="board-lane-label">{lane.label}</span>
               )}
@@ -325,7 +326,13 @@ export function BoardView({
       })}
       {drag && dragged && (
         <div className="board-ghost" style={{ left: drag.x - drag.dx, top: drag.y - drag.dy, width: drag.width }} aria-hidden>
-          <CardContent row={dragged} columns={database.columns} title={title} group={column} />
+          <CardContent
+            row={dragged}
+            columns={database.columns}
+            related={database.related}
+            title={title}
+            group={column}
+          />
         </div>
       )}
     </div>
@@ -335,6 +342,7 @@ export function BoardView({
 function Card({
   row,
   columns,
+  related,
   title,
   group,
   dragging,
@@ -343,6 +351,7 @@ function Card({
 }: {
   row: Row;
   columns: Column[];
+  related: Record<string, Related>;
   title: Column | null;
   group: Column;
   dragging: boolean;
@@ -367,7 +376,7 @@ function Card({
       }}
       {...pointer}
     >
-      <CardContent row={row} columns={columns} title={title} group={group} />
+      <CardContent row={row} columns={columns} related={related} title={title} group={group} />
       {/* Shown with ⌘ held: a click opens the full page, not the row beside the board. */}
       <span className="board-card-full" aria-hidden>
         <Maximize2 size={12} /> Full page
@@ -376,7 +385,19 @@ function Card({
   );
 }
 
-function CardContent({ row, columns, title, group }: { row: Row; columns: Column[]; title: Column | null; group: Column }) {
+function CardContent({
+  row,
+  columns,
+  related,
+  title,
+  group,
+}: {
+  row: Row;
+  columns: Column[];
+  related: Record<string, Related>;
+  title: Column | null;
+  group: Column;
+}) {
   const name = title ? cellText(row.cells[title.id]) : "";
   const fields = cardFields(row, columns, [title?.id, group.id]);
   return (
@@ -385,7 +406,15 @@ function CardContent({ row, columns, title, group }: { row: Row; columns: Column
       {fields.map(({ column, value }) => (
         <div key={column.id} className="board-card-field" title={column.name}>
           {column.type === "select" ? (
-            <span className={`db-pill tone-${optionTone(cellText(value), column.options)}`}>{cellText(value)}</span>
+            <span className={`db-pill ${pillClass(cellText(value), column)}`}>{cellText(value)}</span>
+          ) : column.type === "multi_select" ? (
+            <span className="board-card-pills">
+              {listOf(value).map((tag) => (
+                <span key={tag} className={`db-pill ${pillClass(tag, column)}`}>
+                  {tag}
+                </span>
+              ))}
+            </span>
           ) : column.type === "checkbox" && value === true ? (
             <>
               <Check size={13} aria-hidden /> {column.name}
@@ -393,7 +422,7 @@ function CardContent({ row, columns, title, group }: { row: Row; columns: Column
           ) : (
             <>
               <span className="board-card-icon">{TYPE_ICONS[column.type](12)}</span>
-              <span className="board-card-value">{fieldText(column, value)}</span>
+              <span className="board-card-value">{fieldText(column, value, related)}</span>
             </>
           )}
         </div>

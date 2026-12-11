@@ -138,28 +138,31 @@ A warning uses Amber 700 on Amber 100.
 
 ### Page colours
 
-The colours people give text in a page (as in Notion), and nothing else.
-They're the only hues beyond the palette above: the app's own controls
-never use brown, orange, purple or pink. Green, blue and red text reuse the
-status colours; gray is a plain neutral and yellow a true yellow (Slate and
-Amber read as blue and orange next to the others). Every text colour reads
-at 4.5 to 1 or better on the page and on every background (text can have
-both), and the page's text on every background. The backgrounds share one
-lightness and saturation so only the hue tells them apart (brown is paler
-and greyer than orange, gray has no hue), which keeps every pair visibly
-different.
+The colours people give text in a page and the choices in a database (as
+in Notion), and nothing else. They're the only hues beyond the palette
+above: the app's own controls never use brown, orange, purple or pink.
+They are bright, as Notion's are, with their own values for light and dark:
+on light, pale backgrounds and mid-tone text; on dark, deep backgrounds and
+lighter text. A choice's pill is the page's text on a colour's background,
+which reads well in both. Coloured text is meant for a few words, not whole
+pages: on light most read at 4.5 to 1, but orange (3.3) and yellow (2.8)
+less; on dark all read at 5.8 or better. The app defines
+them once, as `--color-*` in `apps/desktop/src/styles/base.css`; the
+editor's `--page-color-*` and `tokens.css` keep copies for use outside the
+app, and a test (`apps/desktop/src/colors.test.ts`) keeps every copy and
+this table the same.
 
 | Name | Text on light | Background on light | Text on dark | Background on dark |
 |---|---|---|---|---|
-| Gray | `#60656E` | `#E6E8EA` | `#A9AEB8` | `#323335` |
-| Brown | `#8D5C41` | `#FAEBE2` | `#D8A385` | `#3C2518` |
-| Orange | `#A74D02` | `#FFE2CA` | `#FF933B` | `#4C2904` |
-| Yellow | `#7C6301` | `#F2E9BF` | `#D2AA01` | `#3C3200` |
-| Green | `#1B6B43` | `#CCF3D8` | `#5FD39A` | `#0C3D22` |
-| Blue | `#255F9C` | `#D5EBFE` | `#7FB4F0` | `#0C3654` |
-| Purple | `#6B4FA0` | `#EAE3FE` | `#B9A0EE` | `#372A52` |
-| Pink | `#A33D7A` | `#FEDDF0` | `#F29AC8` | `#4A233D` |
-| Red | `#B42F25` | `#FFE0DC` | `#FF8A7A` | `#51231F` |
+| Gray | `#787774` | `#E3E2E0` | `#A3A3A3` | `#5A5A5A` |
+| Brown | `#9F6B53` | `#EEE0DA` | `#C4917B` | `#603B2C` |
+| Orange | `#D9730D` | `#FADEC9` | `#E8924F` | `#854C1D` |
+| Yellow | `#CB912F` | `#FDECC8` | `#E2B14F` | `#89632A` |
+| Green | `#448361` | `#DBEDDB` | `#5FB685` | `#2B593F` |
+| Blue | `#337EA9` | `#D3E5EF` | `#4FA8E0` | `#28456C` |
+| Purple | `#9065B0` | `#E8DEEE` | `#AD7FE0` | `#492F64` |
+| Pink | `#C14C8A` | `#F5E0E9` | `#E066A8` | `#69314C` |
+| Red | `#D44C47` | `#FFE2DD` | `#EF6B64` | `#6E3630` |
 
 ### Dark mode
 
@@ -341,11 +344,12 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
   `--bg` and `--hover`, so a button or row inside one follows; a new kind of
   floating thing goes in its list.
 - **Everything else follows the palette too:** conflicts use the warning
-  colours (Amber 700 on Amber 100), database option colours, workspace
-  avatars, the developer log and code highlighting in pages all draw from
+  colours (Amber 700 on Amber 100), workspace avatars, the developer log
+  and code highlighting in pages all draw from
   the status colours and neutrals above, so no purple or off-brand hue is
-  left in the app's own look. Only text people colour in a page uses the
-  page colours (`--page-color-*` in the editor's style.css). The empty-state drawing (`PagesArt`) shows the idea of the brand: a
+  left in the app's own look. Only what people colour themselves (text in
+  a page, a database choice) uses the page colours (`--color-*` in
+  styles/base.css). The empty-state drawing (`PagesArt`) shows the idea of the brand: a
   rough page goes into the blade and a finished page comes out.
 
 ### Sizes in the app

@@ -79,6 +79,8 @@ impl Workspace {
                                 kind: ColumnType::Title,
                                 position: Some(first - 1.0),
                                 options: Vec::new(),
+                                colors: Default::default(),
+                                database: None,
                             }
                         }
                     };

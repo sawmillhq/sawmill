@@ -75,6 +75,94 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A multi-select's options (TagMenu.tsx): a handle to drag, the tag, and
+   "…" for its own menu, shown on hover. */
+.tag-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+
+.tag-row:hover,
+.tag-row.editing {
+  background: var(--hover);
+}
+
+/* While a tag is dragged the others slide aside, and its own place stays empty. */
+.tag-row.moving {
+  transition: transform var(--pop);
+}
+
+.tag-row.moving:hover {
+  background: none;
+}
+
+.tag-row.dragging {
+  visibility: hidden;
+}
+
+/* The copy of a dragged tag that follows the pointer. */
+.tag-ghost {
+  position: fixed;
+  z-index: 50;
+  background: var(--bg);
+  box-shadow: var(--shadow-lifted);
+  pointer-events: none;
+  animation: lift var(--pop);
+}
+
+.tag-handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 28px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.tag-choice {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-choice:hover {
+  background: none;
+}
+
+.tag-ticked {
+  flex: none;
+  color: var(--muted);
+}
+
+.tag-more {
+  flex: none;
+  opacity: 0;
+}
+
+.tag-row:hover .tag-more,
+.tag-row.editing .tag-more,
+.tag-more:focus-visible {
+  opacity: 1;
+}
+
+/* A tag's own menu, beside the list of options. */
+.tag-edit-menu {
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+}
+
+.tag-swatch {
+  display: block;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--border);
+}
+
 .db-list-empty {
   padding: 4px 6px;
   margin: 0;
@@ -385,15 +473,20 @@
   padding: 0 6px;
   border-radius: 4px;
   line-height: 20px;
-  background: var(--tone-1);
-  color: var(--tone-1-text);
+  background: var(--color-default-bg);
+  color: var(--text);
 }
 
-.db-pill.tone-2 { background: var(--tone-2); color: var(--tone-2-text); }
-.db-pill.tone-3 { background: var(--tone-3); color: var(--tone-3-text); }
-.db-pill.tone-4 { background: var(--tone-4); color: var(--tone-4-text); }
-.db-pill.tone-5 { background: var(--tone-5); color: var(--tone-5-text); }
-.db-pill.tone-6 { background: var(--tone-6); color: var(--tone-6-text); }
+/* A choice's colour (pillClass): the page colours' backgrounds. */
+.db-pill.color-gray { background: var(--color-gray-bg); }
+.db-pill.color-brown { background: var(--color-brown-bg); }
+.db-pill.color-orange { background: var(--color-orange-bg); }
+.db-pill.color-yellow { background: var(--color-yellow-bg); }
+.db-pill.color-green { background: var(--color-green-bg); }
+.db-pill.color-blue { background: var(--color-blue-bg); }
+.db-pill.color-purple { background: var(--color-purple-bg); }
+.db-pill.color-pink { background: var(--color-pink-bg); }
+.db-pill.color-red { background: var(--color-red-bg); }
 
 .db-pill-remove {
   display: inline-flex;
@@ -489,6 +582,74 @@
   flex: 1 0 100%;
   padding: 3px 6px;
   font-size: 12px;
+}
+
+/* Tags and linked rows: pills in the cell, ticked in a menu under it. */
+.db-cell .popover-root {
+  display: flex;
+  width: 100%;
+}
+
+.db-list-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+}
+
+.db-list-cell .db-pill {
+  flex: none;
+}
+
+.db-link-pill {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* A row's created or edited time: shown, never edited. */
+.db-time {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.db-list-find {
+  flex: none;
+  margin: 2px 2px 4px;
+}
+
+.db-list-items {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.db-list-empty {
+  margin: 4px 8px 6px;
+}
+
+.db-linked-database {
+  flex: none;
+  margin: 2px 6px 4px;
+  padding: 3px 6px;
+  font: inherit;
+}
+
+.db-menu-note {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  color: var(--muted);
+}
+
+.db-menu-note svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 /* ---- database pages (DatabasePageView.tsx, BoardView.tsx) ------------------- */

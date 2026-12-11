@@ -34,6 +34,35 @@ fn rows_edited_on_different_devices_merge() {
 }
 
 #[test]
+fn tags_added_on_different_devices_are_all_kept() {
+    let net = Net::new();
+    let a = net.device("a");
+    let db = a.ws.create_database("Tasks", &[]).unwrap();
+    let tags = a.ws.add_column(&db, "Tags", ColumnType::MultiSelect).unwrap();
+    let edited = a.ws.add_column(&db, "Edited", ColumnType::EditedTime).unwrap();
+    let row = a.ws.add_row(&db, Default::default()).unwrap();
+    a.ws.set_cell(&db, &row, &tags, json!(["red", "blue"])).unwrap();
+    a.sync();
+    let b = net.device("b");
+    // One device adds a tag, the other adds another and takes one away.
+    a.ws.set_cell(&db, &row, &tags, json!(["red", "blue", "green"]))
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    b.ws.set_cell(&db, &row, &tags, json!(["blue", "black"])).unwrap();
+    let b_edited = b.ws.read_row(&db, &row).unwrap().cells[&edited].clone();
+    a.sync();
+    assert!(b.sync().conflicts.is_empty());
+    settle(&[&a, &b]);
+    for d in [&a, &b] {
+        let cells = d.ws.read_row(&db, &row).unwrap().cells;
+        assert_eq!(cells[&tags], json!(["blue", "black", "green"]));
+        // The later edit's time, which was b's.
+        assert_eq!(cells[&edited], b_edited);
+    }
+    assert_converged(&[&a, &b]);
+}
+
+#[test]
 fn cards_moved_on_different_devices_merge() {
     let net = Net::new();
     let a = net.device("a");

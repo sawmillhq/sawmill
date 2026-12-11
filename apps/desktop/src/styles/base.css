@@ -45,8 +45,6 @@
   --conflict-bg: #fff2d9;
   /* Soft colours with their text, for database options (pills, board lanes)
      and workspace avatars: Mist, Danger, Amber, Success, Info, Slate. */
-  --tone-1: #eeeee7;
-  --tone-1-text: #3b4865;
   --tone-2: #fbe6e3;
   --tone-2-text: #b42f25;
   --tone-3: #fff2d9;
@@ -57,6 +55,29 @@
   --tone-5-text: #255f9c;
   --tone-6: #e3e6ee;
   --tone-6-text: #14213d;
+  /* The brand's page colours (brand/README.md), the one place the app
+     defines them: coloured text and backgrounds in a page (mapped to the
+     editor's --page-color-* below) and database choices. Default is a
+     choice's plain grey. */
+  --color-gray: #787774;
+  --color-gray-bg: #e3e2e0;
+  --color-brown: #9f6b53;
+  --color-brown-bg: #eee0da;
+  --color-orange: #d9730d;
+  --color-orange-bg: #fadec9;
+  --color-yellow: #cb912f;
+  --color-yellow-bg: #fdecc8;
+  --color-green: #448361;
+  --color-green-bg: #dbeddb;
+  --color-blue: #337ea9;
+  --color-blue-bg: #d3e5ef;
+  --color-purple: #9065b0;
+  --color-purple-bg: #e8deee;
+  --color-pink: #c14c8a;
+  --color-pink-bg: #f5e0e9;
+  --color-red: #d44c47;
+  --color-red-bg: #ffe2dd;
+  --color-default-bg: #e9e9e4;
   /*
    * Shadows, by how far a thing is off the page: the lit part of a switch or
    * segmented control, a card, a menu or panel, something lifted (dragged, or
@@ -137,8 +158,6 @@
   --error-bg: #3a1e1f;
   --conflict: #fca311;
   --conflict-bg: #3a2b14;
-  --tone-1: #25324f;
-  --tone-1-text: #c3c8d4;
   --tone-2: #3a1e1f;
   --tone-2-text: #ff8a7a;
   --tone-3: #3a2b14;
@@ -149,6 +168,25 @@
   --tone-5-text: #7fb4f0;
   --tone-6: #2e3b5a;
   --tone-6-text: #f1f1ea;
+  --color-gray: #a3a3a3;
+  --color-gray-bg: #5a5a5a;
+  --color-brown: #c4917b;
+  --color-brown-bg: #603b2c;
+  --color-orange: #e8924f;
+  --color-orange-bg: #854c1d;
+  --color-yellow: #e2b14f;
+  --color-yellow-bg: #89632a;
+  --color-green: #5fb685;
+  --color-green-bg: #2b593f;
+  --color-blue: #4fa8e0;
+  --color-blue-bg: #28456c;
+  --color-purple: #ad7fe0;
+  --color-purple-bg: #492f64;
+  --color-pink: #e066a8;
+  --color-pink-bg: #69314c;
+  --color-red: #ef6b64;
+  --color-red-bg: #6e3630;
+  --color-default-bg: #3a4560;
   --shadow-control: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
   --shadow-menu: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
@@ -182,6 +220,24 @@
   --page-scrim: var(--scrim);
   --page-conflict: var(--conflict);
   --page-conflict-bg: var(--conflict-bg);
+  --page-color-gray: var(--color-gray);
+  --page-color-gray-bg: var(--color-gray-bg);
+  --page-color-brown: var(--color-brown);
+  --page-color-brown-bg: var(--color-brown-bg);
+  --page-color-orange: var(--color-orange);
+  --page-color-orange-bg: var(--color-orange-bg);
+  --page-color-yellow: var(--color-yellow);
+  --page-color-yellow-bg: var(--color-yellow-bg);
+  --page-color-green: var(--color-green);
+  --page-color-green-bg: var(--color-green-bg);
+  --page-color-blue: var(--color-blue);
+  --page-color-blue-bg: var(--color-blue-bg);
+  --page-color-purple: var(--color-purple);
+  --page-color-purple-bg: var(--color-purple-bg);
+  --page-color-pink: var(--color-pink);
+  --page-color-pink-bg: var(--color-pink-bg);
+  --page-color-red: var(--color-red);
+  --page-color-red-bg: var(--color-red-bg);
 }
 
 /*
@@ -196,6 +252,7 @@
     .sending-note,
     .tree-ghost,
     .board-ghost,
+    .tag-ghost,
     .page-menu,
     .page-toolbar,
     .page-link-popover,

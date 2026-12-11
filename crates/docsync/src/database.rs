@@ -3,11 +3,13 @@
 //!
 //! ```text
 //! databases/<db>/schema.json
-//!   {"id", "name", "columns": {"<col>": {"name", "type", "position", "options"?}},
+//!   {"id", "name", "columns": {"<col>": {"name", "type", "position",
+//!                                        "options"?, "colors"?, "database"?}},
 //!    "agent"?: "<agent-id>"}
 //! pages/<row>/meta.json
 //!   {"id", "name", "properties": {"<col>": value},
-//!    "row": {"database": "<db>", "position"?, "positions"?: {"<view>": n}}, ...}
+//!    "row": {"database": "<db>", "position"?, "positions"?: {"<view>": n},
+//!            "created"?: ms, "edited"?: ms}, ...}
 //! pages/<row>/page.md
 //!   the row's text
 //! ```
@@ -45,6 +47,26 @@
 //! A row without a position in a view sits where its own `position` puts
 //! it, so dropping a card between two others writes one number in one file.
 //!
+//! A relation column links to rows of another database (its `database`;
+//! it may be its own): its cells are lists of row ids. Only that side is
+//! stored. The other database shows the links back as a column of its own,
+//! worked out when it's read ([`backlink_id`]), and setting one of those
+//! cells changes the rows that link (`Workspace::set_backlinks`). A link to
+//! a row that's gone stays in the file, so it's back if the row is
+//! restored, and isn't shown.
+//!
+//! A row's created and last edited times are in its `row` field, in
+//! milliseconds: `created` when it's added, `edited` whenever its page
+//! changes through [`crate::Workspace`]. Columns of those types show them
+//! and can't be set. A row from before `created` was written takes its
+//! position, which was the time it was added.
+//!
+//! When two devices change the same field of a row, the newest change wins,
+//! as for any JSON ([`crate::json_merge`]), but for these ([`merge_rule`]):
+//! a multi-select or relation cell (a list) merges as a set, so a tag or a
+//! link added on one device and another on the other are both kept, and
+//! the later edited time is kept without counting as a conflict.
+//!
 //! Reading is lenient, since files can be edited by hand or by an agent: an
 //! unknown type reads as text, a missing position sorts last, and the first
 //! format (`"columns": ["name", ...]`, text columns whose id is their name)
@@ -54,6 +76,8 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
+
+pub use crate::json_merge::Rule;
 
 /// What a column holds, and how its cells are stored in JSON.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,16 +97,28 @@ pub enum ColumnType {
     /// The row's title: the `title` of its page, not a property. One per
     /// database; see [`Schema::title_column`].
     Title,
+    /// Some of the column's `options` (tags), as a list of strings.
+    MultiSelect,
+    /// Rows of the column's `database`, as a list of row ids.
+    Relation,
+    /// When the row was added (`row.created`), in milliseconds. Read only.
+    CreatedTime,
+    /// When the row last changed (`row.edited`), in milliseconds. Read only.
+    EditedTime,
 }
 
 impl ColumnType {
-    pub const ALL: [ColumnType; 7] = [
+    pub const ALL: [ColumnType; 11] = [
         ColumnType::Text,
         ColumnType::Number,
         ColumnType::Checkbox,
         ColumnType::Select,
+        ColumnType::MultiSelect,
         ColumnType::Date,
         ColumnType::Url,
+        ColumnType::Relation,
+        ColumnType::CreatedTime,
+        ColumnType::EditedTime,
         ColumnType::Title,
     ];
 
@@ -95,7 +131,16 @@ impl ColumnType {
             ColumnType::Date => "date",
             ColumnType::Url => "url",
             ColumnType::Title => "title",
+            ColumnType::MultiSelect => "multi_select",
+            ColumnType::Relation => "relation",
+            ColumnType::CreatedTime => "created_time",
+            ColumnType::EditedTime => "edited_time",
         }
+    }
+
+    /// Whether its cells come from the row itself and can't be set.
+    pub fn is_computed(self) -> bool {
+        matches!(self, ColumnType::CreatedTime | ColumnType::EditedTime)
     }
 
     pub fn parse(name: &str) -> Option<ColumnType> {
@@ -112,8 +157,27 @@ impl ColumnType {
             ColumnType::Number => value.as_f64().is_some_and(f64::is_finite),
             ColumnType::Checkbox => value.is_boolean(),
             ColumnType::Date => value.as_str().is_some_and(is_date),
+            ColumnType::MultiSelect | ColumnType::Relation => is_set(value),
+            ColumnType::CreatedTime | ColumnType::EditedTime => false,
         }
     }
+}
+
+/// The colours a select or multi-select choice can be given: the brand's
+/// page colours, as in Notion.
+pub const OPTION_COLORS: [&str; 10] = [
+    "default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red",
+];
+
+/// A non-empty list of different, non-empty strings.
+fn is_set(value: &Value) -> bool {
+    let Some(items) = value.as_array().filter(|items| !items.is_empty()) else {
+        return false;
+    };
+    items
+        .iter()
+        .enumerate()
+        .all(|(i, item)| item.as_str().is_some_and(|s| !s.is_empty()) && !items[..i].contains(item))
 }
 
 /// `YYYY-MM-DD` with a plausible month and day.
@@ -142,8 +206,14 @@ pub struct Column {
     pub kind: ColumnType,
     /// Sort key for the column order. Columns without one sort last.
     pub position: Option<f64>,
-    /// The choices of a select column, in order.
+    /// The choices of a select or multi-select column, in order.
     pub options: Vec<String>,
+    /// The colours chosen for choices, by choice: one of [`OPTION_COLORS`].
+    /// A choice without one gets one from its place among the choices.
+    /// Keyed by choice, so two devices colouring different ones merge.
+    pub colors: BTreeMap<String, String>,
+    /// The database a relation column links to.
+    pub database: Option<String>,
 }
 
 impl Column {
@@ -157,6 +227,12 @@ impl Column {
         }
         if !self.options.is_empty() {
             map.insert("options".into(), json!(self.options));
+        }
+        if !self.colors.is_empty() {
+            map.insert("colors".into(), json!(self.colors));
+        }
+        if let Some(database) = &self.database {
+            map.insert("database".into(), database.clone().into());
         }
         Value::Object(map)
     }
@@ -244,6 +320,20 @@ pub fn columns_from_json(value: &Value) -> Vec<Column> {
                     .as_array()
                     .map(|o| o.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
                     .unwrap_or_default(),
+                colors: col["colors"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(option, color)| {
+                        let color = color.as_str().filter(|c| OPTION_COLORS.contains(c))?;
+                        Some((option.clone(), color.to_string()))
+                    })
+                    .collect(),
+                // An id names a folder: nothing that could lead out of the workspace.
+                database: col["database"]
+                    .as_str()
+                    .filter(|db| !db.is_empty() && !db.contains(['/', '\\', '.']))
+                    .map(String::from),
             })
             .collect(),
         // The first format: a list of names, each a text column.
@@ -257,6 +347,8 @@ pub fn columns_from_json(value: &Value) -> Vec<Column> {
                 kind: ColumnType::Text,
                 position: Some(i as f64),
                 options: Vec::new(),
+                colors: BTreeMap::new(),
+                database: None,
             })
             .collect(),
         _ => Vec::new(),
@@ -281,14 +373,24 @@ pub struct Row {
 
 impl Row {
     /// A row from its page's meta.json: the positions in its `row` field,
-    /// the cells in its properties, and its page's name as the cell of
-    /// `title_column` (left out when empty, like any empty cell).
-    pub fn from_meta(id: &str, meta: &Value, title_column: Option<&str>) -> Row {
+    /// the cells in its properties, and, for the columns of `schema` that
+    /// show the row itself, its page's name and its times (each left out
+    /// when empty, like any empty cell).
+    pub fn from_meta(id: &str, meta: &Value, schema: Option<&Schema>) -> Row {
         let mut cells = meta["properties"].as_object().cloned().unwrap_or_default();
-        if let Some(column) = title_column {
-            match Some(crate::workspace::page_name(meta)).filter(|t| !t.is_empty()) {
-                Some(title) => cells.insert(column.to_string(), title.into()),
-                None => cells.remove(column),
+        let (created, edited) = row_times(meta);
+        for column in schema.into_iter().flat_map(|s| &s.columns) {
+            let value = match column.kind {
+                ColumnType::Title => Some(crate::workspace::page_name(meta))
+                    .filter(|t| !t.is_empty())
+                    .map(Value::from),
+                ColumnType::CreatedTime => created.map(Value::from),
+                ColumnType::EditedTime => edited.map(Value::from),
+                _ => continue,
+            };
+            match value {
+                Some(value) => cells.insert(column.id.clone(), value),
+                None => cells.remove(&column.id),
             };
         }
         let view_positions = meta["row"]["positions"]
@@ -303,6 +405,47 @@ impl Row {
             view_positions,
             cells,
         }
+    }
+}
+
+/// A row's created and last edited times, in milliseconds. A row from
+/// before they were written was created at its position, when that is a
+/// time (rows from the first format were numbered), and was last edited
+/// when it was created.
+pub fn row_times(meta: &Value) -> (Option<i64>, Option<i64>) {
+    let row = &meta["row"];
+    let created = row["created"].as_i64().or_else(|| {
+        row["position"]
+            .as_f64()
+            .filter(|p| *p >= EARLIEST_TIME)
+            .map(|p| p as i64)
+    });
+    (created, row["edited"].as_i64().or(created))
+}
+
+/// 2001-09-09 in milliseconds: a row's position past this is a time.
+const EARLIEST_TIME: f64 = 1e12;
+
+/// The id of the column that shows, in the database a relation column
+/// links to, the rows that link to each row: `<db>.<column>` of the
+/// relation column, which no stored column id can be (ids have no `.`).
+pub fn backlink_id(db: &str, column: &str) -> String {
+    format!("{db}.{column}")
+}
+
+/// The relation column a [`backlink_id`] stands for: its database and id.
+pub fn parse_backlink_id(id: &str) -> Option<(&str, &str)> {
+    id.split_once('.')
+        .filter(|(db, column)| !db.is_empty() && !column.is_empty() && !column.contains('.'))
+}
+
+/// How a field of a row's meta.json merges when both devices changed it.
+pub fn merge_rule(key_path: &[String]) -> Rule {
+    match key_path {
+        [row, edited] if row == "row" && edited == "edited" => Rule::Latest,
+        [row, created] if row == "row" && created == "created" => Rule::Earliest,
+        [properties, _] if properties == "properties" => Rule::Set,
+        _ => Rule::Newest,
     }
 }
 
@@ -321,6 +464,8 @@ pub struct ColumnChange {
     pub kind: Option<ColumnType>,
     pub position: Option<f64>,
     pub options: Option<Vec<String>>,
+    /// The database a relation column links to.
+    pub database: Option<String>,
 }
 
 impl ColumnChange {
@@ -336,6 +481,9 @@ impl ColumnChange {
         }
         if let Some(options) = &self.options {
             column.options = options.clone();
+        }
+        if let Some(database) = &self.database {
+            column.database = Some(database.clone());
         }
     }
 }
@@ -438,10 +586,75 @@ mod tests {
         let row = Row::from_meta(
             "r",
             &json!({"name": "Plan", "properties": {"t": "old", "a": "x"}}),
-            Some("t"),
+            Some(&schema),
         );
         assert_eq!(row.cells["t"], "Plan");
-        let row = Row::from_meta("r", &json!({"name": "", "properties": {"t": "old"}}), Some("t"));
+        let row = Row::from_meta(
+            "r",
+            &json!({"name": "", "properties": {"t": "old"}}),
+            Some(&schema),
+        );
         assert!(row.cells.is_empty());
+    }
+
+    #[test]
+    fn lists_are_sets_of_strings_and_times_cant_be_set() {
+        use ColumnType::*;
+        for kind in [MultiSelect, Relation] {
+            assert!(kind.accepts(&json!(["a", "b"])));
+            assert!(!kind.accepts(&json!([])));
+            assert!(!kind.accepts(&json!(["a", "a"])));
+            assert!(!kind.accepts(&json!(["a", ""])));
+            assert!(!kind.accepts(&json!("a")));
+        }
+        assert!(!CreatedTime.accepts(&json!(1_700_000_000_000_i64)));
+        assert!(EditedTime.is_computed() && !Select.is_computed());
+        assert_eq!(ColumnType::parse("multi_select"), Some(MultiSelect));
+    }
+
+    #[test]
+    fn a_relation_column_names_its_database() {
+        let schema = Schema::from_json(
+            "tasks",
+            &json!({"columns": {"p": {"name": "Project", "type": "relation", "database": "projects"}}}),
+        );
+        let column = schema.column("p").unwrap();
+        assert_eq!(column.database.as_deref(), Some("projects"));
+        assert_eq!(column.to_json()["database"], "projects");
+        assert_eq!(
+            parse_backlink_id(&backlink_id("tasks", "p")),
+            Some(("tasks", "p"))
+        );
+        assert_eq!(parse_backlink_id("p"), None);
+    }
+
+    #[test]
+    fn a_row_shows_its_times_in_their_columns() {
+        let schema = Schema::from_json(
+            "db",
+            &json!({"columns": {
+                "c": {"name": "Created", "type": "created_time"},
+                "e": {"name": "Edited", "type": "edited_time"}
+            }}),
+        );
+        let meta = json!({"row": {"created": 1_800_000_000_000_i64, "edited": 1_800_000_000_500_i64}});
+        let row = Row::from_meta("r", &meta, Some(&schema));
+        assert_eq!(row.cells["c"], 1_800_000_000_000_i64);
+        assert_eq!(row.cells["e"], 1_800_000_000_500_i64);
+        // Rows from before: their position was the time they were added.
+        let row = Row::from_meta("r", &json!({"row": {"position": 1.8e12}}), Some(&schema));
+        assert_eq!(row.cells["c"], 1_800_000_000_000_i64);
+        assert_eq!(row.cells["e"], 1_800_000_000_000_i64);
+        let row = Row::from_meta("r", &json!({"row": {"position": 3}}), Some(&schema));
+        assert!(row.cells.is_empty());
+    }
+
+    #[test]
+    fn lists_merge_as_sets_and_the_later_edit_time_wins() {
+        let path = |p: &[&str]| p.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(merge_rule(&path(&["properties", "tags"])), Rule::Set);
+        assert_eq!(merge_rule(&path(&["row", "edited"])), Rule::Latest);
+        assert_eq!(merge_rule(&path(&["row", "created"])), Rule::Earliest);
+        assert_eq!(merge_rule(&path(&["name"])), Rule::Newest);
     }
 }

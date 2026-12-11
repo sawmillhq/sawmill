@@ -17,7 +17,7 @@ assets/...                          the workspace's own files (an uploaded icon)
 pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
-databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"}}, "agent"?}
+databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"?, "database"?}}, "agent"?}
 agents/<agent-id>/agent.json        an agent's manifest, with notes.md, runs/ and inbox/ beside it
 people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
 trash.json                          what was deleted forever: {"forgotten": {"<commit>:<folder>": <when, ms>}}
@@ -67,14 +67,22 @@ order is each column's `position` and a row's is its own `position` (the
 time it was added), so moving one changes one number. Cells are keyed by
 column id, so renaming a column never touches the rows; removing one leaves
 its cells in the rows, ignored. Types are `text`, `number`, `checkbox`,
-`select` (with `options`), `date` (`YYYY-MM-DD`) and `url`; an empty cell
-has no key. Reading is lenient: an unknown type reads as text, and the first
+`select` and `multi_select` (with `options`; a multi-select cell is a list
+of them), `date` (`YYYY-MM-DD`), `url`, `relation` (with the `database` it
+links to; a cell is a list of row ids) and `created_time` and
+`edited_time`, read from the row (below) and never set; an empty cell has
+no key. A relation is stored on its own side only: the database it links
+to shows the links back as a column worked out when it's read, and setting
+one of those cells writes the rows that link. Reading is lenient: an unknown type reads as text, and the first
 format (`"columns": ["name", ...]`) still reads and is rewritten on the next
 column change (`docsync::database`).
 
 Every database row is a page, as in Notion: a page like any other in
 `pages/`, with its text, attachments and display options, whose `row` field
-says which database it's in: `{"database": "<db-id>", "position": <n>}`.
+says which database it's in: `{"database": "<db-id>", "position": <n>,
+"created": <ms>, "edited": <ms>}`. `edited` changes with anything written
+to the row through `Workspace` (its cells, title, icon, text); a row from
+before `created` takes its position, which was the time it was added.
 A view whose rows are ordered by hand (a board whose cards were dragged)
 keeps its own order there too, in `"positions": {"<view-id>": <n>}`: a row
 without a position in a view sits where its own `position` puts it, so
@@ -185,6 +193,8 @@ other device's changes. The crash tests catch exactly that bug.
 | Same lines of a page edited | Both versions kept in a conflict block (below) |
 | Different JSON fields edited | Field-by-field merge |
 | Same JSON field edited | Most recent edit wins (a tie goes to the version already on the remote) |
+| Same multi-select or relation cell edited | Merged as a set: what either side added is kept, what either removed goes |
+| A row's `edited` time set on both sides | The later one, quietly (`created`: the earlier) |
 | Field removed on one side, changed on the other | The change wins |
 | File edited on one side, deleted on the other | The edit wins |
 | Page or database deleted on one side, anything in it changed on the other | The whole page or database is restored |
