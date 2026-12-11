@@ -32,8 +32,10 @@ pub fn definitions(who: &For) -> Vec<Value> {
     vec![
         json!({
             "name": "report",
-            "description": "Put something in the person's Inbox, for them to read or decide on \
-                            later, or bring an item you put there up to date. An item is yours, \
+            "description": "Put something in the person's Inbox that needs them: a decision \
+                            to make, or something only they can do. What's only to read doesn't \
+                            go here: say it in your answer, or put it in a page. Also brings an \
+                            item you put there up to date. An item is yours, \
                             under a name you choose: a report under the name of an item that is \
                             still open changes that item, so it shows how things stand now. Once \
                             the person has answered an item or marked it done, its name makes a \
@@ -41,10 +43,10 @@ pub fn definitions(who: &For) -> Vec<Value> {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "name": line("Your name for the item: lowercase letters, digits and hyphens, such as “reply-anna-de-vries” or “weekly-numbers”. A report that's only to read can be one standing item you keep up to date; what asks something gets an item of its own."),
-                    "title": line("What it is, in a few words: “Reply to Anna de Vries”, “Weekly numbers”. With a decision it names the one thing to decide, never a batch such as “6 replies to approve”."),
+                    "name": line("Your name for the item: lowercase letters, digits and hyphens, such as “reply-anna-de-vries”. Each thing that needs the person gets an item of its own."),
+                    "title": line("What it is, in a few words: “Reply to Anna de Vries”. With a decision it names the one thing to decide, never a batch such as “6 replies to approve”."),
                     "summary": line("One line for the list: “She asks whether the March slot is still open”."),
-                    "needs": line("Why it waits for the person, in a line. Leave it out when the item is only to read."),
+                    "needs": line("Why it waits for the person, in a line: “Sending an email asks first”. An item without a decision needs it, and says there what they have to do."),
                     "about": {
                         "type": "array",
                         "items": { "type": "string" },
@@ -61,7 +63,7 @@ pub fn definitions(who: &For) -> Vec<Value> {
                                         to pages, don't copy them in. With a decision, start the \
                                         first text with what is decided on (the reply to send, \
                                         the two openings): its first lines show on the item's \
-                                        card in the list.",
+                                        card in the list, and the rest of it under them.",
                     },
                     "decision": {
                         "type": "object",
@@ -272,10 +274,19 @@ impl Tools {
             Some(asked) => Some(decision(asked)?),
             None => None,
         };
+        let needs = line(args, "needs")?;
+        if decision.is_none() && needs.is_none() {
+            return Err(
+                "Nothing in this item needs the person: give it a “decision”, or say in \
+                        “needs” what they have to do. What's only to read goes in your answer, \
+                        or in a page."
+                    .into(),
+            );
+        }
         let report = Report {
             name: name.to_string(),
             summary: line(args, "summary")?.unwrap_or_default(),
-            needs: line(args, "needs")?,
+            needs,
             changed: line(args, "changed")?,
             about,
             blocks,

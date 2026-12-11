@@ -242,6 +242,9 @@ impl ClaudeCode {
             "--system-prompt",
             &request.instructions,
         ]);
+        if request.quick {
+            command.args(["--model", "haiku"]);
+        }
         // What it may do without asking, as Claude Code's permission rules.
         let mut allowed = Vec::new();
         match &request.device {

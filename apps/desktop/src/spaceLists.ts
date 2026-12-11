@@ -45,6 +45,7 @@ export function useSpaceLists(openPaths: string, setError: (message: string | nu
     [],
   );
   useEffect(() => answers.onEnded((answered) => listChats(answered.workspace)), [listChats]);
+  useEffect(() => answers.onNamed(listChats), [listChats]);
 
   // Every open space's pages, chats and sync status, as spaces open.
   useEffect(() => {

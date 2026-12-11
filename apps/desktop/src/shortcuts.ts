@@ -68,7 +68,7 @@ export const INBOX_KEYS: { label: string; keys?: string[]; typed?: string }[] = 
   { label: "Take back what was just sent", keys: ["mod+z"] },
   { label: "Open the item / back to the list", keys: ["o", "escape"] },
   { label: "Chat with the item's agent", keys: ["c"] },
-  { label: "Mark an item that's only to read done", keys: ["d"] },
+  { label: "Mark an item with nothing to answer done", keys: ["d"] },
 ];
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);

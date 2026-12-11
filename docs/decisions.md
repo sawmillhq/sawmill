@@ -9,6 +9,27 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-11: The Inbox holds only what needs you
+
+In daily use, items that were only to read cost a click on "Done" each,
+for nothing; a card showed too little to decide from, so nearly every
+item was opened; and Activity's conversations were named after a long
+first question, with only a spinner to tell working from finished (#312).
+
+Decided:
+
+- **Only what needs the person** goes in the Inbox: a decision, or
+  something only they can do (`needs`). `report` refuses anything else,
+  and agents are told to say the rest in the conversation or a page.
+  Items from before that are only to read are left out of the list.
+- **A card shows the whole item:** summary, why it needs you, its text
+  and facts. Long text is folded, with "Show more" to unfold it in place.
+- **Activity marks a finished conversation** with a green tick and a bold
+  title until it's seen, so the work an answer from the Inbox started is
+  found there, on this device.
+- **A conversation gets a short name** from the AI (a small model,
+  beside its first answer), not its first question.
+
 ## 2026-12-11: Skills move by dragging in Work, and to and from Library by a menu
 
 "Moving makes and unmakes one" (#292) was planned as a drag: a page from

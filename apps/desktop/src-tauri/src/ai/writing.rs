@@ -65,6 +65,7 @@ fn write(
         conversation: Conversation::Once,
         // The person sees both the text and what came of it, in the page.
         record: None,
+        quick: false,
     };
     let mut written = String::new();
     let ended = ask(provider, &request, stop, &mut |event| {

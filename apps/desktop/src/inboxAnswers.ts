@@ -39,6 +39,7 @@ export function useInboxAnswers(
       const chat = newChatId();
       relays.current.add(`${space}\n${chat}`);
       const said = group.map((one) => one.said).join("\n");
+      const where = { workspace: space, chat, agent };
       void answers.ask(
         (chat, _agent, _question, _page, onProgress) =>
           spaceApi(space).inbox.answer(
@@ -48,10 +49,11 @@ export function useInboxAnswers(
             said,
             onProgress,
           ),
-        { workspace: space, chat, agent },
+        where,
         said,
         null,
       );
+      answers.name(where, said, spaceApi(space).chat.name);
     }
   };
   // An answer waits a moment before it goes, out of the list already, so it can be taken back.

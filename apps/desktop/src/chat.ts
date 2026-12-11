@@ -176,10 +176,12 @@ export interface Answering {
   turn: ChatTurn;
   /** What it asks to do on this device, waiting for the person's yes. */
   asking: ChatAsking[];
+  /** The short name the AI gave a new chat, once it has. */
+  title?: string;
 }
 
 /** Where an answer is written. */
-type Where = Omit<Answering, "turn" | "asking">;
+type Where = Omit<Answering, "turn" | "asking" | "title">;
 
 /** How an answer ended: its turn, or why it was never asked. */
 export type Answered = Where & ({ turn: ChatTurn } | { question: string; problem: string });
@@ -201,6 +203,7 @@ export class Answers {
   private writing: Answering[] = [];
   private changed = new Set<() => void>();
   private ended = new Set<(answered: Answered) => void>();
+  private renamed = new Set<(workspace: string) => void>();
 
   /** Every answer being written; a new array each time one changes. */
   all = (): Answering[] => this.writing;
@@ -219,6 +222,25 @@ export class Answers {
   onEnded(listener: (answered: Answered) => void) {
     this.ended.add(listener);
     return () => void this.ended.delete(listener);
+  }
+
+  /** Hear of each chat that was given a name, by its space. */
+  onNamed(listener: (workspace: string) => void) {
+    this.renamed.add(listener);
+    return () => void this.renamed.delete(listener);
+  }
+
+  /**
+   * Have a new chat named from its first question with `name`, beside its
+   * answer: the name shows on the answer while it's written, and the chat
+   * keeps it. Without one, its question names it.
+   */
+  name(where: Where, question: string, name: (chat: string, question: string) => Promise<string>) {
+    void name(where.chat, question).then((title) => {
+      const now = this.in(where.workspace, where.chat);
+      if (now) this.set(this.writing.map((a) => (a === now ? { ...a, title } : a)));
+      this.renamed.forEach((listener) => listener(where.workspace));
+    }, () => {});
   }
 
   /** Ask `question` in `chat` with `ask`, one answer per chat at a time. */
@@ -304,7 +326,7 @@ export function chatsWithAnswers(
   const here = writing.filter((a) => a.workspace === workspace);
   const started = here
     .filter((a) => !chats.some((c) => c.id === a.chat))
-    .map((a) => ({ id: a.chat, title: a.turn.question.split("\n")[0].trim(), asked: a.turn.asked, agent: a.agent }));
+    .map((a) => ({ id: a.chat, title: a.title ?? a.turn.question.split("\n")[0].trim(), asked: a.turn.asked, agent: a.agent }));
   return [...started.reverse(), ...chats].map((c) => {
     const writing = here.find((a) => a.chat === c.id);
     return { ...c, answering: !!writing, asking: !!writing?.asking.length };

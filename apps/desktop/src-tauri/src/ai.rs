@@ -102,6 +102,8 @@ pub struct Request {
     /// whoever looks into a run that went wrong. It holds page text, so it
     /// belongs on this device only.
     pub record: Option<PathBuf>,
+    /// A small, fast model is enough: naming a chat, not answering it.
+    pub quick: bool,
 }
 
 /// Whether the question stands alone or belongs to a conversation, which
@@ -473,6 +475,7 @@ pub async fn ai_ask(
         device: None,
         conversation: Conversation::Once,
         record: None,
+        quick: false,
     };
     tauri::async_runtime::spawn_blocking(move || {
         let ended = ask(provider, &request, &answering.stop, &mut |event| {

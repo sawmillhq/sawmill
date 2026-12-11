@@ -1,19 +1,22 @@
 // Activity in the main pane, from "All activity" in Work's sidebar: every space's
 // conversations, those that wait for the person first, then those at work,
-// then all that finished (activity.ts). One opens filling the window; one
+// then those that finished since they were seen, then the rest (activity.ts). One opens filling the window; one
 // that isn't answering can be deleted.
 import { Activity as ActivityIcon, Trash2 } from "lucide-react";
 import { type ActivityRow, whoName } from "./activity.ts";
-import { WhoIcon } from "./Activity.tsx";
+import { StateSign, WhoIcon } from "./Activity.tsx";
 import type { AgentSummary, WorkspaceInfo } from "./api.ts";
 import { chatWhen } from "./chat.ts";
-import { SawSpinner } from "./Graphics.tsx";
 import { useKeptPlace } from "./pageScroll.ts";
+
+/** Its answer ended: it can be deleted, and says when. */
+const done = (row: ActivityRow) => row.state === "done" || row.state === "finished";
 
 const GROUPS = [
   { state: "waiting", title: "Waiting for you" },
   { state: "working", title: "At work" },
-  { state: "done", title: "Finished" },
+  { state: "finished", title: "Just finished" },
+  { state: "done", title: "Earlier" },
 ] as const;
 
 export function ActivityView({
@@ -66,8 +69,8 @@ export function ActivityView({
                     <span className="chat-list-text">
                       <span className="chat-list-title">{row.title || "Untitled"}</span>
                       <span className="chat-list-line muted small">
-                        {row.state === "working" && <SawSpinner size={12} />}
-                        {[whoName(agents, row), spaceName(row.space), row.state === "done" ? chatWhen(row.asked) : title]
+                        <StateSign state={row.state} />
+                        {[whoName(agents, row), spaceName(row.space), done(row) ? chatWhen(row.answered ?? row.asked) : title]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
@@ -75,9 +78,9 @@ export function ActivityView({
                   </button>
                   <button
                     className="icon-button danger"
-                    title={row.state === "done" ? "Delete this chat" : "Wait for the answer, or stop it, to delete this chat"}
+                    title={done(row) ? "Delete this chat" : "Wait for the answer, or stop it, to delete this chat"}
                     aria-label={`Delete “${row.title}”`}
-                    disabled={row.state !== "done"}
+                    disabled={!done(row)}
                     onClick={() => onDelete(row)}
                   >
                     <Trash2 size={14} />

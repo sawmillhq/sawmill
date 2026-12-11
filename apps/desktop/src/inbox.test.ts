@@ -11,12 +11,12 @@ import {
   chatAbout,
   chosenIn,
   decisionOf,
-  grouped,
+  needsYou,
   itemKey,
   itemWhen,
   keyAction,
+  ordered,
   pickKey,
-  previewOf,
   sameItem,
   wasUpdated,
 } from "./inbox.ts";
@@ -50,17 +50,11 @@ test("every open space's items make one list, the last updated first", () => {
   ]);
 });
 
-test("what waits for a person is listed before what's only to read", () => {
-  const all = allItems({ "/s": [item("read", { updated: 300 }), item("decide", { needs: "Sending asks first" })] }, ["/s"]);
-  expect(grouped(all).map((g) => [g.title, g.items.map((i) => i.id)])).toEqual([
-    ["Needs you", ["decide"]],
-    ["To read", ["read"]],
-  ]);
-  expect(grouped(all.slice(0, 1)).map((g) => g.title)).toEqual(["To read"]);
-  expect(grouped([])).toEqual([]);
+test("only what waits for a person is in the Inbox: an item that's only to read is not", () => {
+  expect(needsYou(item("read"))).toBe(false);
+  expect(needsYou(item("do", { needs: "Sign the contract" }))).toBe(true);
   // Something to answer waits for a person too, without a line on why.
-  const asks = allItems({ "/s": [item("ask", { decision: { question: "Send?", options: [{ label: "Send" }] } })] }, ["/s"]);
-  expect(grouped(asks).map((g) => g.title)).toEqual(["Needs you"]);
+  expect(needsYou(item("ask", { decision: { question: "Send?", options: [{ label: "Send" }] } }))).toBe(true);
 });
 
 test("the Inbox lists items as they came, or the newest first", () => {
@@ -68,8 +62,8 @@ test("the Inbox lists items as they came, or the newest first", () => {
     { "/s": [item("2", { made: 200, updated: 900 }), item("1", { made: 100 }), item("3", { made: 300 })] },
     ["/s"],
   );
-  expect(grouped(all)[0].items.map((i) => i.id)).toEqual(["1", "2", "3"]);
-  expect(grouped(all, "newest")[0].items.map((i) => i.id)).toEqual(["3", "2", "1"]);
+  expect(ordered(all).map((i) => i.id)).toEqual(["1", "2", "3"]);
+  expect(ordered(all, "newest").map((i) => i.id)).toEqual(["3", "2", "1"]);
 });
 
 test("a decision is read as written: options to choose from", () => {
@@ -186,7 +180,7 @@ test("the keyboard moves between cards, chooses, sends, opens, chats and marks d
   expect(on("o", a)).toEqual({ kind: "open", item: a });
   expect(on("arrowright", d)).toEqual({ kind: "open", item: d });
   expect(on("c", a)).toEqual({ kind: "chat", item: a });
-  // Done is for what's only to read: a decision is answered, or left.
+  // Done is for an item with nothing to answer: a decision is answered, or left.
   expect(on("d", d)).toEqual({ kind: "done", item: d });
   expect(on("d", a)).toBeNull();
 });
@@ -222,12 +216,6 @@ test("answers wait a moment before they go, and can be taken back", () => {
   // Each round shows, and goes.
   expect(changes).toBe(8);
   vi.useRealTimers();
-});
-
-test("a card shows the start of what its item says", () => {
-  const blocks = [{ type: "facts", facts: [{ label: "New", value: "23" }] }, { type: "text", text: "Three need you." }, { type: "text", text: "More." }];
-  expect(previewOf(item("a", { blocks }))).toBe("Three need you.");
-  expect(previewOf(item("a", { blocks: blocks.slice(0, 1) }))).toBeNull();
 });
 
 test("a chat about an item starts by saying which", () => {

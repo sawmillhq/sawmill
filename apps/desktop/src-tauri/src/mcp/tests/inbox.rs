@@ -95,8 +95,18 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
             "multiple": true,
         }))
     );
-    agent.ask("report", later);
+    agent.ask("report", later.clone());
     assert_eq!(ws.read_item(&email, id).unwrap().decision, None);
+
+    // Nothing in it needs the person: no item.
+    let mut to_read = later;
+    to_read["needs"] = json!(" ");
+    assert!(
+        agent
+            .call("report", to_read)
+            .unwrap_err()
+            .starts_with("Nothing in this item needs the person")
+    );
 
     // What doesn't fit is refused, with why.
     let six = ["a", "b", "c", "d", "e", "f"].map(|label| json!({ "label": label }));
@@ -210,7 +220,7 @@ fn an_agent_lists_its_items_open_and_closed() {
     assert_eq!(agent.ask("list_reports", json!({})), json!([]));
     agent.ask(
         "report",
-        json!({ "name": "numbers", "title": "Weekly numbers", "summary": "Up 4%" }),
+        json!({ "name": "numbers", "title": "Weekly numbers", "summary": "Up 4%", "needs": "Check the dip" }),
     );
     let asked = agent.ask(
         "report",

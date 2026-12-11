@@ -77,10 +77,12 @@ export type ChatProgress =
 /** A chat in the list of earlier ones. */
 export interface ChatSummary {
   id: string;
-  /** What it's about: its first question, shortened. */
+  /** What it's about: the name the AI gave it, or else its first question, shortened. */
   title: string;
   /** When its last question was asked, in milliseconds since the Unix epoch. */
   asked: number;
+  /** When its last answer ended, in the same; missing in older chats. */
+  answered?: number;
   /** The agent it's with, by id; null: Sawyer. */
   agent: string | null;
 }

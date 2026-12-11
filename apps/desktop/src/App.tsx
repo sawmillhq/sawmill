@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Plus, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ActivityRow, type Who, activity, talkedToLast } from "./activity.ts";
+import { type ActivityRow, type Who, activity, seenChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
 import {
@@ -30,7 +30,7 @@ import { ask, message } from "./Dialogs.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { favoritePages } from "./favorites.ts";
 import { type Place, useHistory } from "./history.ts";
-import { type ItemRef, allItems, chatAbout, sameItem } from "./inbox.ts";
+import { type ItemRef, allItems, chatAbout, needsYou, sameItem } from "./inbox.ts";
 import { useInboxAnswers } from "./inboxAnswers.ts";
 import { InboxView } from "./InboxView.tsx";
 import { TrashView } from "./TrashView.tsx";
@@ -548,9 +548,9 @@ function WorkspaceView({
   };
   const openDisplay = display && display.id === selectedPage ? display.display : null;
   const shownPages = currentPages ?? NO_PAGES;
-  // Every open space's Inbox items in one list, without those whose answer is on its way.
+  // Every open space's Inbox items that need the person in one list, without those whose answer is on its way.
   const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
-    (item) => !heldAnswers.some((answer) => sameItem(answer, item)),
+    (item) => needsYou(item) && !heldAnswers.some((answer) => sameItem(answer, item)),
   );
   // Its count on the app's icon too, where the system shows one (the Dock on macOS).
   useEffect(() => {
@@ -561,15 +561,16 @@ function WorkspaceView({
 
   // Every open space's conversations, and who a new one is with.
   const writing = useAnswers();
-  const activityRows = useMemo(() => activity(chats, writing, openPaths.split("\n")), [chats, writing, openPaths]);
+  const seen = useSyncExternalStore(seenChats.subscribe, seenChats.get);
+  const activityRows = useMemo(() => activity(chats, writing, openPaths.split("\n"), seen), [chats, writing, openPaths, seen]);
   const stillAround = (who: Who) => !who.agent || !!agents[who.space]?.some((a) => a.id === who.agent);
   const lastTalkedTo = talkedToLast(activityRows, stillAround);
   // In the main pane, with who was talked to last unless it's said who.
   // Sawyer works in the space that's open; an agent, in its own.
-  const newChat = (who: Who | null) => {
+  const newChat = (who: Who | null, draft?: string) => {
     const target = who ?? lastTalkedTo;
     if (target?.agent) setChosenSpace(target.space);
-    setChatWith({ agent: target?.agent ?? null });
+    setChatWith({ agent: target?.agent ?? null, draft: draft || undefined });
     void fillChat();
   };
   // The row on show as a page, if it is one, and the database page it belongs to.
@@ -710,6 +711,10 @@ function WorkspaceView({
 
   // What the side pane shows: a page lies over the conversation there.
   const sideKind = side.shown ? "page" : chatNow === "side" ? "chat" : null;
+  // A conversation in view that finished is seen, in Activity too.
+  const chatInView = showingChat && (chatMain || sideKind === "chat") ? showingChat : null;
+  const finishedInView = chatInView && activityRows.find((r) => r.state === "finished" && r.space === chatInView.space && r.id === chatInView.chat);
+  useEffect(() => seenChats.see(finishedInView), [finishedInView]);
   const { sideOver, columns } = useSidePaneLayout(
     sidebar.hidden ? 0 : sidebar.width,
     sideKind,
@@ -939,6 +944,8 @@ function WorkspaceView({
             onOpenLink={(href) => void openLink(href, chatMain)}
             onOpenPage={(id) => openPage(current.path, id)}
             onOpenAgent={(id) => void selectAgent(current.path, id, true)}
+            elsewhere={open.filter((w) => w.path !== current.path).map((w) => ({ space: w.path, name: w.name, agents: agents[w.path] ?? [] }))}
+            onChatIn={(space, agent, draft) => newChat({ space, agent }, draft)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatPlace.set("off")}
             startWith={chatWith}

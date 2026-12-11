@@ -561,6 +561,8 @@ function makeSpaceApi(workspace: string) {
       channel.onmessage = onProgress;
       return call<ChatTurn>("chat_ask", { chat, agent, question, page, onProgress: channel });
     },
+    /** A short name for `chat`, which starts with `question`, from the AI; kept with the chat. */
+    name: (chat: string, question: string) => call<string>("chat_name", { chat, question }),
     /** Stop the answer being written in `chat`. */
     stop: (chat: string) => call<void>("chat_stop", { chat }),
     /** Tell the answer being written in `chat` more, to steer it; false when it was done by then. */
@@ -812,7 +814,7 @@ export interface InboxItem {
   title: string;
   /** One line for the list. */
   summary: string;
-  /** Why it waits for a person; null when it's only to read. */
+  /** Why it waits for a person; null in one with a decision that says it all, or one from before that's only to read. */
   needs: string | null;
   /** The pages it is about, by id. */
   about: string[];

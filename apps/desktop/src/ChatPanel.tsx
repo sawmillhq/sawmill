@@ -1,5 +1,6 @@
 // The conversation, the AI chat: talk to Sawyer, the built-in assistant, or
-// one of the space's agents about what's open, or have pages, databases and rows
+// an agent about what's open (the picker lists every open space's agents;
+// one in another space is talked to there), or have pages, databases and rows
 // made or changed. "New agent" makes an agent by talking about what it should
 // do; the chat is with that agent from then on, and any agent can be asked to
 // change how it works in the same way. It shows in either pane (panes.ts):
@@ -10,7 +11,7 @@
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
-import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
 import { type AgentSummary, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
@@ -118,6 +119,10 @@ interface ChatPanelProps {
   onOpenPage: (id: string) => void;
   /** Open an agent's page: who it is and its notes, changed by hand. */
   onOpenAgent: (id: string) => void;
+  /** The other open spaces' agents, by space, in the sidebar's order. */
+  elsewhere: { space: string; name: string; agents: AgentSummary[] }[];
+  /** A new chat with an agent of another space, there, with what was being written. */
+  onChatIn: (space: string, agent: string, draft: string) => void;
   /** Opens Settings › AI. */
   onConnect: () => void;
   onClose: () => void;
@@ -284,7 +289,9 @@ export function ChatPanel(props: ChatPanelProps) {
     setDraft("");
     setProblem(null);
     following.current = true;
-    void answers.ask(chatApi.ask, { workspace, chat: id, agent }, question, page, onBeforeAsk);
+    const where = { workspace, chat: id, agent };
+    void answers.ask(chatApi.ask, where, question, page, onBeforeAsk);
+    if (!chat) answers.name(where, question, chatApi.name);
   };
 
   /** Talk to someone else: in a new chat, unless this one hasn't started. */
@@ -298,6 +305,7 @@ export function ChatPanel(props: ChatPanelProps) {
   const agentName = (id: string) =>
     id === NEW_AGENT ? "New agent" : (agents.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
+  const elsewhere = props.elsewhere.filter((there) => there.agents.length > 0);
   const about = page ? props.pages.find((p) => p.id === page)?.title || "Untitled" : props.spaceName;
 
   return (
@@ -345,6 +353,7 @@ export function ChatPanel(props: ChatPanelProps) {
                       }}
                     />
                     {agents.length > 0 && <div className="menu-separator" role="separator" />}
+                    {agents.length > 0 && elsewhere.length > 0 && <div className="chat-picker-space">{props.spaceName}</div>}
                     {agents.map((a) => (
                       <PickerItem
                         key={a.id}
@@ -357,6 +366,25 @@ export function ChatPanel(props: ChatPanelProps) {
                           close();
                         }}
                       />
+                    ))}
+                    {elsewhere.map((there) => (
+                      <Fragment key={there.space}>
+                        <div className="menu-separator" role="separator" />
+                        <div className="chat-picker-space">{there.name}</div>
+                        {there.agents.map((a) => (
+                          <PickerItem
+                            key={a.id}
+                            name={a.name}
+                            line={a.description}
+                            icon={<AgentIcon icon={a.icon} agent={a.id} workspace={there.space} size={14} />}
+                            selected={false}
+                            onPick={() => {
+                              close();
+                              props.onChatIn(there.space, a.id, draft);
+                            }}
+                          />
+                        ))}
+                      </Fragment>
                     ))}
                     <div className="menu-separator" role="separator" />
                     <PickerItem
@@ -394,22 +422,25 @@ export function ChatPanel(props: ChatPanelProps) {
               </Popover>
             }
           >
-            <button
-              className="icon-button"
-              title="New chat"
-              aria-label="New chat"
-              disabled={!shown.length}
-              onClick={() => startNew()}
-            >
-              <SquarePen size={15} />
-            </button>
+            {/* Filling the window, a new chat is the sidebar's "New chat". */}
             {!main && (
-              <SidePaneButtons
-                what="the chat"
-                closeTip={tip("Close the chat", "toggleChat")}
-                onFill={props.onFill}
-                onClose={props.onClose}
-              />
+              <>
+                <button
+                  className="icon-button"
+                  title="New chat"
+                  aria-label="New chat"
+                  disabled={!shown.length}
+                  onClick={() => startNew()}
+                >
+                  <SquarePen size={15} />
+                </button>
+                <SidePaneButtons
+                  what="the chat"
+                  closeTip={tip("Close the chat", "toggleChat")}
+                  onFill={props.onFill}
+                  onClose={props.onClose}
+                />
+              </>
             )}
           </PaneTitleBar>
           {main && props.notices}

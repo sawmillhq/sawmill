@@ -2,7 +2,7 @@
 // space's conversations as a list, with the whole of it in the main pane
 // (ActivityView.tsx), and the button that starts a new one with whoever
 // was talked to last. The logic is in activity.ts.
-import { Activity as ActivityIcon, ChevronDown, ChevronRight, Plus, SquarePen, Sparkles } from "lucide-react";
+import { Activity as ActivityIcon, ChevronDown, ChevronRight, CircleCheck, Plus, SquarePen, Sparkles } from "lucide-react";
 import { type ActivityRow, type Who, agentOf, listed, whoName } from "./activity.ts";
 import type { AgentSummary } from "./api.ts";
 import { ASSISTANT, chatWhen } from "./chat.ts";
@@ -23,7 +23,18 @@ export function WhoIcon({ agents, who, size }: { agents: Agents; who: Who; size:
 }
 
 /** What a row says of its state, for whoever can't see its sign. */
-const STATE = { waiting: "waits for you", working: "at work", done: "" } as const;
+const STATE = { waiting: "waits for you", working: "at work", finished: "finished", done: "" } as const;
+
+/**
+ * A conversation's state at a glance: the spinner while it works, a dot
+ * while it waits for the person, a tick once it finished, until it's seen.
+ */
+export function StateSign({ state }: { state: ActivityRow["state"] }) {
+  if (state === "working") return <SawSpinner size={12} />;
+  if (state === "waiting") return <span className="activity-waiting" aria-hidden />;
+  if (state === "finished") return <CircleCheck className="activity-finished" size={13} aria-hidden />;
+  return null;
+}
 
 /**
  * "Activity": every space's conversations, those that wait for the person
@@ -62,12 +73,6 @@ export function ActivityList({
   const expanded = activityListOpen.use() === "on";
   const shown = listed(rows);
   const newTitle = `A new conversation, with ${last ? whoName(agents, last) : ASSISTANT}`;
-  const sign = (state: ActivityRow["state"]) =>
-    state === "working" ? (
-      <SawSpinner size={12} />
-    ) : state === "waiting" ? (
-      <span className="activity-waiting" aria-hidden />
-    ) : null;
   return (
     <section className="activity" aria-label="Activity">
       <div className="space-header">
@@ -80,8 +85,9 @@ export function ActivityList({
         </button>
         {!expanded && (
           <span className="activity-signs">
-            {rows.some((r) => r.state === "working") && sign("working")}
-            {rows.some((r) => r.state === "waiting") && sign("waiting")}
+            {(["working", "finished", "waiting"] as const).map(
+              (state) => rows.some((r) => r.state === state) && <StateSign key={state} state={state} />,
+            )}
           </span>
         )}
         <button className="icon-button activity-new" title={newTitle} aria-label="New chat" onClick={onNew}>
@@ -99,7 +105,7 @@ export function ActivityList({
           {shown.rows.map((row) => {
             const on = showing?.space === row.space && showing.chat === row.id;
             const title = row.title || "Untitled";
-            const about = [whoName(agents, row), spaceName(row.space), STATE[row.state] || chatWhen(row.asked)];
+            const about = [whoName(agents, row), spaceName(row.space), STATE[row.state] || chatWhen(row.answered ?? row.asked)];
             return (
               <li key={`${row.space}\n${row.id}`}>
                 <button
@@ -112,8 +118,8 @@ export function ActivityList({
                   <span className="tree-icon" aria-hidden>
                     <WhoIcon agents={agents} who={row} size={16} />
                   </span>
-                  <span className="tree-title">{title}</span>
-                  {sign(row.state)}
+                  <span className={"tree-title" + (row.state === "finished" ? " activity-new-answer" : "")}>{title}</span>
+                  <StateSign state={row.state} />
                 </button>
               </li>
             );
