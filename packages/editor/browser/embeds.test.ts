@@ -80,8 +80,16 @@ test("the page is where it was after a video leaves fullscreen", async () => {
   await page.locator(".page-embed").scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 120);
   const scrolled = () => page.evaluate(() => document.scrollingElement!.scrollTop);
-  await expect.poll(scrolled).toBeGreaterThan(0);
-  const before = await scrolled();
+  // The wheel scrolls smoothly: wait until the page has stopped moving.
+  let before = -1;
+  await expect
+    .poll(async () => {
+      const now = await scrolled();
+      const settled = now > 0 && now === before;
+      before = now;
+      return settled;
+    })
+    .toBe(true);
   await page.locator(".page-embed iframe").evaluate((frame) => frame.requestFullscreen());
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   // What the window coming back to its size does in the app, once fullscreen has ended.
