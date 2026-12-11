@@ -165,9 +165,32 @@ impl Merger<'_> {
         }
     }
 
+    /// The version both sides started from. For a file both added since
+    /// the common commit, that's what each first added, when the two are
+    /// the same: two devices that made the same page (moving a workspace to
+    /// a new format) and then changed it differently.
+    fn base_of(&self, c: &ConflictEntry) -> Result<Option<Oid>> {
+        if let Some(base) = &c.base {
+            return Ok(Some(base.oid.clone()));
+        }
+        let first = |tip: &Oid| -> Result<Option<Oid>> {
+            let history = self
+                .git
+                .path_history(self.repo, self.base.as_ref(), tip, &c.path)?;
+            match history.last() {
+                Some(added) => self.git.resolve(self.repo, &format!("{}:{}", added.oid, c.path)),
+                None => Ok(None),
+            }
+        };
+        Ok(match (first(self.ours)?, first(self.theirs)?) {
+            (Some(ours), Some(theirs)) if ours == theirs => Some(ours),
+            _ => None,
+        })
+    }
+
     fn merge_markdown(&mut self, c: &ConflictEntry, ours: &BlobRef, theirs: &BlobRef) -> Result<()> {
-        let base = match &c.base {
-            Some(base) => base.oid.clone(),
+        let base = match self.base_of(c)? {
+            Some(base) => base,
             None => self.git.write_blob(self.repo, b"")?,
         };
         // Git's own markers, which never reach the page: see below.
@@ -207,9 +230,12 @@ impl Merger<'_> {
         let parse = |blob: &BlobRef| -> Result<Option<Value>> {
             Ok(serde_json::from_slice(&self.git.read_blob(self.repo, &blob.oid)?).ok())
         };
-        let base = match &c.base {
+        let base = match self.base_of(c)? {
             None => None,
-            Some(base) => match parse(base)? {
+            Some(oid) => match parse(&BlobRef {
+                mode: ours.mode.clone(),
+                oid,
+            })? {
                 Some(value) => Some(value),
                 None => return self.keep_newest_with_copy(&c.path, ours, theirs),
             },

@@ -7,7 +7,7 @@ It holds pages of Markdown in a tree, and databases whose rows are pages too. Fi
 
 A page's text is GitHub Flavored Markdown, with these rules:
 - The page's name goes in its title, not in a heading or front matter at the top of its text.
-- Link to another page as [Title](../<page id>/page.md). A link to `…/agents/<agent id>/notes.md` is an agent, and to `…/agents/<agent id>/skills/<skill id>/SKILL.md` one of its skills. [[Wiki links]], ==highlights== and math ($x$) aren't drawn: they show as typed.
+- Link to another page as [Title](../<page id>/page.md). A link to `…/agents/<agent id>/notes.md` is an agent. An agent's skill is a page too, linked to as any page. [[Wiki links]], ==highlights== and math ($x$) aren't drawn: they show as typed.
 - A callout is a quote whose first line holds only its marker: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]` or `> [!CAUTION]`; or, for a grey one with its own icon, an emoji (`> [!💡]`) or one of the app's icons (`> [!fluent:<name>]`).
 - An image is `![Caption|320](assets/<file>)`: the alt text is the caption shown under it, and `|320` its width in pixels (left out: its own size, up to the page's width). Put a file from the device in a page with add_file.
 - To show a video, design or document in the page (YouTube, Vimeo, Loom, Figma, Google Docs), put `<!-- embed -->` on a line, a blank line, and its link alone on the next line as `<https://…>`; `<!-- embed: 480px -->` makes it 480 pixels wide. Without the comment it's just a link.

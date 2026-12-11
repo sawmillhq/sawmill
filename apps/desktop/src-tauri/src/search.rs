@@ -48,7 +48,7 @@ pub fn search_text(ws: &Workspace, query: &str, limit: usize) -> docsync::Result
 }
 
 /// A text of the space as the window names it (`Place` in links.ts): a
-/// page, an agent's notes, or one of its skills.
+/// page, an agent's notes, or one of its skills, which is a page too.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Place {
@@ -68,22 +68,22 @@ impl Place {
             Place::Page { page } => links::Target::Page(page),
             Place::Agent { agent, skill: None } => links::Target::Agent(agent),
             Place::Agent {
-                agent,
-                skill: Some(skill),
-            } => links::Target::Skill(agent, skill),
+                skill: Some(skill), ..
+            } => links::Target::Page(skill),
         }
     }
-}
 
-impl From<links::Place> for Place {
-    fn from(place: links::Place) -> Self {
+    /// `place` as the window names it: a skill by its agent.
+    fn from(ws: &Workspace, place: links::Place) -> Self {
         match place {
-            links::Place::Page(page) => Place::Page { page },
-            links::Place::Agent(agent) => Place::Agent { agent, skill: None },
-            links::Place::Skill(agent, skill) => Place::Agent {
-                agent,
-                skill: Some(skill),
+            links::Place::Page(page) => match ws.skill_of(&page).ok().flatten() {
+                Some((agent, skill)) if skill == page => Place::Agent {
+                    agent,
+                    skill: Some(skill),
+                },
+                _ => Place::Page { page },
             },
+            links::Place::Agent(agent) => Place::Agent { agent, skill: None },
         }
     }
 }
@@ -103,14 +103,14 @@ pub struct Backlink {
 pub fn backlinks(ws: &Workspace, to: &Place) -> docsync::Result<Vec<Backlink>> {
     Ok(links::backlinks(ws, to.target())?
         .into_iter()
-        .map(around_link)
+        .map(|link| around_link(ws, link))
         .collect())
 }
 
 /// Characters of the sentence shown on each side of a link.
 const SENTENCE: usize = 80;
 
-fn around_link(link: links::Backlink) -> Backlink {
+fn around_link(ws: &Workspace, link: links::Backlink) -> Backlink {
     let line = &link.line;
     let before = &line[..link.link.start];
     let mut after = line[link.link.end..].to_string();
@@ -127,7 +127,7 @@ fn around_link(link: links::Backlink) -> Backlink {
         after_text.insert(0, ' ');
     }
     Backlink {
-        from: link.from.into(),
+        from: Place::from(ws, link.from),
         before: tail(sentence_start(&before_text), SENTENCE),
         linked: plain_text(&line[link.link]),
         after: head(sentence_end(&after_text), SENTENCE),
@@ -496,11 +496,15 @@ mod tests {
 
     fn around(line: &str, link: &str) -> (String, String, String) {
         let start = line.find(link).unwrap();
-        let found = around_link(links::Backlink {
-            from: links::Place::Page("p".into()),
-            line: line.into(),
-            link: start..start + link.len(),
-        });
+        let dir = tempfile::tempdir().unwrap();
+        let found = around_link(
+            &Workspace::new(dir.path()),
+            links::Backlink {
+                from: links::Place::Page("p".into()),
+                line: line.into(),
+                link: start..start + link.len(),
+            },
+        );
         (found.before, found.linked, found.after)
     }
 

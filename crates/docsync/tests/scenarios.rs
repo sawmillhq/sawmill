@@ -8,7 +8,7 @@ use std::fs;
 use std::time::{Duration, SystemTime};
 
 use common::{Crash, Net, Op, assert_converged, assert_valid, settle};
-use docsync::agent::{Run, RunStatus, Skill};
+use docsync::agent::{Run, RunStatus};
 use docsync::conflicts::find_conflicts;
 use docsync::inbox::Report;
 use docsync::text_merge::{BLOCK_END, BLOCK_START};
@@ -459,25 +459,17 @@ fn deleting_a_page_nobody_else_touched_deletes_it_everywhere() {
 }
 
 #[test]
-fn deleting_an_agent_whose_skill_was_edited_elsewhere_restores_it() {
+fn deleting_an_agent_whose_notes_were_edited_elsewhere_restores_it() {
     for deleter_syncs_first in [true, false] {
         let net = Net::new();
         let a = net.device("a");
         let agent = a.ws.create_agent("Email", "Triages the inbox").unwrap();
-        let mut skill = Skill {
-            id: "triage".into(),
-            title: "Triage".into(),
-            description: "Sorts new mail".into(),
-            instructions: "v1\n".into(),
-        };
-        a.ws.write_skill(&agent, &skill).unwrap();
         a.ws.add_note(&agent, "Archive newsletters").unwrap();
         a.sync();
         let b = net.device("b");
 
         fs::remove_dir_all(a.root().join("agents").join(&agent)).unwrap();
-        skill.instructions = "v2\n".into();
-        b.ws.write_skill(&agent, &skill).unwrap();
+        b.ws.add_note(&agent, "Keep receipts").unwrap();
         let reports = if deleter_syncs_first {
             [a.sync(), b.sync()]
         } else {
@@ -491,14 +483,72 @@ fn deleting_an_agent_whose_skill_was_edited_elsewhere_restores_it() {
             "{reports:?}"
         );
         settle(&[&a, &b]);
-        assert_eq!(a.ws.read_skill(&agent, "triage").unwrap(), skill);
         assert_eq!(
             a.ws.read_agent(&agent).unwrap().name,
             "Email",
             "the manifest comes back too"
         );
-        assert_eq!(a.ws.read_notes(&agent).unwrap(), "- Archive newsletters\n");
+        assert_eq!(
+            a.ws.read_notes(&agent).unwrap(),
+            "- Archive newsletters\n- Keep receipts\n"
+        );
     }
+}
+
+#[test]
+fn a_skill_edited_while_its_agent_was_deleted_elsewhere_stays_as_a_page() {
+    let net = Net::new();
+    let a = net.device("a");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    let skill = a.ws.create_skill(&agent, "Triage", "v1\n").unwrap();
+    a.sync();
+    let b = net.device("b");
+
+    a.ws.delete_agent(&agent).unwrap();
+    b.ws.write_body(&skill, "v2\n").unwrap();
+    a.sync();
+    b.sync();
+    settle(&[&a, &b]);
+    assert_eq!(a.ws.read_body(&skill).unwrap(), "v2\n");
+    assert!(!a.ws.agent_exists(&agent));
+    assert_eq!(a.ws.skill_of(&skill).unwrap(), None, "an ordinary page now");
+}
+
+#[test]
+fn two_devices_that_move_the_same_skills_into_pages_agree() {
+    let net = Net::new();
+    let a = net.device("a");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    a.sync();
+    let b = net.device("b");
+    // The same skill, as an older version wrote it, on both: each moves it
+    // into pages on its own when it syncs.
+    for device in [&a, &b] {
+        let folder = device.root().join(format!("agents/{agent}/skills/reply"));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("SKILL.md"),
+            "---\nname: reply\ndescription: x\n---\n\nWrite back.\n",
+        )
+        .unwrap();
+        fs::write(folder.join("tone.md"), "Be kind.\n").unwrap();
+    }
+    a.sync();
+    b.sync();
+    a.ws.write_body(&a.ws.list_skills(&agent).unwrap()[0].id, "Write back soon.\n")
+        .unwrap();
+    // One changed it before the other's arrived: the change merges in.
+    assert!(a.sync().conflicts.is_empty());
+    b.sync();
+    settle(&[&a, &b]);
+    assert_converged(&[&a, &b]);
+    let skills = b.ws.list_skills(&agent).unwrap();
+    assert_eq!(skills.len(), 1);
+    assert_eq!(
+        (skills[0].title.as_str(), skills[0].instructions.as_str()),
+        ("Reply", "Write back soon.\n")
+    );
+    assert_eq!(b.ws.skill_pages(&skills[0].id).unwrap().len(), 1);
 }
 
 #[test]

@@ -34,7 +34,10 @@ pub const OTHER_CHANGES_LABEL: &str = "Changed elsewhere";
 ///   ([`crate::Workspace::rename_title_fields`]), and every database has a
 ///   title column, whose cell is the row page's `name` rather than a
 ///   property ([`crate::Workspace::give_databases_titles`]).
-pub const WORKSPACE_FORMAT: u32 = 3;
+/// - 4: an agent's skills are pages that name it in their meta.json's
+///   `agent` (see [`crate::skills`]), no longer `skills/<id>/SKILL.md` in
+///   its folder ([`crate::Workspace::move_skills_into_pages`]).
+pub const WORKSPACE_FORMAT: u32 = 4;
 
 /// How a workspace's first commit names its id: a line of its message.
 const ROOT_ID_PREFIX: &str = "Workspace ";
@@ -307,6 +310,7 @@ impl SyncEngine {
         let mut changed = workspace.move_rows_into_pages()? > 0;
         changed |= workspace.rename_title_fields()? > 0;
         changed |= workspace.give_databases_titles()? > 0;
+        changed |= workspace.move_skills_into_pages()? > 0;
         changed |= self.give_id(&workspace)?;
         if workspace.format() < WORKSPACE_FORMAT {
             workspace.set_format(WORKSPACE_FORMAT)?;
@@ -453,6 +457,8 @@ impl SyncEngine {
             .find(|item| item.key == key)
             .ok_or_else(|| Error::InvalidState("it's no longer in the Trash".into()))?;
         trash::restore(&*self.git, &self.root, &item)?;
+        // A skill deleted before skills were pages comes back as one.
+        Workspace::new(&self.root).move_skills_into_pages()?;
         Ok(item)
     }
 
@@ -561,32 +567,6 @@ impl SyncEngine {
         })
     }
 
-    /// Write the instructions of an agent's skill, edited from `base`, as
-    /// [`SyncEngine::write_page_body`] writes a page's body; its front
-    /// matter stays as it is. [`PageWrite::PageGone`] when the skill is.
-    pub fn write_skill_instructions(
-        &self,
-        agent: &str,
-        skill: &str,
-        base: &str,
-        body: &str,
-    ) -> Result<PageWrite> {
-        let _lock = self.lock()?;
-        let workspace = Workspace::new(&self.root);
-        if !workspace.list_agents()?.iter().any(|id| id == agent) {
-            return Ok(PageWrite::PageGone);
-        }
-        let Ok(mut on_disk) = workspace.read_skill(agent, skill) else {
-            return Ok(PageWrite::PageGone);
-        };
-        let what = format!("skill {skill} of agent {agent}");
-        let instructions = std::mem::take(&mut on_disk.instructions);
-        self.write_merged(&what, &instructions, base, body, |text| {
-            on_disk.instructions = text.to_string();
-            workspace.write_skill(agent, &on_disk)
-        })
-    }
-
     /// Write an agent's notes, edited from `base`, as
     /// [`SyncEngine::write_page_body`] writes a page's body.
     /// [`PageWrite::PageGone`] when the agent is.
@@ -599,31 +579,6 @@ impl SyncEngine {
         let on_disk = workspace.read_notes(agent)?;
         self.write_merged(&format!("notes of agent {agent}"), &on_disk, base, body, |text| {
             workspace.write_notes_as_is(agent, text)
-        })
-    }
-
-    /// Write the page `page` beside an agent's skill, edited from `base`, as
-    /// [`SyncEngine::write_page_body`] writes a page's body.
-    /// [`PageWrite::PageGone`] when the page is.
-    pub fn write_skill_page_text(
-        &self,
-        agent: &str,
-        skill: &str,
-        page: &str,
-        base: &str,
-        body: &str,
-    ) -> Result<PageWrite> {
-        let _lock = self.lock()?;
-        let workspace = Workspace::new(&self.root);
-        if !workspace.list_agents()?.iter().any(|id| id == agent) {
-            return Ok(PageWrite::PageGone);
-        }
-        let Ok(on_disk) = workspace.read_skill_page(agent, skill, page) else {
-            return Ok(PageWrite::PageGone);
-        };
-        let what = format!("page {page} of skill {skill} of agent {agent}");
-        self.write_merged(&what, &on_disk, base, body, |text| {
-            workspace.write_skill_page(agent, skill, page, text)
         })
     }
 

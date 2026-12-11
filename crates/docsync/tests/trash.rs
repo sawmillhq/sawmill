@@ -3,7 +3,6 @@
 mod common;
 
 use common::{Net, assert_converged, settle};
-use docsync::agent::Skill;
 use docsync::trash::DeletedKind;
 use docsync::workspace::TITLE_COLUMN;
 
@@ -135,29 +134,20 @@ fn rows_databases_and_skills_each_have_their_own_item() {
     let grace = a.ws.add_row(&db, cells).unwrap();
     let other = a.ws.create_database("Old", &[]).unwrap();
     let agent = a.ws.create_agent("Helper", "Helps").unwrap();
-    let skill = Skill {
-        id: "write-report".into(),
-        title: "Write a report".into(),
-        description: "How".into(),
-        instructions: "Do it well.".into(),
-    };
-    a.ws.write_skill(&agent, &skill).unwrap();
-    std::fs::create_dir_all(
-        a.root()
-            .join(format!("agents/{agent}/skills/write-report/scripts")),
-    )
-    .unwrap();
+    // A skill as an older version kept it, in its agent's folder.
+    let folder = a.root().join(format!("agents/{agent}/skills/write-report"));
+    std::fs::create_dir_all(folder.join("scripts")).unwrap();
     std::fs::write(
-        a.root()
-            .join(format!("agents/{agent}/skills/write-report/scripts/run.sh")),
-        "echo",
+        folder.join("SKILL.md"),
+        "---\nname: write-report\ndescription: How\nmetadata:\n  title: Write a report\n---\n\nDo it well.\n",
     )
     .unwrap();
+    std::fs::write(folder.join("scripts/run.sh"), "echo").unwrap();
     a.commit();
 
     a.ws.delete_row(&db, &ada).unwrap();
     a.ws.delete_database(&other).unwrap();
-    std::fs::remove_dir_all(a.root().join(format!("agents/{agent}/skills/write-report"))).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
     a.commit();
 
     let trash = a.engine.trash().unwrap();
@@ -174,10 +164,21 @@ fn rows_databases_and_skills_each_have_their_own_item() {
             (DeletedKind::Skill, "Write a report", Some(agent.clone())),
         ]
     );
+    // It comes back as a page, as skills are now.
     let item = trash.iter().find(|i| i.kind == DeletedKind::Skill).unwrap();
     a.engine.restore_deleted(&item.key).unwrap();
-    assert_eq!(a.ws.read_skill(&agent, "write-report").unwrap(), skill);
-    assert_eq!(a.ws.skill_files(&agent, "write-report").unwrap().len(), 1);
+    let skills = a.ws.list_skills(&agent).unwrap();
+    assert_eq!(skills.len(), 1);
+    assert_eq!(
+        (skills[0].title.as_str(), skills[0].instructions.as_str()),
+        ("Write a report", "Do it well.\n")
+    );
+    assert!(
+        a.ws.page_assets_dir(&skills[0].id)
+            .join("scripts-run.sh")
+            .is_file()
+    );
+    assert!(!folder.exists());
     let item = trash.iter().find(|i| i.kind == DeletedKind::Row).unwrap();
     a.engine.restore_deleted(&item.key).unwrap();
     assert_eq!(a.ws.find_row(&ada).as_deref(), Some(db.as_str()));
@@ -281,14 +282,9 @@ fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
     let a = net.device("laptop");
     let agent = a.ws.create_agent("Reporter", "Writes reports").unwrap();
     a.ws.set_agent_field(&agent, "icon", Some("📝".into())).unwrap();
-    let skill = |id: &str| Skill {
-        id: id.into(),
-        title: id.into(),
-        description: String::new(),
-        instructions: "Steps".into(),
-    };
-    a.ws.write_skill(&agent, &skill("weekly")).unwrap();
-    a.ws.write_skill(&agent, &skill("monthly")).unwrap();
+    let weekly = a.ws.create_skill(&agent, "weekly", "Steps").unwrap();
+    let examples = a.ws.create_page("Examples", Some(&weekly)).unwrap();
+    let monthly = a.ws.create_skill(&agent, "monthly", "Steps").unwrap();
     a.ws.add_note(&agent, "Be brief").unwrap();
     let db = a.ws.create_database("Drafts", &[]).unwrap();
     a.ws.set_database_agent(&db, Some(&agent)).unwrap();
@@ -298,7 +294,7 @@ fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
     let other = a.ws.create_database("Shared", &[]).unwrap();
     a.commit();
     // A skill deleted before the agent was.
-    a.ws.delete_skill(&agent, "monthly").unwrap();
+    a.ws.delete_page(&monthly).unwrap();
     a.commit();
     a.ws.delete_agent(&agent).unwrap();
     a.commit();
@@ -317,6 +313,8 @@ fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
         item.folders,
         [
             format!("agents/{agent}"),
+            format!("pages/{weekly}"),
+            format!("pages/{examples}"),
             format!("databases/{db}"),
             format!("pages/{row}")
         ]
@@ -325,6 +323,7 @@ fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
     a.engine.restore_deleted(&item.key).unwrap();
     assert!(a.ws.agent_exists(&agent));
     assert_eq!(a.ws.list_skills(&agent).unwrap().len(), 1);
+    assert_eq!(a.ws.skill_pages(&weekly).unwrap().len(), 1);
     assert_eq!(a.ws.read_notes(&agent).unwrap().trim(), "- Be brief");
     assert_eq!(a.ws.agent_databases(&agent).unwrap(), std::slice::from_ref(&db));
     assert!(a.ws.page_exists(&row));

@@ -11,6 +11,7 @@
 //! and values are checked against their column's type, as the window's are.
 
 mod arrange;
+mod cells;
 mod columns;
 mod files;
 mod inbox;
@@ -21,7 +22,7 @@ mod views;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use docsync::database::{Column, ColumnChange, ColumnType, Schema};
+use docsync::database::{ColumnChange, ColumnType};
 use docsync::database_page::DatabasePage;
 use docsync::workspace::{TITLE_COLUMN, new_id, page_name};
 use docsync::{Editing, PageWrite, SyncEngine, Workspace};
@@ -33,6 +34,9 @@ use crate::tree::PageSummary;
 use crate::{databases, search, tree};
 use docsync::links;
 
+use cells::{
+    cell_equals, cells_for, column_in, column_list, column_named, columns_json, compare_cells, schema_of,
+};
 pub use itself::{For, NEW_AGENT};
 
 pub struct Tools {
@@ -70,8 +74,9 @@ fn workspace_definitions() -> Value {
         {
             "name": "list_pages",
             "description": "Every page in the workspace as a flat list, in sidebar order: its id, \
-                            title, icon, parent page and kind (\"page\", or \"database\" for a page \
-                            that shows a database). Rows of databases aren't listed: get them with \
+                            title, icon, parent page and kind (\"page\", \"database\" for a page \
+                            that shows a database, or \"skill\" for an agent's skill, with that \
+                            agent's id). Rows of databases aren't listed: get them with \
                             query_database.",
             "inputSchema": { "type": "object", "properties": {} },
         },
@@ -306,6 +311,22 @@ impl Tools {
         self.engine.edit(message, |edit| Ok(change(edit))).map_err(text)?
     }
 
+    /// Refuse page `id` when it's an agent's skill, or under one, and that
+    /// agent isn't the one these tools work for: only its own agent and
+    /// people change a skill (`docs/agents-design.md`, "Skills").
+    fn may_change(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
+        let Some((agent, _)) = ws.skill_of(id).map_err(text)? else {
+            return Ok(());
+        };
+        if self.who == For::Agent(agent.clone()) {
+            return Ok(());
+        }
+        let name = ws.read_agent(&agent).map(|a| a.name).unwrap_or_default();
+        Err(format!(
+            "This page is a skill of the agent “{name}”, or part of one: only that agent changes it, when the user asks it to."
+        ))
+    }
+
     /// Remember a page's text as it is now, as what the agent last saw.
     fn saw(&mut self, id: &str) {
         let body = self.ws().read_body(id).unwrap_or_default();
@@ -401,6 +422,9 @@ impl Tools {
         let title = required(args, "title")?.trim();
         let parent = optional(args, "parent");
         let body = with_newline(optional(args, "text").unwrap_or_default());
+        if let Some(parent) = parent {
+            self.may_change(&self.ws(), parent)?;
+        }
         let id = self.edit(&format!("Create page “{}”", shown(title)), |edit| {
             let ws = edit.workspace();
             if let Some(parent) = parent {
@@ -431,6 +455,7 @@ impl Tools {
         }
         let ws = self.ws();
         page_kind(&ws, id)?;
+        self.may_change(&ws, id)?;
         let properties = columns::PropertyValues::from_args(&ws, id, args)?;
         if ways == 0 && title.is_none() && looks.is_empty() && properties.is_none() {
             return Err(
@@ -561,6 +586,9 @@ impl Tools {
         let view_args = args.get("view").filter(|v| !v.is_null()).cloned();
         if view_args.as_ref().is_some_and(|v| !v.is_object()) {
             return Err("“view” is an object: {\"type\": \"board\", \"group_by\": …}.".into());
+        }
+        if let Some(parent) = parent {
+            self.may_change(&self.ws(), parent)?;
         }
         self.edit(&format!("Create database “{name}”"), |edit| {
             let ws = edit.workspace();
@@ -805,6 +833,9 @@ fn check_parent(ws: &Workspace, parent: &str) -> CmdResult<()> {
 
 fn page_json(page: &PageSummary) -> Value {
     let mut entry = json!({ "id": page.id, "title": page.title, "kind": page.kind });
+    if let Some(agent) = &page.agent {
+        entry["agent"] = agent.as_str().into();
+    }
     if let Some(icon) = &page.icon {
         entry["icon"] = icon.as_str().into();
     }
@@ -874,118 +905,5 @@ fn appended(body: &str, more: &str) -> String {
         with_newline(more)
     } else {
         format!("{body}\n\n{}", with_newline(more))
-    }
-}
-
-// ---- databases ---------------------------------------------------------------
-
-fn schema_of(ws: &Workspace, db: &str) -> CmdResult<Schema> {
-    if !is_id(db) || !ws.database_exists(db) {
-        return Err(format!(
-            "No database has the id “{db}”. Find databases with list_databases."
-        ));
-    }
-    ws.read_schema(db).map_err(text)
-}
-
-fn columns_json(schema: &Schema) -> Value {
-    schema
-        .columns
-        .iter()
-        .map(|column| {
-            let mut entry = json!({ "name": column.name, "type": column.kind.as_str() });
-            if !column.options.is_empty() {
-                entry["options"] = column.options.clone().into();
-            }
-            entry
-        })
-        .collect()
-}
-
-/// The column the agent means: by name, ignoring case, or by id.
-fn column_named<'a>(schema: &'a Schema, name: &str) -> CmdResult<&'a Column> {
-    column_in(&schema.columns, name).ok_or_else(|| {
-        format!(
-            "“{}” has no column “{name}”. {}",
-            schema.name,
-            column_list(&schema.columns)
-        )
-    })
-}
-
-/// The column of `columns` named `name`, ignoring case, or with that id.
-fn column_in<'a>(columns: &'a [Column], name: &str) -> Option<&'a Column> {
-    let wanted = name.trim().to_lowercase();
-    columns
-        .iter()
-        .find(|c| c.name.to_lowercase() == wanted)
-        .or_else(|| columns.iter().find(|c| c.id == name))
-}
-
-/// "Its columns: “Name”, “Status”." to say which there are.
-fn column_list(columns: &[Column]) -> String {
-    let names: Vec<String> = columns.iter().map(|c| format!("“{}”", c.name)).collect();
-    format!("Its columns: {}.", names.join(", "))
-}
-
-/// A row's cells as given (column name → value) by column id, each checked
-/// against its column's type. `None` empties the cell.
-fn cells_for(schema: &Schema, row: &Value) -> CmdResult<Vec<(String, Option<Value>)>> {
-    let cells = row
-        .as_object()
-        .ok_or("A row's cells are an object of column name → value.")?;
-    let mut out = Vec::new();
-    for (name, value) in cells {
-        let column = column_named(schema, name)?;
-        let value = Some(value.clone()).filter(|v| !v.is_null() && v.as_str() != Some(""));
-        if let Some(value) = value.as_ref().filter(|value| !column.kind.accepts(value)) {
-            return Err(format!(
-                "{value} doesn't fit “{}”, which takes {}.",
-                column.name,
-                expected(column.kind)
-            ));
-        }
-        out.push((column.id.clone(), value));
-    }
-    Ok(out)
-}
-
-/// What a column of this type takes, to say when a value doesn't fit.
-fn expected(kind: ColumnType) -> &'static str {
-    match kind {
-        ColumnType::Text | ColumnType::Title => "text",
-        ColumnType::Url => "a web address, as text",
-        ColumnType::Select => "one choice, as text",
-        ColumnType::Number => "a number (not in quotes)",
-        ColumnType::Checkbox => "true or false (not in quotes)",
-        ColumnType::Date => "a date as \"YYYY-MM-DD\"",
-    }
-}
-
-/// Whether a cell is what a query asks for. Text ignores case, null (or
-/// "") asks for an empty cell, and an unticked checkbox is often empty.
-fn cell_equals(cell: Option<&Value>, wanted: &Value) -> bool {
-    match (cell, wanted) {
-        (None, Value::Null | Value::Bool(false)) => true,
-        (None, Value::String(wanted)) => wanted.is_empty(),
-        (Some(Value::String(cell)), Value::String(wanted)) => cell.to_lowercase() == wanted.to_lowercase(),
-        (Some(cell), wanted) => match (cell.as_f64(), wanted.as_f64()) {
-            (Some(cell), Some(wanted)) => cell == wanted,
-            _ => cell == wanted,
-        },
-        (None, _) => false,
-    }
-}
-
-/// The order of two cells: numbers by size, text ignoring case.
-fn compare_cells(a: &Value, b: &Value) -> Ordering {
-    match (a, b) {
-        (Value::Number(a), Value::Number(b)) => a
-            .as_f64()
-            .unwrap_or_default()
-            .total_cmp(&b.as_f64().unwrap_or_default()),
-        (Value::String(a), Value::String(b)) => a.to_lowercase().cmp(&b.to_lowercase()),
-        (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
-        _ => a.to_string().cmp(&b.to_string()),
     }
 }

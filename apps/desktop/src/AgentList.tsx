@@ -3,7 +3,7 @@
 // and "+" makes a new agent, in the space chosen. An agent's row starts a
 // chat with it. Each agent's skills are
 // listed under it, like pages under a page, and open in the page editor;
-// "+" beside an agent makes a new skill. The pages beside a skill are listed
+// "+" beside an agent makes a new skill. The pages under a skill are listed
 // under the skill in the same way, and "+" beside a skill makes one.
 import { type ReactNode, useState } from "react";
 import { Bot, ChevronDown, ChevronRight, FileText, Plus, SquarePen, Zap } from "lucide-react";
@@ -31,7 +31,7 @@ interface AgentListProps {
 
 /** Where a skill's icon is, under its agent, as a page's under a page (PageTree.tsx). */
 const SKILL_INDENT = 40;
-/** One level further in: a page beside a skill. */
+/** One level further in: a page under a skill. */
 const PAGE_INDENT = SKILL_INDENT + 14;
 /** The room a row's fold button takes before its icon. */
 const DISCLOSURE = 18;
@@ -216,15 +216,15 @@ export function AgentList({ spaces, agents, open, onSelect, onNew, onChat }: Age
                           {pagesShown && skill.pages.length > 0 && (
                             <ul className="tree-level" aria-label={`Pages beside ${skill.title}`}>
                               {skill.pages.map((page) => {
-                                const here = doc?.kind === "page" && doc.skill === skill.id && doc.path === page.path;
+                                const here = doc?.kind === "page" && doc.skill === skill.id && doc.page === page.id;
                                 return (
-                                  <li key={page.path}>
+                                  <li key={page.id}>
                                     <button
                                       className={"tree-row row-button" + (here ? " selected" : "")}
                                       style={{ paddingLeft: PAGE_INDENT }}
                                       aria-current={here ? "page" : undefined}
                                       onClick={() =>
-                                        onSelect(space.path, agent.id, { kind: "page", skill: skill.id, path: page.path })
+                                        onSelect(space.path, agent.id, { kind: "page", skill: skill.id, page: page.id })
                                       }
                                     >
                                       <span className="tree-icon" aria-hidden>

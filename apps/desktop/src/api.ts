@@ -807,13 +807,13 @@ export interface AgentSummary {
   description: string;
   /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
   icon: string | null;
-  /** Its skills by title, as the sidebar lists them under it, with the pages beside each under it. */
+  /** Its skills by title, as the sidebar lists them under it, with the pages under each. A skill is a page: its id is the page's. */
   skills: { id: string; title: string; pages: SkillPage[] }[];
 }
 
-/** A page beside a skill: its path in the skill's folder, and its file's name made readable. */
+/** A page under a skill, for what its steps point to. */
 export interface SkillPage {
-  path: string;
+  id: string;
   title: string;
 }
 
@@ -853,11 +853,11 @@ export interface AgentDetails extends AgentSummary {
 export interface SkillDetails {
   id: string;
   title: string;
-  /** Its `SKILL.md` without the front matter, as Markdown, as written. */
+  /** Its page's text, as Markdown, as written. */
   instructions: string;
-  /** The pages beside it, with their text. */
+  /** The pages under it, with their text. */
   pages: (SkillPage & { text: string })[];
-  /** The other files in its folder; `text` is null for one that isn't text, or too long to show. */
+  /** Its page's files, by name; `text` is null for one that isn't text, or too long to show. */
   files: { path: string; text: string | null }[];
 }
 

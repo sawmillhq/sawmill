@@ -3,8 +3,7 @@
 //!
 //! ```text
 //! agents/<agent>/agent.json                   {"id", "name", "description", "icon"?, "harness"?, ...}
-//! agents/<agent>/skills/<skill>/SKILL.md      one job, in the open Agent Skills format
-//! agents/<agent>/skills/<skill>/...           files the skill points to, as it likes
+//! pages/<skill>/meta.json                     with "agent": "<agent>": one job ([`crate::skills`])
 //! agents/<agent>/notes.md                     feedback, read at the start of every run
 //! agents/<agent>/runs/<run>.json              what one run did
 //! agents/<agent>/inbox/<item>.json            what it has for a person ([`crate::inbox`])
@@ -16,8 +15,9 @@
 //!
 //! An agent is an entity, like a page ([`crate::layout::dir_entity`]):
 //! deleted on one device while changed on another, it comes back whole.
-//! Its tables are ordinary databases, rows and all, so they read, merge and
-//! show like any other; their `agent` field says whose they are.
+//! Its skills are ordinary pages and its tables ordinary databases, rows
+//! and all, so they read, merge and show like any other; their `agent`
+//! field says whose they are.
 //!
 //! The manifest holds more than [`Agent`] reads (rules, connections,
 //! schedules): those fields are still being designed and are kept as they
@@ -30,23 +30,19 @@ use std::path::PathBuf;
 use serde_json::{Map, Value, json};
 
 use crate::error::IoContext;
-use crate::front_matter;
 use crate::layout::{AGENTS_DIR, DATABASE_SCHEMA, DEVICE_DIR, PAGE_ASSETS};
 use crate::workspace::{Workspace, list_ids, new_id, save_new_file};
 use crate::{Error, Result};
 
 pub const AGENT_MANIFEST: &str = "agent.json";
+/// Where its skills were before they were pages (workspace format 4):
+/// `skills/<skill>/SKILL.md`, see [`Workspace::move_skills_into_pages`].
 pub const AGENT_SKILLS: &str = "skills";
 pub const SKILL_FILE: &str = "SKILL.md";
 pub const AGENT_NOTES: &str = "notes.md";
 pub const AGENT_RUNS: &str = "runs";
 /// The field of agent.json that holds its icon, as a page's meta.json does.
 pub const AGENT_ICON: &str = "icon";
-/// The longest `description` the open format allows a skill, in characters.
-pub const MAX_SKILL_DESCRIPTION: usize = 1024;
-/// A skill's file longer than this isn't read for showing.
-const SHOWN_FILE_LIMIT: u64 = 256 * 1024;
-
 /// Who an agent is, from its `agent.json`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Agent {
@@ -73,136 +69,6 @@ impl Agent {
             icon: Some(text(AGENT_ICON)).filter(|i| !i.is_empty()),
             harness: Some(text("harness")).filter(|h| !h.is_empty()),
         }
-    }
-}
-
-/// One job an agent can do: a `SKILL.md` to read, and a button.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Skill {
-    /// The folder's name, which never changes, so a schedule that names the
-    /// skill keeps working.
-    pub id: String,
-    /// The label used everywhere: `metadata.title`, else the id made
-    /// readable. The open format's `name` must equal the id, and has no
-    /// field for a label, so the title goes in `metadata`.
-    pub title: String,
-    /// What it does and when to use it.
-    pub description: String,
-    /// The instructions: the file without its front matter.
-    pub instructions: String,
-}
-
-impl Skill {
-    pub(crate) fn from_markdown(id: &str, markdown: &str) -> Skill {
-        let (properties, instructions) = match front_matter::parse(markdown) {
-            Some(fm) => (fm.properties, fm.body),
-            None => (Map::new(), markdown.to_string()),
-        };
-        let text = |value: Option<&Value>| {
-            value
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(String::from)
-        };
-        let title =
-            text(properties.get("metadata").and_then(|m| m.get("title"))).unwrap_or_else(|| readable(id));
-        // The title stands in for a description not written yet (`to_markdown`).
-        let description = text(properties.get("description")).filter(|d| *d != title);
-        Skill {
-            id: id.to_string(),
-            title,
-            description: description.unwrap_or_default(),
-            // As written: the blank line after the front matter isn't part of it.
-            instructions: instructions.trim_start_matches(['\r', '\n']).to_string(),
-        }
-    }
-
-    /// The file, with `kept`: the fields of the front matter on disk that
-    /// this doesn't read (`license`, `allowed-tools`, other `metadata`), so
-    /// a skill written for another harness keeps them.
-    fn to_markdown(&self, mut kept: Map<String, Value>) -> String {
-        // JSON is YAML (strings double-quoted, escapes and all; objects and
-        // lists in flow style), so every value is written as JSON.
-        let mut metadata = match kept.remove("metadata") {
-            Some(Value::Object(map)) => map,
-            _ => Map::new(),
-        };
-        metadata.remove("title");
-        for field in ["name", "description", "title"] {
-            kept.remove(field);
-        }
-        // The open format needs a description: the title until there is one.
-        let description = [&self.description, &self.title, &self.id]
-            .into_iter()
-            .find(|s| !s.is_empty())
-            .expect("a skill has an id");
-        let mut text = format!(
-            "---\nname: {}\ndescription: {}\n",
-            self.id,
-            Value::from(description.as_str())
-        );
-        for (key, value) in &kept {
-            text.push_str(&format!("{}: {value}\n", yaml_key(key)));
-        }
-        // The title first, where people look for it.
-        text.push_str(&format!(
-            "metadata:\n  title: {}\n",
-            Value::from(self.title.as_str())
-        ));
-        for (key, value) in &metadata {
-            text.push_str(&format!("  {}: {value}\n", yaml_key(key)));
-        }
-        text.push_str("---\n\n");
-        text.push_str(self.instructions.trim_start_matches('\n'));
-        text
-    }
-}
-
-/// A file in a skill's folder besides its `SKILL.md`: a longer reference,
-/// a template, a script.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SkillFile {
-    /// Its path in the skill's folder, with `/` between folders.
-    pub path: String,
-    /// What's in it, when it's text of a size to show.
-    pub text: Option<String>,
-}
-
-/// Whether `id` can name a skill: what the open format allows for `name`,
-/// 1 to 64 lowercase letters, digits and single hyphens, not at either end.
-pub fn is_skill_id(id: &str) -> bool {
-    (1..=64).contains(&id.len())
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        && !id.starts_with('-')
-        && !id.ends_with('-')
-        && !id.contains("--")
-}
-
-/// A key as YAML reads it: as it is when it's a plain word
-/// (`allowed-tools`), else quoted.
-fn yaml_key(key: &str) -> String {
-    let plain = !key.is_empty()
-        && key
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        && !key.starts_with('-');
-    if plain {
-        key.to_string()
-    } else {
-        Value::from(key).to_string()
-    }
-}
-
-/// `check-hook` as "Check hook".
-pub(crate) fn readable(id: &str) -> String {
-    let words = id.replace('-', " ");
-    let mut chars = words.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
     }
 }
 
@@ -380,52 +246,11 @@ impl Workspace {
         self.root().join(DEVICE_DIR).join(AGENTS_DIR).join(id)
     }
 
-    // ---- skills --------------------------------------------------------
-
-    /// The agent's skills, ordered by id. A folder without a `SKILL.md`,
-    /// or whose name can't be a skill's, isn't one.
-    pub fn list_skills(&self, agent: &str) -> Result<Vec<Skill>> {
-        let mut skills = Vec::new();
-        for id in list_ids(&self.agent_dir(agent).join(AGENT_SKILLS), Some(SKILL_FILE))? {
-            if is_skill_id(&id) {
-                skills.push(self.read_skill(agent, &id)?);
-            }
-        }
-        Ok(skills)
-    }
-
-    pub fn read_skill(&self, agent: &str, id: &str) -> Result<Skill> {
-        let path = self.checked_skill_path(agent, id)?;
-        let markdown = fs::read_to_string(&path).at(&path)?;
-        Ok(Skill::from_markdown(id, &markdown))
-    }
-
-    /// Write a skill, new or changed. Its id must be one the open format
-    /// allows ([`is_skill_id`]). Front matter fields a [`Skill`] doesn't
-    /// hold stay as the file on disk has them. A new title renames the links
-    /// to it that read the old one.
-    pub fn write_skill(&self, agent: &str, skill: &Skill) -> Result<()> {
-        let path = self.checked_skill_path(agent, &skill.id)?;
-        let before = fs::read_to_string(&path).ok();
-        let kept = before
-            .as_deref()
-            .and_then(front_matter::parse)
-            .map(|fm| fm.properties)
-            .unwrap_or_default();
-        self.write_file(&path, skill.to_markdown(kept).as_bytes())?;
-        if let Some(before) = before {
-            let old = Skill::from_markdown(&skill.id, &before).title;
-            let new = self.read_skill(agent, &skill.id)?.title;
-            let target = crate::links::Target::Skill(agent, &skill.id);
-            crate::links::retitle_links(self, target, &old, &new)?;
-        }
-        Ok(())
-    }
-
     /// Delete an agent, to the Trash (see [`crate::trash`]): its folder,
-    /// with its skills, notes, runs and Inbox items, and the databases that
-    /// are its own, with their rows. What it keeps on this device
-    /// ([`Workspace::agent_device_dir`]) stays, for when it's restored.
+    /// with its notes, runs and Inbox items, its skills with the pages under
+    /// them, and the databases that are its own, with their rows. What it
+    /// keeps on this device ([`Workspace::agent_device_dir`]) stays, for
+    /// when it's restored.
     pub fn delete_agent(&self, id: &str) -> Result<()> {
         if !self.agent_exists(id) {
             return Err(Error::InvalidData {
@@ -436,45 +261,11 @@ impl Workspace {
         for db in self.agent_databases(id)? {
             self.delete_database(&db)?;
         }
+        for page in self.agent_pages(id)? {
+            self.delete_page(&page)?;
+        }
         let dir = self.agent_dir(id);
         fs::remove_dir_all(&dir).at(&dir)
-    }
-
-    /// Delete a skill with its folder, to the Trash (see [`crate::trash`]).
-    pub fn delete_skill(&self, agent: &str, id: &str) -> Result<()> {
-        let path = self.checked_skill_path(agent, id)?;
-        let dir = path.parent().expect("a skill's file is in its folder");
-        fs::remove_dir_all(dir).at(dir)
-    }
-
-    /// The files in a skill's folder besides its `SKILL.md`, by path, with
-    /// the text of those that are text. Hidden files and folders are left
-    /// out, and so is anything a symlink leads to.
-    pub fn skill_files(&self, agent: &str, id: &str) -> Result<Vec<SkillFile>> {
-        let skill = self.checked_skill_path(agent, id)?;
-        let dir = skill.parent().expect("a skill's file is in its folder");
-        let mut files = Vec::new();
-        collect_files(dir, "", &mut files)?;
-        files.retain(|f| f.path != SKILL_FILE);
-        files.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(files)
-    }
-
-    /// A skill's file, refusing an id that can't be a skill's (and so
-    /// can't reach outside its folder).
-    fn checked_skill_path(&self, agent: &str, id: &str) -> Result<PathBuf> {
-        let path = self.skill_path(agent, id);
-        if !is_skill_id(id) {
-            return Err(Error::InvalidData {
-                path: path.display().to_string(),
-                message: format!("{id:?} can't be a skill's id"),
-            });
-        }
-        Ok(path)
-    }
-
-    fn skill_path(&self, agent: &str, id: &str) -> PathBuf {
-        self.agent_dir(agent).join(AGENT_SKILLS).join(id).join(SKILL_FILE)
     }
 
     // ---- notes ---------------------------------------------------------
@@ -592,36 +383,6 @@ impl Workspace {
     }
 }
 
-/// The files under `dir`, their paths starting with `prefix`.
-fn collect_files(dir: &std::path::Path, prefix: &str, files: &mut Vec<SkillFile>) -> Result<()> {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(e).at(dir),
-    };
-    for entry in entries {
-        let entry = entry.at(dir)?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
-        }
-        let path = format!("{prefix}{name}");
-        let kind = entry.file_type().at(entry.path())?;
-        if kind.is_dir() {
-            collect_files(&entry.path(), &format!("{path}/"), files)?;
-        } else if kind.is_file() {
-            let small = entry.metadata().is_ok_and(|m| m.len() <= SHOWN_FILE_LIMIT);
-            let text = small
-                .then(|| fs::read(entry.path()).ok())
-                .flatten()
-                .and_then(|bytes| String::from_utf8(bytes).ok())
-                .filter(|text| !text.contains('\0'));
-            files.push(SkillFile { path, text });
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -648,110 +409,6 @@ mod tests {
         ws.set_agent_field(&id, AGENT_ICON, Some("📬".into())).unwrap();
         assert_eq!(ws.read_agent(&id).unwrap().icon.as_deref(), Some("📬"));
         assert_eq!(ws.read_agent_json(&id).unwrap()["keep_runs"], "90d");
-    }
-
-    #[test]
-    fn a_skill_keeps_its_title_in_metadata() {
-        let (_dir, ws) = workspace();
-        let agent = ws.create_agent("Script coach", "").unwrap();
-        let skill = Skill {
-            id: "check-hook".into(),
-            title: "Check the hook".into(),
-            description: "Checks a script's first lines: do they make someone keep watching?".into(),
-            instructions: "Read the script.\n".into(),
-        };
-        ws.write_skill(&agent, &skill).unwrap();
-        let text = fs::read_to_string(ws.skill_path(&agent, "check-hook")).unwrap();
-        assert!(text.starts_with("---\nname: check-hook\n"), "{text}");
-        assert_eq!(ws.read_skill(&agent, "check-hook").unwrap(), skill);
-        assert_eq!(ws.list_skills(&agent).unwrap(), vec![skill]);
-    }
-
-    #[test]
-    fn a_skill_without_a_description_is_still_a_valid_one() {
-        let (_dir, ws) = workspace();
-        let agent = ws.create_agent("Email", "").unwrap();
-        let skill = Skill {
-            id: "triage".into(),
-            title: "Triage the inbox".into(),
-            description: String::new(),
-            instructions: String::new(),
-        };
-        ws.write_skill(&agent, &skill).unwrap();
-        let text = fs::read_to_string(ws.skill_path(&agent, "triage")).unwrap();
-        assert!(text.contains("\ndescription: \"Triage the inbox\"\n"), "{text}");
-        assert_eq!(ws.read_skill(&agent, "triage").unwrap(), skill);
-    }
-
-    #[test]
-    fn a_rewritten_skill_keeps_the_fields_it_does_not_know() {
-        let (_dir, ws) = workspace();
-        let agent = ws.create_agent("Email", "").unwrap();
-        let path = ws.skill_path(&agent, "reply");
-        ws.write_file(
-            &path,
-            b"---\nname: reply\ndescription: Drafts replies.\nlicense: MIT\n\
-              \"odd key\": 1\nallowed-tools: Read Grep\nmetadata:\n  author: anna\n  version: \"1.0\"\n---\nSteps\n",
-        )
-        .unwrap();
-        let mut skill = ws.read_skill(&agent, "reply").unwrap();
-        skill.title = "Reply to mail".into();
-        ws.write_skill(&agent, &skill).unwrap();
-        assert_eq!(ws.read_skill(&agent, "reply").unwrap(), skill);
-        let text = fs::read_to_string(&path).unwrap();
-        let fm = front_matter::parse(&text).unwrap();
-        assert_eq!(fm.title.as_deref(), Some("reply"));
-        assert_eq!(fm.properties["license"], "MIT");
-        assert_eq!(fm.properties["allowed-tools"], "Read Grep");
-        assert_eq!(fm.properties["odd key"], 1);
-        assert_eq!(
-            fm.properties["metadata"],
-            json!({ "author": "anna", "title": "Reply to mail", "version": "1.0" })
-        );
-        assert!(
-            text.starts_with("---\nname: reply\ndescription: \"Drafts replies.\"\n"),
-            "{text}"
-        );
-    }
-
-    #[test]
-    fn a_skill_written_elsewhere_reads_with_a_readable_title() {
-        let (_dir, ws) = workspace();
-        let agent = ws.create_agent("Email", "").unwrap();
-        let path = ws.skill_path(&agent, "triage-inbox");
-        ws.write_file(
-            &path,
-            b"---\nname: triage-inbox\ndescription: Sorts new mail.\n---\nSteps\n",
-        )
-        .unwrap();
-        let untitled = ws.skill_path(&agent, "plain");
-        ws.write_file(&untitled, b"Just instructions\n").unwrap();
-        let skills = ws.list_skills(&agent).unwrap();
-        assert_eq!(skills[0].title, "Plain");
-        assert_eq!(skills[0].instructions, "Just instructions\n");
-        assert_eq!(skills[1].title, "Triage inbox");
-        assert_eq!(skills[1].description, "Sorts new mail.");
-        assert_eq!(skills[1].instructions, "Steps\n");
-    }
-
-    #[test]
-    fn skill_ids_follow_the_open_format() {
-        for id in ["triage", "check-hook", "v2"] {
-            assert!(is_skill_id(id), "{id}");
-        }
-        for id in ["", "Check", "-a", "a-", "a--b", "a b", "a_b", &"a".repeat(65)] {
-            assert!(!is_skill_id(id), "{id}");
-        }
-        let (_dir, ws) = workspace();
-        let agent = ws.create_agent("Email", "").unwrap();
-        let skill = Skill {
-            id: "Bad Id".into(),
-            title: String::new(),
-            description: String::new(),
-            instructions: String::new(),
-        };
-        assert!(ws.write_skill(&agent, &skill).is_err());
-        assert!(ws.read_skill(&agent, "../../x").is_err());
     }
 
     #[test]
@@ -848,38 +505,6 @@ mod tests {
         let dir = ws.agent_device_dir("e1");
         assert!(dir.starts_with(ws.root().join(".docsync")));
         assert!(crate::layout::GITIGNORE.contains(".docsync/"));
-    }
-
-    #[test]
-    fn a_skill_spread_over_several_files_shows_them_all() {
-        let (_dir, ws) = workspace();
-        let agent = ws.create_agent("Email", "").unwrap();
-        let skill = Skill {
-            id: "reply".into(),
-            title: "Reply".into(),
-            description: "".into(),
-            instructions: "See reference/tone.md.".into(),
-        };
-        ws.write_skill(&agent, &skill).unwrap();
-        let dir = ws.agent_dir(&agent).join(AGENT_SKILLS).join("reply");
-        fs::create_dir_all(dir.join("reference")).unwrap();
-        fs::write(dir.join("reference/tone.md"), "Be kind.").unwrap();
-        fs::write(dir.join("logo.png"), [0u8, 159, 146, 150]).unwrap();
-        fs::write(dir.join(".DS_Store"), "x").unwrap();
-        assert_eq!(
-            ws.skill_files(&agent, "reply").unwrap(),
-            [
-                SkillFile {
-                    path: "logo.png".into(),
-                    text: None
-                },
-                SkillFile {
-                    path: "reference/tone.md".into(),
-                    text: Some("Be kind.".into())
-                },
-            ]
-        );
-        assert!(ws.skill_files(&agent, "../..").is_err());
     }
 
     #[test]

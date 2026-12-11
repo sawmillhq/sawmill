@@ -65,6 +65,7 @@ impl Tools {
         let append = args["append"].as_bool().unwrap_or(true);
         let ws = self.ws();
         page_kind(&ws, id)?;
+        self.may_change(&ws, id)?;
         if append
             && ws.find_row(id).is_none()
             && ws

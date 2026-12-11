@@ -289,7 +289,8 @@ The tools: `list_pages`, `search`, `read_page`, `create_page`,
 `update_row`, `query_database` and `list_backlinks`
 (`src-tauri/src/mcp/tools.rs`), with more beside it in `tools/`: among
 them `delete_page`, `list_trash` and `restore_from_trash` (`tools/trash.rs`),
-and for an agent `delete_skill` on its own skills. Columns go by name and values are checked against their
+and for an agent `make_skill`, a new skill: a page of its own, changed
+with the page tools, which refuse another agent's skills. Columns go by name and values are checked against their
 column's type, as in the window.
 
 It speaks MCP over stdin and stdout (`src-tauri/src/mcp.rs`), opens no
@@ -367,7 +368,7 @@ built-in assistant, Sawyer (the chat as it always was), or one of the space's
 agents (`agents/<id>/`, [agents-design.md](../../docs/agents-design.md)),
 with a line on what each does. Another choice starts a new chat; a chat
 stays with whom it started with. An agent answers as itself: its name and
-what it does, its skills (each `SKILL.md`, title and all) and its notes go
+what it does, its skills (pages that name it, each whole, with the pages under it listed) and its notes go
 along as its instructions (`src-tauri/src/agents.rs`), with the same
 workspace tools as Sawyer. In the same conversation it can also change
 itself when asked: its name and what it does, its skills and its notes

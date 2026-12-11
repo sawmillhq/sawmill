@@ -15,6 +15,9 @@ use crate::{Error, Result, front_matter, json_merge};
 
 mod databases;
 mod migrations;
+mod skill_folders;
+
+pub(crate) use skill_folders::legacy_skill;
 
 #[derive(Debug, Clone)]
 pub struct Workspace {
@@ -470,7 +473,7 @@ impl Workspace {
 
     // ---- helpers -------------------------------------------------------
 
-    fn page_dir(&self, id: &str) -> PathBuf {
+    pub(crate) fn page_dir(&self, id: &str) -> PathBuf {
         self.root.join(PAGES_DIR).join(id)
     }
 

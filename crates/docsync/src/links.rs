@@ -1,8 +1,7 @@
-//! Links between the texts of a space: its pages, and its agents' notes
-//! and skills. A link is a relative address to the other's file:
-//! `[Title](../<id>/page.md)` between pages, `…/agents/<id>/notes.md` to an
-//! agent, `…/agents/<id>/skills/<skill>/SKILL.md` to a skill; what
-//! `links.ts` opens in the window.
+//! Links between the texts of a space: its pages (an agent's skills among
+//! them) and its agents' notes. A link is a relative address to the other's
+//! file: `[Title](../<id>/page.md)` between pages, `…/agents/<id>/notes.md`
+//! to an agent; what `links.ts` opens in the window.
 //!
 //! A plain scan of every text, like the search, until the local index on
 //! the roadmap replaces it.
@@ -10,7 +9,6 @@
 use std::ops::Range;
 
 use crate::Result;
-use crate::agent::Skill;
 use crate::workspace::Workspace;
 
 /// What a link goes to.
@@ -19,20 +17,17 @@ pub enum Target<'a> {
     Page(&'a str),
     /// An agent, by its notes.
     Agent(&'a str),
-    /// An agent's skill.
-    Skill(&'a str, &'a str),
 }
 
 impl Target<'_> {
     /// Whether `path`, a link address without its `?query` or `#part`, goes
-    /// here: a page's has the page's id as one of its parts; an agent's and
-    /// a skill's end in their file.
+    /// here: a page's has the page's id as one of its parts; an agent's
+    /// ends in its notes' file.
     fn is(&self, path: &str) -> bool {
         let parts: Vec<&str> = path.split('/').collect();
         match *self {
             Target::Page(id) => parts.contains(&id),
             Target::Agent(agent) => parts.ends_with(&["agents", agent, "notes.md"]),
-            Target::Skill(agent, skill) => parts.ends_with(&["agents", agent, "skills", skill, "SKILL.md"]),
         }
     }
 
@@ -51,14 +46,12 @@ pub enum Place {
     Page(String),
     /// An agent's notes.
     Agent(String),
-    Skill(String, String),
 }
 
 impl Place {
     fn is(&self, target: Target) -> bool {
         match (self, target) {
             (Place::Page(a), Target::Page(b)) | (Place::Agent(a), Target::Agent(b)) => a == b,
-            (Place::Skill(a, s), Target::Skill(b, t)) => a == b && s == t,
             _ => false,
         }
     }
@@ -73,8 +66,8 @@ pub struct Backlink {
     pub link: Range<usize>,
 }
 
-/// The texts that link to `target`: pages in page-id order, then each
-/// agent's notes and its skills.
+/// The texts that link to `target`: pages (skills among them) in page-id
+/// order, then each agent's notes.
 pub fn backlinks(ws: &Workspace, target: Target) -> Result<Vec<Backlink>> {
     let mut texts = Vec::new();
     for page in ws.list_pages()? {
@@ -83,11 +76,7 @@ pub fn backlinks(ws: &Workspace, target: Target) -> Result<Vec<Backlink>> {
         }
     }
     for agent in ws.list_agents()? {
-        let skills = ws.list_skills(&agent)?;
         texts.push((Place::Agent(agent.clone()), ws.read_notes(&agent)?));
-        for skill in skills {
-            texts.push((Place::Skill(agent.clone(), skill.id), skill.instructions));
-        }
     }
     Ok(texts
         .into_iter()
@@ -129,7 +118,7 @@ fn address_is(rest: &str, target: Target) -> bool {
 
 /// After `target` was renamed from `old` to `new`: the links to it that
 /// still read its old name (or what one reads with none) read the new one,
-/// in every page, agent's notes and skill but its own. A link whose text
+/// in every page (skills among them) and agent's notes but its own. A link whose text
 /// was changed by hand keeps it, and so do they all when the name is
 /// emptied. Returns how many texts changed.
 pub(crate) fn retitle_links(ws: &Workspace, target: Target, old: &str, new: &str) -> Result<usize> {
@@ -154,21 +143,6 @@ pub(crate) fn retitle_links(ws: &Workspace, target: Target, old: &str, new: &str
         {
             ws.write_notes_as_is(&agent, &notes)?;
             changed += 1;
-        }
-        for skill in ws.list_skills(&agent)? {
-            if target == Target::Skill(&agent, &skill.id) {
-                continue;
-            }
-            if let Some(instructions) = retitle(&skill.instructions, target, old, new) {
-                ws.write_skill(
-                    &agent,
-                    &Skill {
-                        instructions,
-                        ..skill
-                    },
-                )?;
-                changed += 1;
-            }
         }
     }
     Ok(changed)
@@ -223,6 +197,55 @@ fn retitle_line(line: &str, target: Target, old: &str, new: &str) -> Option<Stri
         rest = after;
     }
     out.push_str(rest);
+    changed.then_some(out)
+}
+
+/// `body` with the address of each link and image changed by `change`,
+/// which gets the address's path (without `?query` or `#part`, which
+/// stay) and gives a new one, or `None` to leave it. `None` when nothing
+/// changed. Code blocks are left as they are.
+pub(crate) fn rewrite_addresses(
+    body: &str,
+    mut change: impl FnMut(&str) -> Option<String>,
+) -> Option<String> {
+    let mut changed = false;
+    let mut fence: Option<&str> = None;
+    let mut out = String::with_capacity(body.len());
+    for line in body.split_inclusive('\n') {
+        let marker = line.trim_start().get(..3).filter(|m| *m == "```" || *m == "~~~");
+        match (fence, marker) {
+            (None, Some(m)) => fence = Some(m),
+            (Some(f), Some(m)) if f == m => fence = None,
+            _ => {}
+        }
+        if fence.is_some() || marker.is_some() {
+            out.push_str(line);
+            continue;
+        }
+        let mut rest = line;
+        while let Some(at) = rest.find("](") {
+            out.push_str(&rest[..at + 2]);
+            rest = &rest[at + 2..];
+            // "<address>", or "address" up to a space (before a "title") or ")".
+            let (open, end) = match rest.strip_prefix('<') {
+                Some(inner) => (1, inner.find('>').map(|end| end + 1)),
+                None => (0, rest.find([' ', ')'])),
+            };
+            let Some(end) = end else { continue };
+            let address = &rest[open..end];
+            let split = address.find(['?', '#']).unwrap_or(address.len());
+            if !has_scheme(address)
+                && let Some(new) = change(&address[..split])
+            {
+                out.push_str(&rest[..open]);
+                out.push_str(&new);
+                out.push_str(&address[split..]);
+                rest = &rest[end..];
+                changed = true;
+            }
+        }
+        out.push_str(rest);
+    }
     changed.then_some(out)
 }
 
@@ -310,29 +333,33 @@ mod tests {
     }
 
     #[test]
-    fn links_to_agents_and_skills_end_in_their_file() {
-        let line =
-            "[Mail](../../agents/mail/notes.md) [Reply](../../../../agents/mail/skills/reply/SKILL.md)";
+    fn links_to_agents_end_in_their_notes() {
+        let line = "[Mail](../../agents/mail/notes.md) and more";
         assert_eq!(link_in(line, Target::Agent("mail")), Some(0..34));
-        assert_eq!(
-            link_in(line, Target::Skill("mail", "reply")),
-            Some(35..line.len())
-        );
         assert_eq!(link_in(line, Target::Agent("reply")), None);
-        assert_eq!(link_in(line, Target::Skill("mail", "sort")), None);
         assert_eq!(
             link_in("[Mail](../../agents/mail/assets/a.png)", Target::Agent("mail")),
             None
         );
     }
 
-    fn skill(id: &str, title: &str, instructions: &str) -> Skill {
-        Skill {
-            id: id.into(),
-            title: title.into(),
-            description: String::new(),
-            instructions: instructions.into(),
-        }
+    #[test]
+    fn addresses_are_rewritten_in_links_and_images_but_not_in_code() {
+        let body = "See [Tone](tone.md#start) and ![Logo](<logo 1.png> \"Logo\").\n\
+                    ```\n[Tone](tone.md)\n```\n\
+                    [Web](https://example.com/tone.md) [Other](other.md)\n";
+        let rewritten = rewrite_addresses(body, |path| match path {
+            "tone.md" => Some("../t1/page.md".into()),
+            "logo 1.png" => Some("assets/logo%201.png".into()),
+            _ => None,
+        });
+        assert_eq!(
+            rewritten.unwrap(),
+            "See [Tone](../t1/page.md#start) and ![Logo](<assets/logo%201.png> \"Logo\").\n\
+             ```\n[Tone](tone.md)\n```\n\
+             [Web](https://example.com/tone.md) [Other](other.md)\n"
+        );
+        assert_eq!(rewrite_addresses("[Other](other.md)", |_| None), None);
     }
 
     #[test]
@@ -346,8 +373,8 @@ mod tests {
             .unwrap();
         ws.write_notes(&agent, &format!("Follow [Untitled](../../pages/{new}/page.md)."))
             .unwrap();
-        let link = format!("[Untitled](../../../../pages/{new}/page.md)");
-        ws.write_skill(&agent, &skill("reply", "Reply", &format!("Read {link}.\n")))
+        let skill = ws
+            .create_skill(&agent, "Reply", &format!("Read [Untitled](../{new}/page.md).\n"))
             .unwrap();
 
         ws.set_title(&new, "Ideas").unwrap();
@@ -360,8 +387,8 @@ mod tests {
             format!("Follow [Ideas](../../pages/{new}/page.md).\n")
         );
         assert_eq!(
-            ws.read_skill(&agent, "reply").unwrap().instructions,
-            format!("Read [Ideas](../../../../pages/{new}/page.md).\n")
+            ws.read_skill(&agent, &skill).unwrap().instructions,
+            format!("Read [Ideas](../{new}/page.md).\n")
         );
 
         // Emptied: the links keep the last title.
@@ -375,24 +402,18 @@ mod tests {
         let ws = Workspace::new(dir.path());
         let page = ws.create_page("Handbook", None).unwrap();
         let agent = ws.create_agent("Mail", "").unwrap();
-        ws.write_skill(&agent, &skill("reply", "Reply", "Write back.\n"))
-            .unwrap();
+        let skill = ws.create_skill(&agent, "Reply", "Write back.\n").unwrap();
         ws.write_body(
             &page,
-            &format!(
-                "[Mail](../../agents/{agent}/notes.md) does [Reply](../../agents/{agent}/skills/reply/SKILL.md).\n"
-            ),
+            &format!("[Mail](../../agents/{agent}/notes.md) does [Reply](../{skill}/page.md).\n"),
         )
         .unwrap();
 
         ws.set_agent_field(&agent, "name", Some("Inbox".into())).unwrap();
-        ws.write_skill(&agent, &skill("reply", "Answer", "Write back.\n"))
-            .unwrap();
+        ws.set_title(&skill, "Answer").unwrap();
         assert_eq!(
             ws.read_body(&page).unwrap(),
-            format!(
-                "[Inbox](../../agents/{agent}/notes.md) does [Answer](../../agents/{agent}/skills/reply/SKILL.md).\n"
-            )
+            format!("[Inbox](../../agents/{agent}/notes.md) does [Answer](../{skill}/page.md).\n")
         );
     }
 
@@ -414,15 +435,6 @@ mod tests {
         let agent = ws.create_agent("Mail", "").unwrap();
         ws.write_notes(&agent, &format!("Follow [Plan](../../pages/{plan}/page.md)."))
             .unwrap();
-        ws.write_skill(
-            &agent,
-            &skill(
-                "reply",
-                "Reply",
-                &format!("Ask [Mail](../../../../agents/{agent}/notes.md).\n"),
-            ),
-        )
-        .unwrap();
 
         let found = backlinks(&ws, Target::Page(&plan)).unwrap();
         let line = format!("As agreed in [Plan](../{plan}/page.md).");
@@ -438,11 +450,17 @@ mod tests {
         assert_eq!(found[1].from, Place::Agent(agent.clone()));
 
         // An agent's own skill linking to its notes is a backlink of the agent.
+        let skill = ws
+            .create_skill(
+                &agent,
+                "Reply",
+                &format!("Ask [Mail](../../agents/{agent}/notes.md).\n"),
+            )
+            .unwrap();
         let found = backlinks(&ws, Target::Agent(&agent)).unwrap();
         assert_eq!(
             found.iter().map(|b| &b.from).collect::<Vec<_>>(),
-            [&Place::Skill(agent.clone(), "reply".into())]
+            [&Place::Page(skill)]
         );
-        assert_eq!(backlinks(&ws, Target::Skill(&agent, "reply")).unwrap(), []);
     }
 }

@@ -3,13 +3,12 @@
 // a sync), as a page is (pageSaver.ts). Its notes are edited the same way, on
 // its page (AgentPage.tsx). A skill's title is changed here too; the line on
 // what the agent does is the AI's: it's written again when a skill is left
-// changed (src-tauri/src/agents/summary.rs). The pages beside a skill (its
-// folder's other Markdown files, which its steps link to) are under it in the
-// sidebar and open here too, edited the same way; a link to one in the text
-// opens it. Its other files are listed under it, to read. A new skill ("+"
-// beside its agent in the sidebar) is given its title first, as its id comes
-// from that; so is a new page beside a skill ("+" beside the skill), as its
-// file's name does.
+// changed (src-tauri/src/agents/summary.rs). A skill is a page that names its
+// agent; the pages under it (which its steps link to) are under it in the
+// sidebar and open here too, edited the same way. Its page's files are
+// listed under it, to read. A new skill ("+" beside its agent in the sidebar)
+// is given its title first, and so is a new page under a skill ("+" beside
+// the skill).
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { PageEditor } from "@sawmill/editor";
 import { ChevronLeft, FileText } from "lucide-react";
@@ -18,7 +17,7 @@ import { Backlinks } from "./Backlinks.tsx";
 import { TextField } from "./AgentPage.tsx";
 import { answerHtml } from "./chat.ts";
 import { log } from "./devlog.ts";
-import { type Place, pathBeside } from "./links.ts";
+import type { Place } from "./links.ts";
 import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageSaver } from "./pageSaver.ts";
@@ -27,8 +26,8 @@ import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 
 /**
- * Which skill of an agent, or page beside one, is open in the editor; "new" is a skill still to be titled, and
- * "newPage" a page beside `skill`.
+ * Which skill of an agent, or page under one, is open in the editor; "new" is a skill still to be titled, and
+ * "newPage" a page under `skill`.
  */
 export type AgentDoc = SkillDoc | PageDoc | { kind: "new" } | NewPageDoc;
 
@@ -36,10 +35,10 @@ type NewPageDoc = { kind: "newPage"; skill: string };
 
 type SkillDoc = { kind: "skill"; id: string };
 
-/** A page beside a skill, by its path in the skill's folder. */
-type PageDoc = { kind: "page"; skill: string; path: string };
+/** A page under a skill, by its id. */
+type PageDoc = { kind: "page"; skill: string; page: string };
 
-/** What the editor holds: a skill's instructions, a page beside it, or the notes (on the agent's page). */
+/** What the editor holds: a skill's instructions, a page under it, or the notes (on the agent's page). */
 type TextDoc = SkillDoc | PageDoc | { kind: "notes" };
 
 interface AgentDocViewProps {
@@ -63,7 +62,7 @@ interface AgentDocViewProps {
 function textOf(agent: AgentDetails, doc: TextDoc): string | null {
   if (doc.kind === "notes") return agent.notes;
   if (doc.kind === "page") {
-    return agent.skills.find((s) => s.id === doc.skill)?.pages.find((p) => p.path === doc.path)?.text ?? null;
+    return agent.skills.find((s) => s.id === doc.skill)?.pages.find((p) => p.id === doc.page)?.text ?? null;
   }
   return agent.skills.find((s) => s.id === doc.id)?.instructions ?? null;
 }
@@ -71,16 +70,8 @@ function textOf(agent: AgentDetails, doc: TextDoc): string | null {
 /** Where the text of `doc` is, for its links. */
 function placeOf(agent: string, doc: TextDoc): Place {
   if (doc.kind === "skill") return { agent, skill: doc.id };
-  if (doc.kind === "page") return { agent, skill: doc.skill, file: doc.path };
+  if (doc.kind === "page") return { agent, skill: doc.skill, under: doc.page };
   return { agent };
-}
-
-/** The page beside the skill that a link in `doc` leads to, if it's one. */
-function pageBeside(href: string, doc: SkillDoc | PageDoc, details: AgentDetails): PageDoc | null {
-  const skill = doc.kind === "skill" ? doc.id : doc.skill;
-  const pages = details.skills.find((s) => s.id === skill)?.pages.map((p) => p.path) ?? [];
-  const path = pathBeside(href, doc.kind === "page" ? doc.path : null, pages);
-  return path ? { kind: "page", skill, path } : null;
 }
 
 export function AgentDocView(props: AgentDocViewProps) {
@@ -129,12 +120,6 @@ function LoadedDoc({
   const agents = useSpace().agents;
   const skill = details.skills.find((s) => s.id === (doc.kind === "skill" ? doc.id : doc.skill));
   const [gone, setGone] = useState(false);
-  // A link to a page beside the skill opens it here; any other goes on.
-  const openLink = (href: string) => {
-    const page = pageBeside(href, doc, details);
-    if (page) onOpen(page);
-    else onOpenLink(href);
-  };
   const editor = (
     <AgentTextEditor
       agent={agent}
@@ -143,14 +128,14 @@ function LoadedDoc({
       latest={textOf(details, doc)}
       onChanged={onChanged}
       onGone={() => setGone(true)}
-      onOpenLink={openLink}
+      onOpenLink={onOpenLink}
       onError={onError}
       linkable={linkable}
     />
   );
 
   if (doc.kind === "page") {
-    const page = skill?.pages.find((p) => p.path === doc.path);
+    const page = skill?.pages.find((p) => p.id === doc.page);
     return (
       <article className="page agent-doc">
         <button className="link agent-doc-back" onClick={() => onOpen({ kind: "skill", id: doc.skill })}>
@@ -158,10 +143,10 @@ function LoadedDoc({
         </button>
         {gone && <div className="banner banner-warn">This page was removed meanwhile. Your latest edits weren't saved.</div>}
         <header className="page-header">
-          <h1 className="page-title">{page?.title ?? doc.path}</h1>
+          <h1 className="page-title">{page?.title || "Untitled"}</h1>
         </header>
         <p className="agent-page-about">
-          A page beside “{skill?.title}”, for what its steps point to. {details.name} reads it when they need it.
+          A page under “{skill?.title}”, for what its steps point to. {details.name} reads it when they need it.
         </p>
         {editor}
       </article>
@@ -201,7 +186,7 @@ function LoadedDoc({
 }
 
 /**
- * A skill's instructions, a page beside it or the agent's notes, edited as
+ * A skill's instructions, a page under it or the agent's notes, edited as
  * a page is (PageBody.tsx): saved as it's typed, and merged with a newer
  * version on disk (`latest`).
  */
@@ -241,7 +226,7 @@ export function AgentTextEditor({
             doc.kind === "skill"
               ? await agents.writeSkill(agent, doc.id, base, body)
               : doc.kind === "page"
-                ? await agents.writeSkillPage(agent, doc.skill, doc.path, base, body)
+                ? await agents.writeSkillPage(agent, doc.skill, doc.page, base, body)
                 : await agents.writeNotes(agent, base, body);
           if (result.status !== "gone") changed.current = true;
           return result;
@@ -312,7 +297,7 @@ function NewSkill({ agent, name, onBack, onChanged, onOpen, onError }: AgentDocV
   );
 }
 
-/** A page beside a skill, still to be made: its title first, which names its file, then it opens to be written. */
+/** A page under a skill, still to be made: its title first, then it opens to be written. */
 function NewSkillPage({
   agent,
   skill,
@@ -324,9 +309,9 @@ function NewSkillPage({
   const agents = useSpace().agents;
   const make = async (title: string) => {
     try {
-      const path = await agents.newSkillPage(agent, skill, title);
+      const page = await agents.newSkillPage(agent, skill, title);
       onChanged();
-      onOpen({ kind: "page", skill, path });
+      onOpen({ kind: "page", skill, page });
     } catch (e) {
       onError(failed("make the page", e));
     }
@@ -347,7 +332,7 @@ function NewSkillPage({
   );
 }
 
-/** A file beside a skill's instructions: Markdown shown as it reads, other text as it is. */
+/** A file of a skill's page: Markdown shown as it reads, other text as it is. */
 function SkillFile({ path, text }: { path: string; text: string | null }) {
   const [open, setOpen] = useState(false);
   const markdown = /\.(md|markdown)$/i.test(path);

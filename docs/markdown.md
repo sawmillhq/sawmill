@@ -29,7 +29,7 @@ with an agent) and for developers working on the editor
 ## The page file
 
 ```text
-pages/<page-id>/meta.json   name, parent, position, properties (not in page.md)
+pages/<page-id>/meta.json   name, parent, position, properties, agent (not in page.md)
 pages/<page-id>/page.md     the page body, this document's subject
 pages/<page-id>/assets/     images and files the page uses
 ```
@@ -38,6 +38,12 @@ Metadata lives in `meta.json`, never in YAML front matter. Front matter
 written by another tool moves into `meta.json` when the page is opened;
 anything left (front matter that isn't a YAML mapping) is kept unchanged at
 the top. A page always ends in exactly one newline.
+
+A page whose `meta.json` has `agent` is that agent's skill: its body is
+the skill's steps, written like any page, and the pages under it are
+ordinary pages the steps link to. Before workspace format 4 a skill was
+`agents/<agent-id>/skills/<skill-id>/SKILL.md`; opening the workspace
+moves it to a page.
 
 ## Blocks
 

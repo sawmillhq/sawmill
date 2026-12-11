@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use docsync::Workspace;
 use docsync::database_page::DatabasePage;
+use docsync::skills::page_agent;
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -13,8 +14,8 @@ pub struct PageSummary {
     /// The parent page, or `None` for a top-level page. Never points at a
     /// page that doesn't exist.
     pub parent: Option<String>,
-    /// "page", "database" for a page that shows a database, or "row" for
-    /// a database's row.
+    /// "page", "database" for a page that shows a database, "row" for a
+    /// database's row, or "skill" for an agent's skill.
     pub kind: &'static str,
     /// The database a database page shows, once chosen.
     pub database: Option<String>,
@@ -24,6 +25,9 @@ pub struct PageSummary {
     /// An emoji, `fluent:<name>` for an icon, or `assets/<file>` for an image
     /// (see `docsync::workspace::page_icon`).
     pub icon: Option<String>,
+    /// A skill's agent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// Every page, in sidebar order (by position, then by title), with orphans
@@ -43,10 +47,17 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
             continue;
         }
         let database = DatabasePage::from_meta(&meta);
+        // A page that names an agent the space doesn't have is an ordinary one.
+        let agent = page_agent(&meta).filter(|agent| ws.agent_exists(agent));
         pages.push(PageSummary {
             title: docsync::workspace::page_name(&meta).to_string(),
             parent: meta["parent"].as_str().map(str::to_string),
-            kind: if database.is_some() { "database" } else { "page" },
+            kind: match (&agent, &database) {
+                (Some(_), _) => "skill",
+                (None, Some(_)) => "database",
+                (None, None) => "page",
+            },
+            agent: agent.map(str::to_string),
             database: database.and_then(|d| d.database),
             position: meta["position"].as_f64().filter(|p| p.is_finite()),
             icon: docsync::workspace::page_icon(&meta).map(str::to_string),
@@ -67,6 +78,7 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
             database: Some(db),
             position: None,
             icon: docsync::workspace::page_icon(&meta).map(str::to_string),
+            agent: None,
             id,
         });
     }
@@ -78,6 +90,18 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
             .then_with(|| (a.title.to_lowercase(), &a.id).cmp(&(b.title.to_lowercase(), &b.id)))
     });
     Ok(pages)
+}
+
+/// The pages Library's tree shows: all but agents' skills and the pages
+/// under them, which are their agent's (`docs/agents-design.md`, "Skills").
+pub fn library(pages: Vec<PageSummary>) -> Vec<PageSummary> {
+    let skills: Vec<String> = pages
+        .iter()
+        .filter(|p| p.kind == "skill")
+        .map(|p| p.id.clone())
+        .collect();
+    let agents: HashSet<String> = skills.iter().flat_map(|skill| subtree(&pages, skill)).collect();
+    pages.into_iter().filter(|p| !agents.contains(&p.id)).collect()
 }
 
 /// Move a page under `parent` (`None`: the top level) and set positions:
@@ -244,6 +268,7 @@ mod tests {
             database: None,
             position: None,
             icon: None,
+            agent: None,
         }
     }
 
@@ -252,6 +277,29 @@ mod tests {
             .iter()
             .map(|p| (p.id.as_str(), p.parent.as_deref()))
             .collect()
+    }
+
+    #[test]
+    fn library_leaves_out_skills_and_the_pages_under_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let agent = ws.create_agent("Email", "").unwrap();
+        let skill = ws.create_skill(&agent, "Reply", "").unwrap();
+        let tone = ws.create_page("Tone", Some(&skill)).unwrap();
+        let plans = ws.create_page("Plans", None).unwrap();
+        // Its agent is gone: an ordinary page.
+        let left = ws.create_page("Left", None).unwrap();
+        ws.set_page_agent(&left, Some("gone")).unwrap();
+
+        let all = list_pages(&ws).unwrap();
+        let kind = |id: &str| all.iter().find(|p| p.id == id).unwrap().kind;
+        assert_eq!(
+            (kind(&skill), kind(&tone), kind(&left)),
+            ("skill", "page", "page")
+        );
+        let shown: Vec<String> = library(all).into_iter().map(|p| p.id).collect();
+        assert_eq!(shown.len(), 2);
+        assert!(shown.contains(&plans) && shown.contains(&left));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! The Trash, for agents: moving a page there, seeing what's in it, and
-//! bringing something back (`docsync::trash`). An agent's own skills go
-//! there with `delete_skill` (`itself.rs`). Each is one commit in the
+//! bringing something back (`docsync::trash`). An agent's own skills are
+//! pages and go there with `delete_page` too. Each is one commit in the
 //! agent's name, as every change is.
 //!
 //! An agent restores pages, databases and rows, and its own skills; another
@@ -72,6 +72,7 @@ impl Tools {
         let id = required(args, "id")?;
         let ws = self.ws();
         page_kind(&ws, id)?;
+        self.may_change(&ws, id)?;
         let meta = ws.read_page_meta(id).unwrap_or_default();
         let title = docsync::workspace::page_name(&meta).to_string();
         let what = self.edit(

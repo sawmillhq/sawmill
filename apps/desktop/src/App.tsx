@@ -655,7 +655,16 @@ function WorkspaceView({
       if (beside) side.open(target.id);
       else openPage(current.path, target.id);
     } else if (target.kind === "agent")
-      void selectAgent(current.path, target.agent, target.skill ? { kind: "skill", id: target.skill } : undefined, beside);
+      void selectAgent(
+        current.path,
+        target.agent,
+        target.under && target.skill
+          ? { kind: "page", skill: target.skill, page: target.under }
+          : target.skill
+            ? { kind: "skill", id: target.skill }
+            : undefined,
+        beside,
+      );
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
