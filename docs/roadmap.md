@@ -117,8 +117,8 @@ Right after step 4 and in this order, so both can be used daily.
       window looks the same. Next: opened as pages, below.
 - [x] **A skill is a page: opened as pages.** (#292) In the page view, in
       Work, under its agent. Next: moving, below.
-- [x] **Skills in the sidebar: dragging as in Library.** (#306) In order,
-      under another skill, to another agent of the space.
+- [x] **Skills in the sidebar: dragging as in Library.** (#306, PR #307)
+      In order, under another skill, to another agent of the space.
 - [ ] **A skill is a page: a menu makes and unmakes one.** (#292) Library
       and Work never show at once, so this can't be a drag. On a page in
       Library, "Make a skill of…" with the space's agents to choose from;
