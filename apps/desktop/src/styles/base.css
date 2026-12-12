@@ -97,6 +97,9 @@
   /* How a menu or a small thing settles into place: the same curve, quicker. */
   --pop: 120ms cubic-bezier(0.2, 0, 0, 1);
 
+  /* Not ours: an AI provider's own colour, for its mark (ProviderLogo.tsx). The same in both themes. */
+  --claude: #d97757;
+
   /*
    * The fonts ship with the app (main.tsx). The app itself is in Inter;
    * pages are in whichever face this device chose (pageFont.ts).
@@ -451,6 +454,34 @@ h3 {
 .input:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
+}
+
+/* An AI provider's mark (ProviderLogo.tsx), in its own colour. */
+.provider-logo.claude {
+  color: var(--claude);
+}
+
+/* A choice from a list: a select in the look of .input, with a chevron of ours (WebKit's own ignores padding). */
+.select-picker {
+  position: relative;
+  display: flex;
+}
+
+.select-picker .input {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  padding-right: 28px;
+  cursor: pointer;
+}
+
+.select-picker svg {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
 }
 
 .icon-button {

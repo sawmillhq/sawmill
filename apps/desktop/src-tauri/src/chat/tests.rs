@@ -15,6 +15,8 @@ struct Scripted {
     asked: Mutex<Vec<Question>>,
     /// What the person says while it answers, after so many events.
     said: Option<(usize, String)>,
+    /// The model and effort of each question.
+    models: Mutex<Vec<Asked>>,
 }
 
 impl Provider for Scripted {
@@ -39,6 +41,7 @@ impl Provider for Scripted {
             request.record.clone(),
             request.instructions.to_string(),
         ));
+        self.models.lock().unwrap().push(request.model.clone());
         for (i, event) in self.events.iter().enumerate() {
             if let Some((after, said)) = &self.said
                 && *after == i
@@ -85,6 +88,7 @@ fn run_in(
         None,
         question.to_string(),
         With::Page(page),
+        None,
         &Stop::default(),
         &mut |p| progress.push(p),
     )
@@ -259,6 +263,7 @@ fn an_agents_open_items_go_with_the_question_not_its_instructions() {
             None,
             question.into(),
             With::Page(None),
+            None,
             &Stop::default(),
             &mut |_| {},
         )
@@ -300,6 +305,7 @@ fn a_chat_with_an_agent_stays_with_it() {
             None,
             "Hi".into(),
             With::Page(None),
+            None,
             &Stop::default(),
             &mut |_| {},
         )
@@ -360,6 +366,7 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
             None,
             "Hi".into(),
             With::Page(None),
+            None,
             &Stop::default(),
             &mut |_| {},
         )
@@ -399,6 +406,7 @@ fn sawyer_is_told_what_it_has_on_this_device() {
             Some(sawyer.clone()),
             "Hi".into(),
             With::Page(None),
+            None,
             &Stop::default(),
             &mut |_| {},
         )
@@ -472,6 +480,7 @@ fn a_stopped_answer_is_kept_as_far_as_it_got() {
         None,
         "Go on".into(),
         With::Page(None),
+        None,
         &stop,
         &mut |_| {},
     )
@@ -617,6 +626,7 @@ fn a_made_agent_gets_the_folders_it_was_made_from() {
         Some(sawyer),
         "Make an email agent".into(),
         With::Page(None),
+        None,
         &stop,
         &mut |_| {},
     )
@@ -627,4 +637,39 @@ fn a_made_agent_gets_the_folders_it_was_made_from() {
         .map(|folder| folder.path)
         .collect();
     assert_eq!(folders, [email, given]);
+}
+
+#[test]
+fn a_chat_keeps_the_model_it_was_asked_with() {
+    let dir = workspace();
+    let root = dir.path();
+    let provider = Scripted::default();
+    let ask_with = |model: &str, effort: &str| {
+        ask(
+            &provider,
+            root,
+            "900",
+            None,
+            None,
+            "Hi".into(),
+            With::Page(None),
+            Some(models::Choice {
+                model: model.into(),
+                effort: effort.into(),
+                fast: false,
+            }),
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    ask_with("opus", "high");
+    assert_eq!(Chat::load(root, "900").model.as_deref(), Some("opus"));
+    assert_eq!(list(root)[0].effort.as_deref(), Some("high"));
+    // Another for the next question.
+    ask_with("sonnet", "low");
+    assert_eq!(Chat::load(root, "900").model.as_deref(), Some("sonnet"));
+    let asked = provider.models.lock().unwrap();
+    assert_eq!(asked[0].effort.as_deref(), Some("high"));
+    assert_eq!(asked[1].model.as_deref(), Some("sonnet"));
 }

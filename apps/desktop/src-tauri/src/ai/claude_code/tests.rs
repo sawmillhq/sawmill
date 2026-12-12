@@ -1,5 +1,6 @@
 use super::*;
 use crate::ai::INSTRUCTIONS;
+use crate::ai::models::Asked;
 
 fn read(lines: &[&str]) -> (Vec<Event>, Stream) {
     let mut events = Vec::new();
@@ -12,6 +13,26 @@ fn read(lines: &[&str]) -> (Vec<Event>, Stream) {
 
 fn text(text: &str) -> Event {
     Event::Text { text: text.into() }
+}
+
+#[test]
+fn fast_mode_left_off_is_said_only_when_it_was_asked_for() {
+    let result = r#"{"type":"result","result":"Hi","fast_mode_state":"off","fast_mode_disabled_reason":"extra_usage_disabled"}"#;
+    assert!(read(&[result]).0.is_empty());
+    let mut events = Vec::new();
+    let mut stream = Stream {
+        fast: true,
+        ..Stream::default()
+    };
+    stream.line(result, &mut |event| events.push(event));
+    let [Event::Notice { text }] = &events[..] else {
+        panic!("{events:?}")
+    };
+    assert!(text.contains("extra usage"), "{text}");
+    let on = result.replace(r#""off""#, r#""on""#);
+    let mut events = Vec::new();
+    stream.line(&on, &mut |event| events.push(event));
+    assert!(events.is_empty());
 }
 
 const DONE: Finished = Finished {
@@ -355,7 +376,7 @@ esac
             device: None,
             conversation,
             record: None,
-            quick: false,
+            model: Default::default(),
         }
     }
 
@@ -364,17 +385,28 @@ esac
     }
 
     #[test]
-    fn a_quick_question_goes_to_the_small_model() {
+    fn a_model_and_effort_are_named_only_when_chosen() {
         let installed = install();
         let workspace = tempfile::tempdir().unwrap();
         installed.ask(&request(workspace.path(), Conversation::Once));
         assert!(!installed.arguments().iter().any(|a| a == "--model"));
-        let quick = Request {
-            quick: true,
+        assert!(!installed.arguments().iter().any(|a| a == "--effort"));
+        assert!(!installed.arguments().iter().any(|a| a == "--settings"));
+        let opus = Request {
+            model: Asked {
+                model: Some("opus".into()),
+                effort: Some("high".into()),
+                fast: true,
+            },
             ..request(workspace.path(), Conversation::Once)
         };
-        installed.ask(&quick);
-        assert_eq!(after(&installed.arguments(), "--model"), "haiku");
+        installed.ask(&opus);
+        assert_eq!(after(&installed.arguments(), "--model"), "opus");
+        assert_eq!(after(&installed.arguments(), "--effort"), "high");
+        assert_eq!(
+            after(&installed.arguments(), "--settings"),
+            r#"{"fastMode":true}"#
+        );
     }
 
     #[test]

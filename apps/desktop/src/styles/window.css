@@ -1114,3 +1114,201 @@ button.tree-row.row-button {
 .menu-empty {
   padding: 4px 8px 6px;
 }
+
+/* ---- choosing a model (ModelMenu.tsx) --------------------------------------- */
+
+/* As T3 Code has it: a rail of favorites and providers, the models, and how hard it thinks. */
+.menu.model-menu {
+  width: min(600px, calc(100vw - 16px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.model-menu-body {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 190px;
+  height: min(340px, calc(100vh - 80px));
+}
+
+.model-menu-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar-bg);
+}
+
+.model-menu-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.model-menu-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.model-menu-tab.selected {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.model-menu-models {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.model-menu-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.model-menu-search:focus-within {
+  border-bottom-color: var(--accent);
+}
+
+.model-menu-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.model-menu-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.model-menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.menu-item.model-menu-model {
+  height: 34px;
+  padding: 0 8px;
+}
+
+.model-menu-model kbd {
+  margin-left: auto;
+  /* Room for the star, which shows over it on hover. */
+  margin-right: 28px;
+}
+
+.model-menu-check {
+  flex: none;
+  color: var(--accent);
+}
+
+.model-menu-star {
+  position: absolute;
+  right: 6px;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.model-menu-row:hover .model-menu-star,
+.model-menu-star:focus-visible,
+.model-menu-star.starred {
+  opacity: 1;
+}
+
+.model-menu-star.starred {
+  color: var(--accent);
+}
+
+.model-menu-empty {
+  margin: 8px;
+}
+
+.model-menu-efforts {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+  border-left: 1px solid var(--border);
+}
+
+.model-menu-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 6px 6px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.menu-item.model-menu-effort {
+  flex: none;
+  height: 32px;
+  padding: 0 8px;
+}
+
+.model-menu-effort .model-menu-check {
+  margin-left: auto;
+}
+
+/* In Settings: the choice looks like a field, as a select does. */
+.model-field {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.model-field span {
+  flex: 1;
+}
+
+.model-field svg:last-child {
+  color: var(--muted);
+}
+
+/* Below the columns: Standard or Fast, as T3 Code has it. */
+.model-menu-footer {
+  display: flex;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.model-menu-footer .segment:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Fast mode: a lightning bolt. */
+.model-fast {
+  flex: none;
+}

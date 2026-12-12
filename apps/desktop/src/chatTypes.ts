@@ -33,6 +33,8 @@ export interface ChatTurn {
   problem?: string;
   /** The person stopped it. */
   stopped: boolean;
+  /** Something to know about how it answered, such as fast mode being off. */
+  notice?: string;
 }
 
 /** Something the person said while the answer was written (src-tauri/src/chat.rs). */
@@ -85,4 +87,8 @@ export interface ChatSummary {
   answered?: number;
   /** The agent it's with, by id; null: Sawyer. */
   agent: string | null;
+  /** The model and effort it was last asked with, by id; missing: the chats'. */
+  model?: string | null;
+  effort?: string | null;
+  fast?: boolean | null;
 }

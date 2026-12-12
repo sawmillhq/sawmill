@@ -656,13 +656,43 @@
 
 /* What the conversation is about: what goes along with the question. */
 .chat-about {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 16px 6px;
+}
+
+.chat-about-what {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chat-about span {
+.chat-about-what span {
+  color: var(--text);
+}
+
+/* The model it answers with (ModelMenu.tsx), at the end of the line. */
+.model-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-right: -6px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.model-chip:hover,
+.model-chip[aria-expanded="true"] {
+  background: var(--hover);
   color: var(--text);
 }
 

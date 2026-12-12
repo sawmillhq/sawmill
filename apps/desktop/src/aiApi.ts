@@ -25,6 +25,40 @@ export interface AiProvider {
   status: AiStatus;
   /** The person said the app may use it, on this device. */
   connected: boolean;
+  /** Every model it offers. */
+  models: AiChoosable[];
+  /** Every effort it offers, least first; none when there's none to choose. */
+  efforts: AiChoosable[];
+  /** The models it uses on this device, for each kind of work. */
+  chosen: AiModels;
+}
+
+/** A model or an effort a provider offers: `id` is the name the provider takes for it ("claude-opus-5-5"). */
+export interface AiChoosable {
+  id: string;
+  /** After the provider's name for a model: "Opus 5.5". */
+  name: string;
+  /** A model that can answer faster, for more of the person's usage. */
+  fast: boolean;
+}
+
+/** A model and how hard it thinks, by id, and whether it answers fast (only a model that can). */
+export interface AiChoice {
+  model: string;
+  effort: string;
+  fast: boolean;
+}
+
+/** What each kind of work is asked with (src-tauri/src/ai/models.rs). */
+export interface AiModels {
+  /** Chats with Sawyer and the agents, and the agents' runs. */
+  chat: AiChoice;
+  /** The writing commands on selected text. */
+  writing: AiChoice;
+  /** Naming chats, describing agents. */
+  small: AiChoice;
+  /** The models starred, offered first. */
+  favorites: string[];
 }
 
 /** What happens while the AI answers: the next piece of text, or a workspace tool it started using. */
@@ -36,6 +70,10 @@ export const aiApi = {
   connect: (id: string) => invoke<AiProvider>("ai_connect", { id }),
   /** Stop the app from using it. The provider's own sign-in stays. */
   disconnect: (id: string) => invoke<AiProvider>("ai_disconnect", { id }),
+  /** Choose the models it uses on this device; returns it as kept. */
+  setModels: (id: string, models: AiModels) => invoke<AiProvider>("ai_set_models", { id, models }),
+  /** Star models as favorites; returns them as kept. */
+  setFavorites: (id: string, favorites: string[]) => invoke<string[]>("ai_set_favorites", { id, favorites }),
   /** Opens the provider's sign-in in the browser; resolves when that's done or cancelled. */
   signIn: (id: string) => invoke<AiProvider>("ai_sign_in", { id }),
   signInCancel: () => invoke<void>("ai_sign_in_cancel"),

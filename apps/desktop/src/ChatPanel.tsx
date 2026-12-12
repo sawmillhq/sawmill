@@ -13,7 +13,7 @@
 // is in chat.ts.
 import { Fragment, type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type PageSummary, errorText } from "./api.ts";
+import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type PageSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -32,6 +32,7 @@ import {
   turnParts,
 } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
+import { ModelMenu } from "./ModelMenu.tsx";
 import { Popover } from "./Popover.tsx";
 import { Resizer } from "./Resizer.tsx";
 import { tip } from "./shortcuts.ts";
@@ -145,6 +146,17 @@ export function ChatPanel(props: ChatPanelProps) {
   const { chat: chatApi, agents: agentApi } = useSpace();
   const workspace = useContext(SpaceContext)!;
   const [ai, setAi] = useState<string | null>(null);
+  // What the AI offers (its id, models and efforts), the favorites to switch to, and what a new chat is asked with.
+  const [offer, setOffer] = useState<{
+    provider: string | null;
+    models: AiChoosable[];
+    efforts: AiChoosable[];
+    favorites: string[];
+    choice: AiChoice | null;
+  }>({ provider: null, models: [], efforts: [], favorites: [], choice: null });
+  // What the chat showing was last asked with, and what was picked for its next question.
+  const [chatChoice, setChatChoice] = useState<Partial<AiChoice>>({});
+  const [picked, setPicked] = useState<Partial<AiChoice>>({});
   // The space's agents, to talk to besides Sawyer.
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   // The chat that's showing; null for a new one, which starts with its first question.
@@ -169,9 +181,11 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const fail = (e: unknown) => setProblem(errorText(e));
 
-  const open = (opened: Pick<ChatSummary, "id" | "agent">) => {
+  const open = (opened: Pick<ChatSummary, "id" | "agent" | "model" | "effort" | "fast">) => {
     setChat(opened.id);
     setAgent(opened.agent);
+    setChatChoice(choiceOf(opened));
+    setPicked({});
     setTurns(null);
     setProblem(null);
     following.current = true;
@@ -181,10 +195,16 @@ export function ChatPanel(props: ChatPanelProps) {
   const startNew = (withAgent = agent) => {
     setChat(null);
     setAgent(withAgent);
+    setChatChoice({});
+    setPicked({});
     setTurns([]);
     setProblem(null);
     input.current?.focus();
   };
+
+  // With the model, effort and speed picked, if they were: otherwise the chat's own, or the chats'.
+  const askWith: typeof chatApi.ask = (chat, agent, question, page, onProgress) =>
+    chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null);
 
   /** Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it. */
   const begin = (question: string, withAgent: string | null, inChat: string | null = null) => {
@@ -195,7 +215,7 @@ export function ChatPanel(props: ChatPanelProps) {
     setProblem(null);
     following.current = true;
     const where = { workspace, chat: id, agent: withAgent };
-    void answers.ask(chatApi.ask, where, question, page, onBeforeAsk);
+    void answers.ask(askWith, where, question, page, onBeforeAsk);
     if (!inChat) answers.name(where, question, chatApi.name);
   };
 
@@ -205,12 +225,22 @@ export function ChatPanel(props: ChatPanelProps) {
   const relist = () =>
     chatApi.list().then((found) => {
       const now = found.chats.find((c) => c.id === showing.current);
-      if (now) setAgent(now.agent);
+      if (now) {
+        setAgent(now.agent);
+        setChatChoice(choiceOf(now));
+      }
     }, () => {});
 
   useEffect(() => {
     chatApi.list().then((found) => {
       setAi(found.ai);
+      setOffer({
+        provider: found.provider,
+        models: found.models,
+        efforts: found.efforts,
+        favorites: found.favorites,
+        choice: found.choice,
+      });
       // The first time: carry on where the person left off.
       if (started.current) return;
       started.current = true;
@@ -227,6 +257,8 @@ export function ChatPanel(props: ChatPanelProps) {
     started.current = true;
     if (startWith.chat) {
       open({ id: startWith.chat, agent: startWith.agent });
+      // Its model, which the one asking for it doesn't know.
+      void relist();
       onStarted();
       return;
     }
@@ -298,7 +330,7 @@ export function ChatPanel(props: ChatPanelProps) {
       setDraft("");
       following.current = true;
       void answers.steer(where, question, chatApi.steer).then((told) => {
-        if (!told) void answers.ask(chatApi.ask, where, question, page, onBeforeAsk);
+        if (!told) void answers.ask(askWith, where, question, page, onBeforeAsk);
       });
       return;
     }
@@ -318,6 +350,11 @@ export function ChatPanel(props: ChatPanelProps) {
     id === NEW_AGENT ? "New agent" : (agents.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
   const elsewhere = props.elsewhere.filter((there) => there.agents.length > 0);
+  const choice: AiChoice | null = offer.choice && {
+    model: picked.model ?? chatChoice.model ?? offer.choice.model,
+    effort: picked.effort ?? chatChoice.effort ?? offer.choice.effort,
+    fast: picked.fast ?? chatChoice.fast ?? offer.choice.fast,
+  };
   const about = page ? props.pages.find((p) => p.id === page)?.title || "Untitled" : props.spaceName;
 
   return (
@@ -532,9 +569,31 @@ export function ChatPanel(props: ChatPanelProps) {
             </p>
           )}
           {ai && (
-            <p className="chat-about muted small" title="What goes along with your question">
-              About: <span>{about}</span>
-            </p>
+            <div className="chat-about muted small">
+              <span className="chat-about-what" title="What goes along with your question">
+                About: <span>{about}</span>
+              </span>
+              {choice && offer.provider && offer.models.length > 0 && (
+                <ModelMenu
+                  look="chip"
+                  label="Model"
+                  provider={{ id: offer.provider, name: ai }}
+                  models={offer.models}
+                  efforts={offer.efforts}
+                  favorites={offer.favorites}
+                  current={choice}
+                  onPick={(part) => setPicked((now) => ({ ...now, ...part }))}
+                  onFavorites={(favorites) => {
+                    const provider = offer.provider!;
+                    setOffer((now) => ({ ...now, favorites }));
+                    aiApi.setFavorites(provider, favorites).then(
+                      (kept) => setOffer((now) => ({ ...now, favorites: kept })),
+                      (e) => setProblem(failed("change the favorites", e)),
+                    );
+                  }}
+                />
+              )}
+            </div>
           )}
           <form className="chat-ask" onSubmit={ask}>
             <textarea
@@ -587,6 +646,11 @@ export function ChatPanel(props: ChatPanelProps) {
       )}
     </aside>
   );
+}
+
+/** What a chat was last asked with, as far as it says. */
+function choiceOf(chat: Pick<ChatSummary, "model" | "effort" | "fast">): Partial<AiChoice> {
+  return { model: chat.model ?? undefined, effort: chat.effort ?? undefined, fast: chat.fast ?? undefined };
 }
 
 /** Someone to talk to, in the picker. */
@@ -712,6 +776,7 @@ function Turn({
         </p>
       )}
       {turn.stopped && <p className="muted small chat-note">Stopped.</p>}
+      {turn.notice && <p className="muted small chat-note">{turn.notice}</p>}
       {changed.length > 0 && (
         <div className="chat-changed">
           {changed.map((p) => (

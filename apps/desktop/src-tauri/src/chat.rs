@@ -33,6 +33,7 @@ use tauri::{AppHandle, State};
 
 use crate::agents;
 use crate::ai::device::{self, OnDevice};
+use crate::ai::models::{self, Asked, Choice};
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
 use crate::inbox;
@@ -60,6 +61,14 @@ struct Chat {
     provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conversation: Option<String>,
+    /// The model and effort it was last asked with (`ai::models`), and
+    /// whether fast; without them, the chats' in Settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    effort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fast: Option<bool>,
     /// A short name the AI gave it (`name.rs`); without one, its first
     /// question names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -93,6 +102,9 @@ pub struct Turn {
     /// The person stopped it.
     #[serde(default)]
     pub stopped: bool,
+    /// Something to know about how it answered ([`Event::Notice`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
 }
 
 /// Something the person said while the answer was written.
@@ -172,6 +184,11 @@ pub struct ChatSummary {
     /// When the last answer ended, in the same; None in chats kept before
     /// that was.
     answered: Option<u64>,
+    /// The model and effort it was last asked with, and whether fast;
+    /// None: the chats'.
+    model: Option<String>,
+    effort: Option<String>,
+    fast: Option<bool>,
 }
 
 /// How much of a chat's first question names it.
@@ -205,6 +222,9 @@ fn list(root: &Path) -> Vec<ChatSummary> {
                 asked: chat.turns.last()?.asked,
                 answered: chat.turns.last()?.answered,
                 agent: chat.agent,
+                model: chat.model,
+                effort: chat.effort,
+                fast: chat.fast,
             })
         })
         .collect();
@@ -298,6 +318,7 @@ pub(crate) fn ask(
     sawyer: Option<OnDevice>,
     question: String,
     with: With,
+    model: Option<Choice>,
     stop: &Stop,
     on_progress: &mut dyn FnMut(Progress),
 ) -> CmdResult<Turn> {
@@ -369,7 +390,7 @@ pub(crate) fn ask(
             _ => Conversation::New,
         },
         record: Some(record_for(root, asked)),
-        quick: false,
+        model: model.as_ref().map(Asked::with).unwrap_or_default(),
     };
     let mut conversation = None;
     // The agent this chat made, if it made one.
@@ -435,6 +456,7 @@ pub(crate) fn ask(
             } => on_progress(Progress::Asking {
                 asking: steps::asking(id, &tool, &input, description, root),
             }),
+            Event::Notice { text } => turn.notice = Some(text),
         }
     });
     heard(&mut turn);
@@ -463,6 +485,11 @@ pub(crate) fn ask(
             chat.provider = Some(id.to_string());
         }
         chat.turns.push(turn.clone());
+        if let Some(model) = model {
+            chat.model = Some(model.model);
+            chat.effort = Some(model.effort);
+            chat.fast = Some(model.fast);
+        }
     });
     if let Err(e) = kept {
         crate::devlog::warn("ai", format!("Couldn't keep the chat: {e}"));
@@ -508,8 +535,16 @@ pub(crate) fn answering(root: &Path, chat: &str) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct ChatList {
     chats: Vec<ChatSummary>,
-    /// The connected AI's name; without one there's nobody to ask.
+    /// The connected AI's name and id; without one there's nobody to ask.
     ai: Option<&'static str>,
+    provider: Option<&'static str>,
+    /// Every model and effort it offers, and the models the chat offers to
+    /// switch to.
+    models: Vec<models::Choosable>,
+    efforts: Vec<models::Choosable>,
+    favorites: Vec<String>,
+    /// What a new chat is asked with.
+    choice: Option<Choice>,
 }
 
 #[tauri::command]
@@ -520,10 +555,20 @@ pub async fn chat_list(
 ) -> CmdResult<ChatList> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("chat_list", move || {
+        let settings = commands::load_settings(&app);
+        let provider = ai::connected(&settings, Use::Text);
+        let chosen = provider.map(|provider| models::in_use(&settings, provider));
         Ok(ChatList {
             chats: list(&root),
-            ai: ai::connected(&commands::load_settings(&app), Use::Text)
-                .map(|provider| provider.about().name),
+            ai: provider.map(|provider| provider.about().name),
+            provider: provider.map(|provider| provider.about().id),
+            models: provider.map(models::models).unwrap_or_default(),
+            efforts: provider.map(models::efforts).unwrap_or_default(),
+            favorites: chosen
+                .as_ref()
+                .map(|chosen| chosen.favorites.clone())
+                .unwrap_or_default(),
+            choice: chosen.map(|chosen| chosen.chat),
         })
     })
     .await
@@ -554,6 +599,9 @@ pub async fn chat_ask(
     agent: Option<String>,
     question: String,
     page: Option<String>,
+    model: Option<String>,
+    effort: Option<String>,
+    fast: Option<bool>,
     on_progress: Channel<Progress>,
 ) -> CmdResult<Turn> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
@@ -562,7 +610,26 @@ pub async fn chat_ask(
     if question.is_empty() {
         return Err("Type a question first.".into());
     }
-    let provider = ai::connected(&commands::load_settings(&app), Use::Text).ok_or(ai::NOT_CONNECTED)?;
+    let settings = commands::load_settings(&app);
+    let provider = ai::connected(&settings, Use::Text).ok_or(ai::NOT_CONNECTED)?;
+    // Each the one picked for this question, or else the one the chat was
+    // asked with, or else the chats'. Only one the provider offers.
+    let kept = Chat::load(&root, &chat);
+    let chats = models::in_use(&settings, provider).chat;
+    let model = [model, kept.model]
+        .into_iter()
+        .flatten()
+        .find_map(|id| models::known_model(provider, &id))
+        .unwrap_or(chats.model);
+    let model = Choice {
+        effort: [effort, kept.effort]
+            .into_iter()
+            .flatten()
+            .find_map(|id| models::known_effort(provider, &id))
+            .unwrap_or(chats.effort),
+        fast: fast.or(kept.fast).unwrap_or(chats.fast) && models::can_be_fast(provider, &model),
+        model,
+    };
     let answering = ai.begin(&answering(&root, &chat))?;
     tauri::async_runtime::spawn_blocking(move || {
         ask(
@@ -573,6 +640,7 @@ pub async fn chat_ask(
             device::sawyer(&app),
             question,
             With::Page(page.as_deref()),
+            Some(model),
             &answering.stop,
             // The window may have gone; the answer still finishes.
             &mut |progress| drop(on_progress.send(progress)),

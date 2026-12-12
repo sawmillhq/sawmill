@@ -101,7 +101,7 @@ export function NewSchedule({
           <>
             <label className="new-schedule-skill">
               <span className="db-menu-title">Skill</span>
-              <span className="new-schedule-picker">
+              <span className="select-picker">
                 <select className="input" value={key} disabled={busy} onChange={(e) => choose(e.target.value)}>
                   {groups.map(
                     (g) =>

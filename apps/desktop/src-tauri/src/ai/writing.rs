@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
+use super::models::{self, Asked, Task};
 use super::{
     AiState, Conversation, Ended, Event, NOT_CONNECTED, ONCE, Provider, Request, Stop, Use, ask, connected,
 };
@@ -42,6 +43,7 @@ fn prompt(instruction: &str, text: &str) -> String {
 /// new text in pieces as it's written; all of it comes back at the end.
 fn write(
     provider: &dyn Provider,
+    model: Asked,
     workspace: &Path,
     instruction: &str,
     text: &str,
@@ -65,7 +67,7 @@ fn write(
         conversation: Conversation::Once,
         // The person sees both the text and what came of it, in the page.
         record: None,
-        quick: false,
+        model,
     };
     let mut written = String::new();
     let ended = ask(provider, &request, stop, &mut |event| {
@@ -97,11 +99,14 @@ pub async fn ai_write(
     on_text: Channel<String>,
 ) -> CmdResult<String> {
     let workspace = state.engine(&workspace)?.0.root().to_path_buf();
-    let provider = connected(&commands::load_settings(&app), Use::Text).ok_or(NOT_CONNECTED)?;
+    let settings = commands::load_settings(&app);
+    let provider = connected(&settings, Use::Text).ok_or(NOT_CONNECTED)?;
+    let model = models::for_task(&settings, provider, Task::Writing);
     let answering = ai.begin(ONCE)?;
     tauri::async_runtime::spawn_blocking(move || {
         write(
             provider,
+            model,
             &workspace,
             &instruction,
             &text,
@@ -179,6 +184,7 @@ mod tests {
         let mut pieces = Vec::new();
         let result = write(
             provider,
+            Asked::default(),
             Path::new("/workspace"),
             instruction,
             text,
@@ -261,6 +267,7 @@ mod tests {
         let stop = Stop::default();
         let result = write(
             &provider,
+            Asked::default(),
             Path::new("/workspace"),
             "Fix the spelling.",
             "Some wrods.",

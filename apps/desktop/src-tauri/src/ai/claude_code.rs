@@ -21,6 +21,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::device::{Allow, OnDevice};
+use super::models::{Choosable, Offer};
 use super::process::{self, Finished, Reply};
 use super::{About, Answer, Conversation, Event, Provider, Request, Status, Stop, Use};
 
@@ -39,6 +40,43 @@ const SERVER: &str = "sawmill";
 
 const NOT_FOUND: &str = "Claude Code isn't on this device any more.";
 const SIGNED_OUT: &str = "Claude Code isn't signed in any more. Sign in again in Settings › AI.";
+
+const fn one(id: &'static str, name: &'static str) -> Choosable {
+    Choosable {
+        id,
+        name,
+        fast: false,
+    }
+}
+
+/// A model with fast mode, which a plan counts as extra usage.
+const fn fast(id: &'static str, name: &'static str) -> Choosable {
+    Choosable { id, name, fast: true }
+}
+
+const FABLE: &str = "claude-fable-5-2";
+const OPUS: &str = "claude-opus-5-5";
+const SONNET: &str = "claude-sonnet-5-5";
+const HAIKU: &str = "claude-haiku-5-5";
+
+/// By their full names, as Claude Code takes them: an alias ("opus") would
+/// move on to a newer model than the name shown.
+const MODELS: [Choosable; 4] = [
+    fast(FABLE, "Fable 5.2"),
+    fast(OPUS, "Opus 5.5"),
+    one(SONNET, "Sonnet 5.5"),
+    one(HAIKU, "Haiku 5.5"),
+];
+
+/// How hard it thinks before it answers (`--effort`). Every model in
+/// [`MODELS`] takes each.
+const EFFORTS: [Choosable; 5] = [
+    one("low", "Low"),
+    one("medium", "Medium"),
+    one("high", "High"),
+    one("xhigh", "Extra high"),
+    one("max", "Max"),
+];
 
 /// Where Claude Code may be. An app started from the Finder or the Start
 /// menu doesn't get the shell's `PATH`, so the usual places are listed too:
@@ -188,6 +226,17 @@ impl Provider for ClaudeCode {
         Some(user_message(text))
     }
 
+    fn models(&self) -> Offer {
+        Offer {
+            models: &MODELS,
+            efforts: &EFFORTS,
+            chat: (OPUS, "medium"),
+            writing: (SONNET, "medium"),
+            small: (HAIKU, "low"),
+            favorites: &[FABLE, OPUS],
+        }
+    }
+
     fn ask(&self, request: &Request, stop: &Stop, on_event: &mut dyn FnMut(Event)) -> Result<Answer, String> {
         let found = self.find().ok_or(NOT_FOUND)?;
         let mut run = self.run(&found, request, &request.conversation, stop, on_event)?;
@@ -242,8 +291,15 @@ impl ClaudeCode {
             "--system-prompt",
             &request.instructions,
         ]);
-        if request.quick {
-            command.args(["--model", "haiku"]);
+        if let Some(model) = &request.model.model {
+            command.args(["--model", model]);
+        }
+        if let Some(effort) = &request.model.effort {
+            command.args(["--effort", effort]);
+        }
+        // Fast mode is a setting of Claude Code's, not an option.
+        if request.model.fast {
+            command.args(["--settings", r#"{"fastMode":true}"#]);
         }
         // What it may do without asking, as Claude Code's permission rules.
         let mut allowed = Vec::new();
@@ -278,7 +334,10 @@ impl ClaudeCode {
             Conversation::Continue(session) => command.args(["--resume", session]),
         };
         let mut record = request.record.as_deref().and_then(open_record);
-        let mut stream = Stream::default();
+        let mut stream = Stream {
+            fast: request.model.fast,
+            ..Stream::default()
+        };
         let question = user_message(&request.prompt);
         let finished = process::run(command, Some(&question), stop, |line, input| {
             if let Some(record) = &mut record {
@@ -478,6 +537,8 @@ struct Stream {
     replayed: bool,
     /// The last line: the whole answer, or why there is none.
     result: Option<Result<String, String>>,
+    /// Fast mode was asked for.
+    fast: bool,
 }
 
 impl Stream {
@@ -537,6 +598,11 @@ impl Stream {
                 });
             }
             Some("result") => {
+                if self.fast && message["fast_mode_state"] == "off" {
+                    on_event(Event::Notice {
+                        text: fast_mode_off(message["fast_mode_disabled_reason"].as_str()),
+                    });
+                }
                 let text = message["result"].as_str().unwrap_or_default().to_string();
                 self.result = Some(if message["is_error"] == true {
                     Err(text)
@@ -581,6 +647,18 @@ impl Stream {
             }),
         }
     }
+}
+
+/// Why Claude Code answered at its usual speed though fast mode was asked
+/// for.
+fn fast_mode_off(reason: Option<&str>) -> String {
+    let why = match reason {
+        Some("extra_usage_disabled") => {
+            ": it counts as extra usage, which is off for this Claude account. Turn it on in Claude's settings under Usage."
+        }
+        _ => ".",
+    };
+    format!("Answered at the usual speed. Claude Code didn't use fast mode{why}")
 }
 
 /// A tool's result as text: it's given as text, or as blocks of it.

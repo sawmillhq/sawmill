@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
+use crate::ai::models::{self, Choice};
 use crate::ai::{self, AiState, Provider, Stop, Use};
 use crate::chat::{self, Progress, Turn, With};
 use crate::commands::{self, AppState, CmdResult};
@@ -254,6 +255,7 @@ fn relay(
     agent: &str,
     given: &[Given],
     said: String,
+    model: Option<Choice>,
     stop: &Stop,
     edited: &dyn Fn(),
     on_progress: &mut dyn FnMut(Progress),
@@ -269,6 +271,7 @@ fn relay(
         None,
         said,
         With::Prompt(prompt),
+        model,
         stop,
         on_progress,
     );
@@ -300,7 +303,10 @@ pub async fn inbox_answer(
     let (engine, edited) = state.engine(&workspace)?;
     let root = engine.root().to_path_buf();
     chat::check_id(&chat)?;
-    let provider = ai::connected(&commands::load_settings(&app), Use::Text).ok_or(ai::NOT_CONNECTED)?;
+    let settings = commands::load_settings(&app);
+    let provider = ai::connected(&settings, Use::Text).ok_or(ai::NOT_CONNECTED)?;
+    // The agent carries on in a new chat, with the chats' model.
+    let model = Some(models::in_use(&settings, provider).chat);
     let answering = ai.begin(&chat::answering(&root, &chat))?;
     tauri::async_runtime::spawn_blocking(move || {
         devlog::debug(
@@ -314,6 +320,7 @@ pub async fn inbox_answer(
             &agent,
             &answers,
             said,
+            model,
             &answering.stop,
             &edited,
             // The window may have gone; the agent still carries on.
@@ -502,6 +509,7 @@ mod tests {
                 &coach,
                 &given,
                 "Which hook? Use A".into(),
+                None,
                 &Stop::default(),
                 &|| edits.set(edits.get() + 1),
                 &mut |_| {},
