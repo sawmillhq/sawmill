@@ -1058,10 +1058,15 @@ property on the skill's page.
   the records that there is none for 8:00, and say so with the device that
   should have run it, instead of showing nothing.
 - **The result is an Inbox item,** like any run's, on every device.
+- **A prompt goes with it.** A schedule can hold a prompt, such as what to
+  focus on; each scheduled start sends it after asking for the skill. It's
+  set with the days and times, and stays when another device takes the
+  schedule over.
 - **How it's kept.** One per skill, in the manifest's `schedule`: the
   skill's page id, the days (`mon` to `sun`; `"weekdays"` and `"daily"`
   read too), the times on that device's clock, and the device's id with
-  its name, which that device writes again after a rename. What this
+  its name, which that device writes again after a rename, and the
+  `prompt`, when it has one. What this
   device last saw of each schedule, for catching up, stays in its window
   (`schedules.ts`): a new or changed schedule starts from then, not with a
   time earlier that day.

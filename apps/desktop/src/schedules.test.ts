@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { AgentSummary, PageSummary, Schedule } from "./api.ts";
-import { type Scheduled, allSchedules, daysLabel, due, lastDue, nextDue, nextLabel, scheduleLabel, timesLabel } from "./schedules.ts";
+import {
+  type Scheduled,
+  allSchedules,
+  cleanTimes,
+  daysLabel,
+  due,
+  laterTime,
+  lastDue,
+  nextDue,
+  nextLabel,
+  scheduleLabel,
+  scheduledQuestion,
+  timesLabel,
+} from "./schedules.ts";
 
 // Wednesday 10 December 2025, by this device's clock.
 const at = (day: number, hours: number, minutes = 0) => new Date(2025, 11, day, hours, minutes).getTime();
@@ -11,6 +24,7 @@ const schedule = (over: Partial<Schedule> = {}): Schedule => ({
   times: ["08:00", "16:00"],
   device: "mac",
   deviceName: "Anna's Mac mini",
+  prompt: "",
   ...over,
 });
 
@@ -32,6 +46,28 @@ describe("what a schedule says", () => {
     expect(scheduleLabel(schedule(), "mac")).toBe("Weekdays at 8:00 and 16:00, on this device");
     expect(scheduleLabel(schedule(), "laptop")).toBe("Weekdays at 8:00 and 16:00, on Anna's Mac mini");
     expect(scheduleLabel(schedule({ deviceName: "" }), "laptop")).toBe("Weekdays at 8:00 and 16:00, on another device");
+  });
+});
+
+describe("the times as they're picked", () => {
+  it("saves each once, earliest first, without an empty field", () => {
+    expect(cleanTimes(["16:00", "", "08:00", "16:00"])).toEqual(["08:00", "16:00"]);
+  });
+
+  it("offers an hour after the latest for the next", () => {
+    expect(laterTime([])).toBe("09:00");
+    expect(laterTime(["16:30", "08:00"])).toBe("17:30");
+    expect(laterTime(["23:15"])).toBe("23:15");
+  });
+});
+
+describe("what a scheduled start asks", () => {
+  it("sends the schedule's prompt after the skill", () => {
+    expect(scheduledQuestion("Triage")).toBe("Do your skill “Triage” now, on its schedule.");
+    expect(scheduledQuestion("Triage", "  ")).toBe("Do your skill “Triage” now, on its schedule.");
+    expect(scheduledQuestion("Triage", " Only the mail from customers.\n")).toBe(
+      "Do your skill “Triage” now, on its schedule.\n\nOnly the mail from customers.",
+    );
   });
 });
 

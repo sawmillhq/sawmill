@@ -60,7 +60,7 @@ function Popover({
           aria-label={label}
           style={place}
           onKeyDown={(e) => {
-            if (!(e.target instanceof HTMLInputElement)) onMenuKeyDown(e);
+            if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) onMenuKeyDown(e);
           }}
         >
           {children(close)}

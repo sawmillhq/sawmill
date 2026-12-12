@@ -24,6 +24,8 @@ pub struct ScheduleInfo {
     /// The device that runs it, by id, and what it was called.
     pub device: String,
     pub device_name: String,
+    /// What a start sends along with the skill; empty for nothing.
+    pub prompt: String,
 }
 
 impl From<Schedule> for ScheduleInfo {
@@ -34,6 +36,7 @@ impl From<Schedule> for ScheduleInfo {
             times: s.times,
             device: s.device,
             device_name: s.device_name,
+            prompt: s.prompt,
         }
     }
 }
@@ -53,18 +56,19 @@ fn check_skill(ws: &Workspace, id: &str, skill: &str) -> CmdResult<()> {
     }
 }
 
-/// Give skill `skill` of agent `id` its days and times, or no schedule with
-/// none. A new schedule is this device's; a changed one stays on the device
-/// it was on.
-pub fn set(
-    ws: &Workspace,
-    id: &str,
-    skill: &str,
-    when: Option<(&[String], &[String])>,
-    here: &Device,
-) -> CmdResult<()> {
+/// When a skill starts and what it's told: days, times and a prompt.
+pub struct When<'a> {
+    pub days: &'a [String],
+    pub times: &'a [String],
+    pub prompt: &'a str,
+}
+
+/// Give skill `skill` of agent `id` its days, times and prompt, or no
+/// schedule with none. A new schedule is this device's; a changed one stays
+/// on the device it was on.
+pub fn set(ws: &Workspace, id: &str, skill: &str, when: Option<When>, here: &Device) -> CmdResult<()> {
     check_skill(ws, id, skill)?;
-    let Some((days, times)) = when else {
+    let Some(When { days, times, prompt }) = when else {
         return ws.set_schedule(id, skill, None).map_err(text);
     };
     let had = ws
@@ -76,7 +80,7 @@ pub fn set(
         Some(had) => (had.device.as_str(), had.device_name.as_str()),
         None => (here.id.as_str(), here.name.as_str()),
     };
-    let schedule = Schedule::new(skill, days, times, device, name)?;
+    let schedule = Schedule::new(skill, days, times, device, name)?.with_prompt(prompt);
     ws.set_schedule(id, skill, Some(&schedule)).map_err(text)
 }
 
@@ -90,7 +94,8 @@ pub fn take(ws: &Workspace, id: &str, skill: &str, here: &Device) -> CmdResult<(
         .into_iter()
         .find(|s| s.skill == skill)
         .ok_or("This skill has no schedule any more.")?;
-    let schedule = Schedule::new(skill, &had.days, &had.times, &here.id, &here.name)?;
+    let schedule =
+        Schedule::new(skill, &had.days, &had.times, &here.id, &here.name)?.with_prompt(&had.prompt);
     ws.set_schedule(id, skill, Some(&schedule)).map_err(text)
 }
 
@@ -104,7 +109,7 @@ fn here(engine: &docsync::SyncEngine) -> Device {
 }
 
 /// Set when skill `skill` of agent `id` starts by itself: on `days` at
-/// `times`, or never with no days.
+/// `times`, telling it `prompt` too, or never with no days.
 #[tauri::command]
 pub async fn agent_set_schedule(
     state: State<'_, AppState>,
@@ -113,10 +118,15 @@ pub async fn agent_set_schedule(
     skill: String,
     days: Vec<String>,
     times: Vec<String>,
+    prompt: String,
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     commands::blocking("agent_set_schedule", move || {
-        let when = (!days.is_empty()).then_some((days.as_slice(), times.as_slice()));
+        let when = (!days.is_empty()).then_some(When {
+            days: &days,
+            times: &times,
+            prompt: &prompt,
+        });
         set(&Workspace::new(engine.root()), &id, &skill, when, &here(&engine))?;
         devlog::debug("app", format!("Agent {id}: set the schedule of skill {skill}"));
         edited();
@@ -169,11 +179,16 @@ mod tests {
             name: "Mac mini".into(),
         };
         let (days, times) = (strings(&["mon"]), strings(&["8:00"]));
+        let when = |times| When {
+            days: &days,
+            times,
+            prompt: "Only the mail from customers.",
+        };
 
-        set(&ws, &id, &skill, Some((&days, &times)), &mac).unwrap();
+        set(&ws, &id, &skill, Some(when(&times)), &mac).unwrap();
         // Changed elsewhere, it stays where it runs.
         let later = strings(&["09:00"]);
-        set(&ws, &id, &skill, Some((&days, &later)), &mini).unwrap();
+        set(&ws, &id, &skill, Some(when(&later)), &mini).unwrap();
         let shown: Vec<ScheduleInfo> = ws.schedules(&id).unwrap().into_iter().map(Into::into).collect();
         assert_eq!(
             shown,
@@ -183,11 +198,15 @@ mod tests {
                 times: later,
                 device: "mac".into(),
                 device_name: "Mac".into(),
+                prompt: "Only the mail from customers.".into(),
             }]
         );
 
+        // Taken over, it keeps what it tells the agent.
         take(&ws, &id, &skill, &mini).unwrap();
-        assert_eq!(ws.schedules(&id).unwrap()[0].device_name, "Mac mini");
+        let taken = &ws.schedules(&id).unwrap()[0];
+        assert_eq!(taken.device_name, "Mac mini");
+        assert_eq!(taken.prompt, "Only the mail from customers.");
         set(&ws, &id, &skill, None, &mini).unwrap();
         assert!(ws.schedules(&id).unwrap().is_empty());
         assert!(take(&ws, &id, &skill, &mini).is_err());
@@ -204,9 +223,14 @@ mod tests {
             name: "Mac".into(),
         };
         let (days, times) = (strings(&["mon"]), strings(&["08:00"]));
-        assert!(set(&ws, &id, &page, Some((&days, &times)), &here).is_err());
-        assert!(set(&ws, "nobody", &page, Some((&days, &times)), &here).is_err());
+        let when = |days| When {
+            days,
+            times: &times,
+            prompt: "",
+        };
+        assert!(set(&ws, &id, &page, Some(when(&days)), &here).is_err());
+        assert!(set(&ws, "nobody", &page, Some(when(&days)), &here).is_err());
         let skill = ws.create_skill(&id, "Triage", "").unwrap();
-        assert!(set(&ws, &id, &skill, Some((&[], &times)), &here).is_err());
+        assert!(set(&ws, &id, &skill, Some(when(&[])), &here).is_err());
     }
 }

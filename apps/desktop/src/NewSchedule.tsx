@@ -1,15 +1,19 @@
 // "New schedule", from "Scheduled" in Work's sidebar and its view: any
-// agent's skill, in any open space, with the days and times it starts on.
-// A new schedule runs on this device; a skill that has one already gets
-// its days and times changed, and stays on the device it was on.
+// agent's skill, in any open space, with the days and times it starts on
+// and a prompt sent with it. A new schedule runs on this device; a skill
+// that has one already gets its days, times and prompt changed, and stays
+// on the device it was on.
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { type AgentSummary, type PageSummary, type WorkspaceInfo, errorText, spaceApi } from "./api.ts";
-import { ScheduleFields } from "./ScheduleFields.tsx";
-import { scheduleLabel } from "./schedules.ts";
+import { ScheduleFields, SchedulePrompt } from "./ScheduleFields.tsx";
+import { cleanTimes, scheduleLabel } from "./schedules.ts";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"];
+
+/** Focus the dialog when it opens. One function, so React calls it only then, not after each keystroke. */
+const focusOnOpen = (el: HTMLElement | null) => el?.focus();
 
 /** A skill to pick, with its agent and space. */
 interface Choice {
@@ -56,6 +60,7 @@ export function NewSchedule({
   const had = scheduleOf(chosen);
   const [days, setDays] = useState<string[]>(had?.days ?? WEEKDAYS);
   const [times, setTimes] = useState<string[]>(had?.times ?? ["09:00"]);
+  const [prompt, setPrompt] = useState(had?.prompt ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const here = spaces.find((s) => s.path === chosen?.space)?.deviceId ?? "";
@@ -67,6 +72,7 @@ export function NewSchedule({
     if (has || had) {
       setDays(has?.days ?? WEEKDAYS);
       setTimes(has?.times ?? ["09:00"]);
+      setPrompt(has?.prompt ?? "");
     }
   };
 
@@ -75,7 +81,7 @@ export function NewSchedule({
     setBusy(true);
     setError(null);
     try {
-      await spaceApi(chosen.space).agents.setSchedule(chosen.agent.id, chosen.skill.id, days, times);
+      await spaceApi(chosen.space).agents.setSchedule(chosen.agent.id, chosen.skill.id, days, cleanTimes(times), prompt);
       onSaved(chosen.space);
       onClose();
     } catch (e) {
@@ -92,7 +98,7 @@ export function NewSchedule({
         role="dialog"
         aria-label="New schedule"
         tabIndex={-1}
-        ref={(el) => el?.focus()}
+        ref={focusOnOpen}
         onKeyDown={(e) => e.key === "Escape" && close()}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -127,11 +133,13 @@ export function NewSchedule({
                   setDays(d);
                   setTimes(t);
                 }}
+                onTimeEdited={setTimes}
               />
+              <SchedulePrompt prompt={prompt} onChange={setPrompt} />
             </div>
             <p className="muted small">
               {had
-                ? `Already scheduled: ${scheduleLabel(had, here)}. Saving changes its days and times.`
+                ? `Already scheduled: ${scheduleLabel(had, here)}. Saving changes its days, times and prompt.`
                 : "It runs on this device, while the app is open. A time missed while it's closed runs once when it opens."}
             </p>
           </>
@@ -148,7 +156,7 @@ export function NewSchedule({
             Cancel
           </button>
           {all.length > 0 && (
-            <button className="button primary" disabled={busy || !chosen || !days.length || !times.length} onClick={() => void save()}>
+            <button className="button primary" disabled={busy || !chosen || !days.length || !cleanTimes(times).length} onClick={() => void save()}>
               Save
             </button>
           )}

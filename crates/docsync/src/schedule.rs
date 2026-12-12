@@ -5,9 +5,13 @@
 //! ```json
 //! "schedule": [
 //!   {"skill": "<page id>", "days": ["mon", "tue", "wed", "thu", "fri"],
-//!    "times": ["08:00", "16:00"], "device": "<device id>", "device_name": "Anna's Mac mini"}
+//!    "times": ["08:00", "16:00"], "device": "<device id>", "device_name": "Anna's Mac mini",
+//!    "prompt": "Only the mail from customers."}
 //! ]
 //! ```
+//!
+//! `prompt` is optional: what a scheduled start tells the agent besides
+//! doing the skill.
 //!
 //! A skill has one schedule at most. The device is the id sync gives it
 //! (`SyncConfig::device_id`), so two devices with one name are told apart;
@@ -40,6 +44,8 @@ pub struct Schedule {
     pub device: String,
     /// What that device was called when it last wrote this.
     pub device_name: String,
+    /// What a start sends along with the skill; empty for nothing.
+    pub prompt: String,
 }
 
 impl Schedule {
@@ -75,7 +81,16 @@ impl Schedule {
             times: clean,
             device: device.to_string(),
             device_name: device_name.trim().to_string(),
+            prompt: String::new(),
         })
+    }
+
+    /// The same schedule, sending `prompt` along when it starts.
+    pub fn with_prompt(self, prompt: &str) -> Schedule {
+        Schedule {
+            prompt: prompt.trim().to_string(),
+            ..self
+        }
     }
 
     /// Read an entry. `None` when it isn't one: no skill, no device, or no
@@ -106,16 +121,21 @@ impl Schedule {
             text("device_name").unwrap_or_default(),
         )
         .ok()
+        .map(|s| s.with_prompt(text("prompt").unwrap_or_default()))
     }
 
     fn to_json(&self) -> Value {
-        json!({
+        let mut entry = json!({
             "skill": self.skill,
             "days": self.days,
             "times": self.times,
             "device": self.device,
             "device_name": self.device_name,
-        })
+        });
+        if !self.prompt.is_empty() {
+            entry["prompt"] = json!(self.prompt);
+        }
+        entry
     }
 }
 
@@ -228,8 +248,12 @@ mod tests {
         assert_eq!(read[0].days, strings(&["mon", "tue", "wed", "thu", "fri"]));
         assert_eq!(read[0].device_name, "");
 
-        let triage = Schedule::new("triage", &strings(&["sat"]), &strings(&["09:30"]), "mac", "Mac").unwrap();
+        let triage = Schedule::new("triage", &strings(&["sat"]), &strings(&["09:30"]), "mac", "Mac")
+            .unwrap()
+            .with_prompt(" Only the mail from customers. ");
         ws.set_schedule(&agent, "triage", Some(&triage)).unwrap();
+        let entry = &ws.read_agent_json(&agent).unwrap()[AGENT_SCHEDULE][2];
+        assert_eq!(entry["prompt"], "Only the mail from customers.");
         let moved = Schedule {
             device: "mac".into(),
             ..read[0].clone()

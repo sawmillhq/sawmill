@@ -30,6 +30,19 @@ export function timesLabel(times: string[]): string {
   return listed(times.map((t) => t.replace(/^0(\d)/, "$1")));
 }
 
+/** The times to save of those shown: each once, earliest first, without an empty field. */
+export function cleanTimes(times: string[]): string[] {
+  return [...new Set(times.filter(Boolean))].sort();
+}
+
+/** A time to add after `times`: an hour after the latest, or 9:00 for the first. */
+export function laterTime(times: string[]): string {
+  const last = cleanTimes(times).at(-1);
+  if (!last) return "09:00";
+  const hour = Math.min(Number(last.slice(0, 2)) + 1, 23);
+  return `${String(hour).padStart(2, "0")}${last.slice(2)}`;
+}
+
 function listed(items: string[]): string {
   return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
@@ -172,9 +185,10 @@ export function runQuestion(title: string): string {
   return `Do your skill “${title || "Untitled"}” now.`;
 }
 
-/** What a scheduled start asks the agent, as the chat shows it. */
-export function scheduledQuestion(title: string): string {
-  return `Do your skill “${title || "Untitled"}” now, on its schedule.`;
+/** What a scheduled start asks the agent, as the chat shows it: the skill, then the schedule's prompt. */
+export function scheduledQuestion(title: string, prompt = ""): string {
+  const ask = `Do your skill “${title || "Untitled"}” now, on its schedule.`;
+  return prompt.trim() ? `${ask}\n\n${prompt.trim()}` : ask;
 }
 
 /** How often the window looks for a time that came. */
@@ -227,7 +241,7 @@ export function useSchedules(
         const chat = newChatId();
         chats.set(key(s), chat);
         const where = { workspace: s.space, chat, agent: s.agent };
-        const question = scheduledQuestion(s.title);
+        const question = scheduledQuestion(s.title, s.schedule.prompt);
         log("info", "agents", `Starting skill ${s.schedule.skill} of agent ${s.agent} on its schedule`);
         void answers.ask(spaceApi(s.space).chat.ask, where, question, null);
         answers.name(where, question, spaceApi(s.space).chat.name);

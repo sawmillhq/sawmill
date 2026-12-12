@@ -1,14 +1,15 @@
 // A skill's schedule, at the top of its page (docs/agents-design.md,
-// "Schedules"): when it starts by itself and on which device, set in a
-// menu under it, where another device can take it over. A change is saved
-// once it has a day and a time; the window on that device starts it
+// "Schedules"): when it starts by itself, on which device and with what
+// prompt, set in a menu under it, where another device can take it over.
+// A change is saved once it has a day and a time: a time or the prompt
+// when its field or the menu is left; the window on that device starts it
 // (schedules.ts).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clock, Laptop, Trash2 } from "lucide-react";
 import { type AgentSummary, failed, spaceApi } from "./api.ts";
 import { Popover } from "./Popover.tsx";
-import { ScheduleFields } from "./ScheduleFields.tsx";
-import { scheduleLabel } from "./schedules.ts";
+import { ScheduleFields, SchedulePrompt } from "./ScheduleFields.tsx";
+import { cleanTimes, scheduleLabel } from "./schedules.ts";
 
 export function SkillSchedule({
   space,
@@ -29,23 +30,35 @@ export function SkillSchedule({
 }) {
   const schedule = agent.schedules.find((s) => s.skill === skill);
   const [days, setDays] = useState<string[]>(schedule?.days ?? []);
-  const [times, setTimes] = useState<string[]>(schedule?.times ?? []);
-  const saved = JSON.stringify([schedule?.days ?? [], schedule?.times ?? []]);
+  // Not scheduled yet, it offers 9:00 for when a day is picked.
+  const shown = (t: string[] | undefined) => (t?.length ? t : ["09:00"]);
+  const [times, setTimes] = useState<string[]>(shown(schedule?.times));
+  const [prompt, setPrompt] = useState(schedule?.prompt ?? "");
+  const [open, setOpen] = useState(false);
+  const saved = JSON.stringify([schedule?.days ?? [], schedule?.times ?? [], schedule?.prompt ?? ""]);
+  // What was sent last, so leaving the prompt and then the menu saves once.
+  const sent = useRef(saved);
   // Changed elsewhere, or saved: shown as it is now.
   useEffect(() => {
-    const [d, t] = JSON.parse(saved) as [string[], string[]];
+    const [d, t, p] = JSON.parse(saved) as [string[], string[], string];
     setDays(d);
-    setTimes(t);
+    // The same times stay in the order they were given.
+    setTimes((now) => (JSON.stringify(cleanTimes(now)) === JSON.stringify(t) ? now : shown(t)));
+    setPrompt(p);
+    sent.current = saved;
   }, [saved]);
 
   const api = spaceApi(space).agents;
   const act = (what: string, call: () => Promise<void>) =>
     call().then(onChanged, (e) => onError(failed(what, e)));
-  const save = (d: string[], t: string[]) => {
+  const save = (d: string[], t: string[], p = prompt) => {
     setDays(d);
     setTimes(t);
-    if (d.length && t.length && JSON.stringify([d, t]) !== saved) {
-      void act("save the schedule", () => api.setSchedule(agent.id, skill, d, t));
+    const clean = cleanTimes(t);
+    const now = JSON.stringify([d, clean, p.trim()]);
+    if (d.length && clean.length && now !== saved && now !== sent.current) {
+      sent.current = now;
+      void act("save the schedule", () => api.setSchedule(agent.id, skill, d, clean, p));
     }
   };
 
@@ -57,6 +70,12 @@ export function SkillSchedule({
         </span>
         <Popover
           label="Schedule"
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            // Leaving the menu keeps what was typed in a time or the prompt.
+            if (!next) save(days, times);
+          }}
           trigger={(toggleMenu, open) => (
             <button
               className={"skill-schedule-value" + (schedule ? "" : " muted")}
@@ -68,9 +87,16 @@ export function SkillSchedule({
             </button>
           )}
         >
-          {(close) => (
+          {() => (
             <>
-              <ScheduleFields days={days} times={times} onChange={save} />
+              <ScheduleFields
+                days={days}
+                times={times}
+                onChange={save}
+                onTimeEdited={setTimes}
+                onTimeLeft={() => save(days, times)}
+              />
+              <SchedulePrompt prompt={prompt} onChange={setPrompt} onBlur={() => save(days, times)} />
               <p className="db-sort-note muted skill-schedule-note">
                 It runs while the app is open on that device. A time missed while it's closed runs once when it opens.
               </p>
@@ -80,7 +106,7 @@ export function SkillSchedule({
                   role="menuitem"
                   className="menu-item"
                   onClick={() => {
-                    close();
+                    setOpen(false);
                     void act("move the schedule to this device", () => api.takeSchedule(agent.id, skill));
                   }}
                 >
@@ -95,7 +121,7 @@ export function SkillSchedule({
                   role="menuitem"
                   className="menu-item danger"
                   onClick={() => {
-                    close();
+                    setOpen(false);
                     void act("remove the schedule", () => api.setSchedule(agent.id, skill, [], []));
                   }}
                 >
