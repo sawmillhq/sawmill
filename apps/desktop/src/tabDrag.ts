@@ -18,16 +18,17 @@ export interface Span {
 
 /**
  * Where the tab at `from`, moved `dx` along the bar, would go: the number
- * of other tabs whose middle its middle has reached. Dragged as far as it
- * goes, it reaches the last one's.
+ * of other tabs it stays behind. It passes a tab once its leading edge (its
+ * left going left, its right going right) reaches that tab's middle, so
+ * dragged as far as it goes it passes them all, whatever their widths.
  */
 export function dropIndex(spans: Span[], from: number, dx: number): number {
-  const middle = spans[from].left + spans[from].width / 2 + dx;
+  const left = spans[from].left + dx;
+  const right = left + spans[from].width;
   let to = 0;
   spans.forEach((span, i) => {
-    const other = span.left + span.width / 2;
-    // Reaching a tab's middle passes it, whichever way the tab goes.
-    if ((i < from && other < middle) || (i > from && other <= middle)) to++;
+    const middle = span.left + span.width / 2;
+    if ((i < from && middle < left) || (i > from && middle <= right)) to++;
   });
   return to;
 }

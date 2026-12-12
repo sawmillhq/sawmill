@@ -15,13 +15,14 @@ import {
   failed,
 } from "./api.ts";
 import { BoardView } from "./BoardView.tsx";
-import { groupableColumns, newViewName, nextViewPosition } from "./boards.ts";
+import { groupableColumns, movedViews, newViewName, nextViewPosition, sortViews } from "./boards.ts";
 import type { OpenMode } from "./databases.ts";
 import { log } from "./devlog.ts";
 import type { PageViewHandle } from "./PageView.tsx";
 import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
-import { Popover } from "./Popover.tsx";
+import { type Point, Popover } from "./Popover.tsx";
 import { useSpace } from "./space.ts";
+import { useTabDrag } from "./tabDrag.ts";
 import { TableView } from "./TableView.tsx";
 import { useDatabase } from "./useDatabase.ts";
 
@@ -169,16 +170,25 @@ export function DatabasePageView({
   const saveView = (next: View | null, viewId: string) => {
     setInfo((i) => ({
       ...i,
-      views: next
-        ? i.views.some((v) => v.id === viewId)
-          ? i.views.map((v) => (v.id === viewId ? next : v))
-          : [...i.views, next]
-        : i.views.filter((v) => v.id !== viewId),
+      views: sortViews(
+        next
+          ? i.views.some((v) => v.id === viewId)
+            ? i.views.map((v) => (v.id === viewId ? next : v))
+            : [...i.views, next]
+          : i.views.filter((v) => v.id !== viewId),
+      ),
     }));
     api.setPageView(id, viewId, next).catch((e) => {
       onError(failed("save the view", e));
       void reread();
     });
+  };
+
+  // A tab dragged to another place: the views whose position changes are saved.
+  const moveView = (from: number, to: number) => {
+    // The view shown stays shown, also when it was only shown for being first.
+    activate(view.id);
+    for (const moved of movedViews(info.views, from, to)) saveView(moved, moved.id);
   };
 
   const addView = (type: ViewType) => {
@@ -251,6 +261,7 @@ export function DatabasePageView({
               if (v.id === view.id) activate(info.views.find((o) => o.id !== v.id)!.id);
             }}
             onAdd={addView}
+            onMove={moveView}
           />
           {db && actions && (
             <div className={"database-view" + (view.type === "board" ? " is-board" : "")}>
@@ -335,6 +346,7 @@ function ViewTabs({
   onChange,
   onRemove,
   onAdd,
+  onMove,
 }: {
   views: View[];
   active: View;
@@ -345,25 +357,34 @@ function ViewTabs({
   onChange: (view: View) => void;
   onRemove: (view: View) => void;
   onAdd: (type: ViewType) => void;
+  /** The tab at `from` dragged to index `to`. */
+  onMove: (from: number, to: number) => void;
 }) {
-  const [menu, setMenu] = useState<string | null>(null);
+  // The view whose menu is open, and where: under its tab, or at the pointer after a right-click.
+  const [menu, setMenu] = useState<{ id: string; at: Point | null } | null>(null);
+  const drag = useTabDrag(onMove);
   return (
     <div className="view-tabs">
-      <div className="view-tab-list" role="tablist" aria-label="Views">
-        {views.map((v) => (
-          <ViewTab
-            key={v.id}
-            view={v}
-            selected={v.id === active.id}
-            open={menu === v.id}
-            groupable={groupable}
-            canRemove={views.length > 1}
-            onOpen={(open) => setMenu(open ? v.id : null)}
-            onActivate={() => onActivate(v.id)}
-            onChange={onChange}
-            onRemove={() => onRemove(v)}
-          />
-        ))}
+      <div className="view-tab-list">
+        <div className={"view-tab-strip" + (drag.dragging ? " dragging" : "")} role="tablist" aria-label="Views">
+          {views.map((v, i) => (
+            <ViewTab
+              key={v.id}
+              view={v}
+              selected={v.id === active.id}
+              open={menu?.id === v.id}
+              at={menu?.id === v.id ? menu.at : null}
+              drag={drag.bind(i)}
+              wasDrag={drag.wasDrag}
+              groupable={groupable}
+              canRemove={views.length > 1}
+              onOpen={(open, at = null) => setMenu(open ? { id: v.id, at } : null)}
+              onActivate={() => onActivate(v.id)}
+              onChange={onChange}
+              onRemove={() => onRemove(v)}
+            />
+          ))}
+        </div>
         <Popover
           label="Add a view"
           trigger={(toggle, expanded) => (
@@ -410,6 +431,9 @@ function ViewTab({
   view,
   selected,
   open,
+  at,
+  drag,
+  wasDrag,
   groupable,
   canRemove,
   onOpen,
@@ -420,30 +444,41 @@ function ViewTab({
   view: View;
   selected: boolean;
   open: boolean;
+  at: Point | null;
+  /** Its part in dragging the tabs (`useTabDrag`). */
+  drag: ReturnType<ReturnType<typeof useTabDrag>["bind"]>;
+  wasDrag: () => boolean;
   groupable: { id: string; name: string }[];
   canRemove: boolean;
-  onOpen: (open: boolean) => void;
+  onOpen: (open: boolean, at?: Point | null) => void;
   onActivate: () => void;
   onChange: (view: View) => void;
   onRemove: () => void;
 }) {
   const close = useCallback(() => onOpen(false), [onOpen]);
   const groupBy = groupable.find((c) => c.id === view.groupBy) ?? groupable[0];
+  const { className: dragClass, ...dragProps } = drag;
   return (
     <Popover
       label={`View ${view.name}`}
       open={open}
-      onOpenChange={onOpen}
+      at={at}
+      onOpenChange={(next) => onOpen(next)}
       trigger={(toggle, expanded) => (
         <button
           role="tab"
           aria-selected={selected}
           aria-haspopup="menu"
           aria-expanded={expanded}
-          className={"view-tab" + (selected ? " selected" : "")}
-          title={selected ? "Click for this view's settings" : undefined}
-          // The open tab's settings are a click away, as in Notion.
-          onClick={() => (selected ? toggle() : onActivate())}
+          className={"view-tab" + (selected ? " selected" : "") + dragClass}
+          title={selected ? "Click for this view's settings; drag to move it" : "Drag to move; right-click for its settings"}
+          {...dragProps}
+          // The open tab's settings are a click away, as in Notion; any tab's on a right-click.
+          onClick={() => wasDrag() || (selected ? toggle() : onActivate())}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            onOpen(true, { left: e.clientX, top: e.clientY });
+          }}
         >
           {viewIcon(view.type, 14)}
           <span>{view.name}</span>
