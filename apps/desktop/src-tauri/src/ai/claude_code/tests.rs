@@ -263,12 +263,33 @@ esac
         fs::write(&program, SCRIPT).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(dir.path().join("auth.json"), r#"{"loggedIn": false}"#).unwrap();
+        wait_until_runnable(&program);
         Installed {
             claude: ClaudeCode {
                 program: Some(program),
             },
             dir,
         }
+    }
+
+    /// On Linux a process another test forks while the script is still open
+    /// for writing holds that handle until it execs, and running the script
+    /// meanwhile fails with "Text file busy" (ETXTBSY), which `find()` would
+    /// take as Claude Code missing. Wait until it runs.
+    fn wait_until_runnable(program: &Path) {
+        const TEXT_FILE_BUSY: i32 = 26;
+        for _ in 0..200 {
+            match std::process::Command::new(program).arg("--version").output() {
+                Err(e) if e.raw_os_error() == Some(TEXT_FILE_BUSY) => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                result => {
+                    result.unwrap();
+                    return;
+                }
+            }
+        }
+        panic!("{} stayed busy", program.display());
     }
 
     #[test]
