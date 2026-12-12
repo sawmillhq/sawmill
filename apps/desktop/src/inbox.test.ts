@@ -15,9 +15,12 @@ import {
   itemKey,
   itemWhen,
   keyAction,
+  oneStep,
   ordered,
   pickKey,
   sameItem,
+  shownOne,
+  stepFrom,
   wasUpdated,
 } from "./inbox.ts";
 
@@ -250,4 +253,24 @@ test("an open item is found again by its space, agent and id", () => {
   expect(sameItem(ref, { ...ref, space: "/t" })).toBe(false);
   expect(sameItem(ref, { ...ref, agent: "coach" })).toBe(false);
   expect(sameItem(ref, { ...ref, id: "b" })).toBe(false);
+});
+
+test("one at a time shows the item open, or the one where the person left off", () => {
+  const items: SpaceItem[] = ["a", "b", "c"].map((id) => ({ ...item(id), space: "/s" }));
+  expect(shownOne(items, { space: "/s", agent: "email", id: "b" }, 0)?.id).toBe("b");
+  expect(shownOne(items, null, 1)?.id).toBe("b");
+  // The last one was answered: the one before takes its place.
+  expect(shownOne(items, null, 3)?.id).toBe("c");
+  // The open one has gone: the one now where it was.
+  expect(shownOne(items, { space: "/s", agent: "email", id: "gone" }, 1)?.id).toBe("b");
+  expect(shownOne([], null, 0)).toBeNull();
+});
+
+test("one at a time steps to the item before or after, and stops at either end", () => {
+  const items: SpaceItem[] = ["a", "b", "c"].map((id) => ({ ...item(id), space: "/s" }));
+  expect(stepFrom(items, items[1], 1)?.id).toBe("c");
+  expect(stepFrom(items, items[1], -1)?.id).toBe("a");
+  expect(stepFrom(items, items[0], -1)).toBeNull();
+  expect(stepFrom(items, items[2], 1)).toBeNull();
+  expect([oneStep("arrowleft"), oneStep("k"), oneStep("arrowright"), oneStep("j"), oneStep("d")]).toEqual([-1, -1, 1, 1, 0]);
 });

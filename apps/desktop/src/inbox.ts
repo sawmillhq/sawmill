@@ -39,6 +39,36 @@ export const inboxOrder = devicePref<InboxOrder>(
   () => {},
 );
 
+/** Whether the Inbox shows its items as a list of cards, or one item at a time with a way to the one before and after. */
+export type InboxLayout = "list" | "one";
+
+/** How the Inbox shows its items, on this device: as a list unless the person chose otherwise. */
+export const inboxLayout = devicePref<InboxLayout>(
+  "sawmill.inboxLayout",
+  (saved) => (saved === "one" ? "one" : "list"),
+  () => {},
+);
+
+/**
+ * The item one at a time shows: the one open, or else the one at `at` (where
+ * the person left off), or the last when fewer are left; null with none.
+ */
+export function shownOne(items: SpaceItem[], open: ItemRef | null, at: number): SpaceItem | null {
+  const item = open && items.find((item) => sameItem(item, open));
+  return item || items[Math.min(Math.max(at, 0), items.length - 1)] || null;
+}
+
+/** The item before `item` in `items` (`step` -1) or after it (1); null at either end. */
+export function stepFrom(items: SpaceItem[], item: ItemRef, step: -1 | 1): SpaceItem | null {
+  const at = items.findIndex((other) => sameItem(other, item));
+  return at < 0 ? null : (items[at + step] ?? null);
+}
+
+/** Which way a key moves one at a time: ← or K to the item before, → or J to the one after. */
+export function oneStep(key: string): -1 | 1 | 0 {
+  return key === "arrowleft" || key === "k" ? -1 : key === "arrowright" || key === "j" ? 1 : 0;
+}
+
 /** The items in the order the Inbox lists them: by when they were made, in `order`. */
 export function ordered(items: SpaceItem[], order: InboxOrder = "oldest"): SpaceItem[] {
   return [...items].sort((a, b) => (order === "oldest" ? a.made - b.made : b.made - a.made) || a.id.localeCompare(b.id));

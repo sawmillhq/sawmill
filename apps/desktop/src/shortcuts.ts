@@ -78,6 +78,7 @@ export const BLOCK_KEYS: { label: string; keys: string[] }[] = [
  */
 export const INBOX_KEYS: { label: string; keys?: string[]; typed?: string }[] = [
   { label: "Next / previous item", keys: ["j", "k"] },
+  { label: "One at a time: previous / next item", keys: ["arrowleft", "arrowright"] },
   { label: "Choose an option, by its number", typed: "1–5" },
   { label: "Send the item's answer", keys: ["enter"] },
   { label: "Send all answers", keys: ["mod+enter"] },
@@ -132,6 +133,8 @@ const MAC_SYMBOLS: Record<string, string> = {
   backspace: "⌫",
   arrowup: "↑",
   arrowdown: "↓",
+  arrowleft: "←",
+  arrowright: "→",
   escape: "Esc",
   enter: "↩",
   tab: "⇥",
@@ -147,6 +150,8 @@ const OTHER_NAMES: Record<string, string> = {
   backspace: "Backspace",
   arrowup: "↑",
   arrowdown: "↓",
+  arrowleft: "←",
+  arrowright: "→",
   escape: "Esc",
   enter: "Enter",
   tab: "Tab",

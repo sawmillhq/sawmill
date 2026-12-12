@@ -9,9 +9,22 @@
 // its context. One
 // button sends all that's chosen in the cards, and the list works from the
 // keyboard (`keyAction` in inbox.ts). An answer or "Done" takes the item
-// out of the Inbox, on every device.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownNarrowWide, ArrowUpNarrowWide, Check, ChevronLeft, Inbox, MessageSquare, Send } from "lucide-react";
+// out of the Inbox, on every device. The Inbox shows its items that way, as
+// a list, or one at a time (`inboxLayout`): an item as it shows opened, with
+// a way to the one before and after it.
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowDownNarrowWide,
+  ArrowUpNarrowWide,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  List,
+  MessageSquare,
+  RectangleHorizontal,
+  Send,
+} from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -19,6 +32,7 @@ import { PageSummaryIcon } from "./PageTree.tsx";
 import { BlockView, Card, DecisionView, type From } from "./InboxCard.tsx";
 import {
   type InboxAction,
+  type InboxLayout,
   type ItemAnswer,
   type ItemRef,
   type Picks,
@@ -27,13 +41,17 @@ import {
   chosenIn,
   decisionOf,
   ordered,
+  inboxLayout,
   inboxOrder,
   itemKey,
   itemWhen,
   keyAction,
+  oneStep,
   pickKey,
   saidOf,
   sameItem,
+  shownOne,
+  stepFrom,
   wasUpdated,
 } from "./inbox.ts";
 import { keysLabel, modHeld } from "./shortcuts.ts";
@@ -69,14 +87,26 @@ const OWN_KEYS: [selector: string, keys: string[]][] = [
 
 export function InboxView(props: InboxViewProps) {
   const { items, open, onOpen, onAnswer, onUndo, onChat, onDone } = props;
-  const item = open && items.find((item) => sameItem(item, open));
+  const order = inboxOrder.use();
+  const layout = inboxLayout.use();
+  // The cards in the order they show.
+  const listed = ordered(items, order);
+  // One at a time, there's always one: where the person left off when none is open.
+  const shownAt = useRef(0);
+  const item = layout === "one" ? shownOne(listed, open, shownAt.current) : open && items.find((item) => sameItem(item, open));
+  const itemAt = item ? listed.indexOf(item) : -1;
+  useEffect(() => {
+    if (itemAt >= 0) shownAt.current = itemAt;
+  }, [itemAt]);
   // What's chosen in the decisions the person touched, in the list and in an item opened from it.
   const [picks, setPicks] = useState<Picks>({});
   const onPick = (item: SpaceItem, options: string[]) => setPicks((now) => ({ ...now, [pickKey(item)]: options }));
-  // Done on another device, or withdrawn by its agent: back to the list.
+  // Done on another device, or withdrawn by its agent: back to the list, or
+  // one at a time to the item that took its place.
+  const openGone = !!open && !items.some((item) => sameItem(item, open));
   useEffect(() => {
-    if (open && !item) onOpen(null);
-  }, [open, item, onOpen]);
+    if (openGone) onOpen(null);
+  }, [openGone, onOpen]);
 
   // An item opens at its top, and the list comes back where it was left.
   const listAt = useRef(0);
@@ -91,9 +121,7 @@ export function InboxView(props: InboxViewProps) {
     return () => scroller.removeEventListener("scroll", keep);
   }, [openKey]);
 
-  const order = inboxOrder.use();
-  // The cards in the order they show, and the one the keyboard is on.
-  const listed = ordered(items, order);
+  // The card the keyboard is on.
   const [cursor, setCursor] = useState<string | null>(null);
   // When its card goes (answered, done), the keyboard is on the one that takes its place.
   const at = useRef(-1);
@@ -130,8 +158,12 @@ export function InboxView(props: InboxViewProps) {
       onUndo();
       setCursor((now) => sentFrom.current ?? now);
     }
-    else if (!mod && key === "escape" && item) onOpen(null);
+    else if (!mod && key === "escape" && item && layout === "list") onOpen(null);
     else if (!mod && OWN_KEYS.some(([selector, own]) => own.includes(key) && target.closest(selector))) done = false;
+    else if (!mod && item && layout === "one" && oneStep(key)) {
+      const to = stepFrom(listed, item, oneStep(key) as -1 | 1);
+      if (to) onOpen(refOf(to));
+    }
     else {
       const action = keyAction(key, mod, item ? [item] : listed, item ? itemKey(item) : cursor, picks);
       // The item is open already.
@@ -157,7 +189,14 @@ export function InboxView(props: InboxViewProps) {
     return (
       // Its pages' icons are the item's space's.
       <SpaceContext.Provider value={item.space}>
-        <ItemView {...props} item={item} from={from(item)} picks={picks} onPick={onPick} />
+        <ItemView
+          {...props}
+          item={item}
+          from={from(item)}
+          picks={picks}
+          onPick={onPick}
+          one={layout === "one" ? { at: itemAt, of: listed.length, step: (step) => stepFrom(listed, item, step) } : undefined}
+        />
       </SpaceContext.Provider>
     );
   }
@@ -179,18 +218,21 @@ export function InboxView(props: InboxViewProps) {
     <article className="page inbox-page">
       <header className="page-header inbox-header">
         <h1 className="page-title">Inbox</h1>
-        <button
-          className="button inbox-order"
-          title={order === "oldest" ? "Show the newest first" : "Show the oldest first"}
-          onClick={() => inboxOrder.set(order === "oldest" ? "newest" : "oldest")}
-        >
-          {order === "oldest" ? <ArrowDownNarrowWide size={14} aria-hidden /> : <ArrowUpNarrowWide size={14} aria-hidden />}
-          <span>{order === "oldest" ? "Oldest first" : "Newest first"}</span>
-        </button>
+        <div className="inbox-tools">
+          <button
+            className="button inbox-order"
+            title={order === "oldest" ? "Show the newest first" : "Show the oldest first"}
+            onClick={() => inboxOrder.set(order === "oldest" ? "newest" : "oldest")}
+          >
+            {order === "oldest" ? <ArrowDownNarrowWide size={14} aria-hidden /> : <ArrowUpNarrowWide size={14} aria-hidden />}
+            <span>{order === "oldest" ? "Oldest first" : "Newest first"}</span>
+          </button>
+          <LayoutSwitch layout={layout} onList={() => onOpen(null)} />
+        </div>
       </header>
       <ul className="inbox-list">
         {listed.map((item) => {
-          const ref = { space: item.space, agent: item.agent, id: item.id };
+          const ref = refOf(item);
           const decision = decisionOf(item.decision);
           return (
             <Card
@@ -241,13 +283,16 @@ function ItemView({
   onOpenLink,
   picks,
   onPick,
+  one,
 }: InboxViewProps & {
   item: SpaceItem;
   from: From;
   picks: Picks;
   onPick: (item: SpaceItem, options: string[]) => void;
+  /** One at a time: where the item is among them, and the one a step away, if any. */
+  one?: { at: number; of: number; step: (step: -1 | 1) => SpaceItem | null };
 }) {
-  const ref = { space: item.space, agent: item.agent, id: item.id };
+  const ref = refOf(item);
   // A page that's gone since has nothing to open.
   const about = item.about.flatMap((id) => pages[item.space]?.find((page) => page.id === id) ?? []);
   const when = itemWhen(item);
@@ -255,9 +300,19 @@ function ItemView({
   return (
     <article className="page inbox-page inbox-item">
       <div className="inbox-item-bar">
-        <button className="link agent-doc-back" onClick={() => onOpen(null)}>
-          <ChevronLeft size={14} aria-hidden /> Inbox
-        </button>
+        {one ? (
+          <div className="inbox-steps">
+            <StepButton to={one.step(-1)} label="Previous item (←)" icon={<ChevronLeft size={16} />} onOpen={onOpen} />
+            <span className="muted small">
+              {one.at + 1} of {one.of}
+            </span>
+            <StepButton to={one.step(1)} label="Next item (→)" icon={<ChevronRight size={16} />} onOpen={onOpen} />
+          </div>
+        ) : (
+          <button className="link agent-doc-back" onClick={() => onOpen(null)}>
+            <ChevronLeft size={14} aria-hidden /> Inbox
+          </button>
+        )}
         <button className="button" onClick={() => onChat(item)}>
           <MessageSquare size={15} aria-hidden /> Chat with {from.name}
         </button>
@@ -269,6 +324,7 @@ function ItemView({
         >
           <Check size={15} aria-hidden /> Done
         </button>
+        {one && <LayoutSwitch layout="one" onList={() => onOpen(null)} />}
       </div>
       <p className="inbox-item-from">
         <AgentIcon icon={from.agent?.icon ?? null} agent={item.agent} workspace={item.space} size={16} />
@@ -321,5 +377,55 @@ function ItemView({
         />
       )}
     </article>
+  );
+}
+
+const refOf = (item: ItemRef): ItemRef => ({ space: item.space, agent: item.agent, id: item.id });
+
+/** Whether the Inbox shows a list or one item at a time. `onList` leaves the item open, so the list shows. */
+function LayoutSwitch({ layout, onList }: { layout: InboxLayout; onList: () => void }) {
+  const choices: [InboxLayout, ReactNode, string][] = [
+    ["list", <List size={15} />, "Show them in a list"],
+    ["one", <RectangleHorizontal size={15} />, "Show one at a time"],
+  ];
+  return (
+    <div className="segmented inbox-layout" role="radiogroup" aria-label="How the Inbox shows its items">
+      {choices.map(([value, icon, label]) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={layout === value}
+          aria-label={label}
+          title={label}
+          className={"segment" + (layout === value ? " selected" : "")}
+          onClick={() => {
+            if (value === "list" && layout === "one") onList();
+            inboxLayout.set(value);
+          }}
+        >
+          {icon}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One at a time: to the item before or after; off at either end. */
+function StepButton({
+  to,
+  label,
+  icon,
+  onOpen,
+}: {
+  to: SpaceItem | null;
+  label: string;
+  icon: ReactNode;
+  onOpen: (item: ItemRef) => void;
+}) {
+  return (
+    <button className="icon-button" aria-label={label} title={label} disabled={!to} onClick={() => to && onOpen(refOf(to))}>
+      {icon}
+    </button>
   );
 }
