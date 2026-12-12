@@ -268,9 +268,16 @@ function WorkspaceSettings({
   const space = spaceApi(workspace.path);
   const [name, setName] = useState(workspace.name);
   const [problem, setProblem] = useState<string | null>(null);
+  const [folderProblem, setFolderProblem] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   const [deleting, setDeleting] = useState(false);
   useEffect(() => setName(workspace.name), [workspace.name]);
+
+  // In the file manager or a terminal; what went wrong shows under the row.
+  const openFolder = (open: () => Promise<void>, what: string) => {
+    setFolderProblem(null);
+    open().catch((e) => setFolderProblem(failed(what, e)));
+  };
   useEffect(() => setCovered(changing || deleting), [changing, deleting, setCovered]);
 
   const saveName = async () => {
@@ -321,8 +328,11 @@ function WorkspaceSettings({
         </button>
       </Row>
       <Row label="Folder" hint={<span className="settings-path" title={workspace.path}>{workspace.path}</span>}>
-        <button className="button" onClick={() => void space.showWorkspaceFolder()}>
+        <button className="button" onClick={() => openFolder(space.showWorkspaceFolder, "show the folder")}>
           {showInFolderLabel()}
+        </button>
+        <button className="button" onClick={() => openFolder(space.openWorkspaceTerminal, "open a terminal there")}>
+          Open in terminal
         </button>
         <button
           className="button"
@@ -337,6 +347,7 @@ function WorkspaceSettings({
           Move…
         </button>
       </Row>
+      {folderProblem && <p className="error small">{folderProblem}</p>}
       <h3 className="settings-subtitle">Leave this workspace</h3>
       <Row label="Close workspace" hint="Takes it out of the sidebar. Its files stay on this device; add it again with “Add workspace…”.">
         <button className="button" onClick={() => leave(space.closeWorkspace)}>

@@ -12,6 +12,7 @@ import {
   RotateCw,
   Settings,
   SmilePlus,
+  SquareTerminal,
   Trash2,
   X,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import { pickFolder, useDismiss } from "./menu.ts";
 import { MenuItem } from "./PageMenu.tsx";
 import { type Point, Popover } from "./Popover.tsx";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
+import { showInFolderLabel } from "./fileManager.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { IconPicker } from "./IconPicker.tsx";
 import { locateFolder } from "./trust.ts";
@@ -42,7 +44,7 @@ async function pickMarkdown(folder: boolean): Promise<string[]> {
  * A space's row in the sidebar, above its page tree: clicking the name
  * shows or hides the tree, "+" asks what to add (AddPageDialog.tsx), and
  * "…" or a right-click has the rest (renaming, its icon, importing, its
- * settings, deleting), headed "Workspace" as a page's menu is by its kind.
+ * folder in the file manager or a terminal, its settings, deleting), headed "Workspace" as a page's menu is by its kind.
  * A space that isn't open shows why, with "Locate…" for one whose folder
  * has gone, "Try again" for one that didn't open, and "Remove".
  */
@@ -106,6 +108,14 @@ export function SpaceHeader({
   const locate = async () => {
     const path = await pickFolder(`Where is “${entry.name}” now?`);
     if (path) await onSpacesChange(() => locateFolder(entry.path, path));
+  };
+
+  const openFolder = (how: "show" | "terminal") => {
+    if (!info) return;
+    const at = spaceApi(info.path);
+    (how === "show" ? at.showWorkspaceFolder() : at.openWorkspaceTerminal()).catch((e) =>
+      onError(failed(how === "show" ? "show the workspace's folder" : "open a terminal in the workspace's folder", e)),
+    );
   };
 
   const item = (icon: ReactNode, label: string, act: () => void, options: { danger?: boolean; first?: boolean } = {}) => (
@@ -205,6 +215,10 @@ export function SpaceHeader({
             {item(<SmilePlus size={14} />, info.icon ? "Change icon…" : "Add icon…", () => setPickingIcon(true))}
             {item(<FileText size={14} />, "Import Markdown files…", () => void pickMarkdown(false).then((s) => s.length && onImport(s)))}
             {item(<FolderOpen size={14} />, "Import a folder…", () => void pickMarkdown(true).then((s) => s.length && onImport(s)))}
+            <div className="menu-separator" role="separator" />
+            {item(<FolderOpen size={14} />, showInFolderLabel(), () => openFolder("show"))}
+            {item(<SquareTerminal size={14} />, "Open in terminal", () => openFolder("terminal"))}
+            <div className="menu-separator" role="separator" />
             {item(<Settings size={14} />, "Settings…", onOpenSettings)}
             <div className="menu-separator" role="separator" />
             {item(<Trash2 size={14} />, "Delete workspace…", () => setDeleting(true), { danger: true })}
