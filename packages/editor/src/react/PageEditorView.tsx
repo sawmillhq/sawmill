@@ -193,7 +193,9 @@ export function PageEditorView({
     if (!link) return;
     // Never follow it in this window: that would replace the app.
     event.preventDefault();
-    if (event.button !== 0 || event.shiftKey || event.altKey || !window.getSelection()?.isCollapsed) return;
+    if (event.button !== 0 || event.shiftKey || event.altKey) return;
+    // An embed's "Open in browser" opens even while the embed is selected.
+    if (!link.closest(".page-image-tools") && !window.getSelection()?.isCollapsed) return;
     openLink(link.getAttribute("href")!);
   };
   const openLink = (href: string) => {
@@ -222,7 +224,7 @@ export function PageEditorView({
       {editor && pageLinks && <PageLinkMenu editor={editor} links={pageLinks} keyHandler={pageLinkKeys} />}
       {editor && <EmbedPrompt editor={editor} keyHandler={embedKeys} />}
       {editor && renderIconPicker && <CalloutIconPicker editor={editor} render={renderIconPicker} />}
-      {editor && <BlockHandle editor={editor} container={container} />}
+      {editor && <BlockHandle editor={editor} container={container} onOpenLink={openLink} />}
       {editor && <TableHandles editor={editor} container={container} />}
       {editor && <ConflictFrames editor={editor} container={container} />}
       {editor && (

@@ -7,7 +7,21 @@ import type { PageEditor } from "../editor.ts";
 import { BLOCKS } from "./blocks.ts";
 import { placeBeside, showRow } from "../placement.ts";
 import { type Line, useMenuPlacement } from "./position.ts";
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, ColorIcon, CopyIcon, DuplicateIcon, HighlighterIcon, TrashIcon, TurnIntoIcon } from "./icons.tsx";
+import { askForEmbedLink, embedToLink } from "../embeds.ts";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronRightIcon,
+  ColorIcon,
+  CopyIcon,
+  DuplicateIcon,
+  ExternalLinkIcon,
+  HighlighterIcon,
+  LinkIcon,
+  PencilIcon,
+  TrashIcon,
+  TurnIntoIcon,
+} from "./icons.tsx";
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = MAC ? "⌘" : "Ctrl+";
@@ -30,12 +44,18 @@ interface Action {
   run: () => void;
 }
 
-/** What the grip's menu does to a block: turn into, colour, background, duplicate, copy, move, delete. */
-export function BlockMenu({ editor, block, anchor, onClose }: {
+/**
+ * What the grip's menu does to a block: turn into, colour, background,
+ * duplicate, copy, move, delete; for an embed, also open, copy or change
+ * its link, or turn it back into the link (as its tools on hover do).
+ */
+export function BlockMenu({ editor, block, anchor, onOpenLink, onClose }: {
   editor: PageEditor;
   block: Block;
   /** Where the block's handle is, in window coordinates: the menu opens below it, or above. */
   anchor: () => Line;
+  /** Opens a link, as clicking one in the page does. */
+  onOpenLink: (href: string) => void;
   onClose: () => void;
 }) {
   const { view, commands } = editor;
@@ -63,7 +83,25 @@ export function BlockMenu({ editor, block, anchor, onClose }: {
     run();
     onClose();
   };
+  const link: string | null = block.node.type.name === "embed" ? block.node.attrs.url : null;
   const actions: Action[] = [
+    ...(link
+      ? [
+          { id: "openLink", label: "Open in browser", icon: <ExternalLinkIcon />, run: done(() => onOpenLink(link)) },
+          { id: "copyLink", label: "Copy link", icon: <LinkIcon />, run: done(() => void navigator.clipboard?.writeText(link)) },
+          {
+            id: "changeLink",
+            label: "Change link",
+            icon: <PencilIcon />,
+            // Closed first: the link field takes the focus.
+            run: () => {
+              onClose();
+              askForEmbedLink(view, current().pos);
+            },
+          },
+          { id: "toLink", label: "Turn into link", icon: <TurnIntoIcon />, run: done(() => embedToLink(view, current().pos)) },
+        ]
+      : []),
     ...(canTurn ? [{ id: "turnInto", label: "Turn into", icon: <TurnIntoIcon />, submenu: true, run: () => setSub({ id: "turnInto", row: opening("turnInto") }) }] : []),
     ...(canColor
       ? [

@@ -101,9 +101,11 @@ const pageScroller = () => (document.scrollingElement ?? document.documentElemen
  * grip moves the block; clicking it selects the block and opens its menu.
  * An image on its own line moves the same way when it's dragged itself.
  */
-export function BlockHandle({ editor, container }: {
+export function BlockHandle({ editor, container, onOpenLink }: {
   editor: PageEditor;
   container: React.RefObject<HTMLDivElement | null>;
+  /** Opens a link, as clicking one in the page does (an embed's "Open in browser"). */
+  onOpenLink: (href: string) => void;
 }) {
   const { view, commands } = editor;
   const [hovered, setHovered] = useState<number | null>(null);
@@ -349,6 +351,7 @@ export function BlockHandle({ editor, container }: {
           editor={editor}
           block={block}
           anchor={() => handle.current!.getBoundingClientRect()}
+          onOpenLink={onOpenLink}
           onClose={() => {
             setMenuOpen(false);
             view.focus();

@@ -111,12 +111,18 @@ const ICONS = {
   expand: '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
 };
 
-function button(label: string, icon: string, onClick: () => void): HTMLButtonElement {
+/** A tool's icon: the paths of one drawn as in Lucide. */
+export function toolIcon(icon: string): string {
+  return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
+}
+
+/** A button in the tools over an image or an embed, with an icon drawn as in Lucide. */
+export function button(label: string, icon: string, onClick: () => void): HTMLButtonElement {
   const el = document.createElement("button");
   el.type = "button";
   el.title = label;
   el.setAttribute("aria-label", label);
-  el.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
+  el.innerHTML = toolIcon(icon);
   el.addEventListener("click", (event) => {
     event.preventDefault();
     onClick();

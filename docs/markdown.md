@@ -294,6 +294,9 @@ its link alone on a line, with a comment above it that other tools skip:
   embed says so in its comment, `<!-- embed: 480px -->`; dragged back to
   the page's width, it's `<!-- embed -->` again. The height follows: 16:9
   for a video, 4:3 for a design or document.
+- **Its link:** an embed's tools (on hover) and its block menu open the
+  link in the browser, copy it, change it (keeping the width) or turn the
+  embed back into the plain link.
 - **Without the comment** a link is just a link, even alone on its line.
   A comment without a link it can embed under it is kept as an ordinary
   HTML comment.

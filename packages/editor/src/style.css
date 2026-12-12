@@ -565,7 +565,7 @@
   opacity: 0;
   transition: opacity 120ms;
 }
-.page-image-tools button {
+.page-image-tools :is(button, a) {
   display: grid;
   place-items: center;
   width: 26px;
@@ -577,7 +577,7 @@
   border-radius: 4px;
   cursor: pointer;
 }
-.page-image-tools button:hover { background: rgb(241 241 234 / 0.18); }
+.page-image-tools :is(button, a):hover { background: rgb(241 241 234 / 0.18); }
 .page-image-resize,
 .page-embed-resize {
   position: absolute;
@@ -598,8 +598,9 @@
 .page-image > .page-image-tools:focus-within,
 .page-image.ProseMirror-selectednode > :is(.page-image-tools, .page-image-resize),
 .page-image-resizing > .page-image-resize,
-.page-embed:hover > .page-embed-resize,
-.page-embed.ProseMirror-selectednode > .page-embed-resize,
+.page-embed:hover > :is(.page-image-tools, .page-embed-resize),
+.page-embed > .page-image-tools:focus-within,
+.page-embed.ProseMirror-selectednode > :is(.page-image-tools, .page-embed-resize),
 .page-embed-resizing > .page-embed-resize { opacity: 1; }
 .page-image-caption {
   display: block;

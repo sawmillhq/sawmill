@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
-import { closeEmbedQuestion, createPageEditor, embedFor, embedQuestion, insertEmbed } from "../src/index.ts";
+import { askForEmbedLink, changeEmbed, closeEmbedQuestion, createPageEditor, embedFor, embedQuestion, embedToLink, insertEmbed } from "../src/index.ts";
 
 const open = (markdown: string) => createPageEditor({ root: document.createElement("div"), markdown });
 const frames = (dom: HTMLElement) => Array.from(dom.querySelectorAll("iframe")).map((f) => f.getAttribute("src"));
@@ -65,7 +65,7 @@ describe("embeds", () => {
   test("are their link under an embed comment, read without changing the page", async () => {
     const editor = await open(`Watch this:\n\n<!-- embed -->\n\n<${YOUTUBE}>\n`);
     expect(frames(editor.view.dom)).toEqual([YOUTUBE_FRAME]);
-    expect(editor.view.dom.querySelector("a")).toBeNull(); // the embed takes the link's place
+    expect(editor.view.dom.querySelector("p a")).toBeNull(); // the embed takes the link's place
     expect(editor.save()).toBeNull();
     touch(editor.view);
     expect(editor.save()).toBe(`W!atch this:\n\n<!-- embed -->\n\n<${YOUTUBE}>\n`);
@@ -185,6 +185,54 @@ describe("embeds", () => {
     if (question?.kind !== "video") throw new Error("no question");
     insertEmbed(view, "https://vimeo.com/76979871", question.pos);
     expect(editor.save()).toBe("Intro.\n\n<!-- embed -->\n\n<https://vimeo.com/76979871>\n");
+    await editor.destroy();
+  });
+
+  test("have tools to copy, open or change their link, or turn back into it", async () => {
+    const editor = await open(`<!-- embed: 480px -->\n\n<${YOUTUBE}>\n\nEnd.\n`);
+    const { view } = editor;
+    const tools = view.dom.querySelector(".page-embed .page-image-tools")!;
+    expect(Array.from(tools.children).map((tool) => tool.getAttribute("aria-label"))).toEqual([
+      "Copy link",
+      "Open in browser",
+      "Change link",
+      "Turn into link",
+    ]);
+    // A link, which the editor opens as it opens any.
+    expect(tools.querySelector("a")!.getAttribute("href")).toBe(YOUTUBE);
+
+    tools.querySelector<HTMLButtonElement>('[aria-label="Change link"]')!.click();
+    expect(embedQuestion(view.state)).toEqual({ kind: "change", pos: 0, url: YOUTUBE });
+    // A link that can't be embedded changes nothing.
+    expect(changeEmbed(view, 0, "https://example.com/")).toBe(false);
+    expect(changeEmbed(view, 0, "https://vimeo.com/76979871")).toBe(true);
+    expect(embedQuestion(view.state)).toBeNull();
+    expect(frames(view.dom)).toEqual(["https://player.vimeo.com/video/76979871"]);
+    expect(tools.querySelector("a")!.getAttribute("href")).toBe("https://vimeo.com/76979871");
+    // It keeps its width.
+    expect(editor.save()).toBe("<!-- embed: 480px -->\n\n<https://vimeo.com/76979871>\n\nEnd.\n");
+
+    expect(embedToLink(view, 0)).toBe(true);
+    expect(frames(view.dom)).toEqual([]);
+    expect(editor.save()).toBe("<https://vimeo.com/76979871>\n\nEnd.\n");
+    // The cursor is after the link, and what's typed there isn't part of it.
+    view.dispatch(view.state.tr.insertText(" here"));
+    expect(editor.save()).toBe("<https://vimeo.com/76979871> here\n\nEnd.\n");
+    await editor.destroy();
+  });
+
+  test("an embed in a list turns back into its link in the list", async () => {
+    const editor = await open("- Item\n\n  <!-- embed -->\n\n  <https://vimeo.com/76979871>\n");
+    const { view } = editor;
+    let pos = -1;
+    view.state.doc.descendants((node, at) => {
+      if (node.type.name === "embed") pos = at;
+    });
+    askForEmbedLink(view, pos);
+    expect(embedQuestion(view.state)).toMatchObject({ kind: "change", pos });
+    closeEmbedQuestion(view);
+    expect(embedToLink(view, pos)).toBe(true);
+    expect(editor.save()).toBe("- Item\n\n  <https://vimeo.com/76979871>\n");
     await editor.destroy();
   });
 });

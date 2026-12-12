@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, test } from "vitest";
-import { TextSelection } from "@milkdown/kit/prose/state";
+import { NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
 import type { PageEditor } from "../src/index.ts";
 import { type IconPickerProps, PageEditorView } from "../src/react/index.ts";
 import { container, mount, newContainer, press } from "./reactMount.tsx";
@@ -311,6 +311,14 @@ describe("the page link menu", () => {
     await act(async () => void (await press(editor, "Enter")));
     expect(created).toEqual(["Road maps"]);
     expect(editor.save()).toBe("See [Road maps](../new/page.md)\n");
+  });
+
+  test("an embed's Open in browser opens its link, also while the embed is selected", async () => {
+    const editor = await mountWithPages("<!-- embed -->\n\n<https://vimeo.com/76979871>\n");
+    const { view } = editor;
+    await act(() => view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0))));
+    await act(() => container.querySelector<HTMLAnchorElement>('.page-embed [aria-label="Open in browser"]')!.click());
+    expect(opened).toEqual(["https://vimeo.com/76979871"]);
   });
 
   const slashLabels = () => [...container.querySelectorAll(".page-slash-menu .page-menu-label")].map((o) => o.textContent);
