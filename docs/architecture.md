@@ -338,10 +338,11 @@ What counts as a security problem is in [SECURITY.md](../SECURITY.md).
 
 - Two Rust workspaces: the root (`crates/docsync`, Rust 1.89+) and
   `apps/desktop/src-tauri` (its own, Rust 1.94+).
-- CI on pull requests, filtered by path: `ci.yml` (docsync), `app.yml`
-  (the app, Rust and TypeScript), `editor.yml` (the editor, with WebKit
-  browser tests). `nightly.yml` runs a longer sync simulation and other
-  platforms.
+- CI is one workflow, `ci.yml`: on pull requests, each job filtered by
+  path (docsync, the app's Rust and TypeScript, the editor with WebKit
+  browser tests, file length). It also runs on pushes to main, only to
+  save the Rust caches that PRs start from. `nightly.yml` runs a longer
+  sync simulation and other platforms.
 - A `v*` tag runs `release.yml`: a signed Apple Silicon build, published as a GitHub Release with the
   `CHANGELOG.md` section as notes; the app updates itself from there.
 - Dev builds are a separate app (`dev.sawmill.app.dev`) with their own

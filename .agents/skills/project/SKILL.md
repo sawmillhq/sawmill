@@ -62,7 +62,7 @@ wins.
   three in that folder.
 - Frontend (`apps/desktop`, `packages/editor`): `npm run typecheck` and
   `npm test </dev/null`.
-- File length: `scripts/check-file-length.sh` (CI, `size.yml`) fails any
+- File length: `scripts/check-file-length.sh` (CI, `ci.yml`) fails any
   Rust or TypeScript file over 1,000 lines. Split well before that, by
   what the parts do (a module or folder per part).
 
@@ -90,9 +90,9 @@ For the housekeeping full pass:
     <crate> --precise <version>` prints what stands in the way.
   - What no tool reports: the actions in `.github/workflows/`, and the Rust and Node versions CI uses.
     `@types/node` follows that Node version, not the newest.
-  - The Playwright image of the browser tests (`editor.yml`) follows
+  - The Playwright image of the browser tests (`ci.yml`) follows
     `playwright-core`: CI fails until both say the same version. The
-    version is in `editor.yml` twice, the image tag and the step that
+    version is in `ci.yml` twice, the image tag and the step that
     checks it: change both.
   - `release.yml` pins its actions to a commit: `gh api
     repos/<owner>/<action>/commits/<tag> --jq .sha` gives a tag's.
