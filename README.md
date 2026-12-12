@@ -96,7 +96,7 @@ Sawmill is three parts:
 How the parts fit together, with diagrams:
 [docs/architecture.md](docs/architecture.md).
 
-Requires Rust 1.89+ and git 2.43+ (Rust 1.94+ and Node 24+ for the app and
+Requires Rust 1.89+ and git 2.43+ (Rust 1.94+ and Node 26+ for the app and
 the editor). The desktop app ships with its own git.
 
 Want to help? Bug fixes are welcome; see
