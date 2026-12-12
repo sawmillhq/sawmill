@@ -13,7 +13,7 @@ use tauri::State;
 
 use crate::ai::skills;
 use crate::commands::{self, AppState, CmdResult, Conflict, text};
-use crate::{ai, devlog, inbox};
+use crate::{ai, devlog};
 
 pub mod device;
 pub mod schedule;
@@ -151,9 +151,11 @@ pub static MAKING: LazyLock<String> = LazyLock::new(|| {
 });
 
 /// Who the agent `id` is, as the AI gets it: its name and what it does,
-/// its skills, its notes and its items in the Inbox, with the rules every
-/// agent answers by, how it changes itself and how it reports. `None` when
-/// the space has no such agent.
+/// its skills and its notes, with the rules every agent answers by, how it
+/// changes itself and how it reports. `None` when the space has no such
+/// agent. It changes only when the agent does, so a conversation's prompt
+/// cache holds between questions: what changes more often (its open Inbox
+/// items, the open page) goes with each question.
 pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     let agent = read(ws, id)?;
     let mut text = format!(
@@ -202,9 +204,6 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
             "\n\nWhat people told you about your work before. Keep to it.\n\n<notes>\n{}\n</notes>",
             notes.trim()
         ));
-    }
-    if let Some(items) = inbox::open_items(ws, id) {
-        text.push_str(&format!("\n\n{items}"));
     }
     Some(text)
 }
@@ -391,7 +390,8 @@ mod tests {
             ..Default::default()
         };
         ws.report(&id, &report, 100).unwrap();
-        assert!(instructions(&ws, &id).unwrap().contains("<item name=\"hook\">"));
+        // Its open items go with each question instead (chat.rs).
+        assert_eq!(instructions(&ws, &id).unwrap(), full);
     }
 
     #[test]
