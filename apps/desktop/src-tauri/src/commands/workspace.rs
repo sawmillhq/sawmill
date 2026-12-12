@@ -260,12 +260,13 @@ pub async fn set_workspace_icon(
     state.with(&workspace, |s| s.set_icon(icon.as_deref()))?
 }
 
-/// Show a space's folder in Finder, Explorer or the file manager.
+/// Open a space's folder in Finder, Explorer or the file manager: its
+/// files, not the folder around it with the space's folder selected.
 #[tauri::command]
 pub async fn show_workspace_folder(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<()> {
     let (engine, _) = state.engine(&workspace)?;
     blocking("show_workspace_folder", move || {
-        tauri_plugin_opener::reveal_item_in_dir(engine.root()).map_err(text)
+        tauri_plugin_opener::open_path(engine.root(), None::<&str>).map_err(text)
     })
     .await
 }

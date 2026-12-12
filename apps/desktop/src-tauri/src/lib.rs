@@ -22,6 +22,7 @@ mod person;
 mod search;
 mod session;
 mod show;
+mod terminal;
 mod trash;
 mod tree;
 mod updater;
@@ -146,6 +147,7 @@ pub fn run() {
             commands::create_workspace,
             commands::join_workspace,
             commands::show_workspace_folder,
+            terminal::open_workspace_terminal,
             commands::workspace_info,
             commands::rename_workspace,
             commands::set_workspace_icon,

@@ -498,9 +498,7 @@ Not on the path above. Picked up when something needs them or there is room.
       command menu, and an optional vim mode in the editor. It starts
       with all the shortcuts looked at again in one go, which is when the
       Inbox gets its key (decided on 2026-12-10).
-- [ ] **Open elsewhere.** "Open in terminal" and "Open in editor" for the
-      workspace folder. (Instead of a terminal built into the app: developers
-      already have one they like.)
+- [x] **Open elsewhere.** (#365, #366) Open in terminal, Show in Finder.
 - [ ] **Developer mode.** (#367) Off by default, for whoever builds the
       agents: an agent's files beside its page (its folder, with a view of
       the code; done in #367), the raw commands and file changes in the

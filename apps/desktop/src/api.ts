@@ -431,6 +431,8 @@ function makeSpaceApi(workspace: string) {
     /** The space, read fresh: a sync may have renamed it. */
     workspaceInfo: () => call<WorkspaceInfo>("workspace_info"),
     showWorkspaceFolder: () => call<void>("show_workspace_folder"),
+    /** A new window of the device's terminal, in the workspace's folder. */
+    openWorkspaceTerminal: () => call<void>("open_workspace_terminal"),
     /** Rename the workspace on every device; folders and remotes keep their names. */
     renameWorkspace: (name: string) => call<WorkspaceInfo>("rename_workspace", { name }),
     /** An emoji, `fluent:<name>`, or `assets/<file>` (from `addWorkspaceAsset`); null removes it. */
