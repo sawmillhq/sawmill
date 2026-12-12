@@ -4,6 +4,7 @@ import {
   NO_TABS,
   type Tabs,
   closeTab,
+  closeTabsShowing,
   isPlace,
   lastTabIn,
   moveTab,
@@ -91,6 +92,29 @@ describe("placeExists", () => {
     expect(placeExists({ kind: "chat", space: "/s", chat: "c1" }, open)).toBe(true);
     expect(placeExists({ kind: "new", mode: "work" }, open)).toBe(true);
     expect(placeExists(inbox, open)).toBe(true);
+  });
+});
+
+describe("closeTabsShowing", () => {
+  // a, b, a again, the Inbox; a's page is gone.
+  const four = showIn(showIn(showIn(shown(page("a")), page("b"), true), page("a"), true), inbox, true);
+  const gone = (place: Place) => place.kind === "page" && place.page === "a";
+
+  it("closes every tab showing it, keeping the selected one", () => {
+    const tabs = closeTabsShowing(selectTab(four, 1), gone);
+    expect(placesOf(tabs)).toEqual([page("b"), inbox]);
+    expect(shownIn(tabs)).toEqual(page("b"));
+  });
+
+  it("selects the tab that comes into the place of the selected one", () => {
+    expect(shownIn(closeTabsShowing(selectTab(four, 2), gone))).toEqual(inbox);
+    expect(shownIn(closeTabsShowing(selectTab(four, 0), gone))).toEqual(page("b"));
+  });
+
+  it("leaves a tab that only had it earlier, and none when every tab showed it", () => {
+    const earlier = shown(page("a"), page("b"));
+    expect(closeTabsShowing(earlier, gone)).toBe(earlier);
+    expect(closeTabsShowing(shown(page("a")), gone)).toEqual(NO_TABS);
   });
 });
 
