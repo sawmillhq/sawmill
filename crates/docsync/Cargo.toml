@@ -16,9 +16,9 @@ serde_json = "1"
 thiserror = "2"
 yaml-rust2 = { version = "0.13", default-features = false }
 
-# Where the system's TLS isn't the one libgit2 uses (macOS, iOS and Windows
-# have their own), OpenSSL built in, so the app doesn't need the device's.
-[target.'cfg(not(any(target_vendor = "apple", windows)))'.dependencies]
+# git2 links OpenSSL on every Unix, Apple's included (where libgit2 itself
+# uses the system's TLS): built in, so the app never needs the device's.
+[target.'cfg(unix)'.dependencies]
 git2 = { version = "0.21.0", default-features = false, features = ["vendored-openssl"] }
 
 [dev-dependencies]

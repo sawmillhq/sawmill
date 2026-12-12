@@ -448,6 +448,12 @@ For the `architecture` skill:
   `folder_refs` in libgit/transfer.rs). libgit2 also can't count a merged
   file's conflicts (`count_conflicts`), and its history walks are ours
   (libgit/history.rs, git log's default simplification).
+- `git2` links OpenSSL on every Unix, macOS and iOS too, even where libgit2
+  uses the system's TLS; built against Homebrew's, the app wouldn't start on
+  a Mac without it. So docsync builds it in (`vendored-openssl` under
+  `cfg(unix)`). After a dependency change, `otool -L
+  apps/desktop/src-tauri/target/debug/sawmill` must list no `/opt/homebrew`
+  library.
 - After an update, macOS can take seconds to hand over the keychain (it may
   ask the user). Nothing on the way to the first page may wait for
   `github::user()` or `access_token()`: use `github::known_user()`, and
