@@ -150,7 +150,7 @@ export function IconControl({
   };
 
   return (
-    <div ref={root} className={"page-icon-bar" + (picture ? "" : " empty")}>
+    <div ref={root} className={"page-icon-bar" + (picture ? "" : " no-icon")}>
       {picture ? (
         <button
           ref={anchor}

@@ -76,10 +76,10 @@ interface SidebarProps {
   onReorder: (order: string[]) => void;
   onSelect: (space: string, id: string) => void;
   onCreate: (space: string, parent: string | null) => void;
+  /** "+" by a space or a page: asks what to add there. */
+  onAdd: (space: string, parent: string | null) => void;
   /** Move a page dragged in a space's tree. */
   onMove: (space: string, id: string, move: PageMove) => void;
-  /** A new page that shows a database. */
-  onCreateDatabase: (space: string) => void;
   /** Import Markdown files and folders as pages. */
   onImport: (space: string, sources: string[]) => void;
   onWorkspaceChange: (w: WorkspaceInfo) => void;
@@ -274,8 +274,7 @@ export function Sidebar(props: SidebarProps) {
                       expanded={expanded}
                       trouble={info && syncTrouble(info, status) ? "This workspace's changes aren't reaching your other devices" : null}
                       onToggle={() => !order.wasDrag() && props.onToggleSpace(path)}
-                      onCreate={() => props.onCreate(path, null)}
-                      onCreateDatabase={() => props.onCreateDatabase(path)}
+                      onCreate={() => props.onAdd(path, null)}
                       onImport={(sources) => props.onImport(path, sources)}
                       onRenamed={props.onWorkspaceChange}
                       onOpenSettings={() => props.onOpenSettings(path)}
@@ -289,7 +288,7 @@ export function Sidebar(props: SidebarProps) {
                             pages={library[path] ?? []}
                             selected={selected?.space === path ? selected.page : null}
                             onSelect={(id) => props.onSelect(path, id)}
-                            onCreate={(parent) => props.onCreate(path, parent)}
+                            onCreate={(parent) => props.onAdd(path, parent)}
                             onMove={(id, move) => props.onMove(path, id, move)}
                           />
                         </SpaceContext.Provider>

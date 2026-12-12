@@ -135,6 +135,23 @@ export function newViewName(views: View[], base: string): string {
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
+/** The views in tab order, as the page file reads them: by position, then id. */
+export function sortViews(views: View[]): View[] {
+  const pos = (v: View) => v.position ?? Infinity;
+  return [...views].sort((a, b) => pos(a) - pos(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * The views whose position changes when the tab at `from` is dragged to
+ * index `to` (as the strip ends up): usually just the one dragged.
+ */
+export function movedViews(views: View[], from: number, to: number): View[] {
+  const item = views[from];
+  const others = views.filter((_, i) => i !== from);
+  const positions = placeBetween(others, to, item, (v) => v.position ?? Infinity);
+  return views.filter((v) => v.id in positions).map((v) => ({ ...v, position: positions[v.id] }));
+}
+
 /** A position after every view. */
 export function nextViewPosition(views: View[]): number {
   return Math.floor(Math.max(-1, ...views.map((v) => v.position ?? -1))) + 1;

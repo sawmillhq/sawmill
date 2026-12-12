@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ActivityRow, type Who, activity, seenChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
+import { useAddPage } from "./AddPageDialog.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { showUpdate, useAppUpdates } from "./appUpdates.ts";
@@ -610,13 +611,14 @@ function WorkspaceView({
   };
 
   const searchSpaces = spacesToSearch(open, current, pages, agents);
+  const addPage = useAddPage({ spaces: open, pages, create, onError: setError });
 
   // From ⌘K, or from a new tab (`inTab`), where what's chosen takes the tab's place, a page in the main pane.
   const runSearch = (action: SearchAction, inTab = false) => {
     setDialog(null);
     if (action.kind === "openPage") (inTab ? select : openPage)(action.space, action.id, action.reveal ?? null);
     else if (action.kind === "newChat") newChat(null, action.draft);
-    else void create(current.path, null, action.title);
+    else void create(current.path, null, action.title, action.database ? "database" : "page");
   };
 
   // What "[[" links to in the current space. One object, as the editors read it once per change.
@@ -769,8 +771,8 @@ function WorkspaceView({
           onReorder={reorderSpaces}
           onSelect={(space, id) => void select(space, id)}
           onCreate={(space, parent) => void create(space, parent)}
+          onAdd={addPage.ask}
           onMove={(space, id, move) => void movePage(space, id, move)}
-          onCreateDatabase={(space) => void create(space, null, "", "database")}
           onImport={(space, sources) => void importPages(space, sources)}
           onWorkspaceChange={updateInfo}
           onSpacesChange={changeSpaces}
@@ -961,6 +963,7 @@ function WorkspaceView({
         {dialog === "search" && (
           <Search spaces={searchSpaces} onAction={runSearch} onClose={() => setDialog(null)} />
         )}
+        {addPage.dialog}
         {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
         {dialog === "trash" && (
           <TrashView spaces={open} onRestored={(space) => void reload(space)} onError={setError} onClose={() => setDialog(null)} />

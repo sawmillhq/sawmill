@@ -451,3 +451,120 @@
   right: 4px;
   color: var(--accent);
 }
+
+/* ---- "+" in the sidebar: what to add (AddPageDialog.tsx) ------------------- */
+
+.dialog.add-page {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 32px));
+}
+
+.add-page-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.add-page-where {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.add-page-where strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.add-page-body {
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.add-page-new,
+.add-page-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.add-page-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-page-card:hover {
+  background: var(--hover);
+}
+
+.add-page-card svg {
+  color: var(--muted);
+}
+
+.add-page-card-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.add-page-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.add-page-section h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.add-page-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 200px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.add-page-search:focus-within {
+  border-color: var(--accent);
+}
+
+.add-page-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+}
+
+.add-page-search-input:focus {
+  outline: none;
+}
+
+.add-page-note {
+  margin: 4px 0 10px;
+}

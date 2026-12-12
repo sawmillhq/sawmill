@@ -10,17 +10,28 @@ const spans = [
 ];
 
 describe("dropIndex", () => {
-  it("goes past a tab once the dragged tab's middle passes the other's", () => {
+  it("goes past a tab once the dragged tab's leading edge reaches the other's middle", () => {
     expect(dropIndex(spans, 0, 0)).toBe(0);
-    expect(dropIndex(spans, 0, 99)).toBe(0);
-    expect(dropIndex(spans, 0, 101)).toBe(1);
-    expect(dropIndex(spans, 0, 250)).toBe(2);
-    expect(dropIndex(spans, 0, 280)).toBe(3);
-    expect(dropIndex(spans, 2, -101)).toBe(1);
+    expect(dropIndex(spans, 0, 49)).toBe(0);
+    expect(dropIndex(spans, 0, 50)).toBe(1);
+    expect(dropIndex(spans, 0, 150)).toBe(2);
+    expect(dropIndex(spans, 0, 225)).toBe(3);
+    expect(dropIndex(spans, 2, -49)).toBe(2);
+    expect(dropIndex(spans, 2, -50)).toBe(1);
     expect(dropIndex(spans, 3, -300)).toBe(0);
-    // As far as it goes: tabs of one width meet middle to middle at the end.
-    expect(dropIndex(spans.slice(0, 3), 0, 200)).toBe(2);
-    expect(dropIndex(spans.slice(0, 3), 2, -200)).toBe(0);
+  });
+
+  it("passes every tab when dragged as far as it goes, whatever their widths", () => {
+    // A wide tab second, a narrow one first: as far left as it goes, it's first.
+    const views = [
+      { left: 0, width: 60 },
+      { left: 60, width: 90 },
+      { left: 150, width: 70 },
+    ];
+    expect(dropIndex(views, 1, -60)).toBe(0);
+    expect(dropIndex(views, 1, 70)).toBe(2);
+    expect(dropIndex(views, 0, 160)).toBe(2);
+    expect(dropIndex(views, 2, -150)).toBe(0);
   });
 });
 

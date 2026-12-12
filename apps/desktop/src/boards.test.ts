@@ -6,8 +6,10 @@ import {
   dropPositions,
   fieldText,
   lanes,
+  movedViews,
   newViewName,
   nextViewPosition,
+  sortViews,
   titleColumn,
   viewOrder,
 } from "./boards.ts";
@@ -153,4 +155,20 @@ test("a card shows linked rows by their titles and leaves out rows that are gone
   const related = { projects: { name: "Projects", rows: [{ id: "x", name: "" }] } };
   expect(fieldText(project, ["x", "gone"], related)).toBe("Untitled");
   expect(fieldText(col("t", { type: "created_time" }), 0)).not.toBe("0");
+});
+
+test("a view dragged to another place in the tabs moves there, and keeps that order on reading back", () => {
+  const views = [view({ id: "a", position: 0 }), view({ id: "b", position: 1 }), view({ id: "c", position: 2 })];
+  const ids = (vs: View[]) => vs.map((v) => v.id);
+  const apply = (from: number, to: number) => {
+    const moved = movedViews(views, from, to);
+    return sortViews(views.map((v) => moved.find((m) => m.id === v.id) ?? v));
+  };
+  expect(ids(apply(0, 2))).toEqual(["b", "c", "a"]);
+  expect(ids(apply(2, 0))).toEqual(["c", "a", "b"]);
+  expect(ids(apply(0, 1))).toEqual(["b", "a", "c"]);
+  expect(movedViews(views, 1, 1)).toEqual([]);
+  // Views written without a position are numbered as they're shown.
+  const loose = [view({ id: "x", position: null }), view({ id: "y", position: null })];
+  expect(ids(sortViews(loose.map((v) => movedViews(loose, 1, 0).find((m) => m.id === v.id) ?? v)))).toEqual(["y", "x"]);
 });

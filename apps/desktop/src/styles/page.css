@@ -78,7 +78,7 @@
 
 /* No icon: "Add icon" in the space above the title, shown while the
    pointer is over the title or the button, as in Notion. */
-.page-icon-bar.empty {
+.page-icon-bar.no-icon {
   height: 0;
   margin: 0;
 }

@@ -231,8 +231,8 @@ function TreeItem({
         <RowPageMenu rows={rows} rowKey={page.id} space={space} page={page} />
         <button
           className="icon-button row-action"
-          title="Add a page inside"
-          aria-label="Add a page inside"
+          title="Add a page or database inside"
+          aria-label="Add a page or database inside"
           onClick={(e) => {
             e.stopPropagation();
             onCreate(page.id);

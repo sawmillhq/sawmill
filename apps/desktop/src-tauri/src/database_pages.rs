@@ -92,22 +92,24 @@ pub fn info(ws: &Workspace, meta: &serde_json::Value) -> Option<DatabasePageInfo
     })
 }
 
-/// A new database page. In a workspace without databases it gets a new one
-/// named after it at once; otherwise the page asks which to show.
-fn create(ws: &Workspace, title: &str, parent: Option<&str>) -> CmdResult<String> {
-    let database = if ws.list_databases().map_err(text)?.is_empty() {
-        Some(crate::databases::create(
+/// A new database page showing `database`, or a new database named after
+/// the page when it's `None`.
+fn create(ws: &Workspace, title: &str, parent: Option<&str>, database: Option<&str>) -> CmdResult<String> {
+    let database = match database {
+        Some(db) if !ws.database_exists(db) => {
+            return Err("This database no longer exists.".into());
+        }
+        Some(db) => db.to_string(),
+        None => crate::databases::create(
             ws,
             if title.trim().is_empty() {
                 "Untitled"
             } else {
                 title
             },
-        )?)
-    } else {
-        None
+        )?,
     };
-    ws.create_database_page(title, parent, database.as_deref())
+    ws.create_database_page(title, parent, Some(&database))
         .map_err(text)
 }
 
@@ -117,10 +119,16 @@ pub async fn create_database_page(
     workspace: PathBuf,
     title: String,
     parent: Option<String>,
+    database: Option<String>,
 ) -> CmdResult<String> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("create_database_page", move || {
-        let id = create(&Workspace::new(engine.root()), &title, parent.as_deref())?;
+        let id = create(
+            &Workspace::new(engine.root()),
+            &title,
+            parent.as_deref(),
+            database.as_deref(),
+        )?;
         devlog::info("app", format!("Created database page {id}"));
         edited();
         Ok(id)
@@ -194,21 +202,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_first_database_page_gets_a_database_and_later_ones_ask() {
+    fn a_database_page_gets_a_new_database_or_shows_one_there_is() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let first = create(&ws, "Tasks", None).unwrap();
+        let first = create(&ws, "Tasks", None, None).unwrap();
         let shown = info(&ws, &ws.read_page_meta(&first).unwrap()).unwrap();
         assert!(shown.exists);
-        assert_eq!(
-            ws.read_schema(shown.id.as_deref().unwrap()).unwrap().name,
-            "Tasks"
-        );
+        let db = shown.id.unwrap();
+        assert_eq!(ws.read_schema(&db).unwrap().name, "Tasks");
         assert_eq!(shown.views.len(), 1);
 
-        let second = create(&ws, "", None).unwrap();
+        // Another empty one gets a database of its own, even with one there.
+        let second = create(&ws, "", None, None).unwrap();
         let shown = info(&ws, &ws.read_page_meta(&second).unwrap()).unwrap();
-        assert_eq!((shown.id, shown.exists), (None, false));
+        assert!(shown.exists);
+        assert_ne!(shown.id.as_deref(), Some(db.as_str()));
+        assert_eq!(
+            ws.read_schema(shown.id.as_deref().unwrap()).unwrap().name,
+            "Untitled"
+        );
+
+        let third = create(&ws, "Tasks", None, Some(&db)).unwrap();
+        let shown = info(&ws, &ws.read_page_meta(&third).unwrap()).unwrap();
+        assert_eq!(shown.id.as_deref(), Some(db.as_str()));
+        assert!(create(&ws, "Gone", None, Some("nope")).is_err());
         assert!(info(&ws, &serde_json::json!({"title": "plain"})).is_none());
     }
 
@@ -216,7 +233,7 @@ mod tests {
     fn a_database_is_deleted_with_the_last_page_showing_it() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let a = create(&ws, "A", None).unwrap();
+        let a = create(&ws, "A", None, None).unwrap();
         let db = DatabasePage::from_meta(&ws.read_page_meta(&a).unwrap())
             .unwrap()
             .database
