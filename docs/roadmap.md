@@ -230,7 +230,7 @@ follows in this order, each useful without the next.
       second conversation beside the one that fills the window; and what
       a conversation is about stays in the message box until it's taken
       out, where today it follows the page in the other pane.
-- [x] **Tabs.** (#339) One row for both modes, each tab its own history.
+- [x] **Tabs**, one row for both modes, each with its own history (#350).
 
 ### More than one space
 
