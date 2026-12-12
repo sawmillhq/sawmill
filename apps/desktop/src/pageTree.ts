@@ -15,6 +15,18 @@ export function childrenOf(pages: PageSummary[]): Children {
   return map;
 }
 
+/**
+ * The page before (-1) or after (1) `selected` in Library's tree, as
+ * ⌥⌘↑ and ⌥⌘↓ go: from no page, the last or the first. Rows and an
+ * agent's pages aren't in the tree. Null when there are no pages.
+ */
+export function pageBeside(pages: PageSummary[], selected: string | null, by: 1 | -1): string | null {
+  const order = displayOrder(pages.filter((p) => p.kind !== "row" && !p.agent));
+  if (!order.length) return null;
+  const at = order.findIndex((p) => p.id === selected);
+  return order[at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, at + by))].id;
+}
+
 /** Every page, top to bottom as in the sidebar with everything expanded. */
 export function displayOrder(pages: PageSummary[]): PageSummary[] {
   const children = childrenOf(pages);

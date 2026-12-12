@@ -36,7 +36,7 @@ import { Popover } from "./Popover.tsx";
 import { Resizer } from "./Resizer.tsx";
 import { tip } from "./shortcuts.ts";
 import { CHAT_WIDTH } from "./sidebarLayout.ts";
-import { type NavProps, PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
+import { PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
 
 /** The answers being written, in every space and chat. */
 export const answers = new Answers();
@@ -97,8 +97,8 @@ interface ChatPanelProps {
   opened: number;
   /** The pane it's in: the main one, where it has the window's width, or the side one. */
   place: "main" | "side";
-  /** In the main pane: what its bar starts with, as a page's does. */
-  nav: NavProps;
+  /** In the main pane: its tabs, over the bar, as over a page's (TabBar.tsx). */
+  tabs?: ReactNode;
   /** In the main pane: the window's notices, which show under the bar there. */
   notices?: ReactNode;
   /** From the side pane to the main one. */
@@ -331,8 +331,8 @@ export function ChatPanel(props: ChatPanelProps) {
     >
       <div className="pane-clip">
         <div className="pane-content">
+          {main && props.tabs}
           <PaneTitleBar
-            nav={main ? props.nav : undefined}
             title={
               <Popover
                 label="Talk to"

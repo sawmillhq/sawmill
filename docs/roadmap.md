@@ -230,12 +230,7 @@ follows in this order, each useful without the next.
       second conversation beside the one that fills the window; and what
       a conversation is about stays in the message box until it's taken
       out, where today it follows the page in the other pane.
-- [ ] **Tabs.** More than one page, skill, agent or conversation open in
-      the main pane, each in its own tab with its own history. There is
-      still one back and one forward button, for the selected tab.
-      ⌘-click or a menu item opens something in a new tab, and ⌘W closes
-      one. The open tabs are kept for each mode, so they are still there
-      after a restart.
+- [x] **Tabs.** (#339) One row for both modes, each tab its own history.
 
 ### More than one space
 

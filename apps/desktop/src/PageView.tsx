@@ -1,4 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
+import { Plus } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { PageEditor, Reader } from "@sawmill/editor";
 import { type ReactNode, type Ref, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -20,6 +21,7 @@ import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { Backlinks } from "./Backlinks.tsx";
+import { PagesArt } from "./Graphics.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
 import { keepPlace } from "./pageScroll.ts";
@@ -70,6 +72,20 @@ interface PageViewProps {
 }
 
 /** Loads the page, then hands over to the editor once it has the body, or to the database page. */
+/** Library's main pane with no page open: one to pick, or the first to start. */
+export function NoPage({ hasPages, onNew }: { hasPages: boolean; onNew: () => void }) {
+  return (
+    <div className="empty">
+      <PagesArt />
+      <h2>{hasPages ? "Pick up where you left off" : "A fresh, empty workspace"}</h2>
+      <p>{hasPages ? "Choose a page on the left, or start a new one." : "Start your first page: notes, plans, anything."}</p>
+      <button className="button primary" onClick={onNew}>
+        <Plus size={15} aria-hidden /> New page
+      </button>
+    </div>
+  );
+}
+
 export function PageView(props: PageViewProps) {
   const [page, setPage] = useState<Page | null>(null);
   const { id, onError, onRenamed, onLoaded } = props;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ancestry, displayOrder, pagesInside, search, trail } from "./pageTree.ts";
+import { ancestry, displayOrder, pageBeside, pagesInside, search, trail } from "./pageTree.ts";
 
 const pages = [
   { id: "a", title: "Alpha", parent: null, kind: "page" as const, database: null, position: null, icon: null },
@@ -16,6 +16,16 @@ test("pages inside a page are counted at any depth, without rows", () => {
 
 test("display order is depth first, like the sidebar", () => {
   expect(displayOrder(pages).map((p) => p.id)).toEqual(["a", "a1", "a1x", "b"]);
+});
+
+test("the page before or after goes through that order, leaving out rows and an agent's pages", () => {
+  const more = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null, icon: null }, { ...pages[1], id: "s", agent: "coach" }];
+  expect(pageBeside(more, "a1", 1)).toBe("a1x");
+  expect(pageBeside(more, "a", -1)).toBe("a");
+  expect(pageBeside(more, "b", 1)).toBe("b");
+  expect(pageBeside(more, null, 1)).toBe("a");
+  expect(pageBeside(more, null, -1)).toBe("b");
+  expect(pageBeside([], null, 1)).toBeNull();
 });
 
 test("ancestry lists parents outermost first", () => {

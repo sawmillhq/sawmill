@@ -1,5 +1,5 @@
 import { CalendarClock, CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
+import { type DOMAttributes, type ReactNode, useMemo } from "react";
 import { ActivityList } from "./Activity.tsx";
 import { type ActivityRow, type Who, whoName } from "./activity.ts";
 import { AgentList } from "./AgentList.tsx";
@@ -90,6 +90,8 @@ interface SidebarProps {
   /** Settings, on a space's section when one is given. */
   onOpenSettings: (space?: string) => void;
   onSearch: () => void;
+  /** For opening a row in a new tab (NewTabMenu.tsx). */
+  rowEvents: Pick<DOMAttributes<HTMLElement>, "onPointerDownCapture" | "onContextMenu">;
   /** What was deleted, to restore or delete forever. */
   onOpenTrash: () => void;
   width: number;
@@ -158,12 +160,17 @@ export function Sidebar(props: SidebarProps) {
     // Hidden, it stays in the page (so it can slide closed and open) but
     // can't be clicked or tabbed into.
     // The system's menu (Look Up, Inspect Element) has nothing for the sidebar's
-    // rows; theirs open on a right-click. A text field keeps it, for copy and paste.
+    // rows; theirs open on a right-click, and a row without one offers to open
+    // in a new tab (NewTabMenu.tsx). A text field keeps it, for copy and paste.
     <aside
       className={`sidebar ${mode}`}
       inert={props.hidden}
       aria-hidden={props.hidden || undefined}
-      onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
+      onPointerDownCapture={props.rowEvents.onPointerDownCapture}
+      onContextMenu={(e) => {
+        props.rowEvents.onContextMenu?.(e);
+        if (!(e.target as HTMLElement).closest("input, textarea")) e.preventDefault();
+      }}
     >
       <div className="sidebar-clip">
         <div className="sidebar-content" style={{ width: props.width }}>
@@ -185,6 +192,7 @@ export function Sidebar(props: SidebarProps) {
             </button>
             <button
               className={"sidebar-row" + (props.inboxOpen ? " selected" : "")}
+              data-tab
               title="What your agents have for you"
               aria-current={props.inboxOpen ? "page" : undefined}
               onClick={props.onOpenInbox}
@@ -200,6 +208,7 @@ export function Sidebar(props: SidebarProps) {
             <div className={"sidebar-split" + (props.scheduled.open ? " selected" : "")}>
               <button
                 className="sidebar-row"
+                data-tab
                 title="Every skill that starts by itself"
                 aria-current={props.scheduled.open ? "page" : undefined}
                 onClick={props.scheduled.onOpen}

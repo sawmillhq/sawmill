@@ -3,7 +3,7 @@
 // sidebar shows the mode of what the main pane holds, and its switch leads
 // to where the other mode was left. This is the logic, apart from how it's
 // drawn (Sidebar.tsx).
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Place } from "./history.ts";
 import type { ChatPlace } from "./panes.ts";
 
@@ -13,22 +13,11 @@ export type Mode = "work" | "library";
  * The mode of what the main pane holds (null: nothing). A page is
  * Library's, and so is an empty pane, which offers a page to start with;
  * the Inbox, a conversation, Activity, an agent and its skills (pages of
- * the agent) are Work's.
+ * the agent) are Work's. A new tab is the mode's it was opened in.
  */
 export function modeOf(main: Place | null): Mode {
+  if (main?.kind === "new") return main.mode;
   return main === null || (main.kind === "page" && !main.agent) ? "library" : "work";
-}
-
-/**
- * Where the switch to `mode` leads: the place of its kind visited last
- * (`places`, in the order they were visited) that is still there. Null
- * when there's none yet.
- */
-export function lastIn(mode: Mode, places: Place[], exists: (place: Place) => boolean): Place | null {
-  for (let i = places.length - 1; i >= 0; i--) {
-    if (modeOf(places[i]) === mode && exists(places[i])) return places[i];
-  }
-  return null;
 }
 
 /**
@@ -40,6 +29,21 @@ export function lastIn(mode: Mode, places: Place[], exists: (place: Place) => bo
  */
 export function pageGoes(mode: Mode, space: string, current: string): "beside" | "main" {
   return mode === "work" && space === current ? "beside" : "main";
+}
+
+/**
+ * The mode the sidebar shows: the main pane's (`mode`), or the other one
+ * the switch was turned to while no tab showed it (`browse`). Only the
+ * sidebar changes then, until the main pane shows another mode or another
+ * tab (`tab`, its id) is selected.
+ */
+export function useSidebarMode(mode: Mode, tab: number | undefined) {
+  const [browsing, setBrowsing] = useState<{ to: Mode; from: Mode } | null>(null);
+  useEffect(() => setBrowsing(null), [tab, mode]);
+  return {
+    shown: browsing && browsing.from === mode ? browsing.to : mode,
+    browse: (to: Mode) => setBrowsing(to === mode ? null : { to, from: mode }),
+  };
 }
 
 /** What a mode had beside its main pane when it was left: where the conversation was, and which one. */
@@ -84,8 +88,9 @@ export function useLeft(mode: Mode, chat: ChatPlace, showing: Left["showing"]): 
   return left.current;
 }
 
-/** The space a place is in, when it says: a page, an agent, an Inbox item. */
+/** The space a place is in, when it says: a page, an agent, a conversation, an Inbox item. */
 export function spaceOf(place: Place | null): string | null {
   if (place?.kind === "page" || place?.kind === "agent") return place.space;
+  if (place?.kind === "chat") return place.space ?? null;
   return place?.kind === "inbox" ? (place.item?.space ?? null) : null;
 }

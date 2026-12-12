@@ -1,5 +1,7 @@
 // The window's title bar, drawn by the app: one strip across the top of the
 // sidebar and one across each pane, the same height, so they read as one bar.
+// Over the main pane that strip is its tabs (TabBar.tsx), with the pane's
+// own bar under them.
 // Empty parts move the window and double-clicking them zooms it (see
 // windowChrome.ts); on macOS the window's own buttons sit in its top left
 // corner. The button that shows and hides the sidebar stays in one place,
@@ -7,6 +9,7 @@
 import { Fragment, type ReactNode, useContext } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Maximize2, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import type { AgentSummary, PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
+import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon, PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
 import { tip } from "./shortcuts.ts";
@@ -36,7 +39,7 @@ export function SidebarToggle({ hidden, onToggle }: { hidden: boolean; onToggle:
   );
 }
 
-/** What leads the main pane's bar: back and forward, and with the sidebar hidden search and the Inbox. */
+/** What leads the main pane's tab bar (TabBar.tsx): back and forward, and with the sidebar hidden search and the Inbox. */
 export interface NavProps {
   /** To the place shown before, or after going back; undefined when there's none. */
   onBack?: () => void;
@@ -48,7 +51,7 @@ export interface NavProps {
   onInbox: () => void;
 }
 
-function NavButtons({ onBack, onForward, sidebarHidden, onSearch, inboxCount, onInbox }: NavProps) {
+export function NavButtons({ onBack, onForward, sidebarHidden, onSearch, inboxCount, onInbox }: NavProps) {
   return (
     <>
       {sidebarHidden && (
@@ -80,13 +83,11 @@ function NavButtons({ onBack, onForward, sidebarHidden, onSearch, inboxCount, on
 /**
  * Over a pane that isn't a page in the main pane: the conversation in
  * either pane, a page in the side pane. What it shows, if it says, and its
- * buttons on the right. With `nav` it's the main pane's, and starts as the
- * page's bar does.
+ * buttons on the right.
  */
-export function PaneTitleBar({ title, nav, children }: { title?: ReactNode; nav?: NavProps; children?: ReactNode }) {
+export function PaneTitleBar({ title, children }: { title?: ReactNode; children?: ReactNode }) {
   return (
-    <TitleBar className={nav ? "titlebar-page" : undefined}>
-      {nav && <NavButtons {...nav} />}
+    <TitleBar>
       {title && <span className="titlebar-name">{title}</span>}
       <div className="spacer" />
       {children}
@@ -121,12 +122,13 @@ export function SidePaneButtons({
 }
 
 /**
- * Over the main pane, when it holds a page, the Inbox or an agent: back and
- * forward, where the page is in the page tree, and what can be done with
- * it: how it's shown, and its "…" menu (PageMenu.tsx, AgentMenu.tsx). With the sidebar hidden it also has a search button.
+ * Over the main pane, under its tabs, when it holds a page, the Inbox or an
+ * agent: where the page is (its workspace, or for a skill its agent, then
+ * the page tree), and what can be done with it: how it's shown, and its
+ * "…" menu (PageMenu.tsx, AgentMenu.tsx).
  */
 export function PageTitleBar({
-  nav,
+  space: workspace,
   trail,
   agent,
   onAgent,
@@ -137,7 +139,8 @@ export function PageTitleBar({
   onDisplayChange,
   menu,
 }: {
-  nav: NavProps;
+  /** The workspace the open page is in: the breadcrumb starts with it. */
+  space: { path: string; name: string; icon: string | null };
   /** The open page and its ancestors, outermost first; empty with no page open. */
   trail: PageSummary[];
   /** The agent whose skill the open page is, or is under: before the trail, and opened by `onAgent`. */
@@ -156,9 +159,15 @@ export function PageTitleBar({
 }) {
   const space = useContext(SpaceContext);
   return (
-    <TitleBar className="titlebar-page">
-      <NavButtons {...nav} />
+    <TitleBar>
       <nav className="breadcrumb" aria-label="Page location">
+        {/* Not for an agent's skill or page: where the agent lives means little to the person. */}
+        {!agent && trail.length > 0 && (
+          <span className="breadcrumb-item breadcrumb-space" title={workspace.name}>
+            <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={16} />
+            <span className="breadcrumb-title">{workspace.name}</span>
+          </span>
+        )}
         {agent && space && (
           <button className="breadcrumb-item" title={agent.name} onClick={() => onAgent?.(agent.id)}>
             <AgentIcon icon={agent.icon} agent={agent.id} workspace={space} size={16} />
@@ -170,7 +179,7 @@ export function PageTitleBar({
           const title = (last && draftTitle !== null ? draftTitle : page.title) || "Untitled";
           return (
             <Fragment key={page.id}>
-              {(i > 0 || agent) && <ChevronRight size={13} className="breadcrumb-sep" aria-hidden />}
+              <ChevronRight size={13} className="breadcrumb-sep" aria-hidden />
               <button
                 className={"breadcrumb-item" + (last ? " current" : "")}
                 aria-current={last ? "page" : undefined}

@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import type { Place } from "./history.ts";
+import {
+  NO_TABS,
+  type Tabs,
+  closeTab,
+  isPlace,
+  lastTabIn,
+  moveTab,
+  placeExists,
+  placeOf,
+  readTabs,
+  savedTabs,
+  selectTab,
+  showIn,
+  shownIn,
+  stepTo,
+  tabFor,
+} from "./tabs.ts";
+
+const page = (id: string): Place => ({ kind: "page", space: "/s", page: id });
+const inbox: Place = { kind: "inbox", item: null };
+const coach: Place = { kind: "agent", space: "/s", agent: "coach" };
+const all = () => true;
+
+const shown = (...places: Place[]) => places.reduce((tabs: Tabs, place) => showIn(tabs, place), NO_TABS);
+const placesOf = (tabs: Tabs) => tabs.tabs.map(placeOf);
+
+describe("showIn", () => {
+  it("shows each place in the selected tab, whatever its mode", () => {
+    const tabs = shown(page("a"), inbox, page("b"));
+    expect(placesOf(tabs)).toEqual([page("b")]);
+    expect(tabs.tabs[0].history.places).toEqual([page("a"), inbox, page("b")]);
+  });
+
+  it("opens a new tab after the selected one, which is selected, with a history of its own", () => {
+    let tabs = shown(page("a"), page("b"));
+    tabs = showIn(tabs, page("c"), true);
+    tabs = selectTab(tabs, 0);
+    tabs = showIn(tabs, coach, true);
+    expect(placesOf(tabs)).toEqual([page("b"), coach, page("c")]);
+    expect(tabs.at).toBe(1);
+    expect(tabs.tabs[1].history.places).toEqual([coach]);
+    // The same place again in a new tab is a tab too.
+    expect(showIn(tabs, coach, true).tabs).toHaveLength(4);
+  });
+
+  it("keeps the conversation's place as it learns which chat it shows", () => {
+    let tabs = shown(inbox, { kind: "chat" });
+    tabs = showIn(tabs, { kind: "chat", space: "/s", chat: "c1", agent: null });
+    expect(tabs.tabs[0].history.places).toEqual([inbox, { kind: "chat", space: "/s", chat: "c1", agent: null }]);
+  });
+
+  it("puts what's chosen in a new tab in its place, of either mode", () => {
+    const blank: Place = { kind: "new", mode: "library" };
+    const tabs = showIn(showIn(shown(page("a")), blank, true), { kind: "chat" });
+    expect(placesOf(tabs)).toEqual([page("a"), { kind: "chat" }]);
+    expect(tabs.tabs[1].history.places).toEqual([{ kind: "chat" }]);
+  });
+});
+
+describe("lastTabIn", () => {
+  it("finds the tab of a mode that was selected last", () => {
+    let tabs = showIn(showIn(showIn(shown(page("a")), inbox, true), page("b"), true), coach, true);
+    // a, inbox, b, coach: coach was selected last of Work's, b of Library's.
+    expect(lastTabIn(tabs, "work", all)).toBe(3);
+    expect(lastTabIn(tabs, "library", all)).toBe(2);
+    tabs = selectTab(selectTab(tabs, 1), 0);
+    expect(lastTabIn(tabs, "work", all)).toBe(1);
+    expect(lastTabIn(tabs, "library", all)).toBe(0);
+  });
+
+  it("skips what's gone, and finds none when no tab shows the mode", () => {
+    const tabs = showIn(shown(page("a")), inbox, true);
+    expect(lastTabIn(tabs, "work", (place) => place !== inbox)).toBe(-1);
+    expect(lastTabIn(shown(page("a")), "work", all)).toBe(-1);
+  });
+});
+
+describe("placeExists", () => {
+  const open = { pages: { "/s": [{ id: "a" }] }, agents: { "/s": [] }, chats: {}, inbox: [] } as unknown as Parameters<typeof placeExists>[1];
+
+  it("knows a place is gone by the lists of what's open", () => {
+    expect(placeExists(page("a"), open)).toBe(true);
+    expect(placeExists(page("gone"), open)).toBe(false);
+    expect(placeExists(coach, open)).toBe(false);
+    expect(placeExists({ kind: "inbox", item: { space: "/s", agent: "coach", id: "i1" } }, open)).toBe(false);
+  });
+
+  it("keeps a chat until its space's chats are known, and a new tab always", () => {
+    expect(placeExists({ kind: "chat", space: "/s", chat: "c1" }, open)).toBe(true);
+    expect(placeExists({ kind: "new", mode: "work" }, open)).toBe(true);
+    expect(placeExists(inbox, open)).toBe(true);
+  });
+});
+
+describe("closeTab", () => {
+  const three = showIn(showIn(shown(page("a")), page("b"), true), inbox, true);
+
+  it("selects the tab after the closed one, or before it when it was the last", () => {
+    expect(placesOf(closeTab(selectTab(three, 1), 1))).toEqual([page("a"), inbox]);
+    expect(closeTab(selectTab(three, 1), 1).at).toBe(1);
+    expect(closeTab(three, 2).at).toBe(1);
+  });
+
+  it("keeps the selected tab when another closes", () => {
+    expect(shownIn(closeTab(three, 0))).toEqual(inbox);
+  });
+
+  it("closes the last tab too, which leaves none", () => {
+    expect(closeTab(shown(page("a")), 0)).toEqual(NO_TABS);
+    expect(shownIn(closeTab(shown(page("a")), 0))).toBeNull();
+  });
+});
+
+describe("moveTab", () => {
+  const three = showIn(showIn(shown(page("a")), page("b"), true), inbox, true);
+
+  it("moves a tab, and the selected one stays selected", () => {
+    const moved = moveTab(three, 2, 0);
+    expect(placesOf(moved)).toEqual([inbox, page("a"), page("b")]);
+    expect(shownIn(moved)).toEqual(inbox);
+    expect(placesOf(moveTab(three, 0, 2))).toEqual([page("b"), inbox, page("a")]);
+    expect(moveTab(three, 0, 2).at).toBe(1);
+  });
+
+  it("changes nothing for no move, or a tab that isn't there", () => {
+    expect(moveTab(three, 1, 1)).toBe(three);
+    expect(moveTab(three, 1, 5)).toBe(three);
+  });
+});
+
+describe("tabFor", () => {
+  const three = selectTab(showIn(showIn(shown(page("a")), page("b"), true), inbox, true), 0);
+
+  it("goes to the next or previous tab, round the ends", () => {
+    expect(tabFor(three, "next")).toBe(1);
+    expect(tabFor(three, "previous")).toBe(2);
+    expect(tabFor(selectTab(three, 2), "next")).toBe(0);
+  });
+
+  it("goes to a tab by its number, and 9 to the last", () => {
+    expect(tabFor(three, 2)).toBe(1);
+    expect(tabFor(three, 4)).toBe(-1);
+    expect(tabFor(three, 9)).toBe(2);
+    expect(tabFor(NO_TABS, "next")).toBe(-1);
+  });
+});
+
+describe("stepTo", () => {
+  it("moves the selected tab through its own history only", () => {
+    const tabs = showIn(shown(page("a"), page("b")), page("c"), true);
+    const back = stepTo(selectTab(tabs, 0), 0);
+    expect(shownIn(back)).toEqual(page("a"));
+    expect(back.tabs[1].history.at).toBe(0);
+  });
+});
+
+describe("kept on the device", () => {
+  it("reads back what was kept, as it was", () => {
+    const tabs = selectTab(showIn(shown(page("a"), inbox), page("c"), true), 0);
+    const read = readTabs(savedTabs(tabs));
+    expect(placesOf(read)).toEqual(placesOf(tabs));
+    expect(read.at).toBe(0);
+    expect(read.tabs[0].history).toEqual(tabs.tabs[0].history);
+    // Each tab gets an id of its own again.
+    expect(new Set(read.tabs.map((t) => t.id)).size).toBe(2);
+  });
+
+  it("starts without tabs from nothing, or from something it can't read", () => {
+    expect(readTabs(null)).toEqual(NO_TABS);
+    expect(readTabs("{")).toEqual(NO_TABS);
+    expect(readTabs('{"tabs": [{"places": [{"kind": "spreadsheet"}], "at": 0}]}')).toEqual(NO_TABS);
+  });
+
+  it("leaves out the places it doesn't know, and keeps where it was inside what's left", () => {
+    const read = readTabs(JSON.stringify({ at: 5, tabs: [{ places: [inbox, { kind: "?" }, coach], at: 9 }] }));
+    expect(read.at).toBe(0);
+    expect(read.tabs[0].history).toEqual({ places: [inbox, coach], at: 1 });
+  });
+
+  it("knows a place by its fields", () => {
+    expect(isPlace(page("a"))).toBe(true);
+    expect(isPlace({ kind: "inbox", item: { space: "/s", agent: "mail", id: "1" } })).toBe(true);
+    expect(isPlace({ kind: "chat" })).toBe(true);
+    expect(isPlace({ kind: "new", mode: "work" })).toBe(true);
+    expect(isPlace({ kind: "new", mode: "elsewhere" })).toBe(false);
+    expect(isPlace({ kind: "page", space: "/s" })).toBe(false);
+    expect(isPlace({ kind: "inbox", item: { space: "/s" } })).toBe(false);
+    expect(isPlace(null)).toBe(false);
+  });
+});
