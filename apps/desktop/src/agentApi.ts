@@ -42,6 +42,8 @@ export interface Schedule {
   /** The device that runs it, by id (`WorkspaceInfo.deviceId`), and what it was called. */
   device: string;
   deviceName: string;
+  /** What a start tells the agent besides doing the skill; empty for nothing. */
+  prompt: string;
 }
 
 /** An item in the Inbox: what an agent has for a person, as it reported it. */
@@ -98,9 +100,9 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
-    /** When its skill `skill` starts by itself; no days: never. A new schedule runs on this device. */
-    setSchedule: (id: string, skill: string, days: string[], times: string[]) =>
-      call<void>("agent_set_schedule", { id, skill, days, times }),
+    /** When its skill `skill` starts by itself, and what it's told then; no days: never. A new schedule runs on this device. */
+    setSchedule: (id: string, skill: string, days: string[], times: string[], prompt = "") =>
+      call<void>("agent_set_schedule", { id, skill, days, times, prompt }),
     /** Run the schedule of its skill `skill` on this device from now on. */
     takeSchedule: (id: string, skill: string) => call<void>("agent_take_schedule", { id, skill }),
   };
