@@ -15,8 +15,12 @@ export const spellcheck = devicePref("spellcheck", onOff("on"), (value) => {
   document.documentElement.spellcheck = value === "on";
 });
 
-/** Offer the developer log (⌘J) in any build, not only debug ones. */
-export const devLog = devicePref("devLog", onOff("off"), () => {});
+/**
+ * Developer mode, for whoever builds the agents: each agent's files on its
+ * page, and the developer panel (⌘J) in any build, not only debug ones.
+ * Kept under its first name, from when it only offered the panel.
+ */
+export const developerMode = devicePref("devLog", onOff("off"), () => {});
 
 /** Whether Library's list of favorites is open. */
 export const favoritesOpen = devicePref("favoritesOpen", onOff("on"), () => {});

@@ -614,8 +614,6 @@ export interface LogEntry {
 }
 
 export interface DevInfo {
-  /** Whether the developer panel is available (debug builds, or DOCSYNC_DEV=1). */
-  enabled: boolean;
   version: string;
   debugBuild: boolean;
   os: string;

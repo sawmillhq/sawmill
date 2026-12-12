@@ -5,7 +5,6 @@ test("a copied report has the app details, then one line per entry", () => {
   const time = new Date(2026, 10, 21, 9, 41, 2, 7).getTime();
   const text = report(
     {
-      enabled: true,
       version: "0.1.0",
       debugBuild: true,
       os: "macos aarch64",

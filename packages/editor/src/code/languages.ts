@@ -107,6 +107,27 @@ for (const language of LANGUAGES) {
   for (const alias of language.aliases) BY_NAME.set(alias, language);
 }
 
+/** Files whose whole name says their language. */
+const FILE_NAMES: Record<string, string> = {
+  dockerfile: "dockerfile",
+  makefile: "makefile",
+  gnumakefile: "makefile",
+  ".bashrc": "bash",
+  ".zshrc": "bash",
+  ".gitignore": "bash",
+  ".env": "bash",
+};
+
+/** The language of a file by its name ("main.py" → "python"), or null for one we don't know or plain text. */
+export function languageOfFile(name: string): string | null {
+  const lower = name.toLowerCase();
+  if (FILE_NAMES[lower]) return FILE_NAMES[lower];
+  if (lower.startsWith(".env.")) return "bash";
+  const dot = lower.lastIndexOf(".");
+  const language = dot > 0 ? findLanguage(lower.slice(dot + 1)) : undefined;
+  return language?.grammar ? language.id : null;
+}
+
 /** The language a fence name means ("ts" → TypeScript), or undefined for names we don't know. */
 export function findLanguage(name: string): Language | undefined {
   return BY_NAME.get(name.trim().toLowerCase());

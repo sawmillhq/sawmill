@@ -95,12 +95,6 @@ fn global() -> &'static Log {
     LOG.get_or_init(Log::default)
 }
 
-/// Whether the developer panel is available: in debug builds, or with
-/// `DOCSYNC_DEV=1` set.
-pub fn enabled() -> bool {
-    cfg!(debug_assertions) || std::env::var_os("DOCSYNC_DEV").is_some_and(|v| v == "1")
-}
-
 /// Send every new entry here as well (the app forwards them to the window).
 pub fn set_sink(sink: impl Fn(&Entry) + Send + Sync + 'static) {
     *global().sink.lock().unwrap() = Some(Box::new(sink));

@@ -4,9 +4,10 @@
 // Work's sidebar, opened in the page view from there. Its name
 // and icon are changed here by hand; the line on what it does is the AI's,
 // never edited by hand (agents-design.md). What it may use on this device
-// besides the pages is set here too (DeviceSettings.tsx).
+// besides the pages is set here too (DeviceSettings.tsx). In developer mode
+// its files open beside it (FilesPane.tsx).
 import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { FolderTree, MessageSquare } from "lucide-react";
 import type { PageEditor } from "@sawmill/editor";
 import { type AgentDetails, type DeviceAccess, type WorkspaceInfo, failed } from "./api.ts";
 import { Backlinks } from "./Backlinks.tsx";
@@ -14,6 +15,7 @@ import { log } from "./devlog.ts";
 import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageSaver } from "./pageSaver.ts";
+import { developerMode } from "./preferences.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { DeviceSettings } from "./DeviceSettings.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
@@ -35,6 +37,8 @@ interface AgentPageProps {
   diskVersion: number;
   /** Start a new chat with it. */
   onChat: () => void;
+  /** In developer mode: its files in the side pane, open or not; toggles them. */
+  files: { open: boolean; toggle: () => void };
   /** Its name or icon changed here: the sidebar shows them too. */
   onChanged: () => void;
   onOpenLink: (href: string) => void;
@@ -43,7 +47,7 @@ interface AgentPageProps {
   linkable: Linkable;
 }
 
-export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
+export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
   const nameField = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({
     rename: () => {
@@ -65,6 +69,7 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
   // Stable, as the settings read again when they change.
   const loadDevice = useCallback(() => agents.device(id), [agents, id]);
   const saveDevice = useCallback((access: DeviceAccess) => agents.setDevice(id, access), [agents, id]);
+  const developer = developerMode.use() === "on";
   const loaded = !!agent && agent.id === id && initialNotes !== null;
   useKeptPlace(`agent\n${space.path}\n${id}`, loaded);
 
@@ -104,9 +109,16 @@ export function AgentPage({ id, space, diskVersion, onChat, onChanged, onOpenLin
         <WorkspaceAvatar name={space.name} icon={space.icon} workspace={space.path} size={16} />
         <span>{space.name}</span>
       </p>
-      <button className="button primary" onClick={onChat}>
-        <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
-      </button>
+      <div className="row">
+        <button className="button primary" onClick={onChat}>
+          <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
+        </button>
+        {developer && (
+          <button className="button" aria-pressed={files.open} onClick={files.toggle}>
+            <FolderTree size={15} aria-hidden /> {files.open ? "Hide files" : "Files"}
+          </button>
+        )}
+      </div>
 
       <h2>On this device</h2>
       <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>

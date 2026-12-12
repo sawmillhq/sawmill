@@ -17,4 +17,5 @@ export const codeBlocks: MilkdownPlugin[] = [
 ].flat();
 
 export { detectLanguage } from "./detect.ts";
-export { LANGUAGES, findLanguage, type Language } from "./languages.ts";
+export { type CodeSpan, highlightCode } from "./highlight.ts";
+export { LANGUAGES, findLanguage, languageOfFile, type Language } from "./languages.ts";

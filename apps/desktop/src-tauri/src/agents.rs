@@ -16,6 +16,7 @@ use crate::commands::{self, AppState, CmdResult, Conflict, text};
 use crate::{ai, devlog};
 
 pub mod device;
+pub mod files;
 pub mod schedule;
 pub mod summary;
 

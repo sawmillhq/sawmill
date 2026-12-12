@@ -15,7 +15,7 @@ import { IconPicker } from "./IconPicker.tsx";
 import { pickFolder, useDismiss } from "./menu.ts";
 import { Row } from "./SettingsRow.tsx";
 import { pageFont } from "./pageFont.ts";
-import { devLog, spellcheck } from "./preferences.ts";
+import { developerMode, spellcheck } from "./preferences.ts";
 import { keysLabel, SHORTCUTS } from "./shortcuts.ts";
 import { Switch } from "./Switch.tsx";
 import { THEMES, type Theme, theme } from "./theme.ts";
@@ -504,7 +504,7 @@ function Account({
 
 function About({ onShowShortcuts }: { onShowShortcuts: () => void }) {
   const [info, setInfo] = useState<DevInfo | null>(null);
-  const logOn = devLog.use();
+  const developer = developerMode.use() === "on";
   useEffect(() => {
     devApi.info().then(setInfo, () => setInfo(null));
   }, []);
@@ -529,19 +529,10 @@ function About({ onShowShortcuts }: { onShowShortcuts: () => void }) {
         <span className="settings-value">{info ? (info.git ?? "Not found") : "…"}</span>
       </Row>
       <Row
-        label="Developer panel"
-        hint={
-          info?.enabled
-            ? `Always available in this build. ${keysLabel(SHORTCUTS.toggleDevPanel.keys)} opens it.`
-            : `A live log of what the app does, to copy into a bug report, and the workspace's databases. ${keysLabel(SHORTCUTS.toggleDevPanel.keys)} opens it.`
-        }
+        label="Developer mode"
+        hint={`An agent's files on its page, and the developer panel (${keysLabel(SHORTCUTS.toggleDevPanel.keys)}): a live log of what the app does, to copy into a bug report, and the space's databases.`}
       >
-        <Switch
-          label="Developer panel"
-          checked={!!info?.enabled || logOn === "on"}
-          disabled={!!info?.enabled}
-          onChange={(on) => devLog.set(on ? "on" : "off")}
-        />
+        <Switch label="Developer mode" checked={developer} onChange={(on) => developerMode.set(on ? "on" : "off")} />
       </Row>
       <Row label="Log file" hint="What the app did, without the text of your pages. Attach it to a bug report.">
         <button className="button" onClick={() => void devApi.showLogFile().catch(() => {})}>

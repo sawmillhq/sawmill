@@ -499,9 +499,10 @@ Not on the path above. Picked up when something needs them or there is room.
       with all the shortcuts looked at again in one go, which is when the
       Inbox gets its key (decided on 2026-12-10).
 - [x] **Open elsewhere.** (#365, #366) Open in terminal, Show in Finder.
-- [ ] **Developer mode.** Off by default, for whoever builds the agents: a
-      Files tab on an agent's page (its folder, with a view of the code),
-      the raw commands and file changes in the conversation, and git
+- [ ] **Developer mode.** (#367) Off by default, for whoever builds the
+      agents: an agent's files beside its page (its folder, with a view of
+      the code; done in #367), the raw commands and file changes in the
+      conversation, and git
       ([product-design.md](product-design.md#developer-mode)).
 
 ### Editor and databases
