@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fails when a Rust or TypeScript file in the repository is longer than the
-# limit (default 1,000 lines). CI runs it on every PR (size.yml).
+# limit (default 1,000 lines). CI runs it on every PR (ci.yml).
 #
 #   scripts/check-file-length.sh [limit]
 #

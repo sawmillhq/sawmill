@@ -1,14 +1,24 @@
 name: CI
 
-# docsync, the root Cargo workspace. Tests PRs that change it, on Linux
-# only: Linux minutes are the cheapest (Windows counts 2x and macOS 10x
-# against the private-repo quota). Windows is covered by the nightly
+# The checks of every PR, in one workflow, so one job reads which files
+# changed:
+# - docsync, the root Cargo workspace (Rust 1.89+)
+# - the desktop app, apps/desktop (its own workspace, a newer Rust and the
+#   WebView libraries on Linux)
+# - the editor, packages/editor (with WebKit browser tests)
+# - the file length limit, on every PR
+# On Linux only: Linux minutes are the cheapest (Windows counts 2x and macOS
+# 10x against the private-repo quota). Windows is covered by the nightly
 # workflow.
 #
-# Not on pushes to main: a PR's run already tests the result of merging it,
-# and the nightly tests docsync on main again.
+# Also on pushes to main, for the Rust caches: a PR can only restore caches
+# saved on its own branch or on main, so only main saves them, and every PR
+# starts from main's latest build instead of compiling the dependencies
+# again.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -18,41 +28,70 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
+  # No debug info: it makes most of the build and the cache, and a failing
+  # test still names the file and line of its panic.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
-  # Every PR runs this workflow, so its checks always report and branch
-  # protection can require them. The jobs below only do their work when the
-  # PR touches their files (a skipped job counts as passed).
+  # The jobs below only do their work when their files changed (a skipped
+  # job counts as passed), but always report, so branch protection can
+  # require them.
   changes:
     name: Changed files
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     outputs:
-      run: ${{ steps.files.outputs.run }}
+      docsync: ${{ steps.files.outputs.docsync }}
       deps: ${{ steps.files.outputs.deps }}
+      app: ${{ steps.files.outputs.app }}
+      editor: ${{ steps.files.outputs.editor }}
     steps:
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          # Started by hand: the open PR of this branch, if any (the shared
-          # skills update starts its checks this way). No PR: test everything.
-          [ -n "$PR" ] || PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR" ]; then printf 'run=true\ndeps=true\n' >> "$GITHUB_OUTPUT"; exit 0; fi
-          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
-          if grep -qE '^(crates/|Cargo\.(toml|lock)$|rustfmt\.toml$|\.github/workflows/ci\.yml$)' <<< "$files"; then run=true; else run=false; fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          if grep -qE '^(Cargo\.(toml|lock)$|crates/docsync/Cargo\.toml$|\.github/workflows/ci\.yml$)' <<< "$files"; then deps=true; else deps=false; fi
-          echo "deps=$deps" >> "$GITHUB_OUTPUT"
+          all() { printf 'docsync=true\ndeps=true\napp=true\neditor=true\n' >> "$GITHUB_OUTPUT"; exit 0; }
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # A new branch or a forced push has no usable "before".
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" --jq '.files[].filename') || all
+          else
+            # Started by hand: the open PR of this branch, if any (the shared
+            # skills update starts its checks this way). No PR: test everything.
+            [ -n "$PR" ] || PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
+            [ -n "$PR" ] || all
+            files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
+          fi
+          changed() { grep -qE "$1" <<< "$files" && echo true || echo false; }
+          wf='\.github/workflows/ci\.yml$'
+          {
+            echo "docsync=$(changed "^(crates/|Cargo\.(toml|lock)$|rustfmt\.toml$|$wf)")"
+            echo "deps=$(changed "^(Cargo\.(toml|lock)$|crates/docsync/Cargo\.toml$|$wf)")"
+            # rustfmt.toml also sets the app's Rust formatting.
+            echo "app=$(changed "^(apps/desktop/|crates/docsync/|packages/editor/|rustfmt\.toml$|$wf)")"
+            echo "editor=$(changed "^(packages/editor/|$wf)")"
+          } >> "$GITHUB_OUTPUT"
 
-  check:
+  # No Rust or TypeScript file may grow past 1,000 lines. Needs no toolchain
+  # and takes seconds, so it runs on every PR.
+  size:
+    name: Files under 1,000 lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-file-length.sh
+
+  docsync:
     name: "Docsync: lint and test"
     needs: changes
     # If the files can't be read, test everything: a skipped job would pass.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docsync == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -61,6 +100,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: git --version
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --locked -- -D warnings
@@ -70,23 +111,25 @@ jobs:
     name: Minimum Rust version
     needs: changes
     # If the files can't be read, test everything: a skipped job would pass.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docsync == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check --all-targets --locked
 
   # docsync is meant for the phone and tablet apps too, where Git runs in
   # the app's own process (libgit2, with C code to cross-compile). Only when
-  # the dependencies change: the Rust code itself builds anywhere, and
-  # macOS minutes count 10x.
+  # the dependencies change, and not on main (the PR built it already): the
+  # Rust code itself builds anywhere, and macOS minutes count 10x.
   mobile:
     name: "Docsync: build for ${{ matrix.target }}"
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.deps == 'true') }}
+    if: ${{ !cancelled() && github.event_name != 'push' && (needs.changes.result != 'success' || needs.changes.outputs.deps == 'true') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -118,3 +161,102 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "$bin" >> "$GITHUB_PATH"
       - run: cargo build --locked -p docsync --target ${{ matrix.target }}
+
+  app:
+    name: "App: lint and test"
+    needs: changes
+    # If the files can't be read, test everything: a skipped job would pass.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tauri's Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            packages/editor/package-lock.json
+            apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The app links the editor package, which needs its own dependencies.
+      - run: npm ci
+        working-directory: packages/editor
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm run typecheck
+        working-directory: apps/desktop
+      - run: npm test
+        working-directory: apps/desktop
+      # Tauri embeds the built frontend, so build it before compiling Rust.
+      - run: npx vite build
+        working-directory: apps/desktop
+      - run: cargo fmt --check
+        working-directory: apps/desktop/src-tauri
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: apps/desktop/src-tauri
+      - run: cargo test --locked
+        working-directory: apps/desktop/src-tauri
+
+  editor:
+    name: Typecheck and test
+    needs: changes
+    # If the files can't be read, test everything: a skipped job would pass.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.editor == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/editor
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: packages/editor/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  browser:
+    name: Browser tests (WebKit)
+    needs: changes
+    # If the files can't be read, test everything: a skipped job would pass.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.editor == 'true') }}
+    runs-on: ubuntu-latest
+    # Playwright's image has WebKit and its system libraries. Installing
+    # those each run took 139 MB from Ubuntu's mirror, which at times crawled
+    # past any timeout. The tag must be playwright-core's version (checked below).
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: packages/editor
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: packages/editor/package-lock.json
+      - run: npm ci
+      - name: Check the image is for this playwright-core
+        run: |
+          version=$(node -p "require('playwright-core/package.json').version")
+          if [ "$version" != 1.65.2 ]; then
+            echo "::error::playwright-core is $version: set the container image in ci.yml to playwright:v$version-noble"
+            exit 1
+          fi
+      - run: npm run test:browser
