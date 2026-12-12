@@ -481,9 +481,9 @@ function makeSpaceApi(workspace: string) {
       call<void>("move_page", { id, parent, positions, agent: agent ?? null, library }),
     importMarkdown: (sources: string[], parent: string | null) =>
       call<ImportResult>("import_markdown", { sources, parent }),
-    /** A page that shows a database. With no databases yet in the workspace it gets a new one; otherwise it asks. */
-    createDatabasePage: (title: string, parent: string | null) =>
-      call<string>("create_database_page", { title, parent }),
+    /** A page that shows `database`, or a new database named after the page without one. */
+    createDatabasePage: (title: string, parent: string | null, database: string | null = null) =>
+      call<string>("create_database_page", { title, parent, database }),
     setPageDatabase: (id: string, database: string) => call<void>("set_page_database", { id, database }),
     /** Add or change a database page's view, or remove it with null. */
     setPageView: (id: string, viewId: string, view: View | null) => call<void>("set_page_view", { id, viewId, view }),

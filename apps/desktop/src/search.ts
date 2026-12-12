@@ -6,7 +6,8 @@ import { ancestry, search as searchTitles, titleRank } from "./pageTree.ts";
 
 export type SearchAction =
   | { kind: "openPage"; space: string; id: string; reveal?: string }
-  | { kind: "createPage"; title: string }
+  /** With `database`, a page that shows a new database. */
+  | { kind: "createPage"; title: string; database?: boolean }
   /** In a new tab: a chat, starting with `draft` typed in. */
   | { kind: "newChat"; draft: string };
 
@@ -58,7 +59,7 @@ const MAX_TITLES = 30;
  * Sections for `query` over every open space, the current one (where a new
  * page goes) first. `text` holds each space's matches in page text for the
  * same query, by its path (missing until they arrive). In a new tab
- * (`inTab`) a new page and a new chat come first, and a query can start a
+ * (`inTab`) a new page, a new database and a new chat come first, and a query can start a
  * chat too.
  */
 export function searchSections(
@@ -79,6 +80,7 @@ export function searchSections(
       label: "New",
       results: [
         { key: "new-page", icon: "create", title: "New page", detail: several && here ? `in ${here.name}` : undefined, action: { kind: "createPage", title: "" } },
+        { key: "new-database", icon: "database", title: "New database", detail: several && here ? `in ${here.name}` : undefined, action: { kind: "createPage", title: "", database: true } },
         { key: "new-chat", icon: "chat", title: "New chat", action: { kind: "newChat", draft: "" } },
       ],
     });

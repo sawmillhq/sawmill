@@ -78,7 +78,7 @@ test("a database page found by its title shows as a database", () => {
 });
 
 test("in a new tab, a new page and a new chat come first, and a query can start a chat", () => {
-  expect(summary(searchSections([work], "", {}, true))[0]).toEqual(["New", ["new-page", "new-chat"]]);
+  expect(summary(searchSections([work], "", {}, true))[0]).toEqual(["New", ["new-page", "new-database", "new-chat"]]);
   const create = searchSections([work], "plan", {}, true).at(-1)!;
   expect(create.results.map((r) => r.action)).toEqual([
     { kind: "createPage", title: "plan" },

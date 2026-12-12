@@ -11,7 +11,6 @@ import {
   Plus,
   RotateCw,
   Settings,
-  Sheet,
   SmilePlus,
   Trash2,
   X,
@@ -24,7 +23,6 @@ import { type Point, Popover } from "./Popover.tsx";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { IconPicker } from "./IconPicker.tsx";
-import { tip } from "./shortcuts.ts";
 import { locateFolder } from "./trust.ts";
 import { NameInput } from "./WorkspaceName.tsx";
 
@@ -42,9 +40,9 @@ async function pickMarkdown(folder: boolean): Promise<string[]> {
 
 /**
  * A space's row in the sidebar, above its page tree: clicking the name
- * shows or hides the tree, "+" starts a page, and "…" or a right-click has
- * the rest (renaming, its icon, a database, importing, its settings,
- * deleting), headed "Workspace" as a page's menu is by its kind.
+ * shows or hides the tree, "+" asks what to add (AddPageDialog.tsx), and
+ * "…" or a right-click has the rest (renaming, its icon, importing, its
+ * settings, deleting), headed "Workspace" as a page's menu is by its kind.
  * A space that isn't open shows why, with "Locate…" for one whose folder
  * has gone, "Try again" for one that didn't open, and "Remove".
  */
@@ -54,7 +52,6 @@ export function SpaceHeader({
   trouble,
   onToggle,
   onCreate,
-  onCreateDatabase,
   onImport,
   onRenamed,
   onOpenSettings,
@@ -68,7 +65,6 @@ export function SpaceHeader({
   trouble: string | null;
   onToggle: () => void;
   onCreate: () => void;
-  onCreateDatabase: () => void;
   onImport: (sources: string[]) => void;
   onRenamed: (w: WorkspaceInfo) => void;
   onOpenSettings: () => void;
@@ -207,7 +203,6 @@ export function SpaceHeader({
             <div className="db-menu-title">Workspace</div>
             {item(<Pencil size={14} />, "Rename", () => setRenaming(true), { first: true })}
             {item(<SmilePlus size={14} />, info.icon ? "Change icon…" : "Add icon…", () => setPickingIcon(true))}
-            {item(<Sheet size={14} />, "New database", onCreateDatabase)}
             {item(<FileText size={14} />, "Import Markdown files…", () => void pickMarkdown(false).then((s) => s.length && onImport(s)))}
             {item(<FolderOpen size={14} />, "Import a folder…", () => void pickMarkdown(true).then((s) => s.length && onImport(s)))}
             {item(<Settings size={14} />, "Settings…", onOpenSettings)}
@@ -218,8 +213,8 @@ export function SpaceHeader({
       </Popover>
       <button
         className="icon-button space-action"
-        title={tip("New page", "newPage")}
-        aria-label={`New page in “${info.name}”`}
+        title="Add a page or database"
+        aria-label={`Add to “${info.name}”`}
         onClick={onCreate}
       >
         <Plus size={15} />

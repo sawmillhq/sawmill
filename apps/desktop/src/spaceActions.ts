@@ -31,11 +31,18 @@ export interface SpaceActionsDeps {
 
 export function spaceActions(deps: SpaceActionsDeps) {
   const { flush, reload, refresh, setSpaces, updateInfo, setError, show, expand, reread, removeOpen } = deps;
-  const create = async (space: string, parent: string | null, title = "", kind: "page" | "database" = "page") => {
+  /** A page, or a page showing a database: a new one, or `database` when given. */
+  const create = async (
+    space: string,
+    parent: string | null,
+    title = "",
+    kind: "page" | "database" = "page",
+    database: string | null = null,
+  ) => {
     try {
       await flush();
       const at = spaceApi(space);
-      const id = kind === "database" ? await at.createDatabasePage(title, parent) : await at.createPage(title, parent);
+      const id = kind === "database" ? await at.createDatabasePage(title, parent, database) : await at.createPage(title, parent);
       await reload(space);
       show(space, id);
       expand(space);

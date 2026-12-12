@@ -509,8 +509,10 @@ In Library:
   and syncing at once. Nobody switches between spaces. The Inbox needs
   this: with one space open at a time it could only show that space's
   items, and a scheduled run in another space would go unseen. Each
-  space's row has its menu (rename, a database, importing, settings,
-  deleting), and "Add workspace…" ends the list. A page an agent changed
+  space's row has its menu (rename, importing, settings, deleting), and
+  "Add workspace…" ends the list. "+" on a space's or a page's row asks
+  what to add there, as Notion does: an empty page, an empty database, or
+  a page showing a database the space already has (⌘N makes a page). A page an agent changed
   since the person last saw it has a mark.
 - **A page's menu:** `...` on a page's or a skill's row, a right-click on
   it, or `...` in the title bar for the open page: rename, duplicate (with
