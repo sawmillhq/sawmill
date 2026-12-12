@@ -1,6 +1,6 @@
 // Mounting PageEditorView with React for the tests in *.test.tsx.
 import { StrictMode, act } from "react";
-import { createRoot } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 import { afterEach } from "vitest";
 import type { PageEditor, Writer } from "../src/index.ts";
 import { PageEditorView } from "../src/react/index.ts";
@@ -9,7 +9,14 @@ import { PageEditorView } from "../src/react/index.ts";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 export let container: HTMLDivElement;
-afterEach(() => container?.remove());
+let root: Root | null = null;
+// Unmount as well: a root left mounted can still run React's scheduled work
+// after the last test, when jsdom has taken `window` away.
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  container?.remove();
+});
 
 /** A fresh element in the page to render into; removed after each test. */
 export function newContainer(): HTMLDivElement {
@@ -28,7 +35,8 @@ export async function mount(
   let ready!: (editor: PageEditor) => void;
   const editor = new Promise<PageEditor>((resolve) => (ready = resolve));
   await act(async () => {
-    createRoot(container).render(
+    root = createRoot(container);
+    root.render(
       <StrictMode>
         <PageEditorView markdown={markdown} onReady={ready} onOpenLink={onOpenLink} addImage={addImage} writer={writer} />
       </StrictMode>,
