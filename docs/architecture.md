@@ -100,7 +100,7 @@ classDiagram
 | Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
 | Person | `people/<id>/`, and the author of each commit | `docsync::Person`, `person.rs` |
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
-| Trash | read from the history, `trash.json` for "forgotten" | `docsync::trash`, `trash.rs` |
+| Trash | read from the history, `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
 | Chat | `.docsync/chats/`, device only | `chat.rs`, `chat.ts` |
 | AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
 
@@ -292,7 +292,7 @@ then asks its agent through the same `chat::ask`.
 | Pages, databases, agents, Inbox items, favorites, `trash.json` | the space's files | yes, through git | the window (through commands), the MCP server, other programs |
 | History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
 | Remote, device id for folder remotes | `.docsync/app.json` | no | `session/device.rs`, `session/remote.rs` |
-| Chats, AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
+| Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
 | Spaces on this device, device and person name, connected AI, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs` |
 | Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |

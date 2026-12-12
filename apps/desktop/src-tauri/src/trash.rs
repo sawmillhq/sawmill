@@ -1,5 +1,6 @@
 //! The Trash as the window shows it: what was deleted in a space, read from
-//! its history (`docsync::trash`), to restore or delete forever.
+//! its history (`docsync::trash`), and the chats deleted on this device
+//! (`chat::trash`), to restore or delete forever.
 
 use std::path::PathBuf;
 
@@ -8,6 +9,7 @@ use docsync::{SyncEngine, Workspace};
 use serde::Serialize;
 use tauri::State;
 
+use crate::chat::trash::{self as chats, chat_key};
 use crate::commands::{self, AppState, CmdResult, text};
 use crate::{devlog, util};
 
@@ -18,20 +20,21 @@ pub struct TrashItem {
     /// What names it, to restore or forget it.
     pub key: String,
     /// "page", "database" (a page that showed one), "row", "table" (a
-    /// database deleted on its own), "skill" or "agent".
+    /// database deleted on its own), "skill", "agent" or "chat".
     pub kind: &'static str,
     pub id: String,
     pub title: String,
     /// An emoji or `fluent:<name>`.
     pub icon: Option<String>,
     /// What it was in, when that's still there: a page's parent page, a
-    /// row's database, a skill's agent.
+    /// row's database, a skill's agent, a chat's agent.
     pub parent: Option<String>,
     /// That place's name.
     pub parent_title: Option<String>,
     /// When it was deleted, in seconds since the epoch.
     pub time: i64,
-    /// Who deleted it: a person, an agent, or a device.
+    /// Who deleted it: a person, an agent, or a device; empty for a chat,
+    /// which only the person on this device deletes.
     pub by: String,
 }
 
@@ -92,7 +95,10 @@ pub async fn trash_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdRe
     commands::blocking("trash_list", move || {
         let ws = Workspace::new(engine.root());
         let items = engine.trash().map_err(text)?;
-        Ok(items.into_iter().map(|deleted| item(&ws, deleted)).collect())
+        let mut items: Vec<TrashItem> = items.into_iter().map(|deleted| item(&ws, deleted)).collect();
+        items.extend(chats::list(engine.root()));
+        items.sort_by_key(|item| std::cmp::Reverse(item.time));
+        Ok(items)
     })
     .await
 }
@@ -106,6 +112,9 @@ pub async fn trash_restore(
 ) -> CmdResult<TrashItem> {
     let (engine, edited) = state.engine(&workspace)?;
     commands::blocking("trash_restore", move || {
+        if let Some(chat) = chat_key(&key) {
+            return chats::restore(engine.root(), chat);
+        }
         let restored = engine.restore_deleted(&key).map_err(text)?;
         devlog::info(
             "app",
@@ -126,14 +135,25 @@ pub async fn trash_forget(
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     commands::blocking("trash_forget", move || {
-        Workspace::new(engine.root())
-            .forget_deleted(&keys, util::now_ms() as i64)
-            .map_err(text)?;
+        let (chat_keys, keys): (Vec<String>, Vec<String>) =
+            keys.into_iter().partition(|key| chat_key(key).is_some());
+        for key in &chat_keys {
+            chats::forget(engine.root(), chat_key(key).expect("a chat's key"))?;
+        }
+        // Deleted chats were never in the files: nothing to sync for them.
+        if !keys.is_empty() {
+            Workspace::new(engine.root())
+                .forget_deleted(&keys, util::now_ms() as i64)
+                .map_err(text)?;
+            edited();
+        }
         devlog::info(
             "app",
-            format!("Deleted {} item(s) in the Trash forever", keys.len()),
+            format!(
+                "Deleted {} item(s) in the Trash forever",
+                keys.len() + chat_keys.len()
+            ),
         );
-        edited();
         Ok(())
     })
     .await

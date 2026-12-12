@@ -1,10 +1,11 @@
 // The Trash, from the bottom of the sidebar: what was deleted in every open
 // space, by a person or an agent, the last first. Restore brings an item
 // back where it was (a page with the pages inside it, its database and
-// files; an agent with its skills and own databases); "Delete forever"
-// takes it out of the Trash on every device, and "Empty Trash" all of it.
+// files; an agent with its skills and own databases; a chat, kept on this
+// device only); "Delete forever" takes it out of the Trash on every device,
+// and "Empty Trash" all of it.
 import { useEffect, useMemo, useState } from "react";
-import { Bot, FileText, RotateCcw, Search as SearchIcon, Sheet, Table2, Trash2, Zap } from "lucide-react";
+import { Bot, FileText, MessageSquare, RotateCcw, Search as SearchIcon, Sheet, Table2, Trash2, Zap } from "lucide-react";
 import { type TrashItem, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
 import { PageIcon } from "./IconPicker.tsx";
@@ -12,7 +13,7 @@ import { SpaceContext } from "./space.ts";
 import { type SpaceTrashItem, allDeleted, keysBySpace, matches, trashLine } from "./trash.ts";
 import { Waiting } from "./Waiting.tsx";
 
-const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, agent: Bot };
+const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, agent: Bot, chat: MessageSquare };
 
 export function TrashView({
   spaces,
@@ -22,8 +23,8 @@ export function TrashView({
 }: {
   /** The open spaces. */
   spaces: WorkspaceInfo[];
-  /** Something came back in `space`: its pages and agents are to be read again. */
-  onRestored: (space: string) => void;
+  /** Something came back in `space`: its pages, agents or chats are to be read again. */
+  onRestored: (space: string, item: TrashItem) => void;
   onError: (message: string) => void;
   onClose: () => void;
 }) {
@@ -60,7 +61,7 @@ export function TrashView({
     setDone((now) => new Set(now).add(item.key));
     try {
       await spaceApi(item.space).restore(item.key);
-      onRestored(item.space);
+      onRestored(item.space, item);
     } catch (e) {
       setDone((now) => new Set([...now].filter((key) => key !== item.key)));
       onError(failed("restore it", e));
@@ -82,7 +83,7 @@ export function TrashView({
 
   const deleteForever = async (item: SpaceTrashItem) => {
     const confirmed = await ask(
-      `Delete “${item.title || "Untitled"}” forever? It leaves the Trash on every device, and can't be restored after that.`,
+      `Delete “${item.title || "Untitled"}” forever? It leaves the Trash${item.kind === "chat" ? "" : " on every device"}, and can't be restored after that.`,
       { title: "Delete forever", okLabel: "Delete forever", danger: true },
     );
     if (confirmed) await forget([item], "delete it forever");

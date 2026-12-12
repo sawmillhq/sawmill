@@ -955,7 +955,7 @@ function WorkspaceView({
         {addPage.dialog}
         {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
         {dialog === "trash" && (
-          <TrashView spaces={open} onRestored={(space) => void reload(space)} onError={setError} onClose={() => setDialog(null)} />
+          <TrashView spaces={open} onRestored={(space, item) => (item.kind === "chat" ? listChats(space) : void reload(space))} onError={setError} onClose={() => setDialog(null)} />
         )}
         {dialog === "schedule" && (
           <NewSchedule spaces={open} agents={agents} pages={pages} onSaved={(space) => void reload(space)} onClose={() => setDialog(null)} />

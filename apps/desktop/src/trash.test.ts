@@ -53,6 +53,11 @@ test("an item says where it was, when it went and who deleted it", () => {
   const yesterday = new Date(2026, 11, 2, 9).getTime() / 1000;
   expect(trashLine(item({ time: yesterday, parentTitle: "Plans" }), now, "en-GB")).toBe("In Plans · Yesterday by Ada");
   expect(trashLine(item({ time: yesterday, by: "" }), now, "en-GB")).toBe("Yesterday by someone");
+
+  // A chat: who it was with, and no one to name, as only this device's person deletes it.
+  const chat = item({ kind: "chat", time: yesterday, by: "", parentTitle: "Sawyer" });
+  expect(trashLine(chat, now, "en-GB")).toBe("Chat with Sawyer · Yesterday");
+  expect(whereItWas(item({ kind: "chat", parentTitle: null }))).toBe("Chat");
 });
 
 test("emptying the Trash deletes each space's items in one go", () => {
