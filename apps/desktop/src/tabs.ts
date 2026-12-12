@@ -74,6 +74,22 @@ export function closeTab(tabs: Tabs, at: number): Tabs {
   return { tabs: list, at: selected };
 }
 
+/**
+ * The tabs without those that show a place that's `gone`. The selected
+ * tab stays selected; if it's closed, the one that comes into its place
+ * is, as with `closeTab`.
+ */
+export function closeTabsShowing(tabs: Tabs, gone: (place: Place) => boolean): Tabs {
+  const kept = (tab: Tab) => {
+    const place = placeOf(tab);
+    return !place || !gone(place);
+  };
+  const list = tabs.tabs.filter(kept);
+  if (list.length === tabs.tabs.length) return tabs;
+  const before = tabs.tabs.slice(0, Math.max(tabs.at, 0)).filter(kept).length;
+  return { tabs: list, at: Math.min(before, list.length - 1) };
+}
+
 /** The tab at `from` moves to `to`, the others making room; the selected tab stays selected. */
 export function moveTab(tabs: Tabs, from: number, to: number): Tabs {
   if (from === to || !tabs.tabs[from] || !tabs.tabs[to]) return tabs;
@@ -307,6 +323,14 @@ export function useTabs(shown: Place | null, exists: (place: Place) => boolean, 
       previousTab: () => select(tabFor(tabs, "previous")),
       ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`tab${n}`, () => select(tabFor(tabs, n))])),
     } as Partial<Record<ShortcutId, () => void>>,
+    /** The tabs showing a place that's `gone` close, and the window shows what's selected then. */
+    closeShowing: (gone: (place: Place) => boolean) => {
+      const next = closeTabsShowing(tabs, gone);
+      if (next === tabs) return;
+      setTabs(next);
+      if (!next.tabs.length) go(null, "library");
+      else if (next.tabs[next.at] !== tabs.tabs[tabs.at]) showTab(next, next.at);
+    },
     /** Tab `from` moves to `to` (dragged along the bar). */
     move: (from: number, to: number) => setTabs((now) => moveTab(now, from, to)),
     /** The tab showing something of `mode` that was selected last, or -1 (`lastTabIn`). */

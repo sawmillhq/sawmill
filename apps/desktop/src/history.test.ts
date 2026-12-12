@@ -29,11 +29,16 @@ describe("visit", () => {
     expect(h.at).toBe(1);
   });
 
-  it("keeps the conversation in its place, whichever chat it shows", () => {
-    const chat = (id?: string): Place => ({ kind: "chat", ...(id && { space: "/s", chat: id }) });
-    const h = visited(inbox, chat(), chat("c1"), chat("c2"));
-    expect(h.places).toEqual([inbox, chat("c2")]);
-    expect(step(h, -1, chat("c3"), all)).toBe(0);
+  it("keeps each chat in a place of its own, once it's known which it is", () => {
+    const chat = (id?: string, agent?: string): Place => ({ kind: "chat", ...(id && { space: "/s", chat: id, agent }) });
+    // A new chat learns its id, and who it's with: still the one place.
+    expect(visited(inbox, chat(), chat("c1"), chat("c1", "mail")).places).toEqual([inbox, chat("c1", "mail")]);
+    // Another chat, with a moment between where it isn't known yet.
+    const h = visited(inbox, chat("c1"), chat(), chat("c2"));
+    expect(h.places).toEqual([inbox, chat("c1"), chat("c2")]);
+    expect(step(h, -1, chat("c2"), all)).toBe(1);
+    // From a new chat, back leads to the chat it was started from.
+    expect(step(h, -1, chat(), all)).toBe(2);
   });
 
   it("puts what's chosen in a new tab in its place", () => {

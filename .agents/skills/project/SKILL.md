@@ -624,11 +624,13 @@ For the `architecture` skill:
   `open_workspaces`, `list_pages`, `read_page`, `agent_list`,
   `agent_read`, `inbox_list`, `chat_list`, `chat_read` and
   `ai_providers`, with null for the rest.
-- What the main pane holds is several pieces of state (App.tsx), and the
-  mode follows from them. An opener sets them all in one step
-  (`afterSave`): a piece left for an effect to clear gives a render in
-  between, in the old mode, and what a mode remembers as it's left
-  (`useLeft`) is read from the last render in that mode.
+- What the main pane holds is one `Place` (`main`, App.tsx), and the
+  conversation filling it is where the conversation is (`chatPlace`); the
+  mode follows from the two. An opener changes them, and what the switch
+  between the modes asks for (`withNext`), in one step (`afterSave`):
+  what's left for an effect gives a render in between, in the old mode,
+  and what a mode remembers as it's left (`useLeft`) is read from the last
+  render in that mode.
 - A provider asked without the workspace's tools (`Request::tools` false,
   as the writing commands do) starts no MCP server, so the real `claude`
   can be tried from a throwaway cargo test as it is: call

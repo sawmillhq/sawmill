@@ -5,7 +5,7 @@
 
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 import type { AgentSummary, PageSummary } from "./api.ts";
-import type { Place } from "./history.ts";
+import type { MainPlace, Place } from "./history.ts";
 import { chatPlace } from "./preferences.ts";
 
 const KEY = (workspace: string) => `sawmill.lastPage.${workspace}`;
@@ -111,21 +111,20 @@ export function useCollapsedSpaces() {
  * there. Without one (from before there were tabs), on the page that was
  * open last in `space`, if it's still there, or the agent's page, once the
  * agents are listed; neither when the conversation filled the window: it
- * starts there then. True once the space's page list has arrived, and with
- * it the page that was open last.
+ * starts there then, nor when something was opened meanwhile. True once
+ * the space's page list has arrived, and with it the page that was open
+ * last.
  */
 export function useStartPlace(
   space: string,
   pages: PageSummary[] | undefined,
   agents: AgentSummary[] | undefined,
-  /** Something is open in the main pane already. */
-  showing: boolean,
-  setSelected: Dispatch<SetStateAction<{ space: string; page: string } | null>>,
-  openAgent: (agent: string) => void,
+  setMain: Dispatch<SetStateAction<MainPlace | null>>,
   start: { place: Place | null; exists: (place: Place) => boolean; show: (place: Place) => void },
 ): boolean {
   const [listed, setListed] = useState(false);
   const lastAgent = useRef<string | null>(null);
+  const showLast = (place: MainPlace) => setMain((now) => now ?? place);
   useEffect(() => {
     if (listed || !pages || (start.place && !agents)) return;
     if (start.place && start.exists(start.place)) {
@@ -136,8 +135,7 @@ export function useStartPlace(
     if (chatPlace.get() !== "main") {
       lastAgent.current = readLastAgent(space);
       const last = readLastPage(space);
-      if (!lastAgent.current && last && pages.some((p) => p.id === last))
-        setSelected((now) => now ?? { space, page: last });
+      if (!lastAgent.current && last && pages.some((p) => p.id === last)) showLast({ kind: "page", space, page: last });
     }
     setListed(true);
   }, [listed, pages, agents, space]);
@@ -145,13 +143,12 @@ export function useStartPlace(
     const last = lastAgent.current;
     if (!last || !agents) return;
     lastAgent.current = null;
-    if (showing) return;
-    if (agents.some((a) => a.id === last)) openAgent(last);
+    if (agents.some((a) => a.id === last)) showLast({ kind: "agent", space, agent: last });
     else {
       // It's gone: the last page, then.
       keepLastAgent(space, null);
       const page = readLastPage(space);
-      if (page && pages?.some((p) => p.id === page)) setSelected({ space, page });
+      if (page && pages?.some((p) => p.id === page)) showLast({ kind: "page", space, page });
     }
   }, [listed, agents]);
   return listed;
