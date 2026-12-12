@@ -244,6 +244,47 @@ fn earlier_chats_are_listed_with_the_last_one_asked_in_first() {
 }
 
 #[test]
+fn an_agents_open_items_go_with_the_question_not_its_instructions() {
+    let dir = workspace();
+    let root = dir.path();
+    let ws = Workspace::new(root);
+    let coach = ws.create_agent("Script coach", "").unwrap();
+    let provider = Scripted::default();
+    let ask_coach = |question: &str| {
+        ask(
+            &provider,
+            root,
+            "100",
+            Some(&coach),
+            None,
+            question.into(),
+            With::Page(None),
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    ask_coach("Hi");
+    let report = docsync::inbox::Report {
+        name: "hook".into(),
+        title: "Which hook?".into(),
+        ..Default::default()
+    };
+    ws.report(&coach, &report, 100).unwrap();
+    ask_coach("And now?");
+
+    let asked = provider.asked.lock().unwrap();
+    // The instructions stay the same, so the conversation's cache holds.
+    assert_eq!(asked[0].3, asked[1].3);
+    assert!(!asked[1].3.contains("Which hook?"), "{}", asked[1].3);
+    assert_eq!(asked[0].0, "Hi");
+    let prompt = &asked[1].0;
+    assert!(prompt.contains("<item name=\"hook\">"), "{prompt}");
+    assert!(prompt.contains("Which hook?"), "{prompt}");
+    assert!(prompt.ends_with("And now?"), "{prompt}");
+}
+
+#[test]
 fn a_chat_with_an_agent_stays_with_it() {
     let dir = workspace();
     let root = dir.path();
