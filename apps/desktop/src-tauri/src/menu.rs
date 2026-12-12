@@ -6,14 +6,14 @@
 //! panel also shows the app icon, which an unbundled app doesn't have.
 //! The app menu also has "What's New…", "Check for Updates…" and
 //! "Settings…" (⌘,). The View menu has "Exit Video Full Screen", which
-//! takes Escape while a video in a page fills the screen.
+//! takes Escape while a video in a page fills the screen. The File menu
+//! has "New Tab" (⌘T) and "Close Tab" (⌘W), for the main pane's tabs, and
+//! "Close Window" moves to ⇧⌘W, as in a browser.
 
 #[cfg(target_os = "macos")]
-use tauri::Manager;
-#[cfg(target_os = "macos")]
-use tauri::menu::{AboutMetadata, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
-use tauri::menu::{Menu, MenuEvent};
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::menu::{AboutMetadata, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, MenuEvent, MenuItem, MenuItemKind};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::updater;
 
@@ -21,6 +21,9 @@ const WHATS_NEW: &str = "whats-new";
 const CHECK_FOR_UPDATES: &str = "check-for-updates";
 const SETTINGS: &str = "settings";
 const EXIT_VIDEO_FULLSCREEN: &str = "exit-video-fullscreen";
+const NEW_TAB: &str = "new-tab";
+const CLOSE_TAB: &str = "close-tab";
+const CLOSE_WINDOW: &str = "close-window";
 
 /// The app's name as people see it: the product name, a beta for now
 /// ("Sawmill Beta", "Sawmill Beta Dev"). The release build's Info.plist says
@@ -87,7 +90,36 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         }
         app.manage(ExitVideoFullscreen(exit));
     }
+    close_tabs(app, &menu)?;
     Ok(menu)
+}
+
+/// ⌘W closes a tab: the default menu's "Close Window" items (in File, and
+/// on macOS in Window too) give way to "Close Tab", and to a "Close Window"
+/// of ours on ⇧⌘W in the File menu, which opens with "New Tab" (⌘T).
+fn close_tabs<R: Runtime>(app: &AppHandle<R>, menu: &Menu<R>) -> tauri::Result<()> {
+    for item in menu.items()? {
+        let MenuItemKind::Submenu(submenu) = item else {
+            continue;
+        };
+        let mut closes = false;
+        for entry in submenu.items()? {
+            if let MenuItemKind::Predefined(predefined) = &entry
+                && predefined.text()?.starts_with("Close")
+            {
+                submenu.remove(predefined)?;
+                closes = true;
+            }
+        }
+        if closes && submenu.text()? == "File" {
+            let new = MenuItem::with_id(app, NEW_TAB, "New Tab", true, Some("CmdOrCtrl+T"))?;
+            let tab = MenuItem::with_id(app, CLOSE_TAB, "Close Tab", true, Some("CmdOrCtrl+W"))?;
+            let window =
+                MenuItem::with_id(app, CLOSE_WINDOW, "Close Window", true, Some("CmdOrCtrl+Shift+W"))?;
+            submenu.insert_items(&[&new, &tab, &window], 0)?;
+        }
+    }
+    Ok(())
 }
 
 /// A video in a page (an embed's frame) started or stopped filling the
@@ -115,6 +147,21 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         CHECK_FOR_UPDATES => updater::check_now(app),
         SETTINGS => {
             let _ = app.emit("open-settings", ());
+        }
+        // The window opens a new tab in its mode.
+        NEW_TAB => {
+            let _ = app.emit("new-tab", ());
+        }
+        // The window closes the tab it shows, if it has more than one.
+        CLOSE_TAB => {
+            let _ = app.emit("close-tab", ());
+        }
+        CLOSE_WINDOW => {
+            let windows = app.webview_windows();
+            let focused = windows.values().find(|w| w.is_focused().unwrap_or(false));
+            if let Some(window) = focused.or_else(|| windows.get("main")) {
+                let _ = window.close();
+            }
         }
         EXIT_VIDEO_FULLSCREEN => {
             let _ = app.emit("exit-video-fullscreen", ());

@@ -5,6 +5,7 @@
 
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 import type { AgentSummary, PageSummary } from "./api.ts";
+import type { Place } from "./history.ts";
 import { chatPlace } from "./preferences.ts";
 
 const KEY = (workspace: string) => `sawmill.lastPage.${workspace}`;
@@ -105,10 +106,13 @@ export function useCollapsedSpaces() {
 }
 
 /**
- * Start on the page that was open last in `space`, if it's still there, or
- * the agent's page, once the agents are listed. Neither when the
- * conversation filled the window: it starts there then. True once the
- * space's page list has arrived, and with it the page that was open last.
+ * Start where the app was left (`start`: what its selected tab showed,
+ * tabs.ts), once `space`'s pages and agents are listed, if it's still
+ * there. Without one (from before there were tabs), on the page that was
+ * open last in `space`, if it's still there, or the agent's page, once the
+ * agents are listed; neither when the conversation filled the window: it
+ * starts there then. True once the space's page list has arrived, and with
+ * it the page that was open last.
  */
 export function useStartPlace(
   space: string,
@@ -118,11 +122,17 @@ export function useStartPlace(
   showing: boolean,
   setSelected: Dispatch<SetStateAction<{ space: string; page: string } | null>>,
   openAgent: (agent: string) => void,
+  start: { place: Place | null; exists: (place: Place) => boolean; show: (place: Place) => void },
 ): boolean {
   const [listed, setListed] = useState(false);
   const lastAgent = useRef<string | null>(null);
   useEffect(() => {
-    if (listed || !pages) return;
+    if (listed || !pages || (start.place && !agents)) return;
+    if (start.place && start.exists(start.place)) {
+      start.show(start.place);
+      setListed(true);
+      return;
+    }
     if (chatPlace.get() !== "main") {
       lastAgent.current = readLastAgent(space);
       const last = readLastPage(space);
@@ -130,7 +140,7 @@ export function useStartPlace(
         setSelected((now) => now ?? { space, page: last });
     }
     setListed(true);
-  }, [listed, pages, space]);
+  }, [listed, pages, agents, space]);
   useEffect(() => {
     const last = lastAgent.current;
     if (!last || !agents) return;
@@ -145,4 +155,24 @@ export function useStartPlace(
     }
   }, [listed, agents]);
   return listed;
+}
+
+/**
+ * Notes where the window is as it changes: the page open (`selected`), the
+ * agent's page open (`agent`), and the workspace (`space`).
+ */
+export function useKeepPlace(
+  selected: { space: string; page: string } | null,
+  agent: { space: string; agent: string } | null,
+  space: string,
+) {
+  useEffect(() => {
+    if (!selected) return;
+    keepLastPage(selected.space, selected.page);
+    keepLastAgent(selected.space, null);
+  }, [selected]);
+  useEffect(() => {
+    if (agent) keepLastAgent(agent.space, agent.agent);
+  }, [agent]);
+  useEffect(() => keepLastSpace(space), [space]);
 }

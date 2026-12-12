@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ActivityRow, type Who, activity, seenChats, talkedToLast } from "./activity.ts";
@@ -7,7 +7,8 @@ import { ActivityView } from "./ActivityView.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { showUpdate, useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type PageDisplay, type PageDisplayKey, type PageSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, type PageSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
+import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
@@ -16,24 +17,25 @@ import { chatRemoval } from "./chatRemoval.ts";
 import { useChatPlace } from "./conversationPlace.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { message } from "./Dialogs.tsx";
-import { PagesArt } from "./Graphics.tsx";
 import { favoritePages } from "./favorites.ts";
-import { type Place, useHistory } from "./history.ts";
+import type { Place } from "./history.ts";
 import { type ItemRef, allItems, chatAbout, needsYou, sameItem } from "./inbox.ts";
 import { useInboxAnswers } from "./inboxAnswers.ts";
 import { InboxView } from "./InboxView.tsx";
+import { useNewTabMenu } from "./NewTabMenu.tsx";
 import { TrashView } from "./TrashView.tsx";
 import { log } from "./devlog.ts";
 import type { Linkable } from "./pageLinks.tsx";
-import { PageView, type PageViewHandle } from "./PageView.tsx";
+import { usePageDisplay } from "./pageDisplay.ts";
+import { NoPage, PageView, type PageViewHandle } from "./PageView.tsx";
 import { WORK_HOST, chatKey, pageHost } from "./panes.ts";
 import { linkTarget } from "./links.ts";
-import { type Mode, chatOnReturn, lastIn, modeOf, pageGoes, spaceOf, useLeft } from "./modes.ts";
-import { displayOrder, trail } from "./pageTree.ts";
+import { type Mode, chatOnReturn, modeOf, pageGoes, spaceOf, useLeft, useSidebarMode } from "./modes.ts";
+import { pageBeside, trail } from "./pageTree.ts";
 import { chatPlace } from "./preferences.ts";
-import { Search } from "./Search.tsx";
+import { NewTabSearch, Search } from "./Search.tsx";
 import { Settings, type SettingsSection } from "./Settings.tsx";
-import type { SearchAction } from "./search.ts";
+import { type SearchAction, spacesToSearch } from "./search.ts";
 import { inCodeBlock, useModHeldMark, useShortcuts } from "./shortcuts.ts";
 import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -45,14 +47,16 @@ import { runQuestion } from "./schedules.ts";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
+import { TabBar } from "./TabBar.tsx";
+import { placeExists, placeOf, startPlace, useTabs } from "./tabs.ts";
 import { spaceActions } from "./spaceActions.ts";
 import { useSpaceLists } from "./spaceLists.ts";
 import { PageRowsContext, SpaceAgentMenu, SpacePageMenu } from "./pageRows.tsx";
-import { type NavProps, PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
+import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { UpdateDialog } from "./UpdateDialog.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
-import { keepLastAgent, keepLastPage, keepLastSpace, readLastPage, readLastSpace, useCollapsedSpaces, useStartPlace } from "./windowPlace.ts";
+import { readLastSpace, useCollapsedSpaces, useKeepPlace, useStartPlace } from "./windowPlace.ts";
 
 // The same empty lists every time, so what depends on them isn't redone.
 const NO_PAGES: PageSummary[] = [];
@@ -149,16 +153,18 @@ function WorkspaceView({
   const [inbox, setInbox] = useState<{ item: ItemRef | null } | null>(null);
   // Activity, with every chat, or "Scheduled", when it's open in place of a page.
   const [listShown, setListShown] = useState<"activity" | "schedules" | null>(null);
+  // A new tab, before anything is chosen in it, and the mode it's in.
+  const [blank, setBlank] = useState<Mode | null>(null);
+  // What the selected tab showed when the app was left, which it opens on.
+  const [start] = useState(startPlace);
   // The open page's space, or with none open the space last worked in.
-  const [chosenSpace, setChosenSpace] = useState(() => readLastSpace());
+  const [chosenSpace, setChosenSpace] = useState(() => spaceOf(start) ?? readLastSpace());
   const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
   const { collapsed, toggle: toggleSpace, expand } = useCollapsedSpaces();
   // "Add workspace…": the welcome screen over the window.
   const [adding, setAdding] = useState(false);
   // The open page's title while it's typed, for the title bar.
   const [draftTitle, setDraftTitle] = useState<{ id: string; title: string } | null>(null);
-  // The open page's display options (text size, width), for the page and its menu.
-  const [display, setDisplay] = useState<{ id: string; display: PageDisplay } | null>(null);
   // Text to select once the open page loads, when it was opened from a search.
   const [reveal, setReveal] = useState<string | null>(null);
   const sidebar = useSidebarLayout();
@@ -173,7 +179,7 @@ function WorkspaceView({
     setDialog("settings");
   };
   const settingsWorkspace = open.find((w) => w.path === settingsSpace) ?? current;
-  const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!(selected || openAgent || inbox || listShown));
+  const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!(selected || openAgent || inbox || listShown || blank));
   const chatWidth = useChatWidth();
   const sidePageWidth = useSidePageWidth();
   const [chatOpened, setChatOpened] = useState(0);
@@ -206,7 +212,9 @@ function WorkspaceView({
   const agentOf = (space: string, id: string, list = pages[space]) => list?.find((p) => p.id === id)?.agent;
   // The place shown in the middle, for back and forward.
   const shownPlace: Place | null = chatMain
-    ? { kind: "chat" }
+    ? { kind: "chat", ...(showingChat && { ...showingChat, agent: chats[showingChat.space]?.find((c) => c.id === showingChat.chat)?.agent }) }
+    : blank
+      ? { kind: "new", mode: blank }
     : listShown
       ? { kind: listShown }
       : inbox
@@ -249,7 +257,7 @@ function WorkspaceView({
   const currentAgents = agents[current.path];
   const listed = useStartPlace(current.path, currentPages, currentAgents, !!(selected || openAgent), setSelected, (agent) =>
     setOpenAgent({ space: current.path, agent }),
-  );
+  { place: start, exists: (place) => stillThere(place), show: (place) => void show(place) });
 
   useEffect(() => {
     const unlisten = [
@@ -281,22 +289,6 @@ function WorkspaceView({
   beforeRestart.current = flush;
   useEffect(() => () => void (beforeRestart.current = async () => {}), [beforeRestart]);
 
-  // The app menu's "Settings…" and "What's New…".
-  const coveredNow = useRef(adding);
-  coveredNow.current = adding;
-  useEffect(() => {
-    const unlisten = [
-      events.onOpenSettings(() => {
-        if (!coveredNow.current) openSettings();
-      }),
-      events.onOpenWhatsNew(() => {
-        if (!coveredNow.current) showWhatsNew();
-      }),
-    ];
-    return () => unlisten.forEach((u) => void u.then((f) => f()));
-    // openSettings and showWhatsNew only set state and use refs.
-  }, []);
-
   // An AI agent shows a page: it may have just made it, so the list first.
   const showPage = useRef<(space: string, id: string) => void>(() => {});
   showPage.current = (space, id) => void reload(space).then((list) => openPage(space, id, null, list));
@@ -325,16 +317,12 @@ function WorkspaceView({
     if (gone) setSelected(null);
   }, [pages, selected, openPaths]);
 
-  useEffect(() => {
-    if (!selected) return;
-    keepLastPage(selected.space, selected.page);
-    keepLastAgent(selected.space, null);
-  }, [selected]);
+  useKeepPlace(selected, openAgent, current.path);
   useEffect(() => {
     if (!openAgent) return;
     setInbox(null);
     setListShown(null);
-    keepLastAgent(openAgent.space, openAgent.agent);
+    setBlank(null);
   }, [openAgent]);
 
   // If the open agent disappears (deleted, or its space closed), close its page.
@@ -344,7 +332,6 @@ function WorkspaceView({
     const gone = !open.some((w) => w.path === openAgent.space) || (list && !list.some((a) => a.id === openAgent.agent));
     if (gone) setOpenAgent(null);
   }, [agents, openAgent, openPaths]);
-  useEffect(() => keepLastSpace(current.path), [current.path]);
 
   // A space just added shows, open, with nothing selected yet.
   useEffect(() => {
@@ -360,11 +347,14 @@ function WorkspaceView({
   // what the switch between the modes asked for happens with the change.
   const withNext = useRef<(() => void) | null>(null);
   const afterSave = async (change: () => void) => {
+    // A ⌘-click in the sidebar, or its "Open in new tab".
+    const inNewTab = newTab.take();
     await page.current?.flush();
     // In one step, so the window never shows the one without the other.
     withNext.current?.();
     withNext.current = null;
     change();
+    if (inNewTab) tabs.inNewTab();
   };
 
   // What's opened from the conversation that fills the window, or from the
@@ -374,6 +364,22 @@ function WorkspaceView({
     if (chatPlace.get() === "main") chatPlace.set("side");
   };
 
+  // Nothing in the main pane, before what goes there next, in the same step.
+  const clearMain = () => {
+    setSelected(null);
+    setOpenAgent(null);
+    setInbox(null);
+    setListShown(null);
+    setBlank(null);
+  };
+  // Nothing at all, with the last tab closed: Library's empty pane, the conversation put away from it.
+  const showNothing = () =>
+    afterSave(() => {
+      side.put("library", null);
+      clearMain();
+      if (chatPlace.get() === "main") chatPlace.set("off");
+    });
+
   // A page in the main pane. `keepChat`: see `keepChatBeside`.
   const select = (space: string, id: string | null, find: string | null = null, keepChat = false) =>
     afterSave(() => {
@@ -381,11 +387,9 @@ function WorkspaceView({
       side.put("library", null);
       setReveal(find);
       setChosenSpace(space);
-      setSelected(id ? { space, page: id } : null);
       // In place of an agent's page, the Inbox or Activity, in the same step: the window is in Library at once.
-      setOpenAgent(null);
-      setInbox(null);
-      setListShown(null);
+      clearMain();
+      setSelected(id ? { space, page: id } : null);
     });
 
   // An agent's page.
@@ -403,10 +407,7 @@ function WorkspaceView({
   const fillChat = (swap = false) =>
     afterSave(() => {
       if (swap && selected?.space === current.path) side.put("work", { space: selected.space, host: WORK_HOST, page: selected.page });
-      setSelected(null);
-      setOpenAgent(null);
-      setInbox(null);
-      setListShown(null);
+      clearMain();
       chatPlace.set("main");
       setChatOpened((n) => n + 1);
     });
@@ -415,9 +416,7 @@ function WorkspaceView({
   // its space, so its links and the chat beside it are that space's.
   const openInbox = (item: ItemRef | null = null) =>
     afterSave(() => {
-      setSelected(null);
-      setOpenAgent(null);
-      setListShown(null);
+      clearMain();
       if (item) setChosenSpace(item.space);
       // Only what says which item it is: the history compares places.
       setInbox({ item: item && { space: item.space, agent: item.agent, id: item.id } });
@@ -433,10 +432,15 @@ function WorkspaceView({
   // Every conversation, or every schedule, in place of a page.
   const openList = (kind: "activity" | "schedules") =>
     afterSave(() => {
-      setSelected(null);
-      setOpenAgent(null);
-      setInbox(null);
+      clearMain();
       setListShown(kind);
+    });
+  // A new tab in `to`'s main pane (`fresh`: beside the tabs there are), or one shown again.
+  const openBlank = (to: Mode, fresh = false) =>
+    afterSave(() => {
+      clearMain();
+      setBlank(to);
+      if (fresh) tabs.inNewTab();
     });
   const deleteChat = chatRemoval({ showing: showingChat, startNew: (agent) => setChatWith({ agent }), listChats, setError });
   const onShowingChat = useCallback(
@@ -467,10 +471,7 @@ function WorkspaceView({
 
   // Stable for the open page: its views reread when these change.
   const selectedPage = selected?.page ?? null;
-  const onDisplay = useCallback(
-    (d: PageDisplay) => selectedPage && setDisplay({ id: selectedPage, display: d }),
-    [selectedPage],
-  );
+  const { display: openDisplay, onDisplay, change: changeDisplay } = usePageDisplay(current.path, selectedPage, setError);
   const onTitleChange = useCallback(
     (title: string) => selectedPage && setDraftTitle({ id: selectedPage, title }),
     [selectedPage],
@@ -518,18 +519,6 @@ function WorkspaceView({
   useEffect(() => {
     if (listed && !selected) onShown();
   }, [listed, selected, onShown]);
-  const changeDisplay = async <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => {
-    if (!selectedPage || display?.id !== selectedPage) return;
-    const before = display.display;
-    setDisplay({ id: selectedPage, display: { ...before, [key]: value } });
-    try {
-      await spaceApi(current.path).setPageDisplay(selectedPage, key, value);
-    } catch (e) {
-      setDisplay((now) => (now?.id === selectedPage ? { id: selectedPage, display: before } : now));
-      setError(failed("change how the page is shown", e));
-    }
-  };
-  const openDisplay = display && display.id === selectedPage ? display.display : null;
   const shownPages = currentPages ?? NO_PAGES;
   // Every open space's Inbox items that need the person in one list, without those whose answer is on its way.
   const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
@@ -562,68 +551,71 @@ function WorkspaceView({
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
   // Back and forward through the places shown in the middle (`shownPlace`).
-  const stillThere = (place: Place) =>
-    place.kind === "chat" || place.kind === "activity" || place.kind === "schedules"
-      ? true
-      : place.kind === "page"
-        ? !!pages[place.space]?.some((p) => p.id === place.page)
-        : place.kind === "agent"
-          ? !!agents[place.space]?.some((a) => a.id === place.agent)
-          : !place.item || shownInbox.some((item) => sameItem(item, place.item!));
+  const stillThere = (place: Place) => placeExists(place, { pages, agents, chats, inbox: shownInbox });
+  // A conversation that filled the window: the one it showed, or a new one.
+  const showChatPlace = (place: Extract<Place, { kind: "chat" }>) => {
+    const row = activityRows.find((r) => r.space === place.space && r.id === place.chat);
+    if (row) return openChat(row);
+    if (!place.chat || !place.space) return newChat(null);
+    setChosenSpace(place.space);
+    setChatWith({ agent: place.agent ?? null, chat: place.chat });
+    void fillChat();
+  };
   const show = (place: Place) =>
     place.kind === "chat"
-      ? fillChat()
+      ? showChatPlace(place)
       : place.kind === "page"
         ? select(place.space, place.page)
         : place.kind === "agent"
           ? selectAgent(place.space, place.agent)
           : place.kind === "activity" || place.kind === "schedules"
             ? openList(place.kind)
+            : place.kind === "new"
+              ? openBlank(place.mode)
             : openInbox(place.item);
-  const { backTo, forwardTo, goTo, places } = useHistory(shownPlace, stillThere, (place) => void show(place));
-  // The sidebar's switch leads to where the other mode was left: Work
-  // starts on the Inbox, Library on the page last open here, or on none.
-  // The conversation is beside again if it was, showing the one it showed.
+  // The main pane's tabs, each with its own back and forward.
+  const tabs = useTabs(shownPlace, stillThere, (place, to) =>
+    void (place ? show(place) : to === "work" ? openInbox() : showNothing()),
+  );
+  const newTab = useNewTabMenu((space, id) => void select(space, id));
+  // "Open in new tab" in a row's page or agent menu (pageRows.tsx).
+  const openInNewTab = (space: string, at: { page: string } | { agent: string }) =>
+    newTab.inNewTab(() => void ("page" in at ? select(space, at.page) : selectAgent(space, at.agent)));
+  // The sidebar's switch selects the tab of the other mode selected last,
+  // with the conversation beside again if it was, showing the one it
+  // showed. With no such tab only the sidebar changes: the tabs stay.
   const left = useLeft(mode, chatNow, showingChat);
+  const sidebarMode = useSidebarMode(mode, tabs.strip.tabs[tabs.strip.at]?.id);
   const switchMode = (to: Mode) => {
-    if (to === mode) return;
-    const last = lastIn(to, places, stillThere);
+    const at = tabs.lastIn(to);
+    if (to === mode || at < 0) return sidebarMode.browse(to);
+    const last = placeOf(tabs.strip.tabs[at]);
     const chatAt = chatOnReturn(last, left[to]);
     const was = chatAt !== "off" && left[to].showing;
     const showsIt = was && showingChat?.space === was.space && showingChat.chat === was.chat;
     const row = was && !showsIt && activityRows.find((r) => r.space === was.space && r.id === was.chat);
-    if (chatAt === "main") return row ? openChat(row) : void fillChat();
-    const space = spaceOf(last) ?? current.path;
-    withNext.current = () => {
-      chatPlace.set(chatAt);
-      if (row && row.space === space) setChatWith({ agent: row.agent, chat: row.id });
-    };
-    if (last) return void show(last);
-    if (to === "work") return void openInbox();
-    const page = readLastPage(current.path);
-    void select(current.path, page && shownPages.some((p) => p.id === page && !p.agent) ? page : null);
+    if (chatAt !== "main") {
+      const space = spaceOf(last) ?? current.path;
+      withNext.current = () => {
+        chatPlace.set(chatAt);
+        if (row && row.space === space) setChatWith({ agent: row.agent, chat: row.id });
+      };
+    }
+    tabs.select(at);
   };
 
   const step = (by: 1 | -1) => {
-    // Library's pages: an agent's skills aren't in its tree.
-    const order = displayOrder(shownPages.filter((p) => p.kind !== "row" && !p.agent));
-    if (!order.length) return;
-    const at = order.findIndex((p) => p.id === selectedPage);
-    const next = at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, at + by));
-    void select(current.path, order[next].id);
+    const next = pageBeside(shownPages, selectedPage, by);
+    if (next) void select(current.path, next);
   };
 
-  // Every open space for ⌘K, the current one first: a new page goes there.
-  const searchSpaces = [current, ...open.filter((w) => w !== current)].map((w) => ({
-    path: w.path,
-    name: w.name,
-    pages: pages[w.path] ?? [],
-    agents: agents[w.path] ?? [],
-  }));
+  const searchSpaces = spacesToSearch(open, current, pages, agents);
 
-  const runSearch = (action: SearchAction) => {
+  // From ⌘K, or from a new tab (`inTab`), where what's chosen takes the tab's place, a page in the main pane.
+  const runSearch = (action: SearchAction, inTab = false) => {
     setDialog(null);
-    if (action.kind === "openPage") openPage(action.space, action.id, action.reveal ?? null);
+    if (action.kind === "openPage") (inTab ? select : openPage)(action.space, action.id, action.reveal ?? null);
+    else if (action.kind === "newChat") newChat(null, action.draft);
     else void create(current.path, null, action.title);
   };
 
@@ -654,6 +646,10 @@ function WorkspaceView({
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
+  const closeTab = () => void (dialog || tabs.close(tabs.strip.at));
+  const openNewTab = () => void (dialog || openBlank(mode, true));
+  useAppMenu(adding, { openSettings: () => openSettings(), showWhatsNew, closeTab, newTab: openNewTab });
+
   useModHeldMark();
   useShortcuts(adding ? {} : {
     search: () => setDialog((d) => (d === "search" ? null : "search")),
@@ -667,8 +663,11 @@ function WorkspaceView({
     newSubpage: selectedPage ? () => void create(current.path, selectedPage) : undefined,
     previousPage: () => step(-1),
     nextPage: () => step(1),
-    back: dialog ? undefined : () => goTo(backTo),
-    forward: dialog ? undefined : () => goTo(forwardTo),
+    back: dialog ? undefined : () => tabs.goTo(tabs.backTo),
+    forward: dialog ? undefined : () => tabs.goTo(tabs.forwardTo),
+    closeTab: dialog ? undefined : closeTab,
+    newTab: dialog ? undefined : openNewTab,
+    ...(dialog ? {} : tabs.keys),
     deletePage: removeShown,
     syncNow: () => {
       log("info", "ui", "Save and sync requested from the keyboard");
@@ -706,15 +705,17 @@ function WorkspaceView({
   );
 
   // What the main pane's bar starts with, whatever the pane holds.
-  const nav: NavProps = {
-    onBack: backTo === null ? undefined : () => goTo(backTo),
-    onForward: forwardTo === null ? undefined : () => goTo(forwardTo),
-    sidebarHidden: sidebar.hidden,
-    onSearch: () => setDialog("search"),
-    inboxCount: shownInbox.length,
-    onInbox: () => void openInbox(),
-  };
-  // Under the main pane's bar, whatever the pane holds.
+  // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
+  const tabBar = (
+    <TabBar
+      tabs={tabs}
+      lists={{ pages, agents, chats }}
+      nav={{ sidebarHidden: sidebar.hidden, onSearch: () => setDialog("search"), inboxCount: shownInbox.length, onInbox: () => void openInbox() }}
+      work={mode === "work"}
+      onNew={openNewTab}
+    />
+  );
+  // Under the main pane's bar, whatever the pane holds: the window's notices.
   const notices = (
     <>
       {error && (
@@ -731,14 +732,14 @@ function WorkspaceView({
 
   return (
     <SpaceContext.Provider value={current.path}>
-      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, spaces: open, pages, agents }}>
+      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, spaces: open, pages, agents, openInNewTab }}>
       <div
         inert={adding}
         className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
         style={columns}
       >
         <Sidebar
-          mode={mode}
+          mode={sidebarMode.shown}
           onMode={switchMode}
           spaces={spaces}
           pages={pages}
@@ -777,6 +778,7 @@ function WorkspaceView({
           onError={setError}
           onOpenSettings={(space) => openSettings(space ? "workspace" : undefined, space)}
           onSearch={() => setDialog("search")}
+          rowEvents={newTab.events}
           onOpenTrash={() => void Promise.resolve(page.current?.flush()).then(() => setDialog("trash"))}
           width={sidebar.width}
           hidden={sidebar.hidden}
@@ -787,23 +789,28 @@ function WorkspaceView({
         />
         {!chatMain && (
           <main className="main">
-            <PageTitleBar
-              nav={nav}
-              trail={selectedPage ? trail(shownPages, selectedPage) : []}
-              agent={openSkill?.agent ? shownAgents.find((a) => a.id === openSkill.agent) : undefined}
-              onAgent={(id) => void selectAgent(current.path, id)}
-              draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
-              // While the conversation isn't in sight: put away, or under a page in the side pane.
-              ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
-              onSelect={(id) => id !== selectedPage && void select(current.path, id)}
-              display={openDisplay}
-              onDisplayChange={(key, value) => void changeDisplay(key, value)}
-              menu={openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} />
-                : openAgentSummary && <SpaceAgentMenu space={current.path} agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
-            />
+            {tabBar}
+            {!blank && (
+              <PageTitleBar
+                space={current}
+                trail={selectedPage ? trail(shownPages, selectedPage) : []}
+                agent={openSkill?.agent ? shownAgents.find((a) => a.id === openSkill.agent) : undefined}
+                onAgent={(id) => void selectAgent(current.path, id)}
+                draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
+                // While the conversation isn't in sight: put away, or under a page in the side pane.
+                ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
+                onSelect={(id) => id !== selectedPage && void select(current.path, id)}
+                display={openDisplay}
+                onDisplayChange={(key, value) => void changeDisplay(key, value)}
+                menu={openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} />
+                  : openAgentSummary && <SpaceAgentMenu space={current.path} agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
+              />
+            )}
             {notices}
             <div className="main-scroll">
-              {listShown === "schedules" ? (
+              {blank ? (
+                <NewTabSearch key={tabs.strip.at} spaces={searchSpaces} onAction={(action) => runSearch(action, true)} />
+              ) : listShown === "schedules" ? (
                 <SchedulesView
                   spaces={open}
                   agents={agents}
@@ -884,15 +891,8 @@ function WorkspaceView({
                   reader={reader}
                   linkable={linkable}
                 />
-              ) : listed && (
-                <div className="empty">
-                  <PagesArt />
-                  <h2>{shownPages.length ? "Pick up where you left off" : "A fresh, empty workspace"}</h2>
-                  <p>{shownPages.length ? "Choose a page on the left, or start a new one." : "Start your first page: notes, plans, anything."}</p>
-                  <button className="button primary" onClick={() => void create(current.path, null)}>
-                    <Plus size={15} aria-hidden /> New page
-                  </button>
-                </div>
+              ) : (
+                listed && <NoPage hasPages={shownPages.length > 0} onNew={() => void create(current.path, null)} />
               )}
             </div>
           </main>
@@ -923,8 +923,8 @@ function WorkspaceView({
             hidden={sideKind !== "chat" && !chatMain}
             opened={chatOpened}
             place={chatPane}
-            nav={nav}
-            notices={notices}
+            tabs={chatMain ? tabBar : undefined}
+            notices={chatMain ? notices : undefined}
             onFill={() => void fillChat(true)}
             width={chatWidth.width}
             onResize={chatWidth.setWidth}
@@ -957,6 +957,7 @@ function WorkspaceView({
             onClose={dev.toggle}
           />
         )}
+        {newTab.menu}
         {dialog === "search" && (
           <Search spaces={searchSpaces} onAction={runSearch} onClose={() => setDialog(null)} />
         )}

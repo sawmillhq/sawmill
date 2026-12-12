@@ -119,9 +119,11 @@ export function PageTree({
     start(e, page.id, page.title || "Untitled");
   };
 
+  // Its space, for "Open in new tab" (NewTabMenu.tsx).
+  const space = useContext(SpaceContext) ?? undefined;
   return (
     <>
-      <ul className="tree-level" role="tree" ref={tree}>
+      <ul className="tree-level" role="tree" ref={tree} data-space={space}>
         {(children.get(null) ?? []).map((page) => (
           <TreeItem
             key={page.id}

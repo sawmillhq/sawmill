@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { highlight, searchSections } from "./search.ts";
+import { highlight, searchSections, spacesToSearch } from "./search.ts";
 
 const page = (id: string, title: string, parent: string | null = null) => ({
   id,
@@ -75,4 +75,20 @@ test("a database page found by its title shows as a database", () => {
   const space = { path: "/work", name: "Work", pages: [page("a", "Alpha"), { ...page("d", "Deals"), kind: "database" as const }] };
   const icons = searchSections([space], "", {})[0].results.map((r) => [r.title, r.icon]);
   expect(icons).toEqual([["Alpha", "page"], ["Deals", "database"]]);
+});
+
+test("in a new tab, a new page and a new chat come first, and a query can start a chat", () => {
+  expect(summary(searchSections([work], "", {}, true))[0]).toEqual(["New", ["new-page", "new-chat"]]);
+  const create = searchSections([work], "plan", {}, true).at(-1)!;
+  expect(create.results.map((r) => r.action)).toEqual([
+    { kind: "createPage", title: "plan" },
+    { kind: "newChat", draft: "plan" },
+  ]);
+});
+
+test("the current space is searched first", () => {
+  const spaces = spacesToSearch([work, home], home, { "/work": work.pages, "/home": home.pages }, {});
+  expect(spaces.map((s) => s.path)).toEqual(["/home", "/work"]);
+  expect(spaces[0].pages).toEqual(home.pages);
+  expect(spaces[1].agents).toEqual([]);
 });

@@ -1,0 +1,320 @@
+// Tabs in the main pane: more than one page, skill, agent or conversation
+// open, each in a tab with its own back and forward (history.ts). One row
+// of tabs, whatever they hold: selecting one shows it, and the sidebar
+// shows its mode (modes.ts). What shows goes in the selected tab. They're
+// kept on this device, in the window's local storage, so they're there
+// after a restart; they never sync.
+
+import { useEffect, useRef, useState } from "react";
+import type { AgentSummary, ChatSummary, PageSummary } from "./api.ts";
+import { type History, NO_HISTORY, type Place, step, visit } from "./history.ts";
+import { type ItemRef, sameItem } from "./inbox.ts";
+import { type Mode, modeOf } from "./modes.ts";
+import type { ShortcutId } from "./shortcuts.ts";
+import { listenForSwipes } from "./swipe.ts";
+
+export interface Tab {
+  /** Tells the tabs apart while the window is open; not kept. */
+  id: number;
+  history: History;
+  /** When it was last the selected tab, to find the one a mode was left on; not kept. */
+  seen: number;
+}
+
+/** The tabs, in order, and which is selected (-1: none yet). */
+export interface Tabs {
+  tabs: Tab[];
+  at: number;
+}
+
+export const NO_TABS: Tabs = { tabs: [], at: -1 };
+
+let lastId = 0;
+let clock = 0;
+const newTab = (history: History): Tab => ({ id: ++lastId, history, seen: ++clock });
+
+/** What a tab shows. */
+export const placeOf = (tab: Tab | undefined): Place | null => tab?.history.places[tab.history.at] ?? null;
+
+/** What the selected tab shows. */
+export const shownIn = (tabs: Tabs): Place | null => placeOf(tabs.tabs[tabs.at]);
+
+function withTab(tabs: Tabs, at: number, change: Partial<Tab>): Tabs {
+  return { ...tabs, tabs: tabs.tabs.map((t, i) => (i === at ? { ...t, ...change } : t)) };
+}
+
+/**
+ * `place` shows: in the selected tab, or with `fresh` in a new tab after
+ * it, which is selected. With no tabs yet it gets the first.
+ */
+export function showIn(tabs: Tabs, place: Place, fresh = false): Tabs {
+  const tab = tabs.tabs[tabs.at];
+  if (!tab || fresh) {
+    const at = tabs.at + 1;
+    return { tabs: [...tabs.tabs.slice(0, at), newTab(visit(NO_HISTORY, place)), ...tabs.tabs.slice(at)], at };
+  }
+  const history = visit(tab.history, place);
+  return history === tab.history ? tabs : withTab(tabs, tabs.at, { history });
+}
+
+/** Tab `at` is selected. */
+export function selectTab(tabs: Tabs, at: number): Tabs {
+  return at === tabs.at || !tabs.tabs[at] ? tabs : { ...withTab(tabs, at, { seen: ++clock }), at };
+}
+
+/**
+ * Tab `at` closes. When it was the selected one, the tab after it is
+ * selected, or the one before when it was the last. With the last tab
+ * closed there are none: the main pane is empty.
+ */
+export function closeTab(tabs: Tabs, at: number): Tabs {
+  if (!tabs.tabs[at]) return tabs;
+  const list = tabs.tabs.filter((_, i) => i !== at);
+  const selected = at < tabs.at ? tabs.at - 1 : Math.min(tabs.at, list.length - 1);
+  return { tabs: list, at: selected };
+}
+
+/** The tab at `from` moves to `to`, the others making room; the selected tab stays selected. */
+export function moveTab(tabs: Tabs, from: number, to: number): Tabs {
+  if (from === to || !tabs.tabs[from] || !tabs.tabs[to]) return tabs;
+  const list = tabs.tabs.filter((_, i) => i !== from);
+  list.splice(to, 0, tabs.tabs[from]);
+  return { tabs: list, at: list.indexOf(tabs.tabs[tabs.at]) };
+}
+
+/** The selected tab steps to place `at` of its history (back or forward). */
+export function stepTo(tabs: Tabs, at: number): Tabs {
+  const tab = tabs.tabs[tabs.at];
+  return tab ? withTab(tabs, tabs.at, { history: { ...tab.history, at } }) : tabs;
+}
+
+/**
+ * The tab a key goes to: the next or previous one, round the ends, or by
+ * its number, counted from 1, with 9 the last as in a browser. -1: none.
+ */
+export function tabFor(tabs: Tabs, to: "next" | "previous" | number): number {
+  const n = tabs.tabs.length;
+  if (!n) return -1;
+  if (to === "next") return (tabs.at + 1) % n;
+  if (to === "previous") return (tabs.at - 1 + n) % n;
+  return to === 9 ? n - 1 : to <= n ? to - 1 : -1;
+}
+
+/** The tab showing something of `mode` that was selected last, for the sidebar's switch; -1 when none does. */
+export function lastTabIn(tabs: Tabs, mode: Mode, exists: (place: Place) => boolean): number {
+  let found = -1;
+  tabs.tabs.forEach((tab, i) => {
+    const place = placeOf(tab);
+    if (place && modeOf(place) === mode && exists(place) && (found < 0 || tab.seen > tabs.tabs[found].seen)) found = i;
+  });
+  return found;
+}
+
+/** What's open in the window's spaces, by space, for `placeExists`; `inbox`: every item of the Inbox. */
+export interface Open {
+  pages: Record<string, PageSummary[]>;
+  agents: Record<string, AgentSummary[]>;
+  chats: Record<string, ChatSummary[]>;
+  inbox: ItemRef[];
+}
+
+/**
+ * Whether `place` is still there, to go back to or show in a tab. A chat
+ * is, until its space's chats are listed without it; a new tab and the
+ * lists always are.
+ */
+export function placeExists(place: Place, { pages, agents, chats, inbox }: Open): boolean {
+  switch (place.kind) {
+    case "chat":
+      return !place.chat || !place.space || !chats[place.space] || chats[place.space].some((c) => c.id === place.chat);
+    case "page":
+      return !!pages[place.space]?.some((p) => p.id === place.page);
+    case "agent":
+      return !!agents[place.space]?.some((a) => a.id === place.agent);
+    case "inbox":
+      return !place.item || inbox.some((item) => sameItem(item, place.item!));
+    default:
+      return true;
+  }
+}
+
+// ---- kept on this device ----------------------------------------------------
+
+const KEY = "sawmill.tabs";
+
+const isString = (v: unknown): v is string => typeof v === "string";
+const isOptional = (v: unknown) => v === undefined || isString(v);
+
+/** Whether something read back is a place, as this version knows them. */
+export function isPlace(v: unknown): v is Place {
+  if (!v || typeof v !== "object") return false;
+  const p = v as Record<string, unknown>;
+  switch (p.kind) {
+    case "page":
+      return isString(p.space) && isString(p.page) && isOptional(p.agent);
+    case "agent":
+      return isString(p.space) && isString(p.agent);
+    case "inbox": {
+      const item = p.item as Record<string, unknown> | null;
+      return item === null || (!!item && isString(item.space) && isString(item.agent) && isString(item.id));
+    }
+    case "activity":
+    case "schedules":
+      return true;
+    case "new":
+      return p.mode === "work" || p.mode === "library";
+    case "chat":
+      return isOptional(p.space) && isOptional(p.chat) && (p.agent === null || isOptional(p.agent));
+    default:
+      return false;
+  }
+}
+
+/** The tabs kept last time, from what `savedTabs` wrote; none when there's nothing (or nothing sound). */
+export function readTabs(saved: string | null): Tabs {
+  try {
+    const v = JSON.parse(saved ?? "null") as { tabs?: unknown; at?: unknown } | null;
+    if (!v || !Array.isArray(v.tabs)) return NO_TABS;
+    const tabs = v.tabs.flatMap((t: { places?: unknown; at?: unknown } | null): Tab[] => {
+      const places = Array.isArray(t?.places) ? t.places.filter(isPlace) : [];
+      if (!places.length) return [];
+      const at = typeof t?.at === "number" ? Math.max(0, Math.min(places.length - 1, t.at)) : places.length - 1;
+      return [newTab({ places, at })];
+    });
+    const at = typeof v.at === "number" ? Math.max(0, Math.min(tabs.length - 1, v.at)) : 0;
+    return tabs.length ? selectTab({ tabs, at: -1 }, at) : NO_TABS;
+  } catch {
+    return NO_TABS;
+  }
+}
+
+/** What's kept of the tabs: their places, without the ids. */
+export function savedTabs(tabs: Tabs): string {
+  return JSON.stringify({ at: tabs.at, tabs: tabs.tabs.map((t) => t.history) });
+}
+
+function loadTabs(): Tabs {
+  try {
+    return readTabs(localStorage.getItem(KEY));
+  } catch {
+    return NO_TABS;
+  }
+}
+
+/** What the app was left showing, to open on: the selected tab. */
+export function startPlace(): Place | null {
+  return shownIn(loadTabs());
+}
+
+// ---- in the window ------------------------------------------------------------
+
+/**
+ * The tabs of the window, whose main pane shows `shown`: each place shown
+ * goes in the selected tab (`showIn`), or in a new one right after
+ * `inNewTab`. `go` shows a place (null: nothing of `mode` is left to show,
+ * or no tab is: Library's empty pane).
+ * Back and forward step through the selected tab's history, also from the
+ * mouse's back and forward buttons and a swipe with two fingers
+ * (swipe.ts).
+ */
+export function useTabs(shown: Place | null, exists: (place: Place) => boolean, go: (place: Place | null, mode: Mode) => void) {
+  const [tabs, setTabs] = useState(loadTabs);
+  const history = tabs.tabs[tabs.at]?.history ?? NO_HISTORY;
+
+  // Asked for by `inNewTab`: the next place shown opens a tab. `asked`
+  // counts the times, so the same place shown again opens one too.
+  const fresh = useRef(false);
+  const [asked, setAsked] = useState(0);
+  const shownKey = JSON.stringify(shown);
+  useEffect(() => {
+    const inNew = fresh.current;
+    fresh.current = false;
+    if (shown) setTabs((now) => showIn(now, shown, inNew));
+  }, [shownKey, asked]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, savedTabs(tabs));
+    } catch {
+      // Not kept: the app starts with one tab next time, nothing worse.
+    }
+  }, [tabs]);
+
+  const backTo = step(history, -1, shown, exists);
+  const forwardTo = step(history, 1, shown, exists);
+  const goTo = (at: number | null) => {
+    if (at === null) return;
+    setTabs((now) => stepTo(now, at));
+    go(history.places[at], modeOf(history.places[at]));
+  };
+  /** Shows what tab `at` holds, or the last place before it in its history that's still there. */
+  const showTab = (next: Tabs, at: number) => {
+    const tab = next.tabs[at];
+    if (!tab) return;
+    let there: Place | null = null;
+    for (let i = tab.history.at; i >= 0 && !there; i--) if (exists(tab.history.places[i])) there = tab.history.places[i];
+    go(there, modeOf(there ?? placeOf(tab)));
+  };
+  const select = (at: number) => {
+    if (at === tabs.at || !tabs.tabs[at]) return;
+    const next = selectTab(tabs, at);
+    setTabs(next);
+    showTab(next, at);
+  };
+  const close = (at: number) => {
+    const next = closeTab(tabs, at);
+    if (next === tabs) return;
+    setTabs(next);
+    if (!next.tabs.length) go(null, "library");
+    else if (at === tabs.at) showTab(next, next.at);
+  };
+
+  const goBy = useRef((_by: -1 | 1) => {});
+  goBy.current = (by) => goTo(by < 0 ? backTo : forwardTo);
+  const canGo = useRef((_by: -1 | 1): boolean => false);
+  canGo.current = (by) => (by < 0 ? backTo : forwardTo) !== null;
+  useEffect(() => {
+    const onMouse = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      goBy.current(event.button === 3 ? -1 : 1);
+    };
+    window.addEventListener("mouseup", onMouse);
+    const stopSwipes = listenForSwipes(
+      (by) => {
+        if (!canGo.current(by)) return false;
+        goBy.current(by);
+        return true;
+      },
+      (by) => canGo.current(by),
+    );
+    return () => {
+      window.removeEventListener("mouseup", onMouse);
+      stopSwipes();
+    };
+  }, []);
+
+  return {
+    /** The tabs, and which is selected. */
+    strip: tabs,
+    backTo,
+    forwardTo,
+    goTo,
+    select,
+    close,
+    /** The keys for going from tab to tab (`tabFor`), for `useShortcuts`. */
+    keys: {
+      nextTab: () => select(tabFor(tabs, "next")),
+      previousTab: () => select(tabFor(tabs, "previous")),
+      ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`tab${n}`, () => select(tabFor(tabs, n))])),
+    } as Partial<Record<ShortcutId, () => void>>,
+    /** Tab `from` moves to `to` (dragged along the bar). */
+    move: (from: number, to: number) => setTabs((now) => moveTab(now, from, to)),
+    /** The tab showing something of `mode` that was selected last, or -1 (`lastTabIn`). */
+    lastIn: (mode: Mode) => lastTabIn(tabs, mode, exists),
+    /** What shows next opens in a new tab. Call it in the same step as what changes the main pane. */
+    inNewTab: () => {
+      fresh.current = true;
+      setAsked((n) => n + 1);
+    },
+  };
+}

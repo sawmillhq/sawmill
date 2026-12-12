@@ -7,7 +7,7 @@
 // skill or a page under one, to go under it. On a skill or a page under one, "Move to Library…": where in
 // Library's tree. The pages under it go along (pageMoves.ts).
 import { type ReactNode, useState } from "react";
-import { BookOpen, Bot, Copy, Ellipsis, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import { AppWindow, BookOpen, Bot, Copy, Ellipsis, Pencil, Star, StarOff, Trash2 } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -26,6 +26,8 @@ export interface PageMenuActions {
   setFavorite: (favorite: boolean) => void;
   move: (move: PageMove) => void;
   remove: () => void;
+  /** On a row in the sidebar: the page in a new tab (tabs.ts). */
+  openInNewTab?: () => void;
 }
 
 /** A command in a menu of the sidebar's or the title bar's, with its icon; the first takes the keyboard. */
@@ -132,7 +134,8 @@ export function PageMenu({
         ) : (
           <>
             <div className="db-menu-title">{KIND[page.kind] ?? "Page"}</div>
-            {item(<Pencil size={14} />, "Rename", actions.rename, { first: true })}
+            {actions.openInNewTab && item(<AppWindow size={14} />, "Open in new tab", actions.openInNewTab, { first: true })}
+            {item(<Pencil size={14} />, "Rename", actions.rename, { first: !actions.openInNewTab })}
             {page.kind !== "row" && item(<Copy size={14} />, "Duplicate", actions.duplicate)}
             {favorite
               ? item(<StarOff size={14} />, "Remove from Favorites", () => actions.setFavorite(false))
