@@ -7,11 +7,19 @@ description = "Git-backed synchronization engine for document workspaces"
 publish = false
 
 [dependencies]
+# Git in the app's own process (iOS can't start a `git`): libgit2 built in,
+# with HTTPS for GitHub.
+git2 = { version = "0.21.0", default-features = false, features = ["https", "vendored-libgit2"] }
 percent-encoding = "2"
 rand = "0.10"
 serde_json = "1"
 thiserror = "2"
 yaml-rust2 = { version = "0.13", default-features = false }
+
+# Where the system's TLS isn't the one libgit2 uses (macOS, iOS and Windows
+# have their own), OpenSSL built in, so the app doesn't need the device's.
+[target.'cfg(not(any(target_vendor = "apple", windows)))'.dependencies]
+git2 = { version = "0.21.0", default-features = false, features = ["vendored-openssl"] }
 
 [dev-dependencies]
 rand_chacha = "0.10"

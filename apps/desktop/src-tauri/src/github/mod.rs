@@ -23,7 +23,9 @@ mod dev_file;
 mod device_flow;
 mod keychain;
 
-pub use account::{GitHubUser, git_config, init, known_user, renewal_due, sign_out, user, wait_until_read};
+pub use account::{
+    GitHubUser, git_credentials, init, known_user, renewal_due, sign_out, user, wait_until_read,
+};
 pub use api::{
     Access, RemoteWorkspace, access, can_reach, create_private_repo, delete_repo, owned_by, repo_from_url,
     workspaces,

@@ -13,15 +13,9 @@ npm run typecheck
 (cd src-tauri && cargo test)
 ```
 
-Needs Rust 1.94+ and Node 26+. The app ships with its own Git: `tauri build`
-runs `npm run fetch-git` first, which downloads GitHub Desktop's portable Git
-([dugite-native](https://github.com/desktop/dugite-native), pinned with hashes
-in `git.json`) for the target platform into `src-tauri/git`, leaving out Git
-Credential Manager, Git LFS and Scalar. Tauri bundles that folder as a
-resource. In development, run `npm run fetch-git` once to use it too;
-otherwise the app uses an installed Git 2.43+ (on `PATH` or in the usual
-install locations). `DOCSYNC_GIT` points the app at another git, ahead of
-both. Universal macOS builds aren't supported yet. On Linux, install
+Needs Rust 1.94+ and Node 26+. Git is built in (libgit2, through docsync's
+`LibGit`), so neither building nor running the app needs one installed; the
+tests use the `git` on `PATH` to set up repositories. Universal macOS builds aren't supported yet. On Linux, install
 [Tauri's system dependencies](https://tauri.app/start/prerequisites/) first.
 
 ## What it does
@@ -223,8 +217,8 @@ entries as the developer log below, never page text, and moves to
 
 Debug builds have a developer panel: press ⌘J (Ctrl+J on Windows and Linux)
 or click the terminal icon at the bottom of the sidebar. It shows one
-live timeline of what the app did: every git command with its exit code,
-timing and error output, why each sync started and what it did, files
+live timeline of what the app did: every Git operation with its timing
+and any error, why each sync started and what it did, files
 changed on disk, and each save (written, merged with changes on disk,
 retried). Sources, levels and outcomes are colour-coded. Filter by source
 or level, or search (⌘F); ⌘⇧J (or double-clicking the toolbar) makes the

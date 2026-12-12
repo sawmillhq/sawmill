@@ -22,7 +22,6 @@
 //! docsync records the id in every commit (a `Person-Id` trailer) and reads
 //! it back when it labels a conflict block.
 
-use std::path::Path;
 use std::sync::Mutex;
 
 use docsync::Person;
@@ -73,19 +72,10 @@ pub fn load(name: Option<String>, local_id: String) {
 }
 
 /// At startup: Git's global `user.name` and `user.email`, which fill in the
-/// person when nobody signed in with GitHub. The app's own Git commands
-/// ignore the global configuration; this only reads it.
-pub fn load_git_identity(git: &Path) {
-    let read = |key: &str| {
-        std::process::Command::new(git)
-            .args(["config", "--global", "--get", key])
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
-            .filter(|value| !value.is_empty())
-    };
-    let (name, email) = (read("user.name"), read("user.email"));
+/// person when nobody signed in with GitHub. The app's own Git ignores the
+/// global configuration; this only reads it.
+pub fn load_git_identity() {
+    let (name, email) = docsync::git::user_identity();
     let mut identity = IDENTITY.lock().unwrap();
     identity.git_name = name.map(|n| clean_name(&n)).filter(|n| !n.is_empty());
     identity.git_email = email.filter(|e| e.contains('@'));

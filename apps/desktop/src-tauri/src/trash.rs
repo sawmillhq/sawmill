@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn the_trash_keeps_what_was_typed_last_and_says_where_it_was() {
         let dir = tempfile::tempdir().unwrap();
-        let git = Arc::new(crate::git::find_git().unwrap());
+        let git = Arc::new(crate::git::git());
         let engine =
             SyncEngine::init(git, dir.path(), SyncConfig::new("laptop"), Arc::new(SystemClock)).unwrap();
         let ws = Workspace::new(dir.path());

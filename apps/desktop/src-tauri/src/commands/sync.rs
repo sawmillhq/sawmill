@@ -107,7 +107,7 @@ async fn new_folder_remote(app: &AppHandle, folder: PathBuf, name: String) -> Cm
     check_sync_folder(app, &folder)?;
     blocking("new_folder_remote", move || {
         let remote = cloud::new_remote_path(&folder, &name);
-        let git = crate::git::find_git()?;
+        let git = crate::git::git();
         SyncEngine::create_folder_remote(&git, &remote).map_err(text)?;
         devlog::info("cloud", format!("Created {}", remote.display()));
         Ok(remote)
@@ -316,8 +316,8 @@ pub async fn workspace_deletion_info(
 ) -> CmdResult<DeletionInfo> {
     let info = state.with(&workspace, |s| s.info())?;
     blocking("workspace_deletion_info", move || {
-        let git = crate::git::find_git()?;
-        let unsynced = workspaces::unsynced(git.binary(), Path::new(&info.path));
+        let git = crate::git::git();
+        let unsynced = workspaces::unsynced(&git, Path::new(&info.path));
         let github_repo = info
             .remote
             .as_deref()
