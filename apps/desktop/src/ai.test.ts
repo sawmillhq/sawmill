@@ -9,6 +9,14 @@ const claude = (status: AiStatus, connected = false): AiProvider => ({
   getUrl: "https://example.com",
   status,
   connected,
+  models: [{ id: "claude-opus-5-5", name: "Opus 5.5", fast: true }],
+  efforts: [{ id: "high", name: "High", fast: false }],
+  chosen: {
+    chat: { model: "claude-opus-5-5", effort: "high", fast: false },
+    writing: { model: "claude-opus-5-5", effort: "high", fast: false },
+    small: { model: "claude-opus-5-5", effort: "high", fast: false },
+    favorites: [],
+  },
 });
 
 const ready: AiStatus = { state: "ready", version: "2.1", account: "ada@example.com", plan: "Claude Pro" };

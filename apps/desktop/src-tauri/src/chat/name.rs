@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
 
 use super::{Chat, check_id};
+use crate::ai::models::{self, Asked, Task};
 use crate::ai::{self, AiState, Conversation, Ended, NOT_CONNECTED, Provider, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
 
@@ -49,7 +50,14 @@ fn parse(answer: &str) -> Option<String> {
 
 /// Have `provider` name the chat that starts with `question`, and keep the
 /// name with it.
-fn name(provider: &dyn Provider, root: &Path, chat: &str, question: &str, stop: &Stop) -> CmdResult<String> {
+fn name(
+    provider: &dyn Provider,
+    model: Asked,
+    root: &Path,
+    chat: &str,
+    question: &str,
+    stop: &Stop,
+) -> CmdResult<String> {
     let request = Request {
         prompt: prompt(question),
         instructions: INSTRUCTIONS.into(),
@@ -59,7 +67,7 @@ fn name(provider: &dyn Provider, root: &Path, chat: &str, question: &str, stop: 
         device: None,
         conversation: Conversation::Once,
         record: None,
-        quick: true,
+        model,
     };
     let answer = match ai::ask(provider, &request, stop, &mut |_| {}) {
         Ended::Answered(answer) => answer.text,
@@ -87,9 +95,11 @@ pub async fn chat_name(
 ) -> CmdResult<String> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     check_id(&chat)?;
-    let provider = ai::connected(&commands::load_settings(&app), Use::Text).ok_or(NOT_CONNECTED)?;
+    let settings = commands::load_settings(&app);
+    let provider = ai::connected(&settings, Use::Text).ok_or(NOT_CONNECTED)?;
+    let model = models::for_task(&settings, provider, Task::Small);
     let naming = ai.begin(&format!("name {chat} in {}", root.display()))?;
-    tauri::async_runtime::spawn_blocking(move || name(provider, &root, &chat, &question, &naming.stop))
+    tauri::async_runtime::spawn_blocking(move || name(provider, model, &root, &chat, &question, &naming.stop))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -103,7 +113,7 @@ mod tests {
     /// A provider that answers what it's told to, and remembers what it was asked.
     struct Scripted {
         answer: &'static str,
-        asked: Mutex<Vec<(String, bool, bool)>>,
+        asked: Mutex<Vec<(String, bool, Asked)>>,
     }
 
     impl Provider for Scripted {
@@ -125,7 +135,7 @@ mod tests {
             self.asked
                 .lock()
                 .unwrap()
-                .push((request.prompt.clone(), request.tools, request.quick));
+                .push((request.prompt.clone(), request.tools, request.model.clone()));
             Ok(Answer {
                 text: self.answer.into(),
             })
@@ -140,21 +150,26 @@ mod tests {
     }
 
     #[test]
-    fn a_chat_is_named_by_a_quick_model_without_the_tools_and_keeps_its_name() {
+    fn a_chat_is_named_with_the_model_given_without_the_tools_and_keeps_its_name() {
         let dir = tempfile::tempdir().unwrap();
         let provider = scripted("“Sponsorship reply to Anna.”\n");
         let named = name(
             &provider,
+            Asked {
+                model: Some("haiku".into()),
+                effort: None,
+                fast: false,
+            },
             dir.path(),
             "1",
             "Can you help me reply to Anna about March?",
             &Stop::default(),
         );
         assert_eq!(named.unwrap(), "Sponsorship reply to Anna");
-        let (prompt, tools, quick) = provider.asked.lock().unwrap()[0].clone();
+        let (prompt, tools, model) = provider.asked.lock().unwrap()[0].clone();
         assert!(prompt.contains("<message>\nCan you help me reply to Anna about March?\n</message>"));
         assert!(!tools);
-        assert!(quick);
+        assert_eq!(model.model.as_deref(), Some("haiku"));
         assert_eq!(
             Chat::load(dir.path(), "1").title.as_deref(),
             Some("Sponsorship reply to Anna")
@@ -165,14 +180,32 @@ mod tests {
     fn a_name_kept_already_stays() {
         let dir = tempfile::tempdir().unwrap();
         Chat::change(dir.path(), "1", |chat| chat.title = Some("First".into())).unwrap();
-        name(&scripted("Second"), dir.path(), "1", "Hello", &Stop::default()).unwrap();
+        name(
+            &scripted("Second"),
+            Asked::default(),
+            dir.path(),
+            "1",
+            "Hello",
+            &Stop::default(),
+        )
+        .unwrap();
         assert_eq!(Chat::load(dir.path(), "1").title.as_deref(), Some("First"));
     }
 
     #[test]
     fn an_answer_without_a_name_names_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(name(&scripted(" \n"), dir.path(), "1", "Hello", &Stop::default()).is_err());
+        assert!(
+            name(
+                &scripted(" \n"),
+                Asked::default(),
+                dir.path(),
+                "1",
+                "Hello",
+                &Stop::default()
+            )
+            .is_err()
+        );
         assert_eq!(Chat::load(dir.path(), "1").title, None);
     }
 

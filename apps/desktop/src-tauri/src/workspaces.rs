@@ -5,6 +5,7 @@
 //! gone (moved in Finder, an unplugged drive) still shows by name with
 //! "Locate…". See "Where workspaces live" in docs/sync-design.md.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -14,6 +15,7 @@ use docsync::{Workspace, layout};
 use serde::{Deserialize, Serialize};
 
 use crate::ai::device::Access;
+use crate::ai::models::ChosenModels;
 use crate::locations;
 use crate::session::WorkspaceInfo;
 
@@ -44,6 +46,9 @@ pub struct AppSettings {
     /// What Sawyer may use on this device besides the workspace's tools.
     #[serde(default, skip_serializing_if = "Access::is_default")]
     pub sawyer: Access,
+    /// The models each AI provider uses on this device, by its id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ai_models: ChosenModels,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

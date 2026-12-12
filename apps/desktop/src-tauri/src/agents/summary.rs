@@ -11,6 +11,7 @@ use docsync::skills::Skill;
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
+use crate::ai::models::{self, Asked, Task};
 use crate::ai::{self, AiState, Conversation, Ended, NOT_CONNECTED, Provider, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult, text};
 use crate::devlog;
@@ -51,6 +52,7 @@ fn parse(answer: &str) -> Option<String> {
 /// skill `skill` changed, and write it.
 fn summarize(
     provider: &dyn Provider,
+    model: Asked,
     ws: &Workspace,
     agent: &str,
     skill: &str,
@@ -70,7 +72,7 @@ fn summarize(
         device: None,
         conversation: Conversation::Once,
         record: None,
-        quick: false,
+        model,
     };
     let answer = match ai::ask(provider, &request, stop, &mut |_| {}) {
         Ended::Answered(answer) => answer.text,
@@ -94,11 +96,13 @@ pub async fn agent_summarize(
     skill: String,
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
-    let provider = ai::connected(&commands::load_settings(&app), Use::Text).ok_or(NOT_CONNECTED)?;
+    let settings = commands::load_settings(&app);
+    let provider = ai::connected(&settings, Use::Text).ok_or(NOT_CONNECTED)?;
+    let model = models::for_task(&settings, provider, Task::Small);
     let answering = ai.begin(&format!("summary\n{}\n{id}", workspace.display()))?;
     tauri::async_runtime::spawn_blocking(move || {
         let ws = Workspace::new(engine.root());
-        summarize(provider, &ws, &id, &skill, &answering.stop)?;
+        summarize(provider, model, &ws, &id, &skill, &answering.stop)?;
         devlog::info(
             "ai",
             format!("Agent {id}: wrote its line again, after skill {skill} changed"),
@@ -161,7 +165,7 @@ mod tests {
             answer: "Here:\n{\"agent\": \"Sorts and answers\\n email.\"}",
             asked: Mutex::new(None),
         };
-        summarize(&provider, &ws, &agent, &reply, &Stop::default()).unwrap();
+        summarize(&provider, Asked::default(), &ws, &agent, &reply, &Stop::default()).unwrap();
 
         let (prompt, tools) = provider.asked.lock().unwrap().clone().unwrap();
         assert!(!tools);
@@ -190,7 +194,7 @@ mod tests {
                 asked: Mutex::new(None),
             };
             assert!(
-                summarize(&provider, &ws, &agent, &reply, &Stop::default()).is_err(),
+                summarize(&provider, Asked::default(), &ws, &agent, &reply, &Stop::default()).is_err(),
                 "{answer}"
             );
         }

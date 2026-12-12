@@ -532,7 +532,7 @@ For the `architecture` skill:
   it for `button` and `input` only): give it `font: inherit`.
   `select` neither, and WebKit's own look ignores padding: give it
   `font: inherit` and `appearance: none`, with a chevron of ours
-  (`.new-schedule-picker`, styles/page.css).
+  (`.select-picker`, styles/base.css).
 
 ## Trying the MCP server
 

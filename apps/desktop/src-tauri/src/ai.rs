@@ -15,6 +15,7 @@
 
 mod claude_code;
 pub mod device;
+pub mod models;
 mod process;
 pub mod skills;
 pub mod writing;
@@ -102,8 +103,9 @@ pub struct Request {
     /// whoever looks into a run that went wrong. It holds page text, so it
     /// belongs on this device only.
     pub record: Option<PathBuf>,
-    /// A small, fast model is enough: naming a chat, not answering it.
-    pub quick: bool,
+    /// The model to answer with, and its effort, by the names the provider
+    /// takes for them ([`models`]).
+    pub model: models::Asked,
 }
 
 /// Whether the question stands alone or belongs to a conversation, which
@@ -149,6 +151,9 @@ pub enum Event {
         /// What it says it's for.
         description: Option<String>,
     },
+    /// Something the person should know about how it answered, such as
+    /// fast mode being off.
+    Notice { text: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -197,6 +202,12 @@ pub trait Provider: Send + Sync {
     fn steering(&self, _text: &str) -> Option<String> {
         None
     }
+
+    /// The models it offers to choose from, and which each kind of work
+    /// uses until the person chooses ([`models`]).
+    fn models(&self) -> models::Offer {
+        models::Offer::NONE
+    }
 }
 
 fn provider(id: &str) -> CmdResult<&'static dyn Provider> {
@@ -227,6 +238,11 @@ pub struct ProviderState {
     status: Status,
     /// The person said the app may use it.
     connected: bool,
+    /// Every model and effort it offers, its own choice first.
+    models: Vec<models::Choosable>,
+    efforts: Vec<models::Choosable>,
+    /// What each kind of work uses, and the chat's favorites.
+    chosen: models::Models,
 }
 
 fn state(provider: &dyn Provider, settings: &AppSettings) -> ProviderState {
@@ -238,6 +254,9 @@ fn state(provider: &dyn Provider, settings: &AppSettings) -> ProviderState {
         get_url: about.get_url,
         status: provider.status(),
         connected: settings.ai.iter().any(|id| id == about.id),
+        models: models::models(provider),
+        efforts: models::efforts(provider),
+        chosen: models::in_use(settings, provider),
     }
 }
 
@@ -404,6 +423,35 @@ pub async fn ai_disconnect(app: AppHandle, id: String) -> CmdResult<ProviderStat
     .await
 }
 
+/// Choose the models a provider uses on this device, and the chat's
+/// favorites.
+#[tauri::command]
+pub async fn ai_set_models(app: AppHandle, id: String, models: models::Models) -> CmdResult<ProviderState> {
+    blocking("ai_set_models", move || {
+        let provider = provider(&id)?;
+        let mut settings = commands::load_settings(&app);
+        models::choose(&mut settings, provider, models)?;
+        commands::update_settings(&app, |kept| kept.ai_models = settings.ai_models.clone());
+        Ok(state(provider, &commands::load_settings(&app)))
+    })
+    .await
+}
+
+/// Star models of a provider as favorites, which the chat offers first.
+#[tauri::command]
+pub async fn ai_set_favorites(app: AppHandle, id: String, favorites: Vec<String>) -> CmdResult<Vec<String>> {
+    blocking("ai_set_favorites", move || {
+        let provider = provider(&id)?;
+        let mut settings = commands::load_settings(&app);
+        let mut models = models::in_use(&settings, provider);
+        models.favorites = favorites;
+        models::choose(&mut settings, provider, models)?;
+        commands::update_settings(&app, |kept| kept.ai_models = settings.ai_models.clone());
+        Ok(models::in_use(&settings, provider).favorites)
+    })
+    .await
+}
+
 /// Start the provider's own sign-in and wait for it: the answer is the
 /// provider's state afterwards, signed in or not (cancelled).
 #[tauri::command]
@@ -464,7 +512,8 @@ pub async fn ai_ask(
     on_event: Channel<Progress>,
 ) -> CmdResult<Answer> {
     let workspace = state.engine(&workspace)?.0.root().to_path_buf();
-    let provider = connected(&commands::load_settings(&app), Use::Text).ok_or(NOT_CONNECTED)?;
+    let settings = commands::load_settings(&app);
+    let provider = connected(&settings, Use::Text).ok_or(NOT_CONNECTED)?;
     let answering = ai.begin(ONCE)?;
     let request = Request {
         prompt,
@@ -475,7 +524,7 @@ pub async fn ai_ask(
         device: None,
         conversation: Conversation::Once,
         record: None,
-        quick: false,
+        model: models::for_task(&settings, provider, models::Task::Chat),
     };
     tauri::async_runtime::spawn_blocking(move || {
         let ended = ask(provider, &request, &answering.stop, &mut |event| {

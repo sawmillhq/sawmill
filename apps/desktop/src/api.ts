@@ -4,7 +4,7 @@ import type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSumma
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Place } from "./links.ts";
 import { agentApi, inboxApi } from "./agentApi.ts";
-import { askApi } from "./aiApi.ts";
+import { type AiChoice, type AiChoosable, askApi } from "./aiApi.ts";
 import { type CellValue, type Column, type ColumnChange, type ColumnType, type Related, databaseApi } from "./databaseApi.ts";
 
 // The space's databases, agents, Inbox and AI have files of their own; their types come from here too.
@@ -532,15 +532,28 @@ function makeSpaceApi(workspace: string) {
    * (src-tauri/src/chat.rs). Several can be answering at once.
    */
   const chatApi = {
-    /** Every chat, the one asked in last first, and the connected AI's name (null: nobody to ask). */
-    list: () => call<{ chats: ChatSummary[]; ai: string | null }>("chat_list"),
+    /**
+     * Every chat, the one asked in last first, and the connected AI's name and id (null: nobody to ask): with the
+     * models and efforts it offers, the models the chat offers to switch to, and what a new chat is asked with.
+     */
+    list: () =>
+      call<{
+        chats: ChatSummary[];
+        ai: string | null;
+        provider: string | null;
+        models: AiChoosable[];
+        efforts: AiChoosable[];
+        favorites: string[];
+        choice: AiChoice | null;
+      }>("chat_list"),
     read: (chat: string) => call<ChatTurn[]>("chat_read", { chat }),
     /**
      * Ask the next question of `chat`, or the first of a new one with
      * `agent` (null: Sawyer); a new chat is named by when it started
      * (`newChatId`). `page` is the one that's open. The turn comes back at
      * the end, also when the answer failed or was stopped (`stop`): it says
-     * so itself.
+     * so itself. `model`, `effort` and `fast` are the ones picked for it; without
+     * them, the chat's own, or the chats' in Settings.
      */
     ask: (
       chat: string,
@@ -548,10 +561,22 @@ function makeSpaceApi(workspace: string) {
       question: string,
       page: string | null,
       onProgress: (progress: ChatProgress) => void,
+      model: string | null = null,
+      effort: string | null = null,
+      fast: boolean | null = null,
     ) => {
       const channel = new Channel<ChatProgress>();
       channel.onmessage = onProgress;
-      return call<ChatTurn>("chat_ask", { chat, agent, question, page, onProgress: channel });
+      return call<ChatTurn>("chat_ask", {
+        chat,
+        agent,
+        question,
+        page,
+        model,
+        effort,
+        fast,
+        onProgress: channel,
+      });
     },
     /** A short name for `chat`, which starts with `question`, from the AI; kept with the chat. */
     name: (chat: string, question: string) => call<string>("chat_name", { chat, question }),

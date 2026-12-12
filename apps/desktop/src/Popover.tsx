@@ -22,6 +22,7 @@ function Popover({
   open: controlled,
   onOpenChange,
   at,
+  className,
 }: {
   label: string;
   trigger: (toggle: () => void, open: boolean) => ReactNode;
@@ -30,6 +31,8 @@ function Popover({
   onOpenChange?: (open: boolean) => void;
   /** Where the menu starts, in place of under the trigger: the pointer, for a right-click. */
   at?: Point | null;
+  /** Another look for the menu, beside the usual one. */
+  className?: string;
 }) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
@@ -62,7 +65,7 @@ function Popover({
       {open && place && (
         <div
           ref={menu}
-          className="menu db-column-menu"
+          className={"menu db-column-menu" + (className ? ` ${className}` : "")}
           role="menu"
           aria-label={label}
           style={place}

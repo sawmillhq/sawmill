@@ -227,6 +227,8 @@ pub fn run() {
             ai::ai_providers,
             ai::ai_connect,
             ai::ai_disconnect,
+            ai::ai_set_models,
+            ai::ai_set_favorites,
             ai::ai_sign_in,
             ai::ai_sign_in_cancel,
             ai::ai_ask,

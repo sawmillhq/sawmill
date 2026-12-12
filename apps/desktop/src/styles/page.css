@@ -367,28 +367,6 @@
 }
 
 /* The skill to pick: the app's own field, with a chevron in place of WebKit's look. */
-.new-schedule-picker {
-  position: relative;
-  display: flex;
-}
-
-.new-schedule-picker .input {
-  font: inherit;
-  color: inherit;
-  appearance: none;
-  padding-right: 28px;
-  cursor: pointer;
-}
-
-.new-schedule-picker svg {
-  position: absolute;
-  top: 50%;
-  right: 9px;
-  translate: 0 -50%;
-  color: var(--muted);
-  pointer-events: none;
-}
-
 .new-schedule .db-menu-title {
   padding: 0;
 }
