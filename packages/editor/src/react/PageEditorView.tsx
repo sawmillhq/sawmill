@@ -224,7 +224,7 @@ export function PageEditorView({
       {editor && pageLinks && <PageLinkMenu editor={editor} links={pageLinks} keyHandler={pageLinkKeys} />}
       {editor && <EmbedPrompt editor={editor} keyHandler={embedKeys} />}
       {editor && renderIconPicker && <CalloutIconPicker editor={editor} render={renderIconPicker} />}
-      {editor && <BlockHandle editor={editor} container={container} />}
+      {editor && <BlockHandle editor={editor} container={container} onOpenLink={openLink} />}
       {editor && <TableHandles editor={editor} container={container} />}
       {editor && <ConflictFrames editor={editor} container={container} />}
       {editor && (

@@ -9,7 +9,8 @@
 //
 // Pasting a link that can be one asks whether to embed it (EmbedPrompt.tsx);
 // "Video" in the slash menu asks for a link. An embed's tools (on hover, as an
-// image's) copy its link, open it, change it, or turn it back into a link. The providers here must match
+// image's) and its block menu copy its link, open it, change it, or turn it
+// back into a link. The providers here must match
 // `frame-src` in the app's CSP (tauri.conf.json).
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
@@ -376,33 +377,39 @@ export function askForVideo(view: EditorView) {
   view.dispatch(view.state.tr.setMeta(questionKey, { kind: "video", pos: view.state.selection.from }));
 }
 
-/** Asks for another link for the embed at `pos` ("Change link" in its tools). */
-export function askForEmbedLink(view: EditorView, pos: number) {
-  const node = view.state.doc.nodeAt(pos);
-  if (node?.type.name !== "embed") return;
-  view.dispatch(view.state.tr.setMeta(questionKey, { kind: "change", pos, url: node.attrs.url }));
+/** The embed starting at `pos`, if one does. */
+function embedAt(doc: Node, pos: number): Node | null {
+  const node = doc.nodeAt(pos);
+  return node?.type.name === "embed" ? node : null;
 }
 
-/** Shows `url` in the embed at `pos`, at the width it had; false when `url` can't be embedded. */
+/** Asks for another link for the embed at `pos` ("Change link" in its tools or block menu). */
+export function askForEmbedLink(view: EditorView, pos: number) {
+  const embed = embedAt(view.state.doc, pos);
+  if (embed) view.dispatch(view.state.tr.setMeta(questionKey, { kind: "change", pos, url: embed.attrs.url }));
+}
+
+/** Shows `url` in the embed at `pos`, at the width it had; false when `url` can't be embedded. The embed ends up selected. */
 export function changeEmbed(view: EditorView, pos: number, url: string): boolean {
-  const node = view.state.doc.nodeAt(pos);
-  if (node?.type.name !== "embed" || !embedFor(url)) return false;
+  if (!embedAt(view.state.doc, pos) || !embedFor(url)) return false;
   const tr = view.state.tr.setMeta(questionKey, null).setNodeAttribute(pos, "url", url);
-  view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+  view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)).scrollIntoView());
   return true;
 }
 
-/** Puts the embed at `pos` back as its link, on a line of its own. */
+/** Puts the embed at `pos` back as its link, alone on its line, with the cursor after it. */
 export function embedToLink(view: EditorView, pos: number): boolean {
   const { state } = view;
-  const node = state.doc.nodeAt(pos);
-  if (node?.type.name !== "embed") return false;
+  const embed = embedAt(state.doc, pos);
+  if (!embed) return false;
   const { schema } = state;
-  const url: string = node.attrs.url;
+  const url: string = embed.attrs.url;
   const line = schema.nodes.paragraph!.create(null, schema.text(url, [schema.marks.link!.create({ href: url })]));
-  if (!canReplace(state.doc, pos, pos + node.nodeSize, line)) return false;
-  const tr = state.tr.replaceWith(pos, pos + node.nodeSize, line);
-  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1 + url.length)));
+  if (!canReplace(state.doc, pos, pos + embed.nodeSize, line)) return false;
+  const tr = state.tr.replaceWith(pos, pos + embed.nodeSize, line);
+  // What's typed next isn't part of the link (after the selection: setting one clears this).
+  tr.setSelection(TextSelection.create(tr.doc, pos + 1 + url.length)).setStoredMarks([]);
+  view.dispatch(tr.scrollIntoView());
   return true;
 }
 

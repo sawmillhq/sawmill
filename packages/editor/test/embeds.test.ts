@@ -215,6 +215,9 @@ describe("embeds", () => {
     expect(embedToLink(view, 0)).toBe(true);
     expect(frames(view.dom)).toEqual([]);
     expect(editor.save()).toBe("<https://vimeo.com/76979871>\n\nEnd.\n");
+    // The cursor is after the link, and what's typed there isn't part of it.
+    view.dispatch(view.state.tr.insertText(" here"));
+    expect(editor.save()).toBe("<https://vimeo.com/76979871> here\n\nEnd.\n");
     await editor.destroy();
   });
 

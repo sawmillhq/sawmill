@@ -9,7 +9,7 @@ import { useMenuPlacement } from "./position.ts";
  * What the editor asks about embeds (embeds.ts): after a link that can be
  * embedded is pasted, whether to embed it or keep the link (Escape, typing
  * or moving away keeps it); after "Video" in the slash menu, the video's
- * link; after "Change link" in an embed's tools, its new link.
+ * link; after "Change link" in an embed's tools or block menu, its new link.
  */
 export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHandler: React.RefObject<KeyHandler> }) {
   const { view } = editor;
@@ -137,6 +137,7 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
             aria-label={changing ? "Embed link" : "Video link"}
             aria-invalid={problem}
             placeholder={changing ? "Paste a YouTube, Vimeo, Loom, Figma or Google link" : "Paste a YouTube, Vimeo or Loom link"}
+            onFocus={(e) => e.currentTarget.select()}
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
@@ -153,7 +154,7 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
           />
         </label>
         {problem && (
-          <p className="page-embed-problem">{changing ? "That link can't be embedded." : "That isn't a YouTube, Vimeo or Loom link."}</p>
+          <p className="page-embed-problem">{changing ? "That isn't a YouTube, Vimeo, Loom, Figma or Google link." : "That isn't a YouTube, Vimeo or Loom link."}</p>
         )}
         <div className="page-link-form-actions">
           <button type="button" className="page-link-remove" onClick={cancel}>

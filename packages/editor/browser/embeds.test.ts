@@ -99,3 +99,50 @@ test("the page is where it was after a video leaves fullscreen", async () => {
   await page.evaluate(() => document.exitFullscreen());
   await expect.poll(scrolled).toBe(before);
 });
+
+/** Opens the block menu of the page's embed. */
+async function embedMenu(page: import("playwright-core").Page) {
+  const video = await box(page.locator(".page-embed iframe"));
+  await page.mouse.move(video.x - 10, video.y + 10);
+  await page.locator(".page-block-grip").click();
+  await page.getByRole("menu", { name: "Block" }).waitFor();
+}
+
+test("Change link in the block menu shows another video, at the same width", async () => {
+  const page = await openPage(EMBED.replace("<!-- embed -->", "<!-- embed: 400px -->"));
+  await embedMenu(page);
+  await page.getByRole("menuitem", { name: "Change link" }).click();
+  const field = page.getByRole("textbox", { name: "Embed link" });
+  await expect.poll(() => field.inputValue()).toBe(VIDEO);
+  await field.fill("https://www.loom.com/share/0281766fa2d04bb788eaf19e65135184");
+  await page.getByRole("dialog", { name: "Embed link" }).getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => page.locator(".page-embed iframe").getAttribute("src")).toBe("https://www.loom.com/embed/0281766fa2d04bb788eaf19e65135184");
+  expect(await markdown(page)).toBe("Intro.\n\n<!-- embed: 400px -->\n\n<https://www.loom.com/share/0281766fa2d04bb788eaf19e65135184>\n\nAfter.\n");
+});
+
+test("Turn into link in the block menu leaves the link", async () => {
+  const page = await openPage(EMBED);
+  await embedMenu(page);
+  await page.getByRole("menuitem", { name: "Turn into link" }).click();
+  await expect.poll(() => page.locator(".page-embed").count()).toBe(0);
+  expect(await markdown(page)).toBe(`Intro.\n\n<${VIDEO}>\n\nAfter.\n`);
+});
+
+test("Open in browser in the block menu opens the link outside the page", async () => {
+  const page = await openPage(EMBED);
+  await embedMenu(page);
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("menuitem", { name: "Open in browser" }).click();
+  expect((await opened).url()).toContain("vimeo.com/76979871");
+  expect(await page.locator(".page-embed").count()).toBe(1);
+});
+
+test("an embed's tools show on hover and turn it back into its link", async () => {
+  const page = await openPage(EMBED);
+  await page.locator(".page-embed iframe").hover();
+  const tool = page.locator('.page-embed [aria-label="Turn into link"]');
+  await expect.poll(() => tool.evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe("1");
+  await tool.click();
+  await expect.poll(() => page.locator(".page-embed").count()).toBe(0);
+  expect(await markdown(page)).toBe(`Intro.\n\n<${VIDEO}>\n\nAfter.\n`);
+});
