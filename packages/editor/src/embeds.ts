@@ -8,14 +8,16 @@
 //   <https://youtu.be/…>
 //
 // Pasting a link that can be one asks whether to embed it (EmbedPrompt.tsx);
-// "Video" in the slash menu asks for a link. The providers here must match
+// "Video" in the slash menu asks for a link. An embed's tools (on hover, as an
+// image's) copy its link, open it, change it, or turn it back into a link. The providers here must match
 // `frame-src` in the app's CSP (tauri.conf.json).
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
-import { type EditorState, NodeSelection, Plugin, PluginKey } from "@milkdown/kit/prose/state";
+import { type EditorState, NodeSelection, Plugin, PluginKey, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView, NodeView } from "@milkdown/kit/prose/view";
 import { $nodeSchema, $prose, $remark } from "@milkdown/kit/utils";
 import { blockAt, isContainer } from "./blocks.ts";
+import { button, toolIcon } from "./imageView.ts";
 import { htmlOf } from "./markdown.ts";
 
 export interface Embed {
@@ -230,11 +232,24 @@ function iframeFor(embed: Embed): HTMLIFrameElement {
   return iframe;
 }
 
-/** An embed: its frame, at its width, with a bar at the right edge to resize it, as an image has. */
+// Drawn as in Lucide (ISC licence), like react/icons.tsx.
+const ICONS = {
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  open: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  change: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+};
+
+/**
+ * An embed: its frame, at its width, with a bar at the right edge to resize
+ * it and tools at the top right, as an image has.
+ */
 class EmbedView implements NodeView {
   dom: HTMLElement;
   private frame: HTMLElement;
   private bar: HTMLElement;
+  private tools: HTMLElement;
+  private open: HTMLAnchorElement;
 
   constructor(
     private node: Node,
@@ -250,7 +265,20 @@ class EmbedView implements NodeView {
     this.bar.className = "page-embed-resize";
     this.bar.title = "Drag to resize";
     this.bar.addEventListener("pointerdown", (event) => this.resize(event));
-    this.dom.append(this.frame, this.bar);
+    // A link, so the editor opens it as it opens any link (in the browser, in the app).
+    this.open = document.createElement("a");
+    this.open.title = "Open in browser";
+    this.open.setAttribute("aria-label", "Open in browser");
+    this.open.innerHTML = toolIcon(ICONS.open);
+    this.tools = document.createElement("span");
+    this.tools.className = "page-image-tools";
+    this.tools.append(
+      button("Copy link", ICONS.copy, () => void navigator.clipboard?.writeText(this.node.attrs.url)),
+      this.open,
+      button("Change link", ICONS.change, () => this.at((pos) => askForEmbedLink(this.view, pos))),
+      button("Turn into link", ICONS.link, () => this.at((pos) => embedToLink(this.view, pos))),
+    );
+    this.dom.append(this.frame, this.tools, this.bar);
     this.show(node, null);
   }
 
@@ -268,13 +296,20 @@ class EmbedView implements NodeView {
     if (!before || before.attrs.url !== node.attrs.url) {
       this.frame.replaceChildren(...(embed ? [iframeFor(embed)] : []));
       this.dom.dataset.provider = embed?.provider.split(" ")[0]!.toLowerCase() ?? "";
+      this.open.href = node.attrs.url;
     }
     this.dom.style.width = node.attrs.width ? `${node.attrs.width}px` : "";
   }
 
-  // The bar is ours, not the editor's.
+  // The bar and the tools are ours, not the editor's.
   stopEvent(event: Event) {
-    return this.bar.contains(event.target as globalThis.Node);
+    const target = event.target as globalThis.Node;
+    return this.bar.contains(target) || this.tools.contains(target);
+  }
+
+  private at(act: (pos: number) => void) {
+    const pos = this.getPos();
+    if (pos !== undefined) act(pos);
   }
 
   ignoreMutation() {
@@ -320,7 +355,9 @@ class EmbedView implements NodeView {
 /** What the editor is asking about an embed: a link just pasted (embed it, or keep the link?), or the link for "Video". */
 export type EmbedQuestion =
   | { kind: "pasted"; from: number; to: number; url: string }
-  | { kind: "video"; pos: number };
+  | { kind: "video"; pos: number }
+  /** "Change link" on the embed at `pos`, which shows `url` now. */
+  | { kind: "change"; pos: number; url: string };
 
 const questionKey = new PluginKey<EmbedQuestion | null>("embedQuestion");
 
@@ -337,6 +374,36 @@ export function closeEmbedQuestion(view: EditorView) {
 /** Asks for a video's link, to embed at the cursor ("Video" in the slash menu). */
 export function askForVideo(view: EditorView) {
   view.dispatch(view.state.tr.setMeta(questionKey, { kind: "video", pos: view.state.selection.from }));
+}
+
+/** Asks for another link for the embed at `pos` ("Change link" in its tools). */
+export function askForEmbedLink(view: EditorView, pos: number) {
+  const node = view.state.doc.nodeAt(pos);
+  if (node?.type.name !== "embed") return;
+  view.dispatch(view.state.tr.setMeta(questionKey, { kind: "change", pos, url: node.attrs.url }));
+}
+
+/** Shows `url` in the embed at `pos`, at the width it had; false when `url` can't be embedded. */
+export function changeEmbed(view: EditorView, pos: number, url: string): boolean {
+  const node = view.state.doc.nodeAt(pos);
+  if (node?.type.name !== "embed" || !embedFor(url)) return false;
+  const tr = view.state.tr.setMeta(questionKey, null).setNodeAttribute(pos, "url", url);
+  view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+  return true;
+}
+
+/** Puts the embed at `pos` back as its link, on a line of its own. */
+export function embedToLink(view: EditorView, pos: number): boolean {
+  const { state } = view;
+  const node = state.doc.nodeAt(pos);
+  if (node?.type.name !== "embed") return false;
+  const { schema } = state;
+  const url: string = node.attrs.url;
+  const line = schema.nodes.paragraph!.create(null, schema.text(url, [schema.marks.link!.create({ href: url })]));
+  if (!canReplace(state.doc, pos, pos + node.nodeSize, line)) return false;
+  const tr = state.tr.replaceWith(pos, pos + node.nodeSize, line);
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1 + url.length)));
+  return true;
 }
 
 /** The link a single pasted line is, when it can be embedded. */

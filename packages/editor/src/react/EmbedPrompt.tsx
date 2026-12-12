@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { closeEmbedQuestion, embedFor, embedQuestion, insertEmbed, isVideo } from "../embeds.ts";
+import { changeEmbed, closeEmbedQuestion, embedFor, embedQuestion, insertEmbed, isVideo } from "../embeds.ts";
 import type { PageEditor } from "../editor.ts";
 import { LinkIcon, VideoIcon } from "./icons.tsx";
 import type { KeyHandler } from "./PageEditorView.tsx";
@@ -9,7 +9,7 @@ import { useMenuPlacement } from "./position.ts";
  * What the editor asks about embeds (embeds.ts): after a link that can be
  * embedded is pasted, whether to embed it or keep the link (Escape, typing
  * or moving away keeps it); after "Video" in the slash menu, the video's
- * link.
+ * link; after "Change link" in an embed's tools, its new link.
  */
 export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHandler: React.RefObject<KeyHandler> }) {
   const { view } = editor;
@@ -22,7 +22,7 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
   const kind = question?.kind ?? null;
   useEffect(() => {
     setActive(0);
-    setDraft("");
+    setDraft(question?.kind === "change" ? question.url : "");
     setProblem(false);
   }, [kind, question?.kind === "pasted" ? question.from : question?.pos]);
 
@@ -61,12 +61,12 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
     };
   });
 
-  const at = pasted ? pasted.to : question?.kind === "video" ? question.pos : null;
+  const at = !question ? null : question.kind === "pasted" ? question.to : question.pos;
   useMenuPlacement(box, at === null ? null : () => view.coordsAtPos(Math.min(at, view.state.doc.content.size)));
 
   if (!question) return null;
 
-  if (pasted) {
+  if (question.kind === "pasted") {
     return (
       <div ref={box} className="page-menu page-embed-menu" role="listbox" aria-label="Paste as">
         {choices.map((choice, index) => (
@@ -88,7 +88,8 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
     );
   }
 
-  const pos = question.kind === "video" ? question.pos : 0;
+  const { pos } = question;
+  const changing = question.kind === "change";
   const cancel = () => {
     closeEmbedQuestion(view);
     view.focus();
@@ -96,8 +97,12 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
   const submit = () => {
     const url = draft.trim();
     const embed = embedFor(url);
-    if (!embed || !isVideo(embed)) return setProblem(true);
-    insertEmbed(view, url, pos);
+    if (changing) {
+      if (!changeEmbed(view, pos, url)) return setProblem(true);
+    } else {
+      if (!embed || !isVideo(embed)) return setProblem(true);
+      insertEmbed(view, url, pos);
+    }
     view.focus();
   };
   return (
@@ -105,7 +110,7 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
       ref={box}
       className="page-link-popover page-embed-ask"
       role="dialog"
-      aria-label="Video"
+      aria-label={changing ? "Embed link" : "Video"}
       // The field keeps focus: WebKit doesn't focus a clicked button, so its
       // blur would close the question before the click arrives.
       onMouseDown={(e) => {
@@ -120,7 +125,7 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
         }}
       >
         <label>
-          <span>Video</span>
+          <span>{changing ? "Link" : "Video"}</span>
           <input
             autoFocus
             // Text, not type="url": that silently refuses some links.
@@ -129,9 +134,9 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
             spellCheck={false}
             autoCapitalize="off"
             autoComplete="off"
-            aria-label="Video link"
+            aria-label={changing ? "Embed link" : "Video link"}
             aria-invalid={problem}
-            placeholder="Paste a YouTube, Vimeo or Loom link"
+            placeholder={changing ? "Paste a YouTube, Vimeo, Loom, Figma or Google link" : "Paste a YouTube, Vimeo or Loom link"}
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
@@ -147,13 +152,15 @@ export function EmbedPrompt({ editor, keyHandler }: { editor: PageEditor; keyHan
             }}
           />
         </label>
-        {problem && <p className="page-embed-problem">That isn't a YouTube, Vimeo or Loom link.</p>}
+        {problem && (
+          <p className="page-embed-problem">{changing ? "That link can't be embedded." : "That isn't a YouTube, Vimeo or Loom link."}</p>
+        )}
         <div className="page-link-form-actions">
           <button type="button" className="page-link-remove" onClick={cancel}>
             Cancel
           </button>
           <button type="submit" className="page-link-save">
-            Embed video
+            {changing ? "Save" : "Embed video"}
           </button>
         </div>
       </form>
