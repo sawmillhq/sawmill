@@ -1,0 +1,348 @@
+/* The page itself: text, headings, code, lists, to-dos, toggles,
+   callouts, quotes and tables. */
+
+.page-editor .ProseMirror {
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  min-height: 4em;
+}
+/*
+ * Spacing between blocks: one even gap between top-level blocks, more room
+ * above a heading and less below it, and a small gap between list items.
+ * The browser's own margins are reset first (with zero specificity, so the
+ * rules below always win).
+ */
+.page-editor .ProseMirror :where(p, ul, ol, blockquote, pre, table, h1, h2, h3, h4) { margin: 0; }
+.page-editor .ProseMirror > * + * { margin-top: 0.55em; }
+.page-editor .ProseMirror > :is(h1, h2, h3, h4) { margin-top: 1.25em; }
+.page-editor .ProseMirror > :is(h1, h2, h3, h4) + * { margin-top: 0.35em; }
+/*
+ * A table gets more room than text around it, and a little more below for
+ * the "+" bar that adds a row. Under a heading it stays closer.
+ */
+.page-editor .ProseMirror .page-table { margin-top: 1.1em; margin-bottom: 1.5em; }
+.page-editor .ProseMirror > :is(h1, h2, h3, h4) + .page-table { margin-top: 0.6em; }
+.page-editor .ProseMirror > :first-child { margin-top: 0; }
+.page-editor .ProseMirror :is(h1, h2, h3, h4) { line-height: 1.3; font-weight: 700; }
+.page-editor .ProseMirror li + li,
+.page-editor .ProseMirror li > * + * { margin-top: 0.15em; }
+.page-editor .ProseMirror blockquote > * + * { margin-top: 0.4em; }
+.page-editor .ProseMirror h1 { font-size: 1.9em; }
+.page-editor .ProseMirror h2 { font-size: 1.45em; }
+/* Large type reads better a touch tighter, as the page's title is. */
+.page-editor .ProseMirror :is(h1, h2) { letter-spacing: -0.01em; }
+.page-editor .ProseMirror h3 { font-size: 1.2em; }
+.page-editor .ProseMirror a {
+  color: var(--page-link);
+  cursor: pointer;
+  /* A fine underline clear of the letters, which firms up under the pointer. */
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  transition: text-decoration-color 120ms;
+}
+.page-editor .ProseMirror a:hover { text-decoration-color: currentColor; }
+.page-editor .ProseMirror code {
+  font: 0.9em var(--page-font-code);
+  background: var(--page-code-bg);
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+.page-editor .ProseMirror pre {
+  background: var(--page-code-bg);
+  padding: 12px 16px;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+.page-editor .ProseMirror pre code { background: none; padding: 0; font-size: 0.875em; line-height: 1.55; }
+
+/* Code blocks: the language menu and copy button show on hover. */
+.page-editor .page-code-block { position: relative; }
+.page-editor .page-code-header {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 120ms;
+  user-select: none;
+  z-index: 2;
+}
+.page-editor .page-code-block:hover .page-code-header,
+.page-editor .page-code-block.menu-open .page-code-header,
+.page-editor .page-code-header:focus-within { opacity: 1; }
+.page-editor .page-code-language,
+.page-editor .page-code-copy {
+  font: 12px var(--page-font-ui);
+  color: var(--page-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  height: 24px;
+  cursor: pointer;
+}
+.page-editor .page-code-language { display: flex; align-items: center; gap: 4px; padding: 0 6px; }
+.page-editor .page-code-copy { width: 24px; display: grid; place-items: center; padding: 0; }
+.page-editor .page-code-language:hover,
+.page-editor .page-code-copy:hover,
+.page-editor .menu-open .page-code-language { background: var(--page-menu-hover); color: var(--page-text); }
+.page-editor .page-code-copy.done { color: var(--page-hl-tag); }
+.page-editor .page-code-hint { color: var(--page-muted); opacity: 0.8; }
+
+.page-editor .page-code-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: 220px;
+  background: var(--page-menu-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 8px;
+  box-shadow: var(--page-menu-shadow);
+  font: 13px var(--page-font-ui);
+  overflow: hidden;
+}
+.page-editor .page-code-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--page-border);
+  color: var(--page-muted);
+}
+.page-editor .page-code-search input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--page-text);
+  font: inherit;
+}
+.page-editor .page-code-menu.above { top: auto; bottom: calc(100% + 4px); }
+.page-editor .page-code-options { max-height: 260px; overflow-y: auto; padding: 4px; }
+.page-editor .page-code-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--page-text);
+  cursor: pointer;
+}
+.page-editor .page-code-option > span:first-child { flex: 1; }
+.page-editor .page-code-option.active { background: var(--page-menu-hover); }
+.page-editor .page-code-option svg { color: var(--page-accent); }
+.page-editor .page-code-empty { padding: 8px; color: var(--page-muted); }
+
+.page-editor .ProseMirror pre :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in.hljs-keyword, .hljs-meta .hljs-keyword, .hljs-doctag, .hljs-template-tag) { color: var(--page-hl-keyword); }
+.page-editor .ProseMirror pre :is(.hljs-string, .hljs-regexp, .hljs-meta .hljs-string, .hljs-char.escape_) { color: var(--page-hl-string); }
+.page-editor .ProseMirror pre :is(.hljs-comment, .hljs-quote) { color: var(--page-hl-comment); font-style: italic; }
+.page-editor .ProseMirror pre :is(.hljs-number, .hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-attribute, .hljs-symbol, .hljs-meta, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-property) { color: var(--page-hl-number); }
+.page-editor .ProseMirror pre :is(.hljs-title, .hljs-title.function_, .hljs-section) { color: var(--page-hl-function); }
+.page-editor .ProseMirror pre :is(.hljs-type, .hljs-title.class_, .hljs-built_in, .hljs-params, .hljs-variable.language_) { color: var(--page-hl-type); }
+.page-editor .ProseMirror pre :is(.hljs-name, .hljs-tag, .hljs-selector-pseudo, .hljs-bullet) { color: var(--page-hl-tag); }
+.page-editor .ProseMirror pre .hljs-section { font-weight: 600; }
+.page-editor .ProseMirror pre .hljs-addition { color: var(--page-hl-added); background: var(--page-hl-added-bg); }
+.page-editor .ProseMirror pre .hljs-deletion { color: var(--page-hl-deleted); background: var(--page-hl-deleted-bg); }
+.page-editor .ProseMirror pre .hljs-emphasis { font-style: italic; }
+.page-editor .ProseMirror pre .hljs-strong { font-weight: 600; }
+.page-editor .ProseMirror blockquote {
+  padding-left: 1em;
+  /* The bar says it's a quote; the words stay as readable as the rest. */
+  border-left: 3px solid color-mix(in srgb, var(--page-text) 22%, transparent);
+}
+/*
+ * Callouts (callouts.ts): the icon on the left, the blocks beside it, on a
+ * faint wash of the type's colour.
+ */
+.page-editor .ProseMirror .page-callout {
+  --page-callout: var(--page-callout-other);
+  position: relative;
+  display: flex;
+  gap: 0.5em;
+  padding: 0.75em 1em 0.75em 0.75em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--page-callout) 9%, transparent);
+}
+.page-editor .ProseMirror .page-callout[data-callout="NOTE"] { --page-callout: var(--page-callout-note); }
+.page-editor .ProseMirror .page-callout[data-callout="TIP"] { --page-callout: var(--page-callout-tip); }
+.page-editor .ProseMirror .page-callout[data-callout="IMPORTANT"] { --page-callout: var(--page-callout-important); }
+.page-editor .ProseMirror .page-callout[data-callout="WARNING"] { --page-callout: var(--page-callout-warning); }
+.page-editor .ProseMirror .page-callout[data-callout="CAUTION"] { --page-callout: var(--page-callout-caution); }
+.page-editor .ProseMirror .page-callout-content { flex: 1; min-width: 0; }
+.page-editor .ProseMirror .page-callout-content > * + * { margin-top: 0.4em; }
+.page-editor .ProseMirror .page-callout-icon {
+  all: unset;
+  flex: none;
+  width: 1.5em;
+  height: 1.6em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--page-callout);
+  font-size: 1.05em;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.page-editor .ProseMirror .page-callout-icon:hover { background: color-mix(in srgb, var(--page-callout) 14%, transparent); }
+.page-editor .page-callout-menu {
+  position: absolute;
+  top: calc(0.75em + 1.6em + 4px);
+  left: 0.5em;
+  z-index: 20;
+  width: 170px;
+  padding: 4px;
+  background: var(--page-menu-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 8px;
+  box-shadow: var(--page-menu-shadow);
+  font: 13px var(--page-font-ui);
+}
+.page-editor .page-callout-menu.above { top: auto; bottom: calc(100% - 0.75em + 4px); }
+.page-editor .page-callout-choice {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--page-text);
+  cursor: pointer;
+}
+.page-editor .page-callout-choice:hover,
+.page-editor .page-callout-choice[aria-checked="true"] { background: var(--page-menu-hover); }
+.page-editor .page-callout-choice-icon { display: flex; }
+.page-editor .page-callout-pick .page-callout-choice-icon { color: var(--page-muted); }
+.page-editor .page-callout-separator { height: 1px; margin: 4px 2px; background: var(--page-border); }
+.page-editor .ProseMirror .page-callout-picture { width: 1.2em; height: 1.2em; }
+.page-editor .page-callout-choice[data-callout="NOTE"] .page-callout-choice-icon { color: var(--page-callout-note); }
+.page-editor .page-callout-choice[data-callout="TIP"] .page-callout-choice-icon { color: var(--page-callout-tip); }
+.page-editor .page-callout-choice[data-callout="IMPORTANT"] .page-callout-choice-icon { color: var(--page-callout-important); }
+.page-editor .page-callout-choice[data-callout="WARNING"] .page-callout-choice-icon { color: var(--page-callout-warning); }
+.page-editor .page-callout-choice[data-callout="CAUTION"] .page-callout-choice-icon { color: var(--page-callout-caution); }
+/*
+ * List items are blocks side by side, with no list around them (lists.ts),
+ * so each makes its own room for its bullet, number or checkbox.
+ */
+.page-editor .ProseMirror li { margin-left: 1.6em; }
+.page-editor .ProseMirror li[data-list-type="bullet"] { list-style-type: disc; }
+.page-editor .ProseMirror li li[data-list-type="bullet"] { list-style-type: circle; }
+.page-editor .ProseMirror li li li[data-list-type="bullet"] { list-style-type: square; }
+/* A number counts on from the numbered item right before it, or starts at 1 (or at its own start, set inline). */
+.page-editor .ProseMirror li[data-list-type="ordered"] { list-style: none; position: relative; counter-increment: page-ol; }
+.page-editor .ProseMirror li[data-list-type="ordered"]:not(li[data-list-type="ordered"] + *) { counter-reset: page-ol; }
+.page-editor .ProseMirror li[data-list-type="ordered"]:not([data-item-type="task"])::before {
+  content: counter(page-ol) ".";
+  position: absolute;
+  right: 100%;
+  margin-right: 0.45em;
+  font-variant-numeric: tabular-nums;
+}
+.page-editor .ProseMirror li[data-item-type="task"] { list-style: none; position: relative; }
+.page-editor .ProseMirror li[data-item-type="task"]::before {
+  content: "";
+  position: absolute;
+  left: -1.5em;
+  top: 0.3em;
+  width: 1em;
+  height: 1em;
+  border: 1.5px solid var(--page-muted);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.page-editor .ProseMirror li[data-item-type="task"][data-checked="true"]::before {
+  background: var(--page-accent);
+  border-color: var(--page-accent);
+  /* A white tick. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-size: 100%;
+}
+/* Ticked by a click (lists.ts): the box gives a little and the tick grows out of it. */
+.page-editor .ProseMirror li.page-task-ticked[data-checked="true"]::before {
+  animation: page-tick 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes page-tick {
+  0% { scale: 0.8; background-size: 0; }
+  55% { scale: 1.1; }
+  100% { scale: 1; background-size: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-editor .ProseMirror li.page-task-ticked[data-checked="true"]::before { animation: none; }
+}
+.page-editor .ProseMirror li[data-item-type="task"][data-checked="true"] > p:first-child {
+  color: var(--page-muted);
+  text-decoration: line-through;
+}
+/*
+ * Toggles (toggles.ts): the arrow sits in the toggle's own room on the
+ * left, like a list item's bullet, centred on the first line of its text or
+ * heading; what's folded under it lines up with that. A toggle heading gets
+ * the room around it a heading does.
+ */
+.page-editor .ProseMirror > .page-toggle:has(> .page-toggle-content > :is(h1, h2, h3, h4):first-child):not(:first-child) { margin-top: 1.25em; }
+.page-editor .ProseMirror > .page-toggle:has(> .page-toggle-content > :is(h1, h2, h3, h4):first-child) + * { margin-top: 0.35em; }
+.page-editor .ProseMirror .page-toggle {
+  position: relative;
+  padding-left: 1.6em;
+  --page-toggle-line: 1.6em;
+}
+.page-editor .ProseMirror .page-toggle:has(> .page-toggle-content > h1:first-child) { --page-toggle-line: calc(1.9em * 1.3); }
+.page-editor .ProseMirror .page-toggle:has(> .page-toggle-content > h2:first-child) { --page-toggle-line: calc(1.45em * 1.3); }
+.page-editor .ProseMirror .page-toggle:has(> .page-toggle-content > h3:first-child) { --page-toggle-line: calc(1.2em * 1.3); }
+.page-editor .ProseMirror .page-toggle-content > * + * { margin-top: 0.55em; }
+.page-editor .ProseMirror .page-toggle-content > :first-child + * { margin-top: 0.35em; }
+.page-editor .ProseMirror .page-toggle-content > p:first-child + * { margin-top: 0.15em; }
+.page-editor .ProseMirror .page-toggle-closed > .page-toggle-content > :not(:first-child) { display: none; }
+.page-editor .ProseMirror .page-toggle-arrow {
+  all: unset;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.3em;
+  height: var(--page-toggle-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--page-muted);
+  cursor: pointer;
+}
+.page-editor .ProseMirror .page-toggle-arrow:hover { background: var(--page-menu-hover); }
+/* A triangle pointing right when closed, down when open. */
+.page-editor .ProseMirror .page-toggle-arrow::before {
+  content: "";
+  border-left: 0.45em solid currentColor;
+  border-top: 0.3em solid transparent;
+  border-bottom: 0.3em solid transparent;
+  transform: rotate(90deg);
+  transition: transform 120ms;
+}
+.page-editor .ProseMirror .page-toggle-closed > .page-toggle-arrow::before { transform: none; }
+.page-editor .ProseMirror .page-toggle-empty {
+  margin-top: 0.35em;
+  color: var(--page-muted);
+  opacity: 0.65;
+  cursor: pointer;
+  user-select: none;
+}
+.page-editor .ProseMirror hr { border: 0; border-top: 1px solid var(--page-border); margin: 1.2em 0; }
+/*
+ * The wrapper scrolls sideways when a table with fixed widths is wider than
+ * the page (in a narrow window). Its 1px of padding keeps the table's outer
+ * border from being clipped, and the negative margin keeps it in line.
+ */
+.page-editor .ProseMirror .page-table { overflow-x: auto; overflow-y: hidden; padding: 1px; margin-inline: -1px; }
+.page-editor .ProseMirror table { border-collapse: collapse; }
+.page-editor .ProseMirror table[data-layout] :is(th, td) { min-width: 0; overflow-wrap: anywhere; }
+.page-editor .ProseMirror :is(th, td) { border: 1px solid var(--page-border); padding: 6px 10px; min-width: 3em; }
+/* The header row sits on a wash of its own, as a code block does. */
+.page-editor .ProseMirror th { background: var(--page-code-bg); font-weight: 600; text-align: left; }

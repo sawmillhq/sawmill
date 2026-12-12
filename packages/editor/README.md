@@ -146,7 +146,7 @@ format, set a block type, set a link, tick a to-do, add or remove a table row
 or column, move one) and `formatState()` /
 `slashState()` for what's active. Those are tested without a browser, so the
 React layer stays thin. Theme it by overriding the `--page-*` custom
-properties on `.page-editor` in `style.css`.
+properties on `.page-editor` in `src/styles/theme.css`.
 
 The editor never writes files. It only produces the Markdown and leaves
 writing, timing and syncing to the app.

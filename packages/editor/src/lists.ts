@@ -8,7 +8,7 @@
 // item needs to know about its list), and on save each item is written as a
 // list of one, after which lists side by side are joined (`joinLists`).
 //
-// Numbers are drawn by CSS counters (style.css): a numbered item counts on
+// Numbers are drawn by CSS counters (styles/content.css): a numbered item counts on
 // from the numbered item before it, unless it has a `start` of its own.
 import { SerializerReady, remarkCtx, schemaCtx, serializerCtx } from "@milkdown/kit/core";
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
@@ -58,7 +58,7 @@ export const listItemSchema = $nodeSchema("list_item", () => ({
       {
         "data-list-type": listType,
         ...(checked != null ? { "data-item-type": "task", "data-checked": String(checked) } : {}),
-        // Counting starts again here (see style.css).
+        // Counting starts again here (see styles/content.css).
         ...(start != null ? { style: `counter-reset: page-ol ${start - 1}` } : {}),
       },
       0,
@@ -384,7 +384,7 @@ const listInputRules = [
 
 /**
  * The to-do item just ticked or unticked by a click, until the next change:
- * its box plays a short tick (style.css). A class from a decoration, so a
+ * its box plays a short tick (styles/content.css). A class from a decoration, so a
  * page that opens with ticked items doesn't play it for all of them.
  */
 const tickedKey = new PluginKey<number | null>("page-ticked");

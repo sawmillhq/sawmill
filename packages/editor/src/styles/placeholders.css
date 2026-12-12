@@ -1,0 +1,11 @@
+/* Hints in empty blocks (placeholder.ts). */
+
+.page-editor .ProseMirror .page-placeholder::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--page-muted);
+  opacity: 0.65;
+  pointer-events: none;
+  user-select: none;
+}
