@@ -188,9 +188,7 @@ pub fn load_identity(app: &AppHandle) {
         }
     };
     person::load(settings.person_name, local_id);
-    if let Ok(git) = crate::git::find_git() {
-        person::load_git_identity(git.binary());
-    }
+    person::load_git_identity();
 }
 
 /// Choose the name new edits are by, on every workspace on this device. An

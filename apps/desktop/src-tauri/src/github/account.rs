@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::device_flow::{TokenPoll, interpret, post_form};
 use super::keychain::{DEV_FILE, SERVICE, keychain_delete, keychain_load, keychain_save};
-use super::{CLIENT_ID, base64, client_secret};
+use super::{CLIENT_ID, client_secret};
 use crate::devlog;
 use crate::util::now_ms;
 
@@ -205,38 +205,14 @@ pub fn access_token() -> Option<String> {
     token
 }
 
-/// Settings for every git command: the token for github.com only.
-pub fn git_config(args: &[&str]) -> Vec<(String, String)> {
-    // Only these wait for the keychain.
-    if !reaches_remote(args) {
-        return Vec::new();
+/// The sign-in for a Git remote that asks for one: the token, for
+/// github.com only. Read when the remote asks, so only fetches and pushes
+/// to GitHub wait for the keychain.
+pub fn git_credentials(url: &str) -> Option<(String, String)> {
+    if !url.starts_with(GIT_HOST) {
+        return None;
     }
-    match access_token() {
-        Some(token) => vec![(format!("http.{GIT_HOST}.extraHeader"), auth_header(&token))],
-        None => Vec::new(),
-    }
-}
-
-/// Whether git `args` run a command that talks to the remote.
-fn reaches_remote(args: &[&str]) -> bool {
-    let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        match *arg {
-            "-c" | "-C" => {
-                args.next();
-            }
-            flag if flag.starts_with('-') => {}
-            command => return matches!(command, "fetch" | "push" | "ls-remote" | "clone" | "pull"),
-        }
-    }
-    false
-}
-
-fn auth_header(token: &str) -> String {
-    format!(
-        "Authorization: Basic {}",
-        base64(format!("x-access-token:{token}").as_bytes())
-    )
+    access_token().map(|token| ("x-access-token".to_string(), token))
 }
 
 pub(super) fn set_account(account: Option<Account>) {
@@ -317,17 +293,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_commands_that_reach_the_remote_get_the_token() {
-        assert!(reaches_remote(&["fetch", "-q", "origin"]));
-        assert!(reaches_remote(&["-c", "http.x=y", "push", "origin"]));
-        assert!(reaches_remote(&["ls-remote", "--heads", "origin"]));
-        assert!(!reaches_remote(&["symbolic-ref", "-q", "HEAD"]));
-        assert!(!reaches_remote(&[
-            "-c",
-            "pack.writeReverseIndex=false",
-            "pack-objects"
-        ]));
-        assert!(!reaches_remote(&["remote", "get-url", "origin"]));
+    fn only_github_gets_the_token() {
+        assert_eq!(git_credentials("https://example.com/a/b.git"), None);
+        assert_eq!(git_credentials("https://github.com.evil.example/a/b.git"), None);
+        assert_eq!(git_credentials("/Volumes/Drive/notes.docsync"), None);
     }
 
     #[test]

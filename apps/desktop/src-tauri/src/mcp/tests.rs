@@ -30,7 +30,7 @@ impl Agent {
     /// Connected for whom `who` says, in the new workspace.
     fn working_for(who: impl FnOnce(&Workspace) -> For) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let git = Arc::new(crate::git::find_git().unwrap());
+        let git = Arc::new(crate::git::git());
         SyncEngine::init(git, dir.path(), SyncConfig::new("laptop"), Arc::new(SystemClock)).unwrap();
         let who = who(&Workspace::new(dir.path()));
         let mut agent = Self {

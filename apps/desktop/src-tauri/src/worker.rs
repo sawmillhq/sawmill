@@ -462,7 +462,7 @@ fn describe(report: &docsync::SyncReport) -> String {
     }
 }
 
-/// Offline, or refused by the remote, from what git said.
+/// Offline, or refused by the remote, from why the sync failed.
 fn offline_state(reason: &str) -> SyncState {
     // A token about to be renewed may already be refused; that passes once
     // it's renewed, so it's not worth a warning.
@@ -485,7 +485,7 @@ fn first_line(text: &str) -> String {
 mod tests {
     use std::process::Command;
 
-    use docsync::{CliGit, SyncConfig, SystemClock, Workspace};
+    use docsync::{LibGit, SyncConfig, SystemClock, Workspace};
 
     use super::*;
 
@@ -530,7 +530,7 @@ mod tests {
     }
 
     fn engine(root: &Path, name: &str, remote: Option<&Path>) -> Arc<SyncEngine> {
-        let git: Arc<CliGit> = Arc::new(crate::git::find_git().expect("git"));
+        let git: Arc<LibGit> = Arc::new(crate::git::git());
         let config = SyncConfig::new(name);
         let clock = Arc::new(SystemClock);
         Arc::new(match remote {
@@ -639,15 +639,11 @@ mod tests {
     #[test]
     fn tells_refused_access_from_offline() {
         assert_eq!(
-            offline_state(
-                "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
-            ),
+            offline_state("authentication required: not signed in for https://github.com/a/b.git"),
             SyncState::NoAccess
         );
         assert_eq!(
-            offline_state(
-                "fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com"
-            ),
+            offline_state("failed to resolve address for github.com: nodename nor servname provided"),
             SyncState::Offline
         );
     }

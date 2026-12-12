@@ -36,7 +36,7 @@ pub use engine::{
     RemoteLayout, SyncConfig, SyncEngine, SyncReport, WORKSPACE_FORMAT, prepare_folder_remote,
 };
 pub use error::{Error, Result};
-pub use git::{CliGit, GitBackend};
+pub use git::{GitBackend, LibGit};
 pub use merge::{Resolution, ResolvedConflict};
 pub use text_merge::{VersionLabel, Writer};
 pub use workspace::Workspace;

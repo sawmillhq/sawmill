@@ -41,7 +41,7 @@ fn only_an_agent_can_change_itself() {
 
     // Only an agent of the workspace, by an id that names its folder.
     let dir = tempfile::tempdir().unwrap();
-    let git = Arc::new(crate::git::find_git().unwrap());
+    let git = Arc::new(crate::git::git());
     SyncEngine::init(git, dir.path(), SyncConfig::new("laptop"), Arc::new(SystemClock)).unwrap();
     for id in ["nosuchagent0", "../..", ""] {
         assert!(Server::open(dir.path(), For::Agent(id.into())).is_err(), "{id}");

@@ -174,10 +174,11 @@ files were synced away. Readers must ignore such folders.
 6. If the push is rejected because another device pushed in between, it goes
    back to step 4, up to `max_attempts` times.
 
-The merge runs entirely in git's object database (`git merge-tree
---write-tree`). The working tree is only touched once the final merged commit
-exists. That step uses `git read-tree -m -u`, which refuses to overwrite files
-the user changed in the meantime. In that case the engine commits those edits
+The merge runs entirely in git's object database (libgit2's merge of two
+commits, without rename detection). The working tree is only touched once the
+final merged commit exists. That step is a safe checkout from the old commit
+to the new one, which refuses to overwrite files the user changed in the
+meantime. In that case the engine commits those edits
 and retries, so typing during a sync is safe.
 
 The working tree is updated *before* the branch ref. If the process dies in
@@ -339,18 +340,31 @@ with `delete_page`. An agent restores pages, databases, rows and its own skills,
 another agent or its skills; the chat, working for nobody in particular,
 restores anything.
 
-## Git binary
+## Git in the app's process
 
-`CliGit` runs a specific `git` executable. The desktop app ships its own copy,
-so users never install git and every machine behaves the same. Git 2.43 or
-newer is required (`CliGit::check_version`). Global and system git
-configuration are ignored. Settings the app needs, such as an auth header, go
-in through `CliGit::with_config`, which passes them via environment variables
-so tokens don't show up in process listings.
+`LibGit` does every Git operation with libgit2 (the `git2` crate, built in),
+inside the app's own process: iOS doesn't let an app start other programs, so
+the phone and tablet apps need it, and the desktop app uses the same, so users
+never install git and every device behaves the same. Global and system git
+configuration are ignored, and a repository's own configuration can't start
+programs: libgit2 runs no hooks, fsmonitor or credential helpers. HTTPS uses
+the system's TLS on macOS, iOS and Windows, and a built-in OpenSSL elsewhere;
+git2 links OpenSSL on Apple's systems too, so it's built in there as well.
+gitoxide was the other choice, but its push wasn't complete.
 
 The engine only talks to git through the `GitBackend` trait, which has about
-20 small operations. An embedded backend such as gitoxide could replace
-`CliGit` later and be verified by the same test suite.
+30 small operations, so a backend can be swapped and verified by the same test
+suite. Where libgit2 differs from git:
+
+- **Merging** uses libgit2's merge (rename detection off) and, for one file,
+  its `merge_file` with git merge-file's settings (`simplify_alnum`). libgit2
+  doesn't count a file's conflicts; `merge_text` counts the conflict markers.
+- **History** (`path_history`, `deletions`) walks the commits itself, with
+  git log's default simplification: a merge that kept a path as one parent
+  had it is followed to that parent only.
+- **Folder remotes** are read directly (their refs, and one pack per fetch),
+  not through libgit2's local transport, which refuses to list any ref while
+  one of them points at objects that haven't arrived yet.
 
 ## Where workspaces live and what they sync with
 
@@ -532,11 +546,10 @@ user, installing picks the repositories.
   it expires; git commands never wait on the network for it. If renewing is
   refused (revoked, or 6 months unused), the app signs out and the panel
   offers to sign in again.
-- **Git.** `CliGit::with_config_source` reads the token before every git
-  command and passes `http.https://github.com/.extraHeader` through the
-  environment, so it reaches github.com only and never lands in
-  `.git/config`, remote URLs or process listings. GitHub HTTPS remotes need
-  nothing else; SSH remotes are unaffected.
+- **Git.** `LibGit::with_credentials` asks for the token when a remote asks
+  for credentials, and gives it (as `x-access-token`) to `https://github.com/`
+  URLs only, so it never lands in `.git/config` or remote URLs. GitHub HTTPS
+  remotes need nothing else. SSH remotes aren't supported.
 - **Commits.** While signed in, new commits in every workspace are by the
   person's name and the account's no-reply address
   (`<id>+<login>@users.noreply.github.com`, `SyncEngine::set_person`). The
@@ -819,7 +832,7 @@ Each target shares in its own way, behind one "Share" button:
 - **Hosted (later):** invites by email or link, with owner, editor and viewer
   roles. It is a git server over HTTPS with our own sign-in in front, so the
   engine doesn't change; the token reaches git through
-  `CliGit::with_config`.
+  `LibGit::with_credentials`.
 
 Limits that follow from the git model:
 
@@ -831,8 +844,9 @@ Limits that follow from the git model:
 
 ## What the tests guarantee
 
-Run them with `cargo test`. To use a specific git binary, set
-`DOCSYNC_TEST_GIT=/path/to/git`.
+Run them with `cargo test`. They run the engine on `LibGit`, and a `git` on
+`PATH` only to set up and inspect repositories; `DOCSYNC_TEST_GIT=/path/to/git`
+picks another.
 
 - **`tests/scenarios.rs`:** each rule above, plus offline work, push races,
   edits during a sync, stale lock files, joining an empty remote and restarts.
@@ -880,5 +894,5 @@ Run them with `cargo test`. To use a specific git binary, set
   ([product-design.md](product-design.md#what-stays-out-of-git)). Not
   designed yet.
 - **Authentication** (GitHub/GitLab sign-in, keychain storage) sits in the app
-  and reaches git through `CliGit::with_config_source`; see
+  and reaches git through `LibGit::with_credentials`; see
   [Signing in with GitHub](#signing-in-with-github).

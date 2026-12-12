@@ -46,9 +46,7 @@ pub fn run() {
     // `sawmill mcp [workspace] [--agent <id>]`: an MCP server on stdin and
     // stdout for an AI agent, instead of the window (see mcp.rs).
     if let Some(request) = mcp::requested() {
-        let resources =
-            tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default()).ok();
-        if let Err(e) = mcp::run(&context.config().identifier, resources, request) {
+        if let Err(e) = mcp::run(&context.config().identifier, request) {
             eprintln!("{e}");
             std::process::exit(1);
         }
@@ -107,9 +105,6 @@ pub fn run() {
             );
             if updates {
                 updater::start(app.handle());
-            }
-            if let Ok(dir) = app.path().resource_dir() {
-                git::set_bundled_dir(dir.join("git"));
             }
             if let Ok(dir) = app.path().app_config_dir() {
                 session::init_install_id(&dir);

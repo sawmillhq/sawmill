@@ -86,8 +86,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: git --version
-      # Release build: the tests spend their time in git processes, but
-      # optimized code still trims the in-process work.
+      # Release build: optimized libgit2 and engine code keep the
+      # simulation short.
       - run: cargo test --release --locked
         env:
           DOCSYNC_SIM_SEEDS: "8"
