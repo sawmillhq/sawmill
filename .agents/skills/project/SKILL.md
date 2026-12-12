@@ -38,6 +38,11 @@ wins.
   (the workflows are path-filtered), so it would merge before CI
   finishes.
 - After merging, clean up **before** settling or organizing the thread.
+- **Tauri commands live in their feature's module** (`databases.rs`,
+  `agents.rs`, `inbox.rs`, `trash.rs`, `ai.rs`), beside the logic they
+  call. `src-tauri/src/commands/` is the older place: a file there moves
+  into its feature's module the next time it's changed
+  (`commands/pages.rs` first), never as a move on its own.
 
 ## Setup
 
@@ -261,8 +266,8 @@ For the `architecture` skill:
 - Entry points: `src-tauri/src/main.rs` and `lib.rs` (setup, the commands
   registered with Tauri, `sawmill mcp`), `apps/desktop/src/main.tsx` and
   `App.tsx`, `packages/editor/src` (what it exports).
-- The boundaries: the Tauri commands and events (`src-tauri/src/commands/`,
-  `api.ts` in the window), the MCP tools (`src-tauri/src/mcp/`), the AI
+- The boundaries: the Tauri commands and events (each feature's module and
+  `src-tauri/src/commands/`, `api.ts` in the window), the MCP tools (`src-tauri/src/mcp/`), the AI
   programs the app starts (`src-tauri/src/ai/`), git
   (`crates/docsync/src/git/cli.rs`), GitHub, the updater.
 - The data: the files in a workspace ("On-disk format" in
