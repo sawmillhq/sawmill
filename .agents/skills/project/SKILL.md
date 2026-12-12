@@ -88,9 +88,7 @@ For the housekeeping full pass:
     take and what is behind a newer major version. When cargo keeps a
     crate back without saying why, ask for it by name: `cargo update -p
     <crate> --precise <version>` prints what stands in the way.
-  - What no tool reports: the Git that ships with the app
-    (`apps/desktop/git.json`, which says how to update it), the actions
-    in `.github/workflows/`, and the Rust and Node versions CI uses.
+  - What no tool reports: the actions in `.github/workflows/`, and the Rust and Node versions CI uses.
     `@types/node` follows that Node version, not the newest.
   - The Playwright image of the browser tests (`editor.yml`) follows
     `playwright-core`: CI fails until both say the same version. The
@@ -124,7 +122,7 @@ The places in housekeeping question 7, as they are in Sawmill:
 
 - **A path or content from a page, a file or a repository:** can it read
   or write outside the workspace, or end up being run?
-- **A command the app starts** (git, `claude`, `codex`): can anything from
+- **A command the app starts** (`claude`, `codex`): can anything from
   a page or a repository get into its arguments, its environment or its
   config?
 - **The GitHub token or another credential:** can it reach a page, the
@@ -269,12 +267,12 @@ For the `architecture` skill:
 - The boundaries: the Tauri commands and events (each feature's module and
   `src-tauri/src/commands/`, `api.ts` in the window), the MCP tools (`src-tauri/src/mcp/`), the AI
   programs the app starts (`src-tauri/src/ai/`), git
-  (`crates/docsync/src/git/cli.rs`), GitHub, the updater.
+  (`crates/docsync/src/git/libgit.rs`, libgit2 in the process), GitHub,
+  the updater.
 - The data: the files in a workspace ("On-disk format" in
   `docs/sync-design.md`) and on the device (settings, `.docsync/`).
 - The dependencies that shape the design: Tauri, Milkdown/ProseMirror,
-  git as a program. Build and release also read `tauri.conf.json` and
-  `apps/desktop/git.json`.
+  libgit2 (`git2`). Build and release also read `tauri.conf.json`.
 - The ideas everything rests on: plain files in git, one repository per
   space, the app owns sync, agents through Claude Code or Codex over MCP.
 - The concepts, in the product's words: space (workspace in the code),
@@ -432,16 +430,30 @@ For the `architecture` skill:
   stable values (`useMemo`, `useCallback`), never `{ ...page }` or an
   inline arrow: each render would rerun the effect, and that renders again
   without end. A repeated "Opened … page" line in the log is the sign.
-- Git runs with a folder's own `.git/config`, which can name programs to
-  start (`core.fsmonitor`, among others). A command that opens a workspace
-  in a folder the person chose calls `check_trust` (commands/workspace.rs)
-  before anything runs Git there, and the window reaches it through
-  `openFolder` / `locateFolder` (trust.ts), which ask first. Folders on
-  the device's list need no question.
-- Git checks symlinks out as plain files in workspaces (`core.symlinks`
-  in `FIXED_CONFIG`, git/cli.rs), so a symlink someone pushed can't lead
-  a write outside the workspace. Anything that writes the working tree
-  goes through `CliGit`, which sets it; a raw `git` command must not.
+- A workspace from elsewhere is distrusted. A command that opens a
+  workspace in a folder the person chose calls `check_trust`
+  (commands/workspace.rs) before anything runs Git there, and the window
+  reaches it through `openFolder` / `locateFolder` (trust.ts), which ask
+  first. Folders on the device's list need no question. (libgit2 starts
+  none of the programs a `.git/config` can name: no hooks, fsmonitor or
+  credential helpers.)
+- Git checks symlinks out as plain files in workspaces: `LibGit` makes
+  `core.symlinks` false in each repository's own config when it opens it
+  (`keep_symlinks_off`, libgit.rs), so a symlink someone pushed can't lead
+  a write outside the workspace. Anything that writes the working tree goes
+  through `LibGit`; a raw `git` command (only tests run one) must not.
+- libgit2's local transport refuses to list a folder's refs while any of
+  them points at objects that haven't arrived (a cloud folder fills in any
+  order), so `LibGit` reads folder remotes itself (`fetch_from_folder`,
+  `folder_refs` in libgit/transfer.rs). libgit2 also can't count a merged
+  file's conflicts (`count_conflicts`), and its history walks are ours
+  (libgit/history.rs, git log's default simplification).
+- `git2` links OpenSSL on every Unix, macOS and iOS too, even where libgit2
+  uses the system's TLS; built against Homebrew's, the app wouldn't start on
+  a Mac without it. So docsync builds it in (`vendored-openssl` under
+  `cfg(unix)`). After a dependency change, `otool -L
+  apps/desktop/src-tauri/target/debug/sawmill` must list no `/opt/homebrew`
+  library.
 - After an update, macOS can take seconds to hand over the keychain (it may
   ask the user). Nothing on the way to the first page may wait for
   `github::user()` or `access_token()`: use `github::known_user()`, and
@@ -530,7 +542,7 @@ For the `architecture` skill:
   first one in Sawmill Dev's list. To make one (with an agent in it)
   without the app, run a throwaway test in `crates/docsync/tests/` that
   calls `SyncEngine::init` on a scratchpad folder with
-  `CliGit::new("git")`, then `create_agent` and `commit_local`, and prints
+  `LibGit::new()`, then `create_agent` and `commit_local`, and prints
   the agent's id (`-- --nocapture`); delete the test after.
 - An agent only gets its instructions (`agents::instructions`) from the
   app. With the real client by hand, pass what you're trying with

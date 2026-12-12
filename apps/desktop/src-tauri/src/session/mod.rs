@@ -77,7 +77,7 @@ impl Session {
     /// Open the workspace in `path`, or create one if the folder is empty or
     /// doesn't exist.
     pub fn open_or_create(path: &Path, events: impl Events) -> Result<Self, String> {
-        let git = Arc::new(crate::git::find_git()?);
+        let git = Arc::new(crate::git::git());
         let config = sync_config();
         let clock = Arc::new(SystemClock);
         let engine = if path.join(".git").exists() {
@@ -118,7 +118,7 @@ impl Session {
         if !is_empty_dir(path)? {
             return Err(format!("{} isn't empty. Choose an empty folder.", path.display()));
         }
-        let git = Arc::new(crate::git::find_git()?);
+        let git = Arc::new(crate::git::git());
         devlog::info("app", format!("Joining {url} in {}", path.display()));
         let mut settings = DeviceSettings {
             remote: Some(url.to_string()),

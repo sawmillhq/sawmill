@@ -31,6 +31,7 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.files.outputs.run }}
+      deps: ${{ steps.files.outputs.deps }}
     steps:
       - id: files
         env:
@@ -40,10 +41,12 @@ jobs:
           # Started by hand: the open PR of this branch, if any (the shared
           # skills update starts its checks this way). No PR: test everything.
           [ -n "$PR" ] || PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$PR" ]; then printf 'run=true\ndeps=true\n' >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
           if grep -qE '^(crates/|Cargo\.(toml|lock)$|rustfmt\.toml$|\.github/workflows/ci\.yml$)' <<< "$files"; then run=true; else run=false; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          if grep -qE '^(Cargo\.(toml|lock)$|crates/docsync/Cargo\.toml$|\.github/workflows/ci\.yml$)' <<< "$files"; then deps=true; else deps=false; fi
+          echo "deps=$deps" >> "$GITHUB_OUTPUT"
 
   check:
     name: "Docsync: lint and test"
@@ -75,3 +78,43 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --all-targets --locked
+
+  # docsync is meant for the phone and tablet apps too, where Git runs in
+  # the app's own process (libgit2, with C code to cross-compile). Only when
+  # the dependencies change: the Rust code itself builds anywhere, and
+  # macOS minutes count 10x.
+  mobile:
+    name: "Docsync: build for ${{ matrix.target }}"
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.deps == 'true') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-ios
+            os: macos-latest
+          - target: aarch64-linux-android
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      # The NDK's compilers, for libgit2 and OpenSSL.
+      - if: matrix.target == 'aarch64-linux-android'
+        run: |
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME"
+            echo "CC_aarch64_linux_android=$bin/aarch64-linux-android26-clang"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+            echo "RANLIB_aarch64_linux_android=$bin/llvm-ranlib"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android26-clang"
+          } >> "$GITHUB_ENV"
+          echo "$bin" >> "$GITHUB_PATH"
+      - run: cargo build --locked -p docsync --target ${{ matrix.target }}

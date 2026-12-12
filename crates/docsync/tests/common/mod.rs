@@ -15,27 +15,23 @@ use docsync::git::{
 };
 use docsync::text_merge::has_git_conflict_markers;
 use docsync::{
-    CliGit, Error, ManualClock, RemoteLayout, Result, SyncConfig, SyncEngine, SyncReport, Workspace,
+    Error, LibGit, ManualClock, RemoteLayout, Result, SyncConfig, SyncEngine, SyncReport, Workspace,
 };
 use tempfile::TempDir;
 
-/// A raw `git` command (same binary as [`real_git`]) for test setup and
-/// inspection, with the user's own git configuration ignored.
+/// A raw `git` command for test setup and inspection (`DOCSYNC_TEST_GIT`,
+/// or the one on `PATH`), with the user's own git configuration ignored.
 pub fn git_command() -> Command {
     let null_device = if cfg!(windows) { "NUL" } else { "/dev/null" };
-    let mut cmd = Command::new(real_git().binary());
+    let binary = std::env::var_os("DOCSYNC_TEST_GIT").unwrap_or_else(|| "git".into());
+    let mut cmd = Command::new(binary);
     cmd.env("GIT_CONFIG_GLOBAL", null_device)
         .env("GIT_CONFIG_NOSYSTEM", "1");
     cmd
 }
 
-pub fn real_git() -> CliGit {
-    let git = match std::env::var_os("DOCSYNC_TEST_GIT") {
-        Some(path) => CliGit::new(path),
-        None => CliGit::from_path(),
-    };
-    git.check_version().expect("a recent enough git binary");
-    git
+pub fn real_git() -> LibGit {
+    LibGit::new()
 }
 
 // ---- fault injection ---------------------------------------------------
@@ -147,7 +143,7 @@ impl Faults {
 }
 
 pub struct FaultyGit {
-    inner: CliGit,
+    inner: LibGit,
     faults: Arc<Faults>,
 }
 
@@ -174,6 +170,9 @@ impl GitBackend for FaultyGit {
     }
     fn resolve(&self, repo: &Path, rev: &str) -> Result<Option<Oid>> {
         wrap!(self, Op::Resolve, self.inner.resolve(repo, rev))
+    }
+    fn has_changes(&self, repo: &Path) -> Result<bool> {
+        self.inner.has_changes(repo)
     }
     fn stage_all(&self, repo: &Path) -> Result<()> {
         wrap!(self, Op::StageAll, self.inner.stage_all(repo))

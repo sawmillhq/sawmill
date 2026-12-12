@@ -75,8 +75,8 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<Requested> {
 }
 
 /// Serve until stdin closes. `identifier` is the app's, which names its
-/// settings folder; `resources` is where the app's own git is.
-pub fn run(identifier: &str, resources: Option<PathBuf>, requested: Requested) -> Result<(), String> {
+/// settings folder.
+pub fn run(identifier: &str, requested: Requested) -> Result<(), String> {
     // The same device as the app is, so its commits are made on this one.
     let config_dir = dirs::config_dir().map(|dir| dir.join(identifier));
     let settings = config_dir
@@ -87,9 +87,6 @@ pub fn run(identifier: &str, resources: Option<PathBuf>, requested: Requested) -
         session::init_install_id(dir);
     }
     session::set_device_name(settings.device_name.as_deref());
-    if let Some(dir) = resources {
-        git::set_bundled_dir(dir.join("git"));
-    }
     let root = requested
         .workspace
         .or_else(|| settings.workspaces.first().map(|w| w.path.clone()))
@@ -120,7 +117,7 @@ impl Server {
         {
             return Err(format!("The workspace has no agent “{id}”."));
         }
-        let git = Arc::new(git::find_local_git()?);
+        let git = Arc::new(git::local_git());
         let engine =
             SyncEngine::open(git, root, session::sync_config(), Arc::new(SystemClock)).map_err(text)?;
         engine.set_person(Some(Person::agent(UNNAMED_AGENT)));

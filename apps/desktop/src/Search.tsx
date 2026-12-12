@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FilePlus, FileText, Search as SearchIcon, Sheet, TextSearch, Zap } from "lucide-react";
+import { FilePlus, FileText, MessageSquarePlus, Search as SearchIcon, Sheet, TextSearch, Zap } from "lucide-react";
 import { type TextMatch, spaceApi } from "./api.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { SpaceContext } from "./space.ts";
 import { log } from "./devlog.ts";
 import { type SearchAction, type SearchResult, type SearchSpace, highlight, searchSections } from "./search.ts";
 
-const ICONS = { page: FileText, database: Sheet, skill: Zap, text: TextSearch, create: FilePlus };
+const ICONS = { page: FileText, database: Sheet, skill: Zap, text: TextSearch, create: FilePlus, chat: MessageSquarePlus };
 
 /**
  * ⌘K: search page titles and page text in every open space; Enter opens the
@@ -22,12 +22,46 @@ export function Search({
   onAction: (action: SearchAction) => void;
   onClose: () => void;
 }) {
+  return (
+    <div className="overlay" onMouseDown={onClose}>
+      <div className="dialog search" role="dialog" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
+        <SearchBox spaces={spaces} onAction={onAction} onEscape={onClose} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A new tab, before anything is chosen in it: the same search as ⌘K, in
+ * the pane, with a new page and a new chat first.
+ */
+export function NewTabSearch({ spaces, onAction }: { spaces: SearchSpace[]; onAction: (action: SearchAction) => void }) {
+  return (
+    <div className="new-tab">
+      <div className="search new-tab-search">
+        <SearchBox spaces={spaces} onAction={onAction} inTab />
+      </div>
+    </div>
+  );
+}
+
+function SearchBox({
+  spaces,
+  onAction,
+  onEscape,
+  inTab = false,
+}: {
+  spaces: SearchSpace[];
+  onAction: (action: SearchAction) => void;
+  onEscape?: () => void;
+  inTab?: boolean;
+}) {
   const [query, setQuery] = useState("");
   // By key, so the highlighted result stays put when text matches arrive.
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const paths = spaces.map((s) => s.path).join("\n");
   const text = useTextSearch(paths, query);
-  const sections = useMemo(() => searchSections(spaces, query, text), [spaces, query, text]);
+  const sections = useMemo(() => searchSections(spaces, query, text, inTab), [spaces, query, text, inTab]);
   const results = sections.flatMap((s) => s.results);
   const active = Math.max(0, results.findIndex((r) => r.key === activeKey));
   const setActive = (i: number) => setActiveKey(results[i]?.key ?? null);
@@ -41,14 +75,13 @@ export function Search({
 
   let index = 0;
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div className="dialog search" role="dialog" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="search-field">
+    <>
+      <div className="search-field">
         <SearchIcon size={16} className="search-field-icon" aria-hidden />
         <input
           autoFocus
           className="search-input"
-          placeholder="Search pages, or type a title for a new page"
+          placeholder={inTab ? "Search pages, or start something new" : "Search pages, or type a title for a new page"}
           // No macOS typing suggestions: while one shows, the first click
           // on a result only closes it. (React's types don't know
           // `writingsuggestions` yet, hence the spread.)
@@ -69,37 +102,36 @@ export function Search({
             if (e.key === "ArrowDown") setActive(n ? (active + 1) % n : 0);
             else if (e.key === "ArrowUp") setActive(n ? (active - 1 + n) % n : 0);
             else if (e.key === "Enter") choose(results[active]);
-            else if (e.key === "Escape") onClose();
+            else if (e.key === "Escape" && onEscape) onEscape();
             else return;
             e.preventDefault();
           }}
         />
-        </div>
-        <ul className="search-list" id="search-results" role="listbox" ref={list}>
-          {sections.map((section) => (
-            <li key={section.label} role="presentation">
-              <div className="search-section">{section.label}</div>
-              <ul role="group" aria-label={section.label}>
-                {section.results.map((result) => {
-                  const i = index++;
-                  return (
-                    <ResultRow
-                      key={result.key}
-                      result={result}
-                      query={query}
-                      active={i === active}
-                      onHover={() => setActive(i)}
-                      onChoose={() => choose(result)}
-                    />
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-          {results.length === 0 && <li className="search-empty">No pages yet. Type a title to create one.</li>}
-        </ul>
       </div>
-    </div>
+      <ul className="search-list" id="search-results" role="listbox" ref={list}>
+        {sections.map((section) => (
+          <li key={section.label} role="presentation">
+            <div className="search-section">{section.label}</div>
+            <ul role="group" aria-label={section.label}>
+              {section.results.map((result) => {
+                const i = index++;
+                return (
+                  <ResultRow
+                    key={result.key}
+                    result={result}
+                    query={query}
+                    active={i === active}
+                    onHover={() => setActive(i)}
+                    onChoose={() => choose(result)}
+                  />
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+        {results.length === 0 && <li className="search-empty">No pages yet. Type a title to create one.</li>}
+      </ul>
+    </>
   );
 }
 

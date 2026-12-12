@@ -3,7 +3,7 @@
 // what kind of page it is (PageMenu.tsx): rename, a new chat with it, a new
 // skill, and the Trash, which asks first.
 import { useState } from "react";
-import { Ellipsis, Pencil, SquarePen, Trash2, Zap } from "lucide-react";
+import { AppWindow, Ellipsis, Pencil, SquarePen, Trash2, Zap } from "lucide-react";
 import type { AgentSummary } from "./api.ts";
 import { MenuItem } from "./PageMenu.tsx";
 import { type Point, Popover } from "./Popover.tsx";
@@ -15,6 +15,8 @@ export interface AgentMenuActions {
   chat: () => void;
   newSkill: () => void;
   remove: () => void;
+  /** On its row in the sidebar: its page in a new tab (tabs.ts). */
+  openInNewTab?: () => void;
 }
 
 export function AgentMenu({
@@ -63,7 +65,8 @@ export function AgentMenu({
       {() => (
         <>
           <div className="db-menu-title">Agent</div>
-          <MenuItem icon={<Pencil size={14} />} label="Rename" first onClick={act(actions.rename)} />
+          {actions.openInNewTab && <MenuItem icon={<AppWindow size={14} />} label="Open in new tab" first onClick={act(actions.openInNewTab)} />}
+          <MenuItem icon={<Pencil size={14} />} label="Rename" first={!actions.openInNewTab} onClick={act(actions.rename)} />
           <MenuItem icon={<SquarePen size={14} />} label={`New chat with ${name}`} onClick={act(actions.chat)} />
           <MenuItem icon={<Zap size={14} />} label="New skill" onClick={act(actions.newSkill)} />
           <div className="menu-separator" role="separator" />

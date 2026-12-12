@@ -5,8 +5,8 @@ use thiserror::Error;
 /// Everything that can go wrong while reading, writing or syncing a workspace.
 #[derive(Debug, Error)]
 pub enum Error {
-    /// A git command exited unsuccessfully.
-    #[error("`git {command}` failed (exit code {status:?}): {stderr}")]
+    /// A Git operation failed. `status` is libgit2's error code.
+    #[error("git couldn't {command}: {stderr}")]
     Git {
         command: String,
         status: Option<i32>,
@@ -25,9 +25,6 @@ pub enum Error {
     /// The remote kept moving while we tried to push.
     #[error("push was rejected {0} times in a row; try again later")]
     PushRejected(u32),
-
-    #[error("git {found} is too old; version {required} or newer is required")]
-    UnsupportedGitVersion { found: String, required: String },
 
     /// The remote holds a different workspace: its history has nothing in
     /// common with this one's, so merging would mix two workspaces.

@@ -359,7 +359,20 @@ A page asked for from Work opens beside what Work holds: from search, a
 link, an Inbox item's page, a page an agent shows, or a new page. The
 switch puts a mode back as it was left: its place, the page beside it,
 and the conversation beside it if there was one, showing the one it
-showed. Not built: a page of another space beside in Work, which opens
+showed. The main pane has tabs (#339), each with its own back and
+forward, in a bar across its top as Notion has them, with back and
+forward first. There is one row of tabs for both modes: selecting a tab
+shows its mode in the sidebar, and the sidebar's switch selects the
+mode's tab used last; with none it changes only the sidebar, so the tabs
+stay as they are. + or
+⌘T opens a new tab: search, as ⌘K has it, with a new page and a new chat
+first; what's chosen there takes the tab's place. ⌘-click on a row in the
+sidebar, or "Open in new tab" on a right-click, opens it in a new tab,
+⌘W closes one, and with the last one closed the pane is empty. A tab
+dragged along the bar changes their order. ⌘⇧] and ⌘⇧[ go to the next
+and previous tab, ⌘1 to ⌘8 to that tab and ⌘9 to the last. The bar under the tabs starts
+with the workspace, then the page's place in its tree. The tabs are kept on the device, and the app opens on
+the tab it was left on. Not built: a page of another space beside in Work, which opens
 in Library still (#290); each mode's own widths; and a page beside kept
 over a restart. The Inbox still shows an item in the list's place. The
 steps from there to here are in the

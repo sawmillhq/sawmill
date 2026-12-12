@@ -86,7 +86,6 @@ it("asks the agent to do the skill in a new chat, beside the open page", async (
           hidden: false,
           opened: 1,
           place: "side",
-          nav: {} as never,
           onFill: noop,
           width: 400,
           onResize: noop,

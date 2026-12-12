@@ -6,11 +6,13 @@ import { ancestry, search as searchTitles, titleRank } from "./pageTree.ts";
 
 export type SearchAction =
   | { kind: "openPage"; space: string; id: string; reveal?: string }
-  | { kind: "createPage"; title: string };
+  | { kind: "createPage"; title: string }
+  /** In a new tab: a chat, starting with `draft` typed in. */
+  | { kind: "newChat"; draft: string };
 
 export interface SearchResult {
   key: string;
-  icon: "page" | "database" | "skill" | "text" | "create";
+  icon: "page" | "database" | "skill" | "text" | "create" | "chat";
   /** The page's own icon, shown instead of `icon` (see `PageSummary.icon`). */
   pageIcon?: { space: string; page: string; icon: string };
   title: string;
@@ -35,17 +37,35 @@ export interface SearchSpace {
   agents?: AgentSummary[];
 }
 
+/** Every open space, as search sees it, `current` first: a new page goes there. */
+export function spacesToSearch(
+  open: { path: string; name: string }[],
+  current: { path: string },
+  pages: Record<string, PageSummary[]>,
+  agents: Record<string, AgentSummary[]>,
+): SearchSpace[] {
+  return [...open.filter((w) => w.path === current.path), ...open.filter((w) => w.path !== current.path)].map((w) => ({
+    path: w.path,
+    name: w.name,
+    pages: pages[w.path] ?? [],
+    agents: agents[w.path] ?? [],
+  }));
+}
+
 const MAX_TITLES = 30;
 
 /**
  * Sections for `query` over every open space, the current one (where a new
  * page goes) first. `text` holds each space's matches in page text for the
- * same query, by its path (missing until they arrive).
+ * same query, by its path (missing until they arrive). In a new tab
+ * (`inTab`) a new page and a new chat come first, and a query can start a
+ * chat too.
  */
 export function searchSections(
   spaces: SearchSpace[],
   query: string,
   text: Record<string, TextMatch[]>,
+  inTab = false,
 ): SearchSection[] {
   const q = query.trim();
   const several = spaces.length > 1;
@@ -53,6 +73,16 @@ export function searchSections(
     [several ? space.name : null, path || null].filter(Boolean).join(" · ") || undefined;
   const pathOf = (space: SearchSpace, id: string) => ancestry(space.pages, id, space.agents).join(" / ");
   const sections: SearchSection[] = [];
+  const here = spaces[0];
+  if (inTab && !q) {
+    sections.push({
+      label: "New",
+      results: [
+        { key: "new-page", icon: "create", title: "New page", detail: several && here ? `in ${here.name}` : undefined, action: { kind: "createPage", title: "" } },
+        { key: "new-chat", icon: "chat", title: "New chat", action: { kind: "newChat", draft: "" } },
+      ],
+    });
+  }
 
   // Best matches first, from any space; a tie keeps the spaces' order.
   const titled = spaces
@@ -97,21 +127,18 @@ export function searchSections(
     });
   }
 
-  const here = spaces[0];
+  const create: SearchResult[] = [];
   if (q && here && !here.pages.some((p) => p.title.toLowerCase() === q.toLowerCase())) {
-    sections.push({
-      label: "Create",
-      results: [
-        {
-          key: "create",
-          icon: "create",
-          title: `New page “${q}”`,
-          detail: several ? `in ${here.name}` : undefined,
-          action: { kind: "createPage", title: q },
-        },
-      ],
+    create.push({
+      key: "create",
+      icon: "create",
+      title: `New page “${q}”`,
+      detail: several ? `in ${here.name}` : undefined,
+      action: { kind: "createPage", title: q },
     });
   }
+  if (q && inTab) create.push({ key: "new-chat", icon: "chat", title: `New chat “${q}”`, action: { kind: "newChat", draft: q } });
+  if (create.length) sections.push({ label: "Create", results: create });
   return sections;
 }
 

@@ -3,7 +3,9 @@ import { BLOCK_KEYS, CODE_BLOCK_KEYS, INBOX_KEYS, SHORTCUTS, keysLabel } from ".
 
 /** ⌘/: every shortcut. */
 export function ShortcutsHelp({ devPanel, onClose }: { devPanel: boolean; onClose: () => void }) {
-  const rows = Object.entries(SHORTCUTS).filter(([id]) => devPanel || !/^(toggleDevPanel|copyLog|filterLog)/.test(id));
+  const rows = Object.entries(SHORTCUTS).filter(
+    ([id]) => (devPanel || !/^(toggleDevPanel|copyLog|filterLog)/.test(id)) && !/^tab[2-9]$/.test(id),
+  );
   return (
     <div className="overlay" onMouseDown={onClose}>
       <div
@@ -26,7 +28,8 @@ export function ShortcutsHelp({ devPanel, onClose }: { devPanel: boolean; onClos
             <div key={id} className="shortcut-row">
               <dt>{s.label}</dt>
               <dd>
-                <kbd>{keysLabel(s.keys)}</kbd>
+                {/* ⌘1 stands for all nine. */}
+                <kbd>{id === "tab1" ? `${keysLabel(s.keys)}–${keysLabel("9")}` : keysLabel(s.keys)}</kbd>
               </dd>
             </div>
           ))}

@@ -12,6 +12,21 @@ export const SHORTCUTS = {
   nextPage: { keys: "mod+alt+arrowdown", label: "Next page" },
   back: { keys: "mod+[", label: "Back" },
   forward: { keys: "mod+]", label: "Forward" },
+  // On macOS the menu bar's "Close Tab" takes it (menu.rs).
+  newTab: { keys: "mod+t", label: "New tab" },
+  closeTab: { keys: "mod+w", label: "Close tab" },
+  nextTab: { keys: "mod+shift+]", label: "Next tab" },
+  previousTab: { keys: "mod+shift+[", label: "Previous tab" },
+  // ⌘1 to ⌘8: that tab; ⌘9: the last, as in a browser. One row in the ⌘/ overview.
+  tab1: { keys: "mod+1", label: "Tab 1 to 8, or the last" },
+  tab2: { keys: "mod+2", label: "Tab 2" },
+  tab3: { keys: "mod+3", label: "Tab 3" },
+  tab4: { keys: "mod+4", label: "Tab 4" },
+  tab5: { keys: "mod+5", label: "Tab 5" },
+  tab6: { keys: "mod+6", label: "Tab 6" },
+  tab7: { keys: "mod+7", label: "Tab 7" },
+  tab8: { keys: "mod+8", label: "Tab 8" },
+  tab9: { keys: "mod+9", label: "The last tab" },
   deletePage: { keys: "mod+shift+backspace", label: "Move page to Trash" },
   togglePeek: { keys: "mod+shift+enter", label: "Side pane: fill the window, or a row back beside its database" },
   syncNow: { keys: "mod+s", label: "Save and sync now" },
@@ -29,7 +44,7 @@ export const SHORTCUTS = {
   filterLog: { keys: "mod+f", label: "Developer log: filter" },
 } as const;
 
-type ShortcutId = keyof typeof SHORTCUTS;
+export type ShortcutId = keyof typeof SHORTCUTS;
 
 /**
  * Keys in code blocks, handled by the editor; listed in the ⌘/ overview.

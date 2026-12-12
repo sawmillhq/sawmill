@@ -126,7 +126,7 @@ flowchart LR
         AI["ai, chat, inbox"]
     end
     Docsync["docsync crate (SyncEngine)"]
-    Git["git (bundled CLI)"]
+    Git["libgit2 (in process)"]
     Remote[("GitHub, git URL or .docsync folder")]
     Claude["claude (Claude Code)"]
     MCP["sawmill mcp (same program)"]
@@ -170,8 +170,8 @@ flowchart LR
   blocking threads, so the window never waits on git.
 - **docsync** (`crates/docsync`): the format and the sync engine, with no
   Tauri in it. It talks to git only through the `GitBackend` trait
-  (`CliGit`), and merges inside git's object database
-  (`git merge-tree`) before touching the working tree.
+  (`LibGit`, libgit2 in the same process), and merges inside git's object
+  database before touching the working tree.
 - **The MCP server**: the same program started as `sawmill mcp <folder>
   [--agent <id>|new]` (`mcp.rs`, `mcp/tools*.rs`). A separate process with
   no window: it opens its own `SyncEngine` and never syncs.
@@ -180,7 +180,7 @@ flowchart LR
   Inbox answers and the writing commands all go through it.
 - **GitHub** (`github/`): sign-in (browser with PKCE, or device flow), the
   token in the keychain, and the REST calls for repositories. Git gets the
-  token per command through the environment, never in `.git/config`.
+  token when GitHub asks for it, never in `.git/config`.
 - **Updater** (`updater.rs`): Tauri's updater plugin, release builds only.
 
 ## Where things live
@@ -188,7 +188,7 @@ flowchart LR
 | To change… | Look in |
 |---|---|
 | The file format, merging, sync, the Trash | `crates/docsync/src` (`engine/`, `merge.rs`, `json_merge.rs`, `text_merge.rs`, `workspace/`, `trash.rs`) |
-| How git is run | `crates/docsync/src/git/cli.rs` (and `cli/backend.rs`), `apps/desktop/src-tauri/src/git.rs` (finding it) |
+| How git is run | `crates/docsync/src/git/libgit.rs` (and `libgit/`), `apps/desktop/src-tauri/src/git.rs` (the app's, with the sign-in) |
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
 | Opening, creating, joining, moving a space | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
 | A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
@@ -198,7 +198,7 @@ flowchart LR
 | The page editor | `packages/editor/src` |
 | The window's layout and look | `apps/desktop/src/*.tsx`, `src/styles/`, `brand/` |
 | Who a commit is by | `src-tauri/src/person.rs`, `docsync::Person` |
-| Builds, CI and releases | `.github/workflows/`, `src-tauri/tauri*.conf.json`, `apps/desktop/git.json` |
+| Builds, CI and releases | `.github/workflows/`, `src-tauri/tauri*.conf.json` |
 
 ## Flows
 
@@ -245,7 +245,7 @@ sequenceDiagram
     D->>D: lock, commit, fetch
     D->>R: fetch
     alt both changed
-        D->>D: merge-tree (conflicts resolved), read-tree -m -u
+        D->>D: merge (conflicts resolved), check out
     end
     D->>R: push (or publish this device's ref to a folder)
     K-->>E: sync-status event
@@ -329,8 +329,8 @@ then asks its agent through the same `chat::ask`.
 - **A repository** from someone else is distrusted: a folder not on the
   device's list opens only after the person says so (`check_trust`), and
   git never checks out symlinks (`core.symlinks`).
-- **Credentials** stay in the keychain and reach git only as environment
-  config for commands that talk to the remote.
+- **Credentials** stay in the keychain and reach git only when github.com
+  asks for them.
 
 What counts as a security problem is in [SECURITY.md](../SECURITY.md).
 
@@ -342,8 +342,7 @@ What counts as a security problem is in [SECURITY.md](../SECURITY.md).
   (the app, Rust and TypeScript), `editor.yml` (the editor, with WebKit
   browser tests). `nightly.yml` runs a longer sync simulation and other
   platforms.
-- A `v*` tag runs `release.yml`: a signed Apple Silicon build with a
-  bundled git (`git.json`), published as a GitHub Release with the
+- A `v*` tag runs `release.yml`: a signed Apple Silicon build, published as a GitHub Release with the
   `CHANGELOG.md` section as notes; the app updates itself from there.
 - Dev builds are a separate app (`dev.sawmill.app.dev`) with their own
   data, so they never touch the installed app's spaces.

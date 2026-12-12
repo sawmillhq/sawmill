@@ -144,7 +144,7 @@ fn a_docsync_folder_syncs_with_one_ref_per_device() {
     let dir = tempfile::tempdir().unwrap();
     let remote = dir.path().join("Dropbox").join("Notes.docsync");
     fs::create_dir_all(remote.parent().unwrap()).unwrap();
-    let git = crate::git::find_git().unwrap();
+    let git = crate::git::git();
     SyncEngine::create_folder_remote(&git, &remote).unwrap();
 
     let root = dir.path().join("Notes");
@@ -171,7 +171,7 @@ fn a_copied_workspace_folder_gets_its_own_device_ref() {
     let dir = tempfile::tempdir().unwrap();
     let remote = dir.path().join("Dropbox").join("Notes.docsync");
     fs::create_dir_all(remote.parent().unwrap()).unwrap();
-    let git = crate::git::find_git().unwrap();
+    let git = crate::git::git();
     SyncEngine::create_folder_remote(&git, &remote).unwrap();
     let root = dir.path().join("Notes");
     let mut session = Session::open_or_create(&root, NoEvents).unwrap();
@@ -205,7 +205,7 @@ fn a_copied_workspace_folder_gets_its_own_device_ref() {
 #[test]
 fn switching_where_it_syncs_takes_the_history_along() {
     let dir = tempfile::tempdir().unwrap();
-    let git = crate::git::find_git().unwrap();
+    let git = crate::git::git();
     let count = |git_dir: &Path, rev: &str| {
         let out = std::process::Command::new("git")
             .arg("--git-dir")
@@ -262,7 +262,7 @@ fn switching_where_it_syncs_takes_the_history_along() {
 #[test]
 fn other_devices_follow_when_the_workspace_moves() {
     let dir = tempfile::tempdir().unwrap();
-    let git = crate::git::find_git().unwrap();
+    let git = crate::git::git();
     let folder_remote = |name: &str| {
         let remote = dir.path().join(name).join("Notes.docsync");
         fs::create_dir_all(remote.parent().unwrap()).unwrap();
@@ -349,7 +349,7 @@ fn real_cloud_folders_follow_a_move() {
             .clone()
     };
     let (dropbox, onedrive) = (find("Dropbox"), find("OneDrive"));
-    let git = crate::git::find_git().unwrap();
+    let git = crate::git::git();
     let name = format!("Move test {}", &new_device_id()[..]);
     let home = PathBuf::from(std::env::var_os("HOME").unwrap());
     let drive = home.join("Desktop").join(format!("{name} drive"));
@@ -436,7 +436,7 @@ fn real_cloud_folders_follow_a_move() {
 #[test]
 fn moving_to_a_different_workspaces_folder_leaves_no_note() {
     let dir = tempfile::tempdir().unwrap();
-    let git = crate::git::find_git().unwrap();
+    let git = crate::git::git();
     let theirs = dir.path().join("Dropbox").join("Theirs.docsync");
     fs::create_dir_all(theirs.parent().unwrap()).unwrap();
     SyncEngine::create_folder_remote(&git, &theirs).unwrap();

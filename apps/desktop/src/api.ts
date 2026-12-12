@@ -690,6 +690,10 @@ export const events = {
   onExitVideoFullscreen: (handler: () => void): Promise<UnlistenFn> => listen("exit-video-fullscreen", () => handler()),
   /** "Settings…" in the app menu (macOS), which also takes ⌘,. */
   onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listen("open-settings", () => handler()),
+  /** "New Tab" in the File menu (⌘T). */
+  onNewTab: (handler: () => void): Promise<UnlistenFn> => listen("new-tab", () => handler()),
+  /** "Close Tab" in the File menu, which takes ⌘W before the window sees it. */
+  onCloseTab: (handler: () => void): Promise<UnlistenFn> => listen("close-tab", () => handler()),
   /** "What's New…" in the app menu (macOS). */
   onOpenWhatsNew: (handler: () => void): Promise<UnlistenFn> => listen("open-whats-new", () => handler()),
   /** How "Check for Updates…" in the app menu went, for the window to say. */

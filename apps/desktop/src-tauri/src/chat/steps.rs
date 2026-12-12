@@ -377,7 +377,7 @@ mod tests {
 
         fn working_for(who: For) -> Self {
             let dir = tempfile::tempdir().unwrap();
-            let git = Arc::new(crate::git::find_git().unwrap());
+            let git = Arc::new(crate::git::git());
             docsync::SyncEngine::init(
                 git,
                 dir.path(),

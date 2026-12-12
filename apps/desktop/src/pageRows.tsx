@@ -1,8 +1,8 @@
 // The page and agent menus (PageMenu.tsx, AgentMenu.tsx) as the window
 // shows them: in the title bar, and on the sidebar's rows (Library's tree,
 // the agents and their skills, Favorites), where "…" at the row's end or a
-// right-click anywhere on it opens one and "Rename" turns the row's title
-// into a field. One list opens
+// right-click anywhere on it opens one, with "Open in new tab" first, and
+// "Rename" turns the row's title into a field. One list opens
 // one menu at a time. The window says, through `PageRowsContext`, what the
 // menu acts on.
 import { type ComponentProps, createContext, type MouseEvent, useContext, useState } from "react";
@@ -38,6 +38,8 @@ export interface PageRows {
   /** Each open space's pages and agents, by its folder. */
   pages: Record<string, PageSummary[]>;
   agents: Record<string, AgentSummary[]>;
+  /** A row's page or agent, opened in a new tab (tabs.ts). */
+  openInNewTab: (space: string, open: { page: string } | { agent: string }) => void;
 }
 
 export const PageRowsContext = createContext<PageRows | null>(null);
@@ -74,8 +76,9 @@ export function SpacePageMenu({
   space,
   page,
   rename,
+  inNewTab = false,
   ...rest
-}: { space: string; page: PageSummary; rename: () => void } & Pick<
+}: { space: string; page: PageSummary; rename: () => void; inNewTab?: boolean } & Pick<
   ComponentProps<typeof PageMenu>,
   "open" | "onOpenChange" | "at" | "triggerClass"
 >) {
@@ -96,6 +99,7 @@ export function SpacePageMenu({
         setFavorite: (on) => actions.setFavorite(space, page.id, on),
         move: (move) => actions.move(space, page.id, move),
         remove: () => actions.remove(space, page.id),
+        openInNewTab: inNewTab ? () => shared.openInNewTab(space, { page: page.id }) : undefined,
       }}
       {...rest}
     />
@@ -110,6 +114,7 @@ export function RowPageMenu({ rows, rowKey, space, page }: { rows: RowMenus; row
       space={space}
       page={page}
       rename={() => rows.setRenaming(rowKey)}
+      inNewTab
       open={open}
       at={open ? rows.menu!.at : null}
       onOpenChange={(on) => rows.setMenu(on ? { key: rowKey, at: null } : null)}
@@ -123,8 +128,9 @@ export function SpaceAgentMenu({
   space,
   agent,
   rename,
+  inNewTab = false,
   ...rest
-}: { space: string; agent: AgentSummary; rename: () => void } & Pick<
+}: { space: string; agent: AgentSummary; rename: () => void; inNewTab?: boolean } & Pick<
   ComponentProps<typeof AgentMenu>,
   "open" | "onOpenChange" | "at" | "triggerClass"
 >) {
@@ -139,6 +145,7 @@ export function SpaceAgentMenu({
         chat: () => actions.chat(space, agent.id),
         newSkill: () => actions.newSkill(space, agent.id),
         remove: () => actions.remove(space, agent.id),
+        openInNewTab: inNewTab ? () => shared.openInNewTab(space, { agent: agent.id }) : undefined,
       }}
       {...rest}
     />
@@ -153,6 +160,7 @@ export function RowAgentMenu({ rows, rowKey, space, agent }: { rows: RowMenus; r
       space={space}
       agent={agent}
       rename={() => rows.setRenaming(rowKey)}
+      inNewTab
       open={open}
       at={open ? rows.menu!.at : null}
       onOpenChange={(on) => rows.setMenu(on ? { key: rowKey, at: null } : null)}

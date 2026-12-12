@@ -29,6 +29,18 @@ describe("visit", () => {
     expect(h.at).toBe(1);
   });
 
+  it("keeps the conversation in its place, whichever chat it shows", () => {
+    const chat = (id?: string): Place => ({ kind: "chat", ...(id && { space: "/s", chat: id }) });
+    const h = visited(inbox, chat(), chat("c1"), chat("c2"));
+    expect(h.places).toEqual([inbox, chat("c2")]);
+    expect(step(h, -1, chat("c3"), all)).toBe(0);
+  });
+
+  it("puts what's chosen in a new tab in its place", () => {
+    const blank: Place = { kind: "new", mode: "library" };
+    expect(visited(page("a"), blank, page("b"))).toEqual({ places: [page("a"), page("b")], at: 1 });
+  });
+
   it("keeps the last hundred", () => {
     const h = visited(...Array.from({ length: 120 }, (_, i) => page(String(i))));
     expect(h.places).toHaveLength(100);
