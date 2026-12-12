@@ -406,8 +406,10 @@ What keeps them apart:
   wide they were. Switching back to Work shows the Inbox with the script
   beside it, as it was left.
 - **"Fill the window" crosses over.** On a conversation beside a page it
-  leads to Work, with the two in each other's place; on a page beside a
-  conversation it leads to Library the same way.
+  leads to Work, with the two in each other's place. On a page beside a
+  conversation it leads to Library with the page alone: the conversation
+  is put away (Back brings it again), as a page made to fill the window
+  is what's wanted in sight.
 - **Search and the Inbox's count show in both.** In Library the count is
   on the switch, so what waits shows from there too; in Work it is on the
   Inbox's own row.

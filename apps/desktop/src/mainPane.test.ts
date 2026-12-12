@@ -89,9 +89,10 @@ beforeEach(() => {
           return { ...mail, notes: "" };
         case "chat_list":
           return { chats: space.chats, ai: "Claude Code" };
+        case "chat_read":
+          return [{ question: "Where are my notes?", asked: 1, answer: "In [Notes](../notes/page.md).", steps: [] }];
         case "inbox_list":
         case "backlinks":
-        case "chat_read":
         case "ai_providers":
           return [];
         default:
@@ -204,6 +205,28 @@ it("moves the conversation from beside the page to filling the window, and away"
   await click(button("Close the chat"));
   await vi.waitFor(() => expect(chatAt()).toBe("off"));
   await showing("page", "Library");
+});
+
+it("fills the window with a page opened beside the conversation, without the conversation", async () => {
+  await start();
+  await click(button("Work"));
+  await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Plan the week']"));
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect(document.querySelector(".chat-main a[href='../notes/page.md']")).not.toBeNull());
+  await click(document.querySelector<HTMLElement>(".chat-main a[href='../notes/page.md']"));
+  await vi.waitFor(() => expect(document.querySelector(".side-page .ProseMirror")).not.toBeNull());
+
+  await click(document.querySelector<HTMLButtonElement>(".side-page button[aria-label='Fill the window']"));
+  await showing("page", "Library");
+  await vi.waitFor(() => expect(document.querySelector("aside.chat:not([aria-hidden])")).toBeNull());
+  await click(button("Back"));
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect(document.querySelector(".side-page .ProseMirror")).not.toBeNull());
+
+  // The chat puts the keyboard in its question box as it shows again; Esc there still closes the page beside it.
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Your question"));
+  await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await vi.waitFor(() => expect(document.querySelector(".side-page")).toBeNull());
 });
 
 it("opens chats of either space from Activity, each a place to go back to", async () => {

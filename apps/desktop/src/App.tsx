@@ -471,10 +471,10 @@ function WorkspaceView({
   /**
    * Open a page in the main pane, from a row of the database there or from
    * the side pane; its title may be new, so the page list is read first.
-   * From Work's side pane that crosses to Library, where the conversation
-   * that filled the window is beside the page.
+   * From Work's side pane that crosses to Library with the page alone: the
+   * conversation that filled the window is put away, not moved beside it.
    */
-  const openRow = (row: string) => void reload(current.path).then(() => select(current.path, row, null, true));
+  const openRow = (row: string) => void reload(current.path).then(() => select(current.path, row));
   // The first page is on screen (or there's none to show): the first syncs
   // wait for that, so they don't hold up reading the page.
   const shown = useRef(false);

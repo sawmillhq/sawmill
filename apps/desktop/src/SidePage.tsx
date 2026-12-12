@@ -13,8 +13,15 @@ import { SIDE_PAGE_WIDTH } from "./sidebarLayout.ts";
 import type { Slide } from "./slide.ts";
 import { PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
 
-/** Whether the focus is somewhere typing goes: there Esc belongs to the field or the editor. */
-const typing = () => !!document.activeElement?.closest("input, textarea, select, [contenteditable='true']");
+/**
+ * Whether the focus is somewhere typing goes: there Esc belongs to the field
+ * or the editor. Not the chat's question box, where Esc means nothing (its
+ * emoji menu takes it first) and where the chat puts the keyboard as it shows.
+ */
+const typing = () => {
+  const field = document.activeElement?.closest("input, textarea, select, [contenteditable='true']");
+  return !!field && !field.closest(".chat-ask");
+};
 
 export function SidePage({
   id,
