@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOTHING_LEFT, chatOnReturn, leave, modeOf, pageGoes } from "./modes.ts";
+import { NOTHING_LEFT, browsingAfter, chatOnReturn, leave, modeOf, pageGoes } from "./modes.ts";
 
 describe("modeOf", () => {
   it("is Library for a page, and for a pane with nothing in it", () => {
@@ -48,5 +48,17 @@ describe("what a mode had when it was left", () => {
   it("fills the window when Work's place is the conversation", () => {
     expect(chatOnReturn({ kind: "chat" }, NOTHING_LEFT)).toBe("main");
     expect(chatOnReturn({ kind: "chat" }, { chat: "side", showing: null })).toBe("main");
+  });
+});
+
+describe("browsingAfter", () => {
+  it("follows the main pane to another tab or mode", () => {
+    expect(browsingAfter("library", "work", 2)).toBe(null);
+    expect(browsingAfter("work", "library", 3)).toBe(null);
+  });
+
+  it("stays in Work when its last tab closes, though the empty pane is Library's", () => {
+    expect(browsingAfter("work", "library", undefined)).toEqual({ to: "work", from: "library" });
+    expect(browsingAfter("library", "library", undefined)).toBe(null);
   });
 });

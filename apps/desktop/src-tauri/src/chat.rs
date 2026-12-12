@@ -19,6 +19,7 @@
 
 pub mod name;
 mod steps;
+pub mod trash;
 
 use std::collections::HashMap;
 use std::fs;
@@ -149,6 +150,15 @@ impl Chat {
         chat.save(root, id)
     }
 
+    /// What it's about: the name the AI gave it, or else its first
+    /// question, shortened. None before anything was asked.
+    fn name(&self) -> Option<String> {
+        match &self.title {
+            Some(title) => Some(title.clone()),
+            None => Some(title(&self.turns.first()?.question)),
+        }
+    }
+
     fn save(&self, root: &Path, id: &str) -> std::io::Result<()> {
         fs::create_dir_all(Self::dir(root))?;
         fs::write(
@@ -215,10 +225,7 @@ fn list(root: &Path) -> Vec<ChatSummary> {
             let chat = Chat::load(root, id);
             Some(ChatSummary {
                 id: id.to_string(),
-                title: match chat.title {
-                    Some(title) => title,
-                    None => title(&chat.turns.first()?.question),
-                },
+                title: chat.name()?,
                 asked: chat.turns.last()?.asked,
                 answered: chat.turns.last()?.answered,
                 agent: chat.agent,
@@ -744,7 +751,8 @@ fn give_folder(app: &AppHandle, root: &Path, agent: Option<&str>, folder: PathBu
     Ok(Reply::Folder(folder))
 }
 
-/// Forget a chat on this device. What it changed in the pages stays.
+/// Move a chat to the Trash (`trash.rs`). What it changed in the pages
+/// stays.
 #[tauri::command]
 pub async fn chat_delete(
     state: State<'_, AppState>,
@@ -756,10 +764,7 @@ pub async fn chat_delete(
     check_id(&chat)?;
     // Held while the file goes, so no answer is added to it meanwhile.
     let _answering = ai.begin(&answering(&root, &chat))?;
-    match fs::remove_file(Chat::path(&root, &chat)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-        _ => Ok(()),
-    }
+    trash::move_to_trash(&root, &chat).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

@@ -315,11 +315,12 @@ export function Sidebar(props: SidebarProps) {
                 <span>Add workspace…</span>
               </button>
             </nav>
-            <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
-              <Trash2 size={16} aria-hidden />
-              <span>Trash</span>
-            </button>
           </div>
+          {/* Under either mode: deleted chats are in it, as well as pages. */}
+          <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
+            <Trash2 size={16} aria-hidden />
+            <span>Trash</span>
+          </button>
           <div className="sidebar-footer">
             {open.length > 0 && (
               <SyncStatusBar

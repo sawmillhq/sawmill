@@ -3,7 +3,7 @@
 // sidebar shows the mode of what the main pane holds, and its switch leads
 // to where the other mode was left. This is the logic, apart from how it's
 // drawn (Sidebar.tsx).
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Place } from "./history.ts";
 import type { ChatPlace } from "./panes.ts";
 
@@ -31,17 +31,38 @@ export function pageGoes(mode: Mode, space: string, current: string): "beside" |
   return mode === "work" && space === current ? "beside" : "main";
 }
 
+/** The other mode the sidebar shows than the main pane's (`from`). */
+type Browsing = { to: Mode; from: Mode };
+
+/**
+ * What the sidebar browses once the main pane shows another mode or tab:
+ * nothing, so it follows. Except when the last tab closed (`tab`
+ * undefined): the pane is then empty, which is Library's, but the
+ * sidebar stays in the mode it showed (`shown`).
+ */
+export function browsingAfter(shown: Mode, mode: Mode, tab: number | undefined): Browsing | null {
+  return tab === undefined && shown !== mode ? { to: shown, from: mode } : null;
+}
+
 /**
  * The mode the sidebar shows: the main pane's (`mode`), or the other one
  * the switch was turned to while no tab showed it (`browse`). Only the
  * sidebar changes then, until the main pane shows another mode or another
- * tab (`tab`, its id) is selected.
+ * tab (`tab`, its id) is selected (`browsingAfter`).
  */
 export function useSidebarMode(mode: Mode, tab: number | undefined) {
-  const [browsing, setBrowsing] = useState<{ to: Mode; from: Mode } | null>(null);
-  useEffect(() => setBrowsing(null), [tab, mode]);
+  const [browsing, setBrowsing] = useState<Browsing | null>(null);
+  const [seen, setSeen] = useState({ mode, tab });
+  const shownIn = (now: Browsing | null, of: Mode) => (now && now.from === of ? now.to : of);
+  let now = browsing;
+  // Worked out while rendering, so the sidebar never shows the other mode for a moment.
+  if (seen.mode !== mode || seen.tab !== tab) {
+    now = browsingAfter(shownIn(browsing, seen.mode), mode, tab);
+    setSeen({ mode, tab });
+    setBrowsing(now);
+  }
   return {
-    shown: browsing && browsing.from === mode ? browsing.to : mode,
+    shown: shownIn(now, mode),
     browse: (to: Mode) => setBrowsing(to === mode ? null : { to, from: mode }),
   };
 }

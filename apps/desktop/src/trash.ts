@@ -1,5 +1,6 @@
 // The Trash of every open space as one list (TrashView.tsx). What's in it
-// is read from each space's history (src-tauri/src/trash.rs).
+// is read from each space's history (src-tauri/src/trash.rs), and its
+// chats deleted on this device.
 import type { TrashItem } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 
@@ -20,18 +21,20 @@ export function matches(item: TrashItem, query: string): boolean {
   return [item.title || "Untitled", item.parentTitle ?? ""].some((text) => text.toLowerCase().includes(q));
 }
 
-/** Where it was: "In Plans", "In Contacts" (a row), "Skill of Helper", "Database", "Agent"; null for a page at the top level. */
+/** Where it was: "In Plans", "In Contacts" (a row), "Skill of Helper", "Database", "Agent", "Chat with Sawyer"; null for a page at the top level. */
 export function whereItWas(item: TrashItem): string | null {
   const parent = item.parentTitle === null ? null : item.parentTitle || "Untitled";
+  if (item.kind === "chat") return parent === null ? "Chat" : `Chat with ${parent}`;
   if (item.kind === "skill") return parent === null ? "Skill" : `Skill of ${parent}`;
   if (item.kind === "table") return "Database";
   if (item.kind === "agent") return "Agent";
   return parent === null ? null : `In ${parent}`;
 }
 
-/** "In Plans · Yesterday by Ada": where it was, when it was deleted and by whom. */
+/** "In Plans · Yesterday by Ada": where it was, when it was deleted and by whom (a chat: by whoever uses this device). */
 export function trashLine(item: TrashItem, now = Date.now(), locale?: string): string {
-  const deleted = `${chatWhen(item.time * 1000, now, locale)} by ${item.by || "someone"}`;
+  const when = chatWhen(item.time * 1000, now, locale);
+  const deleted = item.kind === "chat" ? when : `${when} by ${item.by || "someone"}`;
   const where = whereItWas(item);
   return where ? `${where} · ${deleted}` : deleted;
 }

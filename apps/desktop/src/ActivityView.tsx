@@ -78,7 +78,7 @@ export function ActivityView({
                   </button>
                   <button
                     className="icon-button danger"
-                    title={done(row) ? "Delete this chat" : "Wait for the answer, or stop it, to delete this chat"}
+                    title={done(row) ? "Move this chat to the Trash" : "Wait for the answer, or stop it, to delete this chat"}
                     aria-label={`Delete “${row.title}”`}
                     disabled={!done(row)}
                     onClick={() => onDelete(row)}

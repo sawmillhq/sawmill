@@ -113,18 +113,18 @@ export interface PageSummary {
 export interface TrashItem {
   /** What names it, to restore it or delete it forever. */
   key: string;
-  /** "database": a page that showed one; "table": a database deleted on its own, with its rows; "agent": with its skills and own databases. */
-  kind: "page" | "database" | "row" | "table" | "skill" | "agent";
+  /** "database": a page that showed one; "table": a database deleted on its own, with its rows; "agent": with its skills and own databases; "chat": kept on this device only. */
+  kind: "page" | "database" | "row" | "table" | "skill" | "agent" | "chat";
   id: string;
   title: string;
   /** An emoji or `fluent:<name>`. */
   icon: string | null;
-  /** What it was in, when that's still there: a page's parent, a row's database, a skill's agent. */
+  /** What it was in, when that's still there: a page's parent, a row's database, a skill's agent, a chat's agent (or Sawyer). */
   parent: string | null;
   parentTitle: string | null;
   /** When it was deleted, in seconds since the epoch. */
   time: number;
-  /** Who deleted it: a person, an agent, or a device. */
+  /** Who deleted it: a person, an agent, or a device; empty for a chat. */
   by: string;
 }
 
@@ -589,7 +589,7 @@ function makeSpaceApi(workspace: string) {
     /** Say whether the answer being written in `chat`, with `agent` (null: Sawyer), may do what it asked (`ChatAsking`). */
     answer: (chat: string, asking: string, reply: ChatReply, agent: string | null) =>
       call<void>("chat_answer", { chat, asking, yes: reply.yes, agent, folder: reply.folder ?? null }),
-    /** Forget a chat on this device. */
+    /** Move a chat to the Trash; it was only ever on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
   };
   return {
