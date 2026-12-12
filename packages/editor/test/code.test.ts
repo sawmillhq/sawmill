@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
-import { type PageEditor, createPageEditor, detectLanguage } from "../src/index.ts";
+import { type PageEditor, createPageEditor, detectLanguage, highlightCode, languageOfFile } from "../src/index.ts";
 import { filterChoices } from "../src/code/view.ts";
 
 const open = (markdown: string) => {
@@ -447,3 +447,30 @@ function languageButton(view: EditorView) {
 function options(view: EditorView): string[] {
   return [...view.dom.querySelectorAll(".page-code-option > span:first-child")].map((o) => o.textContent!);
 }
+
+describe("code outside the editor", () => {
+  test("knows a file's language by its name", () => {
+    expect(["main.py", "App.TSX", "run.sh", "agent.json", "Dockerfile", ".env.local", "notes.md"].map(languageOfFile)).toEqual([
+      "python",
+      "typescript",
+      "bash",
+      "json",
+      "dockerfile",
+      "bash",
+      "markdown",
+    ]);
+    expect(["notes.txt", "LICENSE", "photo.png"].map(languageOfFile)).toEqual([null, null, null]);
+  });
+
+  test("highlights in pieces that are the whole text, with the code blocks' classes", () => {
+    const text = 'def hi():\n    return "hi"  # greet\n';
+    const spans = highlightCode(text, "python");
+    expect(spans.map((s) => s.text).join("")).toBe(text);
+    expect(spans).toContainEqual({ text: "def", className: "hljs-keyword" });
+    expect(spans).toContainEqual({ text: '"hi"', className: "hljs-string" });
+    expect(spans).toContainEqual({ text: "# greet", className: "hljs-comment" });
+    // Unknown or no language: the text as it is.
+    expect(highlightCode(text, null)).toEqual([{ text, className: "" }]);
+    expect(highlightCode("", "python")).toEqual([]);
+  });
+});

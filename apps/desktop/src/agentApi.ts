@@ -77,6 +77,20 @@ export interface AgentDetails extends AgentSummary {
   notes: string;
 }
 
+/** A file or folder in an agent's folder, for developer mode's Files tab (src-tauri/src/agents/files.rs). */
+export interface AgentFileEntry {
+  /** From the agent's folder, with `/` between the parts. Folders come before what's in them. */
+  path: string;
+  folder: boolean;
+  /** Installed packages or build output: listed, not looked in. */
+  runtime: boolean;
+  /** In bytes; 0 for a folder. */
+  size: number;
+}
+
+/** A file of an agent's folder, as the Files tab shows it. */
+export type AgentFileContent = { kind: "text"; text: string } | { kind: "binary" } | { kind: "tooLarge"; size: number };
+
 /** The space's agents (src-tauri/src/agents.rs). */
 export function agentApi(call: Call, addAsset: AddAsset) {
   return {
@@ -94,6 +108,14 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
     /** Have the AI write the line on what the agent does again, after its skill `skill` (or a page under it) was changed by hand. */
     summarize: (id: string, skill: string) => call<void>("agent_summarize", { id, skill }),
+    /** What's in its folder, for developer mode. */
+    files: (id: string) => call<AgentFileEntry[]>("agent_files", { id }),
+    /** One file of its folder, by its path there. */
+    file: (id: string, path: string) => call<AgentFileContent>("agent_file", { id, path }),
+    /** Save a copy of one file of its folder at `dest`, chosen in the save dialog. */
+    saveFile: (id: string, path: string, dest: string) => call<void>("agent_file_save", { id, path, dest }),
+    /** Show one file of its folder in Finder (or the system's file manager). */
+    revealFile: (id: string, path: string) => call<void>("agent_file_reveal", { id, path }),
     /** What it may use on this device besides the pages (src-tauri/src/agents/device.rs). */
     device: (id: string) => call<DeviceAccess>("agent_device", { id }),
     /** Set what it may use on this device; returns it as kept. */

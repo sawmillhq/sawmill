@@ -18,7 +18,7 @@ import { PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
  * or the editor. Not the chat's question box, where Esc means nothing (its
  * emoji menu takes it first) and where the chat puts the keyboard as it shows.
  */
-const typing = () => {
+export const typing = () => {
   const field = document.activeElement?.closest("input, textarea, select, [contenteditable='true']");
   return !!field && !field.closest(".chat-ask");
 };

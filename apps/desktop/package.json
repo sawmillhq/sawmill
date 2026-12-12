@@ -18,6 +18,7 @@
     "@fontsource-variable/nunito": "5.3.0",
     "@iconify-json/fluent-color": "1.2.21",
     "@iconify-json/fluent-emoji-flat": "1.2.6",
+    "@iconify-json/vscode-icons": "1.2.100",
     "@sawmill/editor": "file:../../packages/editor",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",

@@ -11,8 +11,6 @@ use super::*;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DevInfo {
-    /// Whether the developer panel is available (debug builds, or DOCSYNC_DEV=1).
-    enabled: bool,
     version: String,
     debug_build: bool,
     os: String,
@@ -24,7 +22,6 @@ pub struct DevInfo {
 pub async fn dev_info(app: AppHandle, state: State<'_, AppState>) -> CmdResult<DevInfo> {
     let workspaces = state.sessions.lock().unwrap().iter().map(Session::info).collect();
     Ok(DevInfo {
-        enabled: devlog::enabled(),
         version: app.package_info().version.to_string(),
         debug_build: cfg!(debug_assertions),
         os: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),

@@ -49,3 +49,187 @@
   margin-bottom: 18px;
   font-size: 13px;
 }
+
+/* ---- developer mode: an agent's files in the side pane (FilesPane.tsx) ----- */
+
+.files-pane .titlebar-name {
+  display: flex;
+  min-width: 0;
+  padding-left: 0;
+  font-weight: inherit;
+}
+
+.files-pane-scroll {
+  padding: 4px 12px 24px;
+}
+
+.files-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.files-search {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.files-search > svg {
+  position: absolute;
+  left: 9px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.files-search .input {
+  width: 100%;
+  padding-left: 28px;
+}
+
+.files-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 28px;
+  padding-right: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-row:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.file-row:disabled {
+  cursor: default;
+}
+
+.file-row:disabled[aria-expanded="false"],
+.file-row:disabled:not([aria-expanded]) {
+  color: var(--muted);
+}
+
+.file-row > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.file-row-chevron {
+  flex: none;
+  width: 14px;
+}
+
+.file-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-row-size {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.files-empty {
+  margin: 8px 6px;
+}
+
+.file-text {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: 8px;
+  /* As a code block's in a page. */
+  background: var(--page-code-bg);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 1.5;
+  tab-size: 4;
+  user-select: text;
+}
+
+/* A file's or folder's picture, in its own colours (fileIcons.ts). */
+.file-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.file-row:disabled .file-icon {
+  opacity: 0.6;
+}
+
+/*
+ * Filling the window beside the sidebar: over the main pane's column too
+ * (the layout's grid, window.css), also where the side pane otherwise lies
+ * over the main one (panes.css).
+ */
+.files-pane.files-wide,
+.side-over .files-pane.files-wide {
+  position: relative;
+  grid-column: 2 / -1;
+  width: auto;
+  box-shadow: none;
+  animation: none;
+}
+
+.files-pane.files-wide .pane-content {
+  width: 100%;
+}
+
+.files-pane.files-wide .files-pane-scroll {
+  padding: 8px 32px 40px;
+}
+
+/* A Markdown file: whether it shows as it reads or as it's written. */
+.file-view-switch {
+  width: fit-content;
+  margin: 0 0 12px auto;
+}
+
+/* As it reads: the chat's answers (chat.css), with a page's headings. */
+.file-markdown {
+  max-width: 720px;
+  font-size: 14px;
+}
+
+.file-markdown > * {
+  margin-bottom: 10px;
+}
+
+.file-markdown :is(h1, h2, h3) {
+  margin: 20px 0 8px;
+  line-height: 1.3;
+}
+
+/* In the proportions of a page's (the editor's content.css). */
+.file-markdown h1 {
+  font-size: 1.9em;
+}
+
+.file-markdown h2 {
+  font-size: 1.45em;
+}
+
+.file-markdown h3 {
+  font-size: 1.2em;
+}

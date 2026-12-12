@@ -12,6 +12,8 @@ import { type AgentSummary, type PageSummary, type WorkspaceEntry, type Workspac
 import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
+import { useFilesPane } from "./agentFiles.ts";
+import { FilesPane } from "./FilesPane.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
 import { chatRemoval } from "./chatRemoval.ts";
@@ -218,6 +220,8 @@ function WorkspaceView({
   // row beside its database page in Library, a document beside anything
   // in Work. It lies over a conversation that's in the side pane.
   const side = useSidePage(mode, current.path, selected?.space === current.path ? selected.page : null);
+  // An agent's files beside its page, in developer mode; a page in the side pane lies over them.
+  const files = useFilesPane(chatMain ? null : shownAgent, !!side.shown);
   const { doneItem, held, heldAnswers } = useInboxAnswers(setInboxItems, reload, setError);
   const dev = useDevPanel();
   const devSlide = useSlide<HTMLElement>(dev.open);
@@ -665,7 +669,7 @@ function WorkspaceView({
   });
 
   // What the side pane shows: a page lies over the conversation there.
-  const sideKind = side.shown ? "page" : chatNow === "side" ? "chat" : null;
+  const sideKind = side.shown || files.shown ? "page" : chatNow === "side" ? "chat" : null;
   // A conversation in view that finished is seen, in Activity too.
   const chatInView = showingChat && (chatMain || sideKind === "chat") ? showingChat : null;
   const finishedInView = chatInView && activityRows.find((r) => r.state === "finished" && r.space === chatInView.space && r.id === chatInView.chat);
@@ -832,6 +836,7 @@ function WorkspaceView({
                     setChatWith({ agent: shownAgent.agent });
                     showChat();
                   }}
+                  files={{ open: !!files.shown, toggle: files.toggle }}
                   onChanged={agentChanged}
                   onOpenLink={openLink}
                   onError={setError}
@@ -887,6 +892,19 @@ function WorkspaceView({
             onOpenPage={side.open}
             onFill={() => openRow(side.id!)}
             onClose={side.close}
+          />
+        )}
+        {files.agent && !side.id && (
+          <FilesPane
+            key={`${files.agent.space}\n${files.agent.agent}`}
+            agent={files.agent.agent}
+            name={agents[files.agent.space]?.find((a) => a.id === files.agent!.agent)?.name ?? "Agent"}
+            slide={files.slide}
+            width={sidePageWidth.width}
+            onResize={sidePageWidth.setWidth}
+            diskVersion={diskVersion}
+            onError={setError}
+            onClose={files.close}
           />
         )}
         {chatUsed && (

@@ -378,7 +378,8 @@ impl Workspace {
         Ok(databases)
     }
 
-    pub(crate) fn agent_dir(&self, id: &str) -> PathBuf {
+    /// The folder of agent `id`, whether it exists or not.
+    pub fn agent_dir(&self, id: &str) -> PathBuf {
         self.root().join(AGENTS_DIR).join(id)
     }
 }

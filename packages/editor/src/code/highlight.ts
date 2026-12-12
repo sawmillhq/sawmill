@@ -36,29 +36,57 @@ export function detected(text: string): string | null {
 // Nodes never change, so a block that wasn't edited keeps its tokens.
 const tokenCache = new WeakMap<Node, Token[]>();
 
+/** The highlighted pieces of `text` in language `language` (an id or alias), in order; none for plain text or text too long. */
+function tokensIn(text: string, language: string | null): Token[] {
+  const tokens: Token[] = [];
+  const grammar = findLanguage(language ?? "")?.grammar;
+  if (!grammar || text.length > MAX_LENGTH) return tokens;
+  const tree = lowlight.highlight(grammar, text);
+  let offset = 0;
+  const walk = (nodes: typeof tree.children, classes: string[]) => {
+    for (const child of nodes) {
+      if (child.type === "text") {
+        const end = offset + child.value.length;
+        if (classes.length) tokens.push({ from: offset, to: end, className: classes.join(" ") });
+        offset = end;
+      } else if (child.type === "element") {
+        const own = (child.properties?.className as string[] | undefined) ?? [];
+        walk(child.children, [...classes, ...own]);
+      }
+    }
+  };
+  walk(tree.children, []);
+  return tokens;
+}
+
+/** A piece of highlighted code: its text, and its highlight.js classes ("" for none). */
+export interface CodeSpan {
+  text: string;
+  className: string;
+}
+
+/**
+ * `text` in pieces that together are the whole of it, each with the
+ * classes code blocks are coloured by: for code shown outside the editor
+ * (an agent's files), as `<span>`s in an element with the class
+ * `page-highlighted`. Plain when the language is unknown or the text long.
+ */
+export function highlightCode(text: string, language: string | null): CodeSpan[] {
+  const spans: CodeSpan[] = [];
+  let at = 0;
+  for (const token of tokensIn(text, language)) {
+    if (token.from > at) spans.push({ text: text.slice(at, token.from), className: "" });
+    spans.push({ text: text.slice(token.from, token.to), className: token.className });
+    at = token.to;
+  }
+  if (at < text.length) spans.push({ text: text.slice(at), className: "" });
+  return spans;
+}
+
 function tokensOf(node: Node): Token[] {
   const cached = tokenCache.get(node);
   if (cached) return cached;
-  const tokens: Token[] = [];
-  const text = node.textContent;
-  const grammar = findLanguage(shownLanguage(node) ?? "")?.grammar;
-  if (grammar && text.length <= MAX_LENGTH) {
-    const tree = lowlight.highlight(grammar, text);
-    let offset = 0;
-    const walk = (nodes: typeof tree.children, classes: string[]) => {
-      for (const child of nodes) {
-        if (child.type === "text") {
-          const end = offset + child.value.length;
-          if (classes.length) tokens.push({ from: offset, to: end, className: classes.join(" ") });
-          offset = end;
-        } else if (child.type === "element") {
-          const own = (child.properties?.className as string[] | undefined) ?? [];
-          walk(child.children, [...classes, ...own]);
-        }
-      }
-    };
-    walk(tree.children, []);
-  }
+  const tokens = tokensIn(node.textContent, shownLanguage(node));
   tokenCache.set(node, tokens);
   return tokens;
 }

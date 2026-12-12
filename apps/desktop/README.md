@@ -227,7 +227,7 @@ on the clipboard with the app version, OS, git and workspace details, ready
 to paste into a bug report. The log never contains page text, only sizes and
 page ids.
 
-Release builds hide the panel. Set `DOCSYNC_DEV=1` to turn it on anyway.
+The panel is there in developer mode (Settings › About), in any build.
 Debug builds also print every entry to the terminal.
 
 ## Databases (developer panel)

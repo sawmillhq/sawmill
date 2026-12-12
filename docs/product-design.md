@@ -641,9 +641,9 @@ it was given ([agents-design.md](agents-design.md#the-agent-page)).
 
 ### Developer mode
 
-Off by default. It adds a Files tab to an agent's page (the agent's folder,
-with a view of the code) and shows the raw commands and file changes in the
-conversation. With the conversation in the main pane and the files beside
+Off by default. It adds a Files button to an agent's page, which opens the
+agent's folder in the side pane, with a view of the code, and shows the raw
+commands and file changes in the conversation. With the conversation in the main pane and the files beside
 it, that is the layout T3 Code has, for whoever builds the agents.
 
 ### Not settled yet

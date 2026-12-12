@@ -501,9 +501,10 @@ Not on the path above. Picked up when something needs them or there is room.
 - [ ] **Open elsewhere.** "Open in terminal" and "Open in editor" for the
       workspace folder. (Instead of a terminal built into the app: developers
       already have one they like.)
-- [ ] **Developer mode.** Off by default, for whoever builds the agents: a
-      Files tab on an agent's page (its folder, with a view of the code),
-      the raw commands and file changes in the conversation, and git
+- [ ] **Developer mode.** (#367) Off by default, for whoever builds the
+      agents: an agent's files beside its page (its folder, with a view of
+      the code; done in #367), the raw commands and file changes in the
+      conversation, and git
       ([product-design.md](product-design.md#developer-mode)).
 
 ### Editor and databases

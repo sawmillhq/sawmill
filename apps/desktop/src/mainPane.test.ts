@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { Dialogs } from "./Dialogs.tsx";
-import { chatPlace } from "./preferences.ts";
+import { chatPlace, developerMode } from "./preferences.ts";
 import { isMac } from "./shortcuts.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,13 +49,17 @@ const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: Agent
 };
 /** Asked for a page in a space that doesn't have it, as when the window reads one in the wrong space. */
 let missing: string[] = [];
+/** What was asked of the backend about files, beyond reading them. */
+let fileCalls: unknown[] = [];
 
 let root: Root;
 beforeEach(() => {
   localStorage.clear();
   // Kept in memory too: where an earlier test left the conversation.
   chatPlace.set("off");
+  developerMode.set("off");
   missing = [];
+  fileCalls = [];
   SPACES[SPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
   SPACES[HOME].pages = [page("garden", "Garden")];
   // Where the window was left: on the page, from before there were tabs.
@@ -87,6 +91,24 @@ beforeEach(() => {
           return space.agents;
         case "agent_read":
           return { ...mail, notes: "" };
+        case "agent_files":
+          return [
+            { path: "scripts", folder: true, runtime: false, size: 0 },
+            { path: "scripts/node_modules", folder: true, runtime: true, size: 0 },
+            { path: "scripts/fetch.py", folder: false, runtime: false, size: 12 },
+            { path: "agent.json", folder: false, runtime: false, size: 40 },
+            { path: "notes.md", folder: false, runtime: false, size: 30 },
+          ];
+        case "agent_file":
+          return { kind: "text", text: `# ${(args as { path: string }).path}\ndef hi():\n    pass\n` };
+        case "plugin:dialog|save":
+          return "/Downloads/copy.py";
+        case "agent_file_save":
+        case "agent_file_reveal": {
+          const { path, dest } = args as { path: string; dest?: string };
+          fileCalls.push([cmd, path, ...(dest ? [dest] : [])]);
+          return null;
+        }
         case "chat_list":
           return { chats: space.chats, ai: "Claude Code" };
         case "chat_read":
@@ -290,4 +312,86 @@ describe("moving the page to the Trash", () => {
     await showing("agent", "Work");
     expect(tabCount()).toBe(1);
   });
+});
+
+it("opens an agent's files beside its page, and the developer panel, in developer mode only", async () => {
+  const byText = (selector: string, text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(selector)].find((b) => b.textContent === text) ?? null;
+  const rowNamed = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(".file-row")].find((r) => r.querySelector(".file-row-name")?.textContent === name) ?? null;
+  const pane = () => document.querySelector("aside.files-pane:not(.closing)");
+  await start();
+  await openAgent();
+  await showing("agent", "Work");
+  expect(byText(".agent-page .button", " Files")).toBeNull();
+  expect(button("Developer panel")).toBeNull();
+
+  await act(async () => developerMode.set("on"));
+  expect(button("Developer panel")).not.toBeNull();
+  await click(byText(".agent-page .button", " Files"));
+  // The tree first, its folders closed.
+  await vi.waitFor(() => expect(rowNamed("scripts")).not.toBeNull());
+  expect(pane()).not.toBeNull();
+  expect(rowNamed("fetch.py")).toBeNull();
+  await click(button("Expand all folders"));
+  expect(rowNamed("fetch.py")).not.toBeNull();
+  // Installed packages are listed, not opened.
+  expect(rowNamed("node_modules")?.disabled).toBe(true);
+
+  // A search finds files by name, in their folders.
+  await click(button("Collapse all folders"));
+  const search = document.querySelector<HTMLInputElement>("input[aria-label='Search files']")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "FETCH");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect([...document.querySelectorAll(".file-row-name")].map((n) => n.textContent)).toEqual(["scripts", "fetch.py"]);
+
+  // A file opens in the same pane, under breadcrumbs that lead back.
+  await click(rowNamed("fetch.py"));
+  await vi.waitFor(() => expect(document.querySelector(".file-text")?.textContent).toBe("# scripts/fetch.py\ndef hi():\n    pass\n"));
+  // Highlighted as Python, in the code blocks' colours.
+  expect(document.querySelector(".page-editor .file-text.page-highlighted .hljs-keyword")?.textContent).toBe("def");
+  expect(document.querySelector(".page-highlighted .hljs-comment")?.textContent).toBe("# scripts/fetch.py");
+  const crumbs = () => [...document.querySelectorAll(".files-pane .breadcrumb-item")].map((c) => c.textContent);
+  expect(crumbs()).toEqual(["Mail", "scripts", "fetch.py"]);
+  // Its bar saves a copy where it's asked to, and shows it in the file manager.
+  await click(button("Save a copy"));
+  await click(document.querySelector<HTMLButtonElement>(".files-pane button[aria-label^='Show in']"));
+  await vi.waitFor(() =>
+    expect(fileCalls).toEqual([
+      ["agent_file_save", "scripts/fetch.py", "/Downloads/copy.py"],
+      ["agent_file_reveal", "scripts/fetch.py"],
+    ]),
+  );
+  // It fills the window, and goes back beside the page.
+  await click(button("Fill the window"));
+  expect(pane()?.classList.contains("files-wide")).toBe(true);
+  await click(button("Back beside the page"));
+  expect(pane()?.classList.contains("files-wide")).toBe(false);
+  await click(byText(".files-pane .breadcrumb-item", "scripts"));
+  expect(document.querySelector(".file-text")).toBeNull();
+  expect(crumbs()).toEqual(["Mail"]);
+  // Nothing to save while no file is open.
+  expect(button("Save a copy")).toBeNull();
+
+  // Esc in the search empties it, and only it.
+  await act(async () => {
+    const field = document.querySelector<HTMLInputElement>("input[aria-label='Search files']")!;
+    field.focus();
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  expect(pane()).not.toBeNull();
+
+  // Markdown shows as it reads, or as it's written.
+  await click(rowNamed("notes.md"));
+  await vi.waitFor(() => expect(document.querySelector(".file-markdown h1")?.textContent).toBe("notes.md"));
+  await click(byText(".file-view-switch .segment", "Markdown"));
+  expect(document.querySelector(".file-markdown")).toBeNull();
+  expect(document.querySelector(".file-text")?.textContent).toContain("# notes.md");
+
+  // Turned off, the files and the button go.
+  await act(async () => developerMode.set("off"));
+  expect(pane()).toBeNull();
+  expect(byText(".agent-page .button", " Files")).toBeNull();
 });

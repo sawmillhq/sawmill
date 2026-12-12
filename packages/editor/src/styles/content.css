@@ -138,18 +138,18 @@
 .page-editor .page-code-option svg { color: var(--page-accent); }
 .page-editor .page-code-empty { padding: 8px; color: var(--page-muted); }
 
-.page-editor .ProseMirror pre :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in.hljs-keyword, .hljs-meta .hljs-keyword, .hljs-doctag, .hljs-template-tag) { color: var(--page-hl-keyword); }
-.page-editor .ProseMirror pre :is(.hljs-string, .hljs-regexp, .hljs-meta .hljs-string, .hljs-char.escape_) { color: var(--page-hl-string); }
-.page-editor .ProseMirror pre :is(.hljs-comment, .hljs-quote) { color: var(--page-hl-comment); font-style: italic; }
-.page-editor .ProseMirror pre :is(.hljs-number, .hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-attribute, .hljs-symbol, .hljs-meta, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-property) { color: var(--page-hl-number); }
-.page-editor .ProseMirror pre :is(.hljs-title, .hljs-title.function_, .hljs-section) { color: var(--page-hl-function); }
-.page-editor .ProseMirror pre :is(.hljs-type, .hljs-title.class_, .hljs-built_in, .hljs-params, .hljs-variable.language_) { color: var(--page-hl-type); }
-.page-editor .ProseMirror pre :is(.hljs-name, .hljs-tag, .hljs-selector-pseudo, .hljs-bullet) { color: var(--page-hl-tag); }
-.page-editor .ProseMirror pre .hljs-section { font-weight: 600; }
-.page-editor .ProseMirror pre .hljs-addition { color: var(--page-hl-added); background: var(--page-hl-added-bg); }
-.page-editor .ProseMirror pre .hljs-deletion { color: var(--page-hl-deleted); background: var(--page-hl-deleted-bg); }
-.page-editor .ProseMirror pre .hljs-emphasis { font-style: italic; }
-.page-editor .ProseMirror pre .hljs-strong { font-weight: 600; }
+.page-editor :is(.ProseMirror pre, .page-highlighted) :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in.hljs-keyword, .hljs-meta .hljs-keyword, .hljs-doctag, .hljs-template-tag) { color: var(--page-hl-keyword); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) :is(.hljs-string, .hljs-regexp, .hljs-meta .hljs-string, .hljs-char.escape_) { color: var(--page-hl-string); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) :is(.hljs-comment, .hljs-quote) { color: var(--page-hl-comment); font-style: italic; }
+.page-editor :is(.ProseMirror pre, .page-highlighted) :is(.hljs-number, .hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-attribute, .hljs-symbol, .hljs-meta, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-property) { color: var(--page-hl-number); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) :is(.hljs-title, .hljs-title.function_, .hljs-section) { color: var(--page-hl-function); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) :is(.hljs-type, .hljs-title.class_, .hljs-built_in, .hljs-params, .hljs-variable.language_) { color: var(--page-hl-type); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) :is(.hljs-name, .hljs-tag, .hljs-selector-pseudo, .hljs-bullet) { color: var(--page-hl-tag); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) .hljs-section { font-weight: 600; }
+.page-editor :is(.ProseMirror pre, .page-highlighted) .hljs-addition { color: var(--page-hl-added); background: var(--page-hl-added-bg); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) .hljs-deletion { color: var(--page-hl-deleted); background: var(--page-hl-deleted-bg); }
+.page-editor :is(.ProseMirror pre, .page-highlighted) .hljs-emphasis { font-style: italic; }
+.page-editor :is(.ProseMirror pre, .page-highlighted) .hljs-strong { font-weight: 600; }
 .page-editor .ProseMirror blockquote {
   padding-left: 1em;
   /* The bar says it's a quote; the words stay as readable as the rest. */

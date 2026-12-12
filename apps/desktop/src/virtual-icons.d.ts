@@ -4,3 +4,10 @@ declare module "virtual:icons" {
   const list: [string, string, string, string][];
   export default list;
 }
+
+// Made by fileIcons.vite.ts.
+declare module "virtual:file-icons" {
+  /** The pictures of files and folders (fileIcons.ts), by name, each as an address for an `<img>`. */
+  const pictures: Record<string, string>;
+  export default pictures;
+}
