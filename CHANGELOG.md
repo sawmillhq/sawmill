@@ -7,6 +7,23 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.10.0 — 12 December 2026
+
+- **Tabs.** Open several pages, skills, agents and chats at once, each in a tab with its own back and forward. ⌘T opens a new tab with search, "New page" and "New chat"; ⌘-click a row or choose "Open in new tab" to open it in one, and ⌘W closes a tab.
+- **Choose Claude's model.** Settings › AI sets the model and reasoning for chats and agents, for writing and for small tasks. A chip beside the question switches a chat's model, and Opus 5.5 and Fable 5.2 can run in fast mode.
+- **Run a skill by hand.** "Run" at the top of a skill's page, or the play button on its row in Work, starts a chat with its agent doing the skill.
+- **A menu for everything.** "…" on every page, skill, agent and workspace, in the title bar, on its row and on a right-click: rename, duplicate, favorites, move and the Trash.
+- **Deleted chats go to the Trash**, where you can restore them, so deleting a chat no longer asks first. The Trash shows in Work too.
+- **The Inbox one item at a time.** A switch beside "Oldest first" shows one item at a time; step with ‹ ›, the arrow keys, or J and K.
+- **"+" asks what to add:** an empty page, an empty database, or one of the space's databases. Drag a database's view tabs to reorder them, and right-click one for its menu.
+- A schedule can carry a prompt, sent each time it starts its skill, and each of its times has a field of its own.
+- Embeds get tools to copy, open or change their link, or turn back into a link.
+- Open a workspace's folder in your terminal or in Finder, from its "…" menu or from Settings.
+- **Developer mode** in Settings › About shows the developer panel, and an agent's files beside its page.
+- In the sidebar, a row's chevron shows only under the pointer, and every line lines up.
+- Fixes for going back between chats, chats opened from another space, and Esc on a page beside a chat.
+- Plus smaller improvements to style, wording, keyboard shortcuts, performance and security, and fixes.
+
 ## 0.9.0 — 11 December 2026
 
 - **Schedules.** A skill can start by itself on set days and times, on one device you choose. Set it under the skill's title; "Scheduled" in Work lists every schedule, the next to run first.
