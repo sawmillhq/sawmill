@@ -29,6 +29,13 @@
   gap: 12px;
 }
 
+/* Beside the title: the order, and a list or one at a time. */
+.inbox-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .inbox-order {
   display: inline-flex;
   align-items: center;
@@ -237,6 +244,20 @@
 
 .inbox-item-bar .agent-doc-back {
   margin: 0 auto 0 0;
+}
+
+/* One at a time, in its place: the item before, where this one is, the one after. */
+.inbox-steps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.inbox-steps .small {
+  min-width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .inbox-item-from {
