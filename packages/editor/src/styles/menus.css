@@ -1,0 +1,241 @@
+/* Menus and the toolbar: the selection toolbar, the link box, the block,
+   emoji, page link and colour menus. */
+
+.page-toolbar,
+.page-menu,
+.page-link-popover {
+  position: absolute;
+  z-index: 10;
+  background: var(--page-menu-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 8px;
+  box-shadow: var(--page-menu-shadow);
+  font: 14px/1.4 var(--page-font-ui);
+  animation: page-menu-in 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* A menu settles towards its line: down from it, or up when it's above (useMenuPlacement sets that). */
+@keyframes page-menu-in {
+  from { opacity: 0; transform: var(--page-menu-from, translateY(-4px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-toolbar, .page-menu, .page-link-popover { animation: none; }
+}
+.page-toolbar button,
+.page-menu button,
+.page-link-popover button {
+  font: inherit;
+  color: var(--page-text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Toolbar: centred above the selection. */
+.page-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  white-space: nowrap;
+}
+.page-toolbar > button,
+.page-toolbar-group > button {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+}
+.page-toolbar button:hover { background: var(--page-menu-hover); }
+.page-toolbar button.active { color: var(--page-accent); }
+.page-toolbar-bold { font-weight: 700; }
+.page-toolbar-italic { font-style: italic; font-family: Georgia, serif !important; }
+.page-toolbar-strikethrough { text-decoration: line-through; }
+.page-toolbar-code { font-family: var(--page-font-code) !important; font-size: 12px !important; }
+.page-toolbar-separator { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--page-border); }
+.page-toolbar-group { position: relative; }
+.page-toolbar-turn-into span { font-size: 10px; color: var(--page-muted); }
+.page-toolbar-menu { left: 0; top: calc(100% + 8px); transform: none; }
+.page-toolbar-link { display: flex; gap: 4px; padding: 0 2px; }
+.page-toolbar-link input {
+  width: 240px;
+  font: inherit;
+  color: var(--page-text);
+  background: var(--page-code-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.page-toolbar-link button { padding: 0 10px; height: 30px; }
+.page-toolbar-link button:disabled { color: var(--page-muted); cursor: default; }
+.page-toolbar-ai { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.page-toolbar-ai svg { color: var(--page-link); }
+.page-toolbar-ai span { font-size: 10px; font-weight: 400; color: var(--page-muted); }
+
+
+/* Link box: below a link the pointer rests on. */
+.page-link-popover {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 4px;
+  white-space: nowrap;
+}
+.page-link-popover button:hover { background: var(--page-menu-hover); color: var(--page-text); }
+/* A link the app previews (a page): its card, which opens it. */
+.page-link-popover.page-link-preview { padding: 4px; white-space: normal; }
+.page-link-preview > button {
+  display: block;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px;
+  text-align: left;
+}
+.page-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--page-muted) !important;
+}
+.page-link-icon:hover { color: var(--page-text) !important; }
+.page-link-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 300px;
+  padding: 0 8px;
+  color: var(--page-accent);
+  text-decoration: none;
+}
+.page-link-address svg { flex: none; }
+.page-link-address span { overflow: hidden; text-overflow: ellipsis; }
+.page-link-address:hover span { text-decoration: underline; }
+
+.page-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+  padding: 4px;
+}
+.page-link-form label { display: flex; flex-direction: column; gap: 3px; }
+.page-link-form label span { font-size: 11px; font-weight: 600; color: var(--page-muted); }
+.page-link-form input {
+  font: inherit;
+  color: var(--page-text);
+  background: var(--page-code-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.page-link-form-actions { display: flex; justify-content: space-between; margin-top: 2px; }
+.page-link-form-actions button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; }
+.page-link-remove { color: var(--page-muted) !important; }
+.page-link-remove:hover { color: var(--page-text) !important; }
+.page-link-save { font-weight: 600; color: var(--page-accent) !important; }
+
+/* Block menus: the slash menu and "Turn into". */
+.page-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.page-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  text-align: left;
+}
+.page-menu button:hover,
+.page-menu button.active { background: var(--page-menu-hover); }
+.page-menu-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--page-muted);
+}
+.page-menu-label { flex: 1; }
+.page-menu kbd {
+  font: 12px var(--page-font-code);
+  color: var(--page-muted);
+}
+
+/* The toolbar's menus (Turn into, AI): rows with room to breathe. */
+.page-menu.page-toolbar-menu,
+.page-menu.page-ai-submenu { padding: 6px; }
+.page-menu.page-toolbar-menu { min-width: 240px; }
+.page-menu.page-ai-submenu { min-width: 200px; --page-menu-from: translateX(-4px); }
+:is(.page-toolbar-menu, .page-ai-submenu) button { gap: 12px; padding: 7px 10px; }
+/* The AI menu is short; its tones open beside it, which a scrolling menu would cut off. */
+.page-menu.page-ai-menu { overflow: visible; max-height: none; }
+.page-ai-menu-row { position: relative; display: flex; flex-direction: column; }
+.page-toolbar .page-ai-menu button.active { color: var(--page-text); background: var(--page-menu-hover); }
+.page-ai-menu-icon { display: inline-grid; place-items: center; width: 18px; flex: none; color: var(--page-muted); }
+.page-ai-menu-row > button > svg { color: var(--page-muted); }
+
+/* Emoji menu: ":" and a name. A grid of emoji (EmojiMenu.tsx). */
+.page-menu.page-emoji-menu {
+  display: grid;
+  grid-template-columns: repeat(var(--page-emoji-columns), 32px);
+  grid-auto-rows: 32px;
+  min-width: 0;
+  max-height: 248px;
+}
+.page-menu.page-emoji-menu button {
+  justify-content: center;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* Page link menu: "[[" and a title (PageLinkMenu.tsx). */
+.page-menu.page-link-menu { min-width: 240px; max-width: 360px; }
+.page-link-menu .page-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-link-menu-detail { flex: none; font-size: 12px; color: var(--page-muted); }
+.page-link-menu-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  flex: none;
+  color: var(--page-muted);
+}
+
+/* Coloured text and backgrounds (colors.ts), and the colour menu's swatches. */
+.page-editor [color="gray"] { color: var(--page-color-gray); }
+.page-editor [color="brown"] { color: var(--page-color-brown); }
+.page-editor [color="orange"] { color: var(--page-color-orange); }
+.page-editor [color="yellow"] { color: var(--page-color-yellow); }
+.page-editor [color="green"] { color: var(--page-color-green); }
+.page-editor [color="blue"] { color: var(--page-color-blue); }
+.page-editor [color="purple"] { color: var(--page-color-purple); }
+.page-editor [color="pink"] { color: var(--page-color-pink); }
+.page-editor [color="red"] { color: var(--page-color-red); }
+.page-editor [color="gray_bg"] { background: var(--page-color-gray-bg); }
+.page-editor [color="brown_bg"] { background: var(--page-color-brown-bg); }
+.page-editor [color="orange_bg"] { background: var(--page-color-orange-bg); }
+.page-editor [color="yellow_bg"] { background: var(--page-color-yellow-bg); }
+.page-editor [color="green_bg"] { background: var(--page-color-green-bg); }
+.page-editor [color="blue_bg"] { background: var(--page-color-blue-bg); }
+.page-editor [color="purple_bg"] { background: var(--page-color-purple-bg); }
+.page-editor [color="pink_bg"] { background: var(--page-color-pink-bg); }
+.page-editor [color="red_bg"] { background: var(--page-color-red-bg); }
+.page-editor .ProseMirror [color$="_bg"] { border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.page-color-swatch { color: var(--page-text); font-size: 14px; }
+.page-toolbar-color { font-weight: 600; }
+.page-toolbar-color span[aria-hidden] { font-size: 10px; font-weight: 400; color: var(--page-muted); }
+/* The background button's icon sits on the background it would give. */
+.page-toolbar-background .page-toolbar-color-icon { display: inline-grid; place-items: center; padding: 2px; border-radius: 3px; }
+.page-toolbar-background .page-toolbar-color-icon svg { display: block; }

@@ -1,0 +1,129 @@
+/* Blocks: the handle, its menu, dragging and selected blocks. */
+
+/* Left of the block under the pointer: "+" to add a block, the grip to drag or open the menu. */
+.page-block-handle {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  user-select: none;
+  animation: page-handle-in 120ms ease-out;
+}
+@keyframes page-handle-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .page-block-handle { animation: none; } }
+.page-block-handle button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  color: var(--page-muted);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.page-block-handle button:hover,
+.page-block-handle button[aria-expanded="true"] { background: var(--page-menu-hover); opacity: 1; }
+.page-block-handle .page-block-grip { width: 18px; cursor: grab; touch-action: none; }
+.page-block-handle.active .page-block-grip { opacity: 1; }
+.page-block-handle.active:has(+ .page-block-drop) .page-block-grip { cursor: grabbing; }
+
+/* Where a dragged block will land: over the lifted copy, with a dot where it starts. */
+.page-block-drop {
+  position: absolute;
+  z-index: 31;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--page-accent);
+  pointer-events: none;
+}
+.page-block-drop::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--page-accent);
+  border-radius: 50%;
+  background: var(--page-menu-bg);
+}
+.page-editor .ProseMirror .page-block-dragging { opacity: 0.35; }
+
+/*
+ * The copy of a dragged block that follows the pointer, lifted off the page
+ * on a card: its padding sits outside the block's own box, so the text stays
+ * where it was picked up. Long blocks fade out.
+ */
+.page-block-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  box-sizing: content-box;
+  margin: -6px 0 0 -10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--page-menu-bg);
+  box-shadow: var(--page-lifted-shadow);
+  scale: 1.01;
+  pointer-events: none;
+  user-select: none;
+  animation: page-ghost-lift 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes page-ghost-lift {
+  from { scale: 1; box-shadow: none; opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) { .page-block-ghost { animation: none; } }
+.page-block-ghost .ProseMirror {
+  min-height: 0;
+  max-height: 320px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+}
+.page-block-ghost .ProseMirror > * { margin: 0; }
+/* Hover-only parts of a block (a code block's language menu) stay hidden. */
+.page-block-ghost .page-code-header { opacity: 0; }
+
+/* A selected block (Esc, or the grip's menu), highlighted as in Notion. */
+.page-editor .ProseMirror .ProseMirror-selectednode {
+  background: color-mix(in srgb, var(--page-accent) 14%, transparent);
+  border-radius: 4px;
+  outline: none;
+}
+/* A code block's own background would hide the tint: tint that instead. */
+.page-editor .ProseMirror .page-code-block.ProseMirror-selectednode pre {
+  background: color-mix(in srgb, var(--page-accent) 14%, var(--page-code-bg));
+}
+.page-editor .ProseMirror hr.ProseMirror-selectednode { background: none; border-top-color: var(--page-accent); }
+/* WebKit paints the gaps between blocks in the editor's own selection colour,
+   so a selected block would show a bar above it: hide that too. */
+.page-editor .ProseMirror-hideselection::selection,
+.page-editor .ProseMirror-hideselection *::selection { background: transparent; }
+.page-editor .ProseMirror-hideselection { caret-color: transparent; }
+
+/* The grip's menu. */
+.page-block-menu { overflow: visible; max-height: none; outline: none; min-width: 230px; }
+.page-block-menu-row { position: relative; display: flex; flex-direction: column; }
+.page-block-menu button[disabled] { opacity: 0.4; cursor: default; background: none; }
+.page-block-menu button.danger:is(:hover, .active) { color: var(--page-hl-keyword); }
+.page-block-menu-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  flex: none;
+  color: var(--page-muted);
+}
+.page-block-menu button svg:last-child:not(.page-block-menu-icon svg) { color: var(--page-muted); }
+.page-block-submenu {
+  left: calc(100% + 6px);
+  top: -4px;
+  max-height: 340px;
+  --page-menu-from: translateX(-4px);
+}
+.page-block-menu-current { color: var(--page-accent); font-size: 13px; }

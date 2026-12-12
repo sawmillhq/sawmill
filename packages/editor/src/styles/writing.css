@@ -1,0 +1,37 @@
+/* A suggestion from a writing command (writing.ts). */
+
+/* The text it would replace, and what would take its place. */
+.page-editor .ProseMirror .page-suggestion-old {
+  color: var(--page-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--page-hl-deleted);
+  background: var(--page-hl-deleted-bg);
+  border-radius: 3px;
+}
+/* A code block has a background of its own. */
+.page-editor .ProseMirror .page-suggestion-old pre { background: var(--page-hl-deleted-bg); }
+.page-editor .ProseMirror .page-suggestion-new {
+  background: var(--page-hl-added-bg);
+  border-radius: 3px;
+}
+.page-editor .ProseMirror span.page-suggestion-new { margin-left: 0.25em; padding: 1px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.page-editor .ProseMirror div.page-suggestion-new { margin: 0.5em 0; padding: 1px 6px; }
+/* Asked for, with nothing written yet. */
+.page-editor .ProseMirror .page-suggestion-waiting {
+  border-radius: 3px;
+  background: var(--page-menu-hover);
+  animation: page-suggestion-waiting 1.2s ease-in-out infinite alternate;
+}
+@keyframes page-suggestion-waiting { to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .page-editor .ProseMirror .page-suggestion-waiting { animation: none; opacity: 0.6; }
+}
+
+/* The bar over it, where the toolbar was. */
+.page-suggestion-label,
+.page-suggestion-problem { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; }
+.page-suggestion-label { color: var(--page-muted); }
+.page-suggestion-label svg { color: var(--page-link); }
+.page-suggestion-label.writing svg { animation: page-suggestion-waiting 0.8s ease-in-out infinite alternate; }
+.page-suggestion-problem { max-width: 420px; white-space: normal; color: var(--page-callout-caution); }
+.page-toolbar .page-suggestion-accept { font-weight: 600; color: var(--page-link); }

@@ -201,11 +201,11 @@ each list, where the odd ones are:
 ```sh
 for p in font-size font-weight border-radius box-shadow transition outline z-index; do
   echo "== $p"
-  grep -ohE "$p: [^;]+" apps/desktop/src/styles/*.css packages/editor/src/style.css |
+  grep -ohE "$p: [^;]+" apps/desktop/src/styles/*.css packages/editor/src/styles/*.css |
     sort | uniq -c | sort -rn
 done
 # Colours outside a variable's definition
-grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(' apps/desktop/src/styles/*.css packages/editor/src/style.css |
+grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(' apps/desktop/src/styles/*.css packages/editor/src/styles/*.css |
   grep -vE ':[0-9]+:\s*--'
 # Icon sizes
 grep -rohE 'size=\{[0-9]+\}' apps/desktop/src packages/editor/src --include='*.tsx' |
@@ -521,7 +521,7 @@ For the `architecture` skill:
   move it), and embeds.ts puts it back. A frame may ask for new windows
   ("Watch on YouTube"); the main window is made in code (`"create": false`
   in the configs) so new_windows.rs can send them to the browser. And a frame ignores the
-  pointer while any menu, list or dialog is open (style.css), as a menu can
+  pointer while any menu, list or dialog is open (styles/media.css), as a menu can
   sit over a video and a click on it mustn't reach the player.
 - WebKit doesn't focus a clicked button, so a popover that closes when its
   field loses focus to something outside it closes before its own button's
@@ -684,9 +684,9 @@ For the `architecture` skill:
 - The window's columns (`.layout`) slide for 220 ms when a panel's width
   changes: in a browser check, wait for that before measuring a panel, or
   it reads the old width.
-- The editor's menu rules (`.page-menu`, `.page-menu button`) come late in
-  style.css, so a rule for one menu with the same specificity placed above
-  them loses: give it more (`.page-menu.page-ai-menu`) or put it after.
+- The editor's menu rules (`.page-menu`, `.page-menu button`) are in
+  styles/menus.css, after the page's own: a rule for one menu with the same
+  specificity in an earlier file, or above them, loses: give it more (`.page-menu.page-ai-menu`) or put it after.
   A menu with a submenu beside it needs `overflow: visible`, or its
   `overflow-y: auto` cuts the submenu off. In a browser check, test that
   `elementFromPoint` at a menu's middle is the menu, not just its box.

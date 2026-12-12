@@ -1,0 +1,179 @@
+/* The editor's colours and fonts, as custom properties on .page-editor,
+   light and dark. Override them to theme the editor. */
+
+.page-editor {
+  --page-text: #14213d;
+  --page-muted: #5f6b85;
+  --page-border: #e4e4dd;
+  --page-code-bg: #f7f7f2;
+  --page-accent: #14213d;
+  /* Text on the accent, and the accent under the pointer (primary buttons). */
+  --page-accent-text: #ffffff;
+  --page-accent-hover: #25324f;
+  --page-link: #255f9c;
+  --page-menu-bg: #ffffff;
+  --page-menu-hover: #eeeee7;
+  --page-menu-shadow: 0 1px 3px rgb(20 33 61 / 0.12), 0 6px 20px rgb(20 33 61 / 0.12);
+  /* A block lifted off the page while it's dragged. */
+  --page-lifted-shadow: 0 2px 6px rgb(20 33 61 / 0.1), 0 12px 32px rgb(20 33 61 / 0.2);
+  /* What the crop dialog dims the window with. */
+  --page-scrim: rgb(12 20 38 / 0.45);
+  /* Conflict blocks: where two devices edited the same text. */
+  --page-conflict: #9a5600;
+  --page-conflict-bg: #fff2d9;
+  /* Callouts: each type's colour, for its icon and (faintly) its background. */
+  --page-callout-note: #255f9c;
+  --page-callout-tip: #1b6b43;
+  --page-callout-important: #14213d;
+  --page-callout-warning: #9a5600;
+  --page-callout-caution: #b42f25;
+  --page-callout-other: #5f6b85;
+  /* Coloured text and backgrounds (colors.ts): the brand's page colours. */
+  --page-color-gray: #787774;
+  --page-color-gray-bg: #e3e2e0;
+  --page-color-brown: #9f6b53;
+  --page-color-brown-bg: #eee0da;
+  --page-color-orange: #d9730d;
+  --page-color-orange-bg: #fadec9;
+  --page-color-yellow: #cb912f;
+  --page-color-yellow-bg: #fdecc8;
+  --page-color-green: #448361;
+  --page-color-green-bg: #dbeddb;
+  --page-color-blue: #337ea9;
+  --page-color-blue-bg: #d3e5ef;
+  --page-color-purple: #9065b0;
+  --page-color-purple-bg: #e8deee;
+  --page-color-pink: #c14c8a;
+  --page-color-pink-bg: #f5e0e9;
+  --page-color-red: #d44c47;
+  --page-color-red-bg: #ffe2dd;
+  --page-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --page-font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* For the editor's menus and labels; the text itself uses --page-font. */
+  --page-font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Syntax highlighting, in Sawmill's palette (brand/README.md). */
+  --page-hl-keyword: #b42f25;
+  --page-hl-string: #1b6b43;
+  --page-hl-comment: #5f6b85;
+  --page-hl-number: #255f9c;
+  --page-hl-function: #9a5600;
+  --page-hl-type: #3b4865;
+  --page-hl-tag: #1b6b43;
+  --page-hl-added: #1b6b43;
+  --page-hl-added-bg: #e0f2e7;
+  --page-hl-deleted: #b42f25;
+  --page-hl-deleted-bg: #fbe6e3;
+
+  position: relative;
+  color: var(--page-text);
+  font: 16px/1.6 var(--page-font);
+}
+/*
+ * Dark colours: with the system's dark mode, unless the host page sets
+ * data-theme on <html>; then only with data-theme="dark".
+ */
+:root[data-theme="dark"] .page-editor {
+  --page-text: #f1f1ea;
+  --page-muted: #9aa3b8;
+  --page-border: #2e3b5a;
+  --page-code-bg: #14213d;
+  --page-accent: #fca311;
+  --page-accent-text: #14213d;
+  --page-accent-hover: #fdb43e;
+  --page-link: #fca311;
+  --page-menu-bg: #14213d;
+  --page-menu-hover: #1d2b4a;
+  --page-menu-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
+  --page-lifted-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+  --page-conflict: #fca311;
+  --page-conflict-bg: #3a2b14;
+  --page-callout-note: #7fb4f0;
+  --page-callout-tip: #5fd39a;
+  --page-callout-important: #c3c8d4;
+  --page-callout-warning: #fca311;
+  --page-callout-caution: #ff8a7a;
+  --page-callout-other: #9aa3b8;
+  --page-color-gray: #a3a3a3;
+  --page-color-gray-bg: #5a5a5a;
+  --page-color-brown: #c4917b;
+  --page-color-brown-bg: #603b2c;
+  --page-color-orange: #e8924f;
+  --page-color-orange-bg: #854c1d;
+  --page-color-yellow: #e2b14f;
+  --page-color-yellow-bg: #89632a;
+  --page-color-green: #5fb685;
+  --page-color-green-bg: #2b593f;
+  --page-color-blue: #4fa8e0;
+  --page-color-blue-bg: #28456c;
+  --page-color-purple: #ad7fe0;
+  --page-color-purple-bg: #492f64;
+  --page-color-pink: #e066a8;
+  --page-color-pink-bg: #69314c;
+  --page-color-red: #ef6b64;
+  --page-color-red-bg: #6e3630;
+  --page-hl-keyword: #ff8a7a;
+  --page-hl-string: #5fd39a;
+  --page-hl-comment: #9aa3b8;
+  --page-hl-number: #7fb4f0;
+  --page-hl-function: #fca311;
+  --page-hl-type: #c3c8d4;
+  --page-hl-tag: #5fd39a;
+  --page-hl-added: #5fd39a;
+  --page-hl-added-bg: #16352b;
+  --page-hl-deleted: #ff8a7a;
+  --page-hl-deleted-bg: #3a1e1f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .page-editor {
+    --page-text: #f1f1ea;
+    --page-muted: #9aa3b8;
+    --page-border: #2e3b5a;
+    --page-code-bg: #14213d;
+    --page-accent: #fca311;
+    --page-accent-text: #14213d;
+    --page-accent-hover: #fdb43e;
+    --page-link: #fca311;
+    --page-menu-bg: #14213d;
+    --page-menu-hover: #1d2b4a;
+    --page-menu-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.4);
+    --page-lifted-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+    --page-conflict: #fca311;
+    --page-conflict-bg: #3a2b14;
+    --page-callout-note: #7fb4f0;
+    --page-callout-tip: #5fd39a;
+    --page-callout-important: #c3c8d4;
+    --page-callout-warning: #fca311;
+    --page-callout-caution: #ff8a7a;
+    --page-callout-other: #9aa3b8;
+    --page-color-gray: #a3a3a3;
+    --page-color-gray-bg: #5a5a5a;
+    --page-color-brown: #c4917b;
+    --page-color-brown-bg: #603b2c;
+    --page-color-orange: #e8924f;
+    --page-color-orange-bg: #854c1d;
+    --page-color-yellow: #e2b14f;
+    --page-color-yellow-bg: #89632a;
+    --page-color-green: #5fb685;
+    --page-color-green-bg: #2b593f;
+    --page-color-blue: #4fa8e0;
+    --page-color-blue-bg: #28456c;
+    --page-color-purple: #ad7fe0;
+    --page-color-purple-bg: #492f64;
+    --page-color-pink: #e066a8;
+    --page-color-pink-bg: #69314c;
+    --page-color-red: #ef6b64;
+    --page-color-red-bg: #6e3630;
+    --page-hl-keyword: #ff8a7a;
+    --page-hl-string: #5fd39a;
+    --page-hl-comment: #9aa3b8;
+    --page-hl-number: #7fb4f0;
+    --page-hl-function: #fca311;
+    --page-hl-type: #c3c8d4;
+    --page-hl-tag: #5fd39a;
+    --page-hl-added: #5fd39a;
+    --page-hl-added-bg: #16352b;
+    --page-hl-deleted: #ff8a7a;
+    --page-hl-deleted-bg: #3a1e1f;
+  }
+}

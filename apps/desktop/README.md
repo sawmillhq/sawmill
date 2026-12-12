@@ -286,11 +286,11 @@ claude mcp add sawmill -- /Applications/Sawmill.app/Contents/MacOS/sawmill mcp
 `npm run tauri dev` or `cargo build` in `src-tauri`. It reads the settings
 of Sawmill Dev, so name the folder unless it's the first in that app's list.)
 
-The tools: `list_pages`, `search`, `read_page`, `create_page`,
-`update_page`, `show_page`, `list_databases`, `create_database`, `add_rows`,
-`update_row`, `query_database` and `list_backlinks`
-(`src-tauri/src/mcp/tools.rs`), with more beside it in `tools/`: among
-them `delete_page`, `list_trash` and `restore_from_trash` (`tools/trash.rs`),
+The tools, in `src-tauri/src/mcp/tools/`: `list_pages`, `search`,
+`read_page`, `create_page`, `update_page`, `show_page` and
+`list_backlinks` (`pages.rs`); `list_databases`, `create_database`,
+`add_rows`, `update_row` and `query_database` (`databases.rs`); among
+others `delete_page`, `list_trash` and `restore_from_trash` (`trash.rs`),
 and for an agent `make_skill`, a new skill: a page of its own, changed
 with the page tools, which refuse another agent's skills. Columns go by name and values are checked against their
 column's type, as in the window.

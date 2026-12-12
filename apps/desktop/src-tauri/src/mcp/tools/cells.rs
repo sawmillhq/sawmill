@@ -10,6 +10,13 @@ use serde_json::{Value, json};
 use super::is_id;
 use crate::commands::{CmdResult, text};
 
+/// How the tools that set cells describe a row's cells.
+pub(super) const CELLS: &str = "an object of column name → value. Text, select and url values \
+    are strings, a number is a number, a checkbox true or false, a date \"YYYY-MM-DD\". A \
+    multi-select is a list of strings, a relation a list of ids of rows of the database it \
+    links to. A select value that isn't an option yet becomes one. Created and edited times \
+    can't be set.";
+
 pub(super) fn schema_of(ws: &Workspace, db: &str) -> CmdResult<Schema> {
     if !is_id(db) || !ws.database_exists(db) {
         return Err(format!(

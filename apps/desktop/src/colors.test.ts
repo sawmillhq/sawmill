@@ -27,7 +27,7 @@ function themes(values: string[] | undefined): [string, string] {
 
 test("the page colours are the same in the app, the editor and the brand", () => {
   const app = defined(read("apps/desktop/src/styles/base.css"), "color");
-  const copies = [defined(read("packages/editor/src/style.css"), "page-color"), defined(read("brand/tokens.css"), "sawmill-page")];
+  const copies = [defined(read("packages/editor/src/styles/theme.css"), "page-color"), defined(read("brand/tokens.css"), "sawmill-page")];
   const readme = read("brand/README.md");
   for (const name of NAMES) {
     const text = themes(app[name]);
