@@ -17,6 +17,7 @@ import { Cell, TYPE_ICONS } from "./DatabaseCell.tsx";
 import { titleColumn } from "./boards.ts";
 import { type OpenMode, type Sort, movedPosition, sortRows, typeLabel } from "./databases.ts";
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
+import { type Anchor, useMenuPlace } from "./menuPlace.ts";
 import { keysLabel, modHeld } from "./shortcuts.ts";
 import type { DatabaseActions } from "./useDatabase.ts";
 
@@ -220,16 +221,18 @@ function ColumnHeader({
 }) {
   const root = useRef<HTMLTableCellElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const close = useCallback(() => onOpen(false), [onOpen]);
   useDismiss(root, open, close);
 
-  // The table scrolls sideways, so the menu is fixed to the window, under the header.
+  // The table scrolls sideways, so the menu is fixed to the window, by the header.
   useLayoutEffect(() => {
-    if (!open || !trigger.current) return setPlace(null);
+    if (!open || !trigger.current) return setAnchor(null);
     const r = trigger.current.getBoundingClientRect();
-    setPlace({ left: Math.min(r.left, window.innerWidth - 260), top: r.bottom + 4 });
+    setAnchor({ left: r.left, top: r.top, bottom: r.bottom });
   }, [open]);
+  const place = useMenuPlace(menu, anchor);
 
   // A column that shows another database's relation sits after this one's own.
   const movable = !column.backlink;
@@ -256,6 +259,7 @@ function ColumnHeader({
       </button>
       {open && place && (
         <div
+          ref={menu}
           className="menu db-column-menu"
           role="menu"
           aria-label={`Column ${column.name}`}

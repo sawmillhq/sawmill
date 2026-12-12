@@ -4,15 +4,13 @@
 // the pointer is (`at`).
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
+import { type Anchor, useMenuPlace } from "./menuPlace.ts";
 
 /** A place in the window, from its top left corner. */
 export interface Point {
   left: number;
   top: number;
 }
-
-/** How close to the window's edges a menu may come. */
-const MARGIN = 8;
 
 export /** A trigger and a menu under it, fixed to the window; closes on Escape or a click outside. */
 function Popover({
@@ -39,25 +37,17 @@ function Popover({
   const setOpen = onOpenChange ?? setOwn;
   const root = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<Point | null>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const close = useCallback(() => setOpen(false), [setOpen]);
   useDismiss(root, open, close);
 
   useLayoutEffect(() => {
-    const anchor = root.current?.firstElementChild;
-    if (!open || !anchor) return setPlace(null);
-    const r = anchor.getBoundingClientRect();
-    setPlace(at ?? { left: r.left, top: r.bottom + 4 });
+    const trigger = root.current?.firstElementChild;
+    if (!open || !trigger) return setAnchor(null);
+    const r = trigger.getBoundingClientRect();
+    setAnchor(at ? { left: at.left, top: at.top, bottom: at.top } : { left: r.left, top: r.top, bottom: r.bottom });
   }, [open, at]);
-
-  // Inside the window, also when what it shows grows (a step with a list).
-  useLayoutEffect(() => {
-    const box = menu.current?.getBoundingClientRect();
-    if (!place || !box) return;
-    const left = Math.max(MARGIN, Math.min(place.left, window.innerWidth - box.width - MARGIN));
-    const top = Math.max(MARGIN, Math.min(place.top, window.innerHeight - box.height - MARGIN));
-    if (left !== place.left || top !== place.top) setPlace({ left, top });
-  });
+  const place = useMenuPlace(menu, anchor);
 
   return (
     <span ref={root} className="popover-root">
