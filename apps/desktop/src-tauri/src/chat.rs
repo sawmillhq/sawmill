@@ -35,6 +35,7 @@ use crate::agents;
 use crate::ai::device::{self, OnDevice};
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
+use crate::inbox;
 use crate::mcp::NEW_AGENT;
 use crate::tree;
 use crate::util::now_ms;
@@ -343,6 +344,15 @@ pub(crate) fn ask(
             prompt(&turn.question, open.as_ref())
         }
         With::Prompt(prompt) => prompt,
+    };
+    // An agent's open Inbox items go with the question, not in its
+    // instructions, which then stay the same between questions.
+    let prompt = match agent.as_deref() {
+        Some(agent) if agent != NEW_AGENT => match inbox::open_items(&ws, agent) {
+            Some(items) => format!("[{items}]\n\n{prompt}"),
+            None => prompt,
+        },
+        _ => prompt,
     };
     let request = Request {
         prompt,
