@@ -83,7 +83,8 @@ its centre ([The window](#the-window)):
 - **Two steps for what an agent does alone:** it asks first, or it does it
   alone. The app counts the answers and proposes the step. What it does
   alone leaves no Inbox item: it counts in the day's summary and shows in
-  Activity ([agents-design.md](agents-design.md#asks-first)).
+  Activity ([agents-design.md](agents-design.md#asks-first)). Since
+  2026-12-14 this comes with connections, below.
 
 Decided later on 2026-12-10, when one sidebar for the work and the pages
 still mixed two ways of working ([Two modes](#two-modes)):
@@ -101,6 +102,19 @@ Decided earlier and still standing: the app always owns syncing
 run on the user's own Claude Code or Codex rather than an agent we ship
 ([agents-design.md](agents-design.md#decided-so-far)).
 
+Decided on 2026-12-14, when a conversation no longer covered a piece of
+work ([tasks-design.md](tasks-design.md)):
+
+- **A task is a page with steps,** which gathers the conversations,
+  Inbox items and pages that belong to it and says where it stands.
+- **Every skill that is started makes a task,** and Activity lists the
+  tasks with the chats that belong to none.
+- **"Asks first" comes with connections.** The app enforces it for the
+  actions it runs itself, through a connection. Until then an agent asks
+  because its skill says so, and where this document says the app
+  enforces what an agent asks first, that is what it means
+  ([agents-design.md](agents-design.md#asks-first)).
+
 The rest of this document is the design that goes with those decisions.
 Apart from the parts named above, it is proposed and hasn't been confirmed
 point by point.
@@ -111,9 +125,11 @@ Three nouns:
 
 - **Pages:** what the company knows, as pages and tables. As today.
 - **Threads:** where people and agents talk. A channel is a list of
-  threads, a comment on a page is a thread, and a task is a thread with an
-  owner and a status. Mention an agent in a thread and it does the work,
-  then posts its changes for review in that same thread.
+  threads and a comment on a page is a thread. Mention an agent in a
+  thread and it does the work, then posts its changes for review in that
+  same thread. A task was a thread with an owner and a status until
+  2026-12-14: it is now a page with steps, and its threads belong to it
+  ([tasks-design.md](tasks-design.md)).
 - **Agents:** teammates with a page of their own, defined by files in a
   space. The page's properties say what the app lets them do (what they ask
   first, their connections), its body is their notes, with links to the
@@ -532,7 +548,8 @@ Under both:
 
 - **The sync status stays one calm line.** A space with a problem gets a
   mark on its own row.
-- **Later:** Tasks joins the Inbox when people do (step 7), and each
+- **Later:** Activity lists tasks, with their conversations under them
+  ([tasks-design.md](tasks-design.md#activity-lists-the-work)), and each
   space's channels and the direct conversations come with chat (step 8).
 
 ### Conversations

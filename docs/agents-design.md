@@ -100,7 +100,9 @@ developer mode ([In the window](#in-the-window)).
   Every such action asks first until a person allows it. There are two
   steps, asks first and does it alone, and the app counts a person's
   answers to propose the second (2026-12-10)
-  ([Asks first](#asks-first)).
+  ([Asks first](#asks-first)). Since 2026-12-14 this comes with
+  connections, for the actions the app runs itself; until then an agent
+  asks because its skill says so.
 - **Agent data stays small** (2026-12-01): store what the agent made and
   refer to what it read, and clear finished rows after a set time
   ([Keeping the data small](#keeping-the-data-small)).
@@ -111,7 +113,11 @@ developer mode ([In the window](#in-the-window)).
   ([product-design.md](product-design.md#conversations)).
 - **Workflows are databases** (2026-11-30, to build later): the options of
   a Status column are the steps, and a step can have a skill attached
-  ([Workflows](#workflows)).
+  ([Workflows](#workflows)). Changed on 2026-12-14: the rows are tasks,
+  and the steps are theirs ([tasks-design.md](tasks-design.md#workflows)).
+- **A started skill makes a task** (2026-12-14, to build): a page with
+  steps that gathers the run's conversations and Inbox items and says
+  whether the work is done ([tasks-design.md](tasks-design.md)).
 - **Agents run on the user's own Claude Code or Codex**, connected the way
   T3 Code does it, not an agent we ship. Which harness runs an agent is a
   setting on it, so others can follow.
@@ -951,6 +957,29 @@ asks for it, never with every run, and the app confirms an action itself.
 
 ### Asks first
 
+Changed on 2026-12-14
+([decisions.md](decisions.md#2026-12-14-asks-first-comes-with-connections)):
+this is no longer built on its own. The app can only hold back an action
+it runs itself, and agents act through their own scripts
+([Built-in skills](#built-in-skills)), which the app sees as commands. So
+what follows holds for actions that go through a connection, and comes
+with connections; counting the answers waits with it.
+
+Until then:
+
+- **An agent asks because its skill says so,** and the approval is the
+  decision of an Inbox item ([Inbox items](#inbox-items)). The email
+  agent works this way.
+- **To let it do something alone, a person tells it,** and it changes
+  its skill or its notes.
+- **It is a promise, not a guarantee.** An agent that may run commands
+  on a device could act without asking. What its tools may touch there
+  is set on that device
+  ([Harnesses](#harnesses-claude-code-and-codex)).
+- **A task has two moments the app controls:** a step starts when a
+  person presses "Start", and a step set to "you check" is done when
+  they say so ([tasks-design.md](tasks-design.md#where-a-task-stands)).
+
 Decided on 2026-12-01. What an agent may do without a person is not
 written in its notes or skills, which the agent reads but could ignore. It
 is a property of each action with side effects (sending an email,
@@ -1085,7 +1114,12 @@ property on the skill's page.
 
 ### Workflows
 
-To build later. A workflow, such as the video pipeline, is a database whose
+To build later. Changed on 2026-12-14: a workflow is a database whose
+rows are tasks, each with steps of its own, which a new row starts with
+([tasks-design.md](tasks-design.md#workflows)). What follows is the
+sketch from before, which the step bar and the board survive.
+
+A workflow, such as the video pipeline, is a database whose
 Status options are the steps. Each step can have a skill attached, or be a
 person's to do.
 
@@ -1367,7 +1401,9 @@ work as they are. What assumes notes:
   cover the lone buttons to agree with ("Send it"), waits for the email
   agent to show what's needed. Proposed on 2026-12-10: the list shows them
   as one card ("5 more replies ready to send"), to answer together or go
-  through one by one, while each stays an item of its own.
+  through one by one, while each stays an item of its own. Proposed on
+  2026-12-14: the items of one task stand together, under the task
+  ([tasks-design.md](tasks-design.md#in-the-inbox)).
 - **An answer when the app closes.** The item is closed as soon as it's
   answered, and reopened if the agent can't be reached. If the app quits
   while the agent is working on the answer, the item stays closed and the
