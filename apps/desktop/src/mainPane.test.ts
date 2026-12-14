@@ -433,6 +433,13 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
   expect(under()).toContain("Check the hook");
   await showing("page", "Work");
+
+  // Its newest conversation, opened from under it, is the only row marked: not the task too.
+  await click(document.querySelector<HTMLButtonElement>(".activity-under button[aria-label^='Write the script']"));
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect([...document.querySelectorAll(".activity .selected")].map((r) => r.textContent)).toEqual(["Write the script"]));
+  await click(button("Back"));
+  await showing("page", "Work");
   const steps = () => [...document.querySelectorAll(".main-scroll .task-step")].map((s) => s.textContent);
   await vi.waitFor(() => expect(steps()).toHaveLength(3));
   expect(steps()[0]).toContain("Done: 1,840 words");

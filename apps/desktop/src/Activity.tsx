@@ -80,8 +80,12 @@ export function ActivityList({
   const shown = listed(rows);
   // The tasks whose conversations are folded out, by their row's key.
   const [unfoldedTasks, setUnfoldedTasks] = useState<Set<string>>(new Set());
+  // A task's row that opens the task (more than one conversation) is on while the task is open, not while its
+  // newest conversation is, whose id it has: that conversation's own row under it is.
   const isOn = (row: ActivityRow) =>
-    row.of && openTask ? openTask.space === row.space && openTask.task === row.of.task.id : showing?.space === row.space && showing.chat === row.id;
+    row.of && row.of.chats.length > 1
+      ? openTask?.space === row.space && openTask.task === row.of.task.id
+      : showing?.space === row.space && showing.chat === row.id;
   // A function, not a component: a component made in each render would be a new one, and lose the focus.
   /** `onClick`: also done on a click, before opening it (a task's folding). */
   const rowButton = (row: ActivityRow, className: string, onClick?: () => void) => {
