@@ -14,6 +14,7 @@ mod databases;
 mod files;
 mod inbox;
 mod itself;
+mod tasks;
 
 /// An agent connected to a new workspace.
 struct Agent {
@@ -696,21 +697,35 @@ fn started_with_a_folder_and_an_agent() {
         parse(&["mcp"]),
         Some(super::Requested {
             workspace: None,
-            who: For::Anyone
+            who: For::Anyone,
+            task: None,
         })
     );
     assert_eq!(
         parse(&["mcp", "/w", "--agent", "new"]),
         Some(super::Requested {
             workspace: Some("/w".into()),
-            who: For::NewAgent
+            who: For::NewAgent,
+            task: None,
         })
     );
     assert_eq!(
         parse(&["mcp", "--agent", "abc", "/w"]),
         Some(super::Requested {
             workspace: Some("/w".into()),
-            who: For::Agent("abc".into())
+            who: For::Agent("abc".into()),
+            task: None,
+        })
+    );
+    assert_eq!(
+        parse(&["mcp", "/w", "--agent", "abc", "--task", "t", "--step", "s"]),
+        Some(super::Requested {
+            workspace: Some("/w".into()),
+            who: For::Agent("abc".into()),
+            task: Some(crate::tasks::OnTask {
+                task: "t".into(),
+                step: "s".into()
+            }),
         })
     );
 }

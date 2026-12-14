@@ -145,9 +145,9 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
  */
 export function Sidebar(props: SidebarProps) {
   const { spaces, pages, statuses, selected, mode } = props;
-  // Library's trees leave out the agents' skills: those are under their agent, in Work.
+  // Library's trees leave out the agents' skills, which are under their agent in Work, and the tasks, in Activity.
   const library = useMemo(
-    () => Object.fromEntries(Object.entries(pages).map(([path, list]) => [path, list.filter((p) => !p.agent)])),
+    () => Object.fromEntries(Object.entries(pages).map(([path, list]) => [path, list.filter((p) => !p.agent && p.kind !== "task")])),
     [pages],
   );
   const order = useSpaceDrag(

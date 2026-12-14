@@ -18,6 +18,7 @@ use crate::ai::models::{self, Choice};
 use crate::ai::{self, AiState, Provider, Stop, Use};
 use crate::chat::{self, Progress, Turn, With};
 use crate::commands::{self, AppState, CmdResult};
+use crate::tasks::OnTask;
 use crate::util::now_secs;
 use crate::{agents, devlog};
 
@@ -44,6 +45,9 @@ pub struct InboxItem {
     /// Seconds since the Unix epoch.
     pub made: i64,
     pub updated: i64,
+    /// The task it came from, and the step, by id.
+    pub task: Option<String>,
+    pub step: Option<String>,
 }
 
 /// The space's open items, the last updated first.
@@ -65,6 +69,8 @@ pub fn list(ws: &Workspace) -> Vec<InboxItem> {
             changed: item.changed,
             made: item.made,
             updated: item.updated,
+            task: item.task,
+            step: item.step,
         })
         .collect();
     items.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id)));
@@ -232,6 +238,20 @@ pub fn answer_all(ws: &Workspace, agent: &str, given: &[Given]) -> CmdResult<Str
     ))
 }
 
+/// The task and step every one of the `given` items of `agent` came
+/// from; None when they don't share one.
+fn task_of(ws: &Workspace, agent: &str, given: &[Given]) -> Option<OnTask> {
+    let mut tasks = given.iter().map(|one| {
+        let item = ws.read_item(agent, &one.id).ok()?;
+        Some(OnTask {
+            task: item.task?,
+            step: item.step?,
+        })
+    });
+    let first = tasks.next()??;
+    tasks.all(|other| other.as_ref() == Some(&first)).then_some(first)
+}
+
 /// Put answered items back in the Inbox, unanswered.
 fn unanswer(ws: &Workspace, agent: &str, given: &[Given]) {
     for one in given {
@@ -261,6 +281,9 @@ fn relay(
     on_progress: &mut dyn FnMut(Progress),
 ) -> CmdResult<Turn> {
     let ws = Workspace::new(root);
+    // The task the items came from, which the answer carries on in: one
+    // they share, read before they're answered.
+    let task = task_of(&ws, agent, given);
     let prompt = answer_all(&ws, agent, given)?;
     edited();
     let turn = chat::ask(
@@ -268,6 +291,7 @@ fn relay(
         root,
         chat,
         Some(agent),
+        task,
         None,
         said,
         With::Prompt(prompt),

@@ -1,13 +1,13 @@
 // Skills that start by themselves (docs/agents-design.md, "Schedules").
 // Each schedule names one device; only there, while the app is open, does
-// the window start the skill at its times, as a chat with its agent, the
-// way "Run" would. A time missed while the app was closed is caught up once,
+// the window start the skill at its times, as a task with a chat with its
+// agent on its step, the way "Run" would. A time missed while the app was closed is caught up once,
 // however many passed. What this device last did for each schedule is kept
 // in the window's local storage: lost, it starts again from now, and only
 // skips a catch-up.
 
 import { useEffect, useRef } from "react";
-import { type AgentSummary, type PageSummary, type Schedule, type WorkspaceInfo, spaceApi } from "./api.ts";
+import { type AgentSummary, type PageSummary, type Schedule, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 import { newChatId } from "./chat.ts";
 import { log } from "./devlog.ts";
@@ -180,6 +180,14 @@ function writeSeen(seen: Record<string, Seen>) {
   }
 }
 
+/** The task a skill started at `at` is: "Triage the inbox, Mon 8:00". */
+export function taskTitle(skill: string, at = Date.now(), locale?: string): string {
+  const then = new Date(at);
+  const day = then.toLocaleDateString(locale, { weekday: "short" });
+  const time = then.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  return `${skill || "Untitled"}, ${day} ${time}`;
+}
+
 /** What "Run" asks the agent, as the chat shows it. */
 export function runQuestion(title: string): string {
   return `Do your skill “${title || "Untitled"}” now.`;
@@ -240,11 +248,23 @@ export function useSchedules(
         if (last && answers.in(s.space, last)) continue;
         const chat = newChatId();
         chats.set(key(s), chat);
-        const where = { workspace: s.space, chat, agent: s.agent };
+        const api = spaceApi(s.space);
         const question = scheduledQuestion(s.title, s.schedule.prompt);
         log("info", "agents", `Starting skill ${s.schedule.skill} of agent ${s.agent} on its schedule`);
-        void answers.ask(spaceApi(s.space).chat.ask, where, question, null);
-        answers.name(where, question, spaceApi(s.space).chat.name);
+        // As a task of its own, which its conversation works on.
+        void api.tasks.start(s.agent, s.schedule.skill, taskTitle(s.title), true).then(
+          (task) => {
+            const where = { workspace: s.space, chat, agent: s.agent, ...task };
+            void answers.ask(
+              (chat, agent, question, page, onProgress) => api.chat.ask(chat, agent, question, page, onProgress, null, null, null, task),
+              where,
+              question,
+              null,
+            );
+            answers.name(where, question, api.chat.name);
+          },
+          (e) => now.current.setError(failed("start a skill on its schedule", e)),
+        );
       }
     };
     const stop = answers.onEnded((answered) => {

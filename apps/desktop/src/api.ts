@@ -4,11 +4,13 @@ import type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSumma
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Place } from "./links.ts";
 import { agentApi, inboxApi } from "./agentApi.ts";
+import { type OnTask, taskApi } from "./taskApi.ts";
 import { type AiChoice, type AiChoosable, askApi } from "./aiApi.ts";
 import { type CellValue, type Column, type ColumnChange, type ColumnType, type Related, databaseApi } from "./databaseApi.ts";
 
 // The space's databases, agents, Inbox and AI have files of their own; their types come from here too.
 export type * from "./agentApi.ts";
+export type * from "./taskApi.ts";
 export type * from "./aiApi.ts";
 export type * from "./databaseApi.ts";
 export { aiApi } from "./aiApi.ts";
@@ -95,7 +97,7 @@ export interface PageSummary {
    * text. "row": a database's row, which is a page too; the sidebar leaves
    * them out, and their parent is the page that shows their database.
    */
-  kind: "page" | "database" | "row" | "skill";
+  kind: "page" | "database" | "row" | "skill" | "task";
   /**
    * The agent a skill (a page that names it), or a page under one, belongs
    * to: such pages are in Work, under their agent, not in Library's tree.
@@ -555,7 +557,8 @@ function makeSpaceApi(workspace: string) {
      * (`newChatId`). `page` is the one that's open. The turn comes back at
      * the end, also when the answer failed or was stopped (`stop`): it says
      * so itself. `model`, `effort` and `fast` are the ones picked for it; without
-     * them, the chat's own, or the chats' in Settings.
+     * them, the chat's own, or the chats' in Settings. `task`: the task
+     * and step a new chat works on.
      */
     ask: (
       chat: string,
@@ -566,12 +569,14 @@ function makeSpaceApi(workspace: string) {
       model: string | null = null,
       effort: string | null = null,
       fast: boolean | null = null,
+      task: OnTask | null = null,
     ) => {
       const channel = new Channel<ChatProgress>();
       channel.onmessage = onProgress;
       return call<ChatTurn>("chat_ask", {
         chat,
         agent,
+        task,
         question,
         page,
         model,
@@ -598,6 +603,7 @@ function makeSpaceApi(workspace: string) {
     chat: chatApi,
     agents: agentApi(call, addAsset),
     inbox: inboxApi(call),
+    tasks: taskApi(call),
     ai: askApi(call),
   };
 }

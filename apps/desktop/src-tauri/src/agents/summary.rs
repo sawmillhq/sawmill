@@ -72,6 +72,7 @@ fn summarize(
         device: None,
         conversation: Conversation::Once,
         record: None,
+        task: None,
         model,
     };
     let answer = match ai::ask(provider, &request, stop, &mut |_| {}) {

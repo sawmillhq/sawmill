@@ -48,6 +48,9 @@ pub struct Item {
     pub made: i64,
     pub updated: i64,
     pub closed: Option<Closed>,
+    /// The task it came from (`crate::tasks`) and the step, by id.
+    pub task: Option<String>,
+    pub step: Option<String>,
 }
 
 /// How an item left the Inbox.
@@ -101,6 +104,8 @@ impl Item {
                 why: closed["why"].as_str().map(String::from),
                 updated: closed["updated"].as_i64().unwrap_or_default(),
             }),
+            task: text("task"),
+            step: text("step"),
         })
     }
 }
@@ -117,6 +122,10 @@ pub struct Report {
     pub decision: Option<Value>,
     /// For an update: what it changes.
     pub changed: Option<String>,
+    /// The task and step it belongs to. Kept from the first report that
+    /// names them: an update without them leaves them as they are.
+    pub task: Option<String>,
+    pub step: Option<String>,
 }
 
 impl Report {
@@ -125,7 +134,7 @@ impl Report {
     /// it says how this report differs from the one before.
     fn fields(&self) -> Map<String, Value> {
         let about: Vec<Value> = self.about.iter().map(|page| json!({ "page": page })).collect();
-        let fields = json!({
+        let mut fields = json!({
             "name": self.name,
             "title": self.title,
             "summary": self.summary,
@@ -134,6 +143,11 @@ impl Report {
             "blocks": self.blocks,
             "decision": self.decision,
         });
+        for (key, value) in [("task", &self.task), ("step", &self.step)] {
+            if let Some(value) = value {
+                fields[key] = value.as_str().into();
+            }
+        }
         match fields {
             Value::Object(map) => map,
             _ => unreachable!("an object"),
@@ -334,7 +348,25 @@ mod tests {
             blocks: vec![json!({ "type": "text", "text": "Three need a decision." })],
             decision: None,
             changed: None,
+            ..Report::default()
         }
+    }
+
+    #[test]
+    fn an_item_keeps_the_task_it_was_first_reported_in() {
+        let (_dir, ws, agent) = workspace();
+        let mut first = replies("6 replies");
+        first.task = Some("task".into());
+        first.step = Some("step".into());
+        let id = ws.report(&agent, &first, 100).unwrap().id;
+        // An update that doesn't name it leaves it.
+        ws.report(&agent, &replies("5 replies"), 200).unwrap();
+        let item = ws.read_item(&agent, &id).unwrap();
+        assert_eq!(item.title, "5 replies");
+        assert_eq!(
+            (item.task.as_deref(), item.step.as_deref()),
+            (Some("task"), Some("step"))
+        );
     }
 
     #[test]

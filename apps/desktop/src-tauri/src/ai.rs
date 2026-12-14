@@ -103,6 +103,9 @@ pub struct Request {
     /// whoever looks into a run that went wrong. It holds page text, so it
     /// belongs on this device only.
     pub record: Option<PathBuf>,
+    /// With the tools: the task and step the question works on, which its
+    /// reports go to and `finish` finishes (`crate::tasks`).
+    pub task: Option<crate::tasks::OnTask>,
     /// The model to answer with, and its effort, by the names the provider
     /// takes for them ([`models`]).
     pub model: models::Asked,
@@ -524,6 +527,7 @@ pub async fn ai_ask(
         device: None,
         conversation: Conversation::Once,
         record: None,
+        task: None,
         model: models::for_task(&settings, provider, models::Task::Chat),
     };
     tauri::async_runtime::spawn_blocking(move || {

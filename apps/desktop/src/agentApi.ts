@@ -67,6 +67,9 @@ export interface InboxItem {
   /** Seconds since the Unix epoch. */
   made: number;
   updated: number;
+  /** The task it came from, and its step, by id; null in an item from before tasks. */
+  task?: string | null;
+  step?: string | null;
 }
 
 

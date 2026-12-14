@@ -1,19 +1,41 @@
 // "Activity" and its new chat in Work's sidebar, apart from how they look
-// (Activity.tsx): every space's conversations in one list, those that wait
-// for the person first, then those at work, then those that finished since
-// they were last looked at, then the rest; which of them the sidebar lists;
-// and who was talked to last (product-design.md, "The sidebar").
-import type { AgentSummary, ChatSummary } from "./api.ts";
+// (Activity.tsx): every space's tasks and the conversations of none in one
+// list, those that wait for the person first, then those at work, then
+// those that finished since they were last looked at, then the rest; which
+// of them the sidebar lists; and who was talked to last (product-design.md,
+// "The sidebar"; tasks-design.md, "Activity lists the work").
+import type { AgentSummary, ChatSummary, InboxItem, TaskStep, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
-/** A conversation in Activity, in its space. */
+/**
+ * A conversation in Activity, in its space, or a task, which is the row of
+ * its newest conversation with `of` saying what else it holds.
+ */
 export interface ActivityRow extends ChatSummary {
   space: string;
   /**
-   * "waiting": an answer waits for the person's yes; "working": it's being
-   * written; "finished": its answer ended since the person last saw it.
+   * "waiting": an answer waits for the person's yes, or a task waits for
+   * them (`of.needs`); "working": it's being written; "stuck": a task's last
+   * conversation failed or was stopped, with its step left open;
+   * "finished": its answer ended, or its task was done, since the person
+   * last saw it.
    */
-  state: "waiting" | "working" | "finished" | "done";
+  state: "waiting" | "working" | "stuck" | "finished" | "done";
+  /** The task it is the row of. */
+  of?: TaskRow;
+}
+
+/** What a task's row in Activity holds besides its newest conversation. */
+export interface TaskRow {
+  task: TaskSummary;
+  /** Its conversations on this device, the newest first. */
+  chats: ActivityRow[];
+  /** The step its newest conversation is on. */
+  step: TaskStep | null;
+  /** What it waits for the person for: its open Inbox items, or to be told whether it's done. */
+  needs: "items" | "check" | null;
+  /** How many of its Inbox items are open. */
+  items: number;
 }
 
 /**
@@ -32,27 +54,87 @@ export const chatKey = (row: { space: string; id: string }) => `${row.space}\n${
 /** Whether the person has seen how `row`'s last answer ended. */
 const seenEnd = (row: ActivityRow, seen: Seen) => !row.answered || row.answered <= Math.max(seen.since, seen.at[chatKey(row)] ?? 0);
 
+/** What the window knows of each open space's work, by folder. */
+export interface Work {
+  /** Its tasks. */
+  tasks?: Record<string, TaskSummary[]>;
+  /** Its open Inbox items. */
+  items?: Record<string, InboxItem[]>;
+}
+
 /**
  * Every open space's conversations (`chats`, by folder, the newest first)
- * with the answers being written added, in one list: those that wait for
- * the person, then those at work, then those that finished since they were
- * last `seen`, then the rest; the newest first within each.
+ * with the answers being written added, in one list, those of a task as
+ * one row for it: those that wait for the person, then those at work, then
+ * those that finished since they were last `seen`, then the rest; the
+ * newest first within each. A task without a conversation on this device
+ * isn't listed.
  */
 export function activity(
   chats: Record<string, ChatSummary[]>,
   writing: Answering[],
   spaces: string[],
   seen: Seen = { since: Infinity, at: {} },
+  work: Work = {},
 ): ActivityRow[] {
-  const rank = { waiting: 0, working: 1, finished: 2, done: 3 } as const;
+  const rank = { waiting: 0, stuck: 0, working: 1, finished: 2, done: 3 } as const;
   return spaces
-    .flatMap((space) =>
-      chatsWithAnswers(chats[space] ?? [], writing, space).map(({ answering, asking, ...chat }): ActivityRow => {
+    .flatMap((space) => {
+      const rows = chatsWithAnswers(chats[space] ?? [], writing, space).map(({ answering, asking, ...chat }): ActivityRow => {
         const row: ActivityRow = { ...chat, space, state: asking ? "waiting" : answering ? "working" : "done" };
         return row.state === "done" && !seenEnd(row, seen) ? { ...row, state: "finished" } : row;
-      }),
-    )
+      });
+      return byTask(rows, work.tasks?.[space] ?? [], work.items?.[space] ?? [], seen);
+    })
     .sort((a, b) => rank[a.state] - rank[b.state] || b.asked - a.asked);
+}
+
+/** `rows` (the newest first) with those of each of `tasks` as one row for it, in the place of its newest. */
+function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], seen: Seen): ActivityRow[] {
+  const out: ActivityRow[] = [];
+  const done = new Set<string>();
+  for (const row of rows) {
+    const task = row.task ? tasks.find((t) => t.id === row.task) : undefined;
+    if (!task) {
+      out.push(row);
+      continue;
+    }
+    if (done.has(task.id)) continue;
+    done.add(task.id);
+    // Under it, they say whether they work or wait; that one finished is the task's to say.
+    const chats = rows.filter((r) => r.task === task.id).map((r): ActivityRow => (r.state === "finished" ? { ...r, state: "done" } : r));
+    out.push(taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen));
+  }
+  return out;
+}
+
+/** A task's row, from its conversations (the newest first) and how many of its Inbox items are open. */
+export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen): ActivityRow {
+  const newest = chats[0];
+  // Done since the person last saw it: its newest conversation's end, unseen.
+  const unseen = !seenEnd(newest, seen);
+  const allDone = task.steps.length > 0 && task.steps.every((s) => s.done !== null);
+  const asks = chats.some((c) => c.state === "waiting");
+  const needs = items > 0 || asks ? "items" : null;
+  const working = chats.some((c) => c.state === "working");
+  const state: ActivityRow["state"] =
+    asks || items > 0
+      ? "waiting"
+      : working
+        ? "working"
+        : allDone
+          ? unseen ? "finished" : "done"
+          : newest.failed
+            ? "stuck"
+            : "waiting";
+  const step = task.steps.find((s) => s.id === newest.step) ?? null;
+  return {
+    ...newest,
+    // One conversation looks as it does on its own; more are the task's.
+    title: chats.length > 1 ? task.title || newest.title : newest.title,
+    state,
+    of: { task, chats, step, needs: needs ?? (state === "waiting" ? "check" : null), items },
+  };
 }
 
 /**

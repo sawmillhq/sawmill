@@ -39,6 +39,7 @@ use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Requ
 use crate::commands::{self, AppState, CmdResult};
 use crate::inbox;
 use crate::mcp::NEW_AGENT;
+use crate::tasks::{self, OnTask};
 use crate::tree;
 use crate::util::now_ms;
 
@@ -74,6 +75,9 @@ struct Chat {
     /// question names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     title: Option<String>,
+    /// The task and step it works on (`tasks.rs`), if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    task: Option<OnTask>,
     #[serde(default)]
     turns: Vec<Turn>,
 }
@@ -199,6 +203,11 @@ pub struct ChatSummary {
     model: Option<String>,
     effort: Option<String>,
     fast: Option<bool>,
+    /// The task and step it works on, by id.
+    task: Option<String>,
+    step: Option<String>,
+    /// Its last answer failed or was stopped.
+    failed: bool,
 }
 
 /// How much of a chat's first question names it.
@@ -228,6 +237,12 @@ fn list(root: &Path) -> Vec<ChatSummary> {
                 title: chat.name()?,
                 asked: chat.turns.last()?.asked,
                 answered: chat.turns.last()?.answered,
+                failed: chat
+                    .turns
+                    .last()
+                    .is_some_and(|turn| turn.problem.is_some() || turn.stopped),
+                task: chat.task.as_ref().map(|on| on.task.clone()),
+                step: chat.task.map(|on| on.step),
                 agent: chat.agent,
                 model: chat.model,
                 effort: chat.effort,
@@ -315,6 +330,8 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 /// stays with the agent it started with; one that's gone from the space
 /// isn't asked. `sawyer` is what Sawyer may use on this device, for a chat
 /// with Sawyer or one making an agent; an agent's is beside it in the space.
+/// `task`: the task and step a new chat works on; one that has started
+/// keeps its own, or the one its first report made.
 // Each is something else the question needs.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn ask(
@@ -322,6 +339,7 @@ pub(crate) fn ask(
     root: &Path,
     chat_id: &str,
     agent: Option<&str>,
+    task: Option<OnTask>,
     sawyer: Option<OnDevice>,
     question: String,
     with: With,
@@ -333,11 +351,23 @@ pub(crate) fn ask(
     let id = provider.about().id;
     let asked = now_ms();
     let chat = Chat::load(root, chat_id);
-    let agent = if chat.turns.is_empty() {
-        agent.map(str::to_string)
+    let (agent, mut on) = if chat.turns.is_empty() {
+        (agent.map(str::to_string), task)
     } else {
-        chat.agent
+        (chat.agent, chat.task)
     };
+    // Only an agent works on a task, and only on one of the space's.
+    if agent.as_deref().is_none_or(|agent| agent == NEW_AGENT)
+        || on.as_ref().is_some_and(|on| !tasks::exists(&ws, on))
+    {
+        on = None;
+    }
+    // A new conversation on a step that was done opens it again.
+    if chat.turns.is_empty()
+        && let Some(on) = &on
+    {
+        tasks::reopen(&ws, on);
+    }
     // Making an agent is Sawyer's work, with what Sawyer may use.
     let device = match agent.as_deref() {
         None | Some(NEW_AGENT) => sawyer,
@@ -382,6 +412,10 @@ pub(crate) fn ask(
         },
         _ => prompt,
     };
+    let prompt = match on.as_ref().and_then(|on| tasks::told(&ws, on)) {
+        Some(told) => format!("[{told}]\n\n{prompt}"),
+        None => prompt,
+    };
     let request = Request {
         prompt,
         instructions,
@@ -398,6 +432,7 @@ pub(crate) fn ask(
         },
         record: Some(record_for(root, asked)),
         model: model.as_ref().map(Asked::with).unwrap_or_default(),
+        task: on.clone(),
     };
     let mut conversation = None;
     // The agent this chat made, if it made one.
@@ -447,6 +482,10 @@ pub(crate) fn ask(
                     if name == "create_agent" && !failed {
                         made = made_agent(&result);
                     }
+                    // Its first report made the task it works on from then on.
+                    if name == "report" && !failed && on.is_none() {
+                        on = reported_in(&result).filter(|on| tasks::exists(&ws, on));
+                    }
                     let step = steps::Step {
                         after: Some(turn.answer.encode_utf16().count()),
                         ..steps::step(&ws, &name, &input, &result, failed, places.as_ref())
@@ -492,6 +531,9 @@ pub(crate) fn ask(
             chat.provider = Some(id.to_string());
         }
         chat.turns.push(turn.clone());
+        if on.is_some() {
+            chat.task = on;
+        }
         if let Some(model) = model {
             chat.model = Some(model.model);
             chat.effort = Some(model.effort);
@@ -524,6 +566,15 @@ fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read
     if more && let Err(e) = agents::device::set(root, made, access) {
         crate::devlog::warn("agents", format!("Couldn't give the new agent its folders: {e}"));
     }
+}
+
+/// The task and step a report went to, from what `report` answered.
+fn reported_in(result: &str) -> Option<OnTask> {
+    let result: serde_json::Value = serde_json::from_str(result).ok()?;
+    Some(OnTask {
+        task: result["task"].as_str()?.to_string(),
+        step: result["step"].as_str()?.to_string(),
+    })
 }
 
 /// The new agent's id, from what `create_agent` answered.
@@ -604,6 +655,7 @@ pub async fn chat_ask(
     ai: State<'_, AiState>,
     chat: String,
     agent: Option<String>,
+    task: Option<OnTask>,
     question: String,
     page: Option<String>,
     model: Option<String>,
@@ -644,6 +696,7 @@ pub async fn chat_ask(
             &root,
             &chat,
             agent.as_deref(),
+            task,
             device::sawyer(&app),
             question,
             With::Page(page.as_deref()),

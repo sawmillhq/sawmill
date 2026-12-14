@@ -22,6 +22,7 @@ mod person;
 mod search;
 mod session;
 mod show;
+mod tasks;
 mod terminal;
 mod trash;
 mod tree;
@@ -264,6 +265,9 @@ pub fn run() {
             inbox::inbox_list,
             inbox::inbox_done,
             inbox::inbox_answer,
+            tasks::task_list,
+            tasks::task_start,
+            tasks::task_done,
             commands::dev_info,
             commands::dev_log_entries,
             commands::dev_log_clear,

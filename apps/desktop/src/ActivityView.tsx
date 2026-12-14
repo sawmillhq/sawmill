@@ -14,6 +14,7 @@ const done = (row: ActivityRow) => row.state === "done" || row.state === "finish
 
 const GROUPS = [
   { state: "waiting", title: "Waiting for you" },
+  { state: "stuck", title: "Stuck" },
   { state: "working", title: "At work" },
   { state: "finished", title: "Just finished" },
   { state: "done", title: "Earlier" },

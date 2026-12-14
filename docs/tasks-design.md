@@ -1,8 +1,11 @@
 # Tasks: work with an end, in steps
 
-**Status: being designed, nothing built.** The main choices were decided
-on 2026-12-14 ([Decided so far](#decided-so-far)); the rest is the design
-proposed to go with them, not confirmed point by point. It builds on
+**Status: step 1 of the [order](#order) is built** (#380): the `task`
+field, a task for every skill started and every Inbox item reported from a
+conversation without one, `finish`, and Activity listing tasks. The main
+choices were decided on 2026-12-14 ([Decided so far](#decided-so-far));
+the rest is the design proposed to go with them, not confirmed point by
+point. It builds on
 [product-design.md](product-design.md) and
 [agents-design.md](agents-design.md), and says at the end what it changes
 in them.
@@ -412,6 +415,30 @@ Each step is useful without the next.
    agent" in the roadmap.
 5. **Workflows.** Rows as tasks, steps for new rows, the board by step.
 6. **People.** Steps given to a person, with step 7.
+
+## As built
+
+Step 1, as it differs from the design above or adds to it:
+
+- **One step a task.** A started skill's step is the skill; a task made by
+  a report is named after the item, and so is its step.
+- **The conversation says its task** in a line under its title bar: the
+  task's name, and "Done" with what came of it, or "Not done yet" with
+  "Mark done". That is where "Needs you: is this done?" is answered for
+  now; "Carry on" is the message box.
+- **The MCP server is told the task** it works on (`--task <id> --step
+  <id>`); a report without one makes the task, and the app takes it from
+  the report's answer into the conversation. A report that updates an
+  item of a task carries on in that task.
+- **What an agent is told:** the task's title, its steps with whether each
+  is done, and the step it's on, with each question; how to work in a task
+  is the built-in skill `tasks`.
+- **Activity lists a task only with a conversation on this device;** tasks
+  on every device come with step 4. Conversations under a task say whether
+  they work or wait; that it finished is the task's row to say.
+- **Left for later:** clearing the tasks a schedule made (#382), and the
+  task's own view in Work (#383); until then a task page opened from search
+  opens as a page.
 
 ## Open questions
 

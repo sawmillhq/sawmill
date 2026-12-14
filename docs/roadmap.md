@@ -241,13 +241,7 @@ this order, each useful without the next. The first is next in step 5,
 for the email agent that is in daily use, and "Steps" comes before the
 video pipeline, which needs it.
 
-- [ ] **Tasks around what exists.** A page with a `task` field. A skill
-      that is started (its button, "Run", a schedule) and an Inbox item
-      reported from a chat each make one, with one step. Conversations
-      and Inbox items name their task, an answer from the Inbox carries
-      on in it, the agent finishes its step with what came of it, and
-      Activity lists tasks with their conversations under them. This
-      says whether the email round is done.
+- [x] **Tasks around what exists** (#380, #384); clearing scheduled tasks is #382.
 - [ ] **Steps.** An agent plans them and a person adds and changes them;
       the task's view in Work, the line of steps in a conversation,
       "Start" on a step, and what an agent is told about its task.

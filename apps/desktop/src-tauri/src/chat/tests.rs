@@ -86,6 +86,7 @@ fn run_in(
         chat,
         None,
         None,
+        None,
         question.to_string(),
         With::Page(page),
         None,
@@ -261,6 +262,7 @@ fn an_agents_open_items_go_with_the_question_not_its_instructions() {
             "100",
             Some(&coach),
             None,
+            None,
             question.into(),
             With::Page(None),
             None,
@@ -302,6 +304,7 @@ fn a_chat_with_an_agent_stays_with_it() {
             root,
             chat,
             agent,
+            None,
             None,
             "Hi".into(),
             With::Page(None),
@@ -364,6 +367,7 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
             chat,
             agent,
             None,
+            None,
             "Hi".into(),
             With::Page(None),
             None,
@@ -403,6 +407,7 @@ fn sawyer_is_told_what_it_has_on_this_device() {
             dir.path(),
             chat,
             agent,
+            None,
             Some(sawyer.clone()),
             "Hi".into(),
             With::Page(None),
@@ -476,6 +481,7 @@ fn a_stopped_answer_is_kept_as_far_as_it_got() {
         &provider,
         dir.path(),
         "100",
+        None,
         None,
         None,
         "Go on".into(),
@@ -623,6 +629,7 @@ fn a_made_agent_gets_the_folders_it_was_made_from() {
         root,
         "100",
         Some(NEW_AGENT),
+        None,
         Some(sawyer),
         "Make an email agent".into(),
         With::Page(None),
@@ -651,6 +658,7 @@ fn a_chat_keeps_the_model_it_was_asked_with() {
             "900",
             None,
             None,
+            None,
             "Hi".into(),
             With::Page(None),
             Some(models::Choice {
@@ -672,4 +680,119 @@ fn a_chat_keeps_the_model_it_was_asked_with() {
     let asked = provider.models.lock().unwrap();
     assert_eq!(asked[0].effort.as_deref(), Some("high"));
     assert_eq!(asked[1].model.as_deref(), Some("sonnet"));
+}
+
+#[test]
+fn a_chat_keeps_the_task_it_works_on_and_its_agent_is_told_of_it() {
+    let dir = workspace();
+    let root = dir.path();
+    let ws = Workspace::new(root);
+    let email = ws.create_agent("Email", "").unwrap();
+    let skill = ws.create_skill(&email, "Triage the inbox", "").unwrap();
+    let on = tasks::start(
+        &ws,
+        &email,
+        &skill,
+        "Triage, Mon 8:00",
+        &docsync::tasks::By::Schedule(skill.clone()),
+    )
+    .unwrap();
+    let provider = Scripted::default();
+    let ask_in = |chat: &str, task: Option<OnTask>| {
+        ask(
+            &provider,
+            root,
+            chat,
+            Some(&email),
+            task,
+            None,
+            "Do it".into(),
+            With::Page(None),
+            None,
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    ask_in("100", Some(on.clone()));
+    let prompt = provider.asked.lock().unwrap()[0].0.clone();
+    assert!(
+        prompt.contains("the step “Triage the inbox” of the task “Triage, Mon 8:00”"),
+        "{prompt}"
+    );
+    let listed = &list(root)[0];
+    assert_eq!(
+        (listed.task.as_deref(), listed.step.as_deref()),
+        (Some(on.task.as_str()), Some(on.step.as_str()))
+    );
+    assert!(!listed.failed);
+
+    // A started chat keeps its own.
+    ask_in("100", None);
+    assert_eq!(list(root)[0].task.as_deref(), Some(on.task.as_str()));
+
+    // A new one on a step that was done opens it again.
+    let done = docsync::tasks::Done {
+        at: 1,
+        by: None,
+        result: "Done".into(),
+        pages: vec![],
+    };
+    ws.finish_step(&on.task, &on.step, &done).unwrap();
+    ask_in("200", Some(on.clone()));
+    assert!(!ws.read_task(&on.task).unwrap().all_done());
+}
+
+#[test]
+fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
+    let dir = workspace();
+    let root = dir.path();
+    let ws = Workspace::new(root);
+    let email = ws.create_agent("Email", "").unwrap();
+    let made = ws
+        .create_task("Reply to Anna", None, &[docsync::tasks::NewStep::default()], 1)
+        .unwrap();
+    let reported = |task: &str, step: &str| Scripted {
+        events: vec![
+            Event::Tool {
+                id: "1".into(),
+                name: "report".into(),
+                input: json!({ "name": "anna" }),
+            },
+            Event::ToolDone {
+                id: "1".into(),
+                failed: false,
+                result: json!({ "id": "x", "did": "made", "task": task, "step": step }).to_string(),
+            },
+        ],
+        ..Scripted::default()
+    };
+    let go = |provider: &Scripted, chat: &str| {
+        ask(
+            provider,
+            root,
+            chat,
+            Some(&email),
+            None,
+            None,
+            "Go".into(),
+            With::Page(None),
+            None,
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    let step = made.steps[0].id.clone();
+    go(&reported(&made.id, &step), "100");
+    let listed = list(root).into_iter().find(|c| c.id == "100").unwrap();
+    assert_eq!(
+        (listed.task.as_deref(), listed.step.as_deref()),
+        (Some(made.id.as_str()), Some(step.as_str()))
+    );
+
+    // Only a task the space has.
+    go(&reported("../elsewhere", "s"), "200");
+    let listed = list(root).into_iter().find(|c| c.id == "200").unwrap();
+    assert_eq!(listed.task, None);
 }

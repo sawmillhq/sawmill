@@ -91,4 +91,9 @@ export interface ChatSummary {
   model?: string | null;
   effort?: string | null;
   fast?: boolean | null;
+  /** The task and step it works on, by id; missing: none. */
+  task?: string | null;
+  step?: string | null;
+  /** Its last answer failed or was stopped. */
+  failed?: boolean;
 }

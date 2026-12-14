@@ -1,9 +1,11 @@
 // "Activity" in Work's sidebar (product-design.md, "The sidebar"): every
-// space's conversations as a list, with the whole of it in the main pane
+// space's tasks and the conversations of none as a list, a task's
+// conversations folding out under it, with the whole of it in the main pane
 // (ActivityView.tsx), and the button that starts a new one with whoever
 // was talked to last. The logic is in activity.ts.
-import { Activity as ActivityIcon, ChevronDown, ChevronRight, CircleCheck, Sparkles } from "lucide-react";
-import { type ActivityRow, type Who, agentOf, listed, whoName } from "./activity.ts";
+import { useState } from "react";
+import { Activity as ActivityIcon, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Sparkles } from "lucide-react";
+import { type ActivityRow, type Who, agentOf, chatKey, listed, whoName } from "./activity.ts";
 import type { AgentSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
@@ -23,7 +25,14 @@ export function WhoIcon({ agents, who, size }: { agents: Agents; who: Who; size:
 }
 
 /** What a row says of its state, for whoever can't see its sign. */
-const STATE = { waiting: "waits for you", working: "at work", finished: "finished", done: "" } as const;
+const STATE = { waiting: "waits for you", working: "at work", stuck: "stuck", finished: "finished", done: "" } as const;
+
+/** What a row says of where it stands, in a word or a few. */
+function stateLabel(row: ActivityRow): string {
+  if (row.of?.needs === "check") return "needs you: is this done?";
+  if (row.of?.needs === "items" && row.of.items > 0) return row.of.items === 1 ? "1 in the Inbox" : `${row.of.items} in the Inbox`;
+  return STATE[row.state];
+}
 
 /**
  * A conversation's state at a glance: the spinner while it works, a dot
@@ -33,6 +42,7 @@ export function StateSign({ state }: { state: ActivityRow["state"] }) {
   if (state === "working") return <SawSpinner size={12} />;
   if (state === "waiting") return <span className="activity-waiting" aria-hidden />;
   if (state === "finished") return <CircleCheck className="activity-finished" size={13} aria-hidden />;
+  if (state === "stuck") return <CircleAlert className="activity-stuck" size={13} aria-hidden />;
   return null;
 }
 
@@ -65,6 +75,31 @@ export function ActivityList({
 }) {
   const expanded = activityListOpen.use() === "on";
   const shown = listed(rows);
+  // The tasks whose conversations are folded out, by their row's key.
+  const [unfoldedTasks, setUnfoldedTasks] = useState<Set<string>>(new Set());
+  const isOn = (row: ActivityRow) => showing?.space === row.space && showing.chat === row.id;
+  // A function, not a component: a component made in each render would be a new one, and lose the focus.
+  const rowButton = (row: ActivityRow, className: string) => {
+    const on = isOn(row);
+    const title = row.title || "Untitled";
+    const state = stateLabel(row);
+    const about = [whoName(agents, row), spaceName(row.space), state || chatWhen(row.answered ?? row.asked)];
+    return (
+      <button
+        className={className + (on ? " selected" : "")}
+        title={`${title}\n${about.filter(Boolean).join(" · ")}`}
+        aria-label={[title, state].filter(Boolean).join(", ")}
+        aria-current={on ? "page" : undefined}
+        onClick={() => onOpen(row)}
+      >
+        <span className="tree-icon" aria-hidden>
+          <WhoIcon agents={agents} who={row} size={16} />
+        </span>
+        <span className={"tree-title" + (row.state === "finished" ? " activity-new-answer" : "")}>{title}</span>
+        <StateSign state={row.state} />
+      </button>
+    );
+  };
   return (
     <section className="activity" aria-label="Activity">
       <div className="space-header">
@@ -79,7 +114,7 @@ export function ActivityList({
         </button>
         {!expanded && (
           <span className="activity-signs">
-            {(["working", "finished", "waiting"] as const).map(
+            {(["working", "finished", "stuck", "waiting"] as const).map(
               (state) => rows.some((r) => r.state === state) && <StateSign key={state} state={state} />,
             )}
           </span>
@@ -88,24 +123,41 @@ export function ActivityList({
       {expanded && rows.length > 0 && (
         <ul className="tree-level">
           {shown.rows.map((row) => {
-            const on = showing?.space === row.space && showing.chat === row.id;
-            const title = row.title || "Untitled";
-            const about = [whoName(agents, row), spaceName(row.space), STATE[row.state] || chatWhen(row.answered ?? row.asked)];
+            const key = chatKey(row);
+            const under = row.of && row.of.chats.length > 1 ? row.of.chats : null;
+            const unfolded = !!under && unfoldedTasks.has(key);
+            const fold = () =>
+              setUnfoldedTasks((now) => {
+                const next = new Set(now);
+                if (!next.delete(key)) next.add(key);
+                return next;
+              });
             return (
-              <li key={`${row.space}\n${row.id}`}>
-                <button
-                  className={"tree-row row-button" + (on ? " selected" : "")}
-                  title={`${title}\n${about.filter(Boolean).join(" · ")}`}
-                  aria-label={[title, STATE[row.state]].filter(Boolean).join(", ")}
-                  aria-current={on ? "page" : undefined}
-                  onClick={() => onOpen(row)}
-                >
-                  <span className="tree-icon" aria-hidden>
-                    <WhoIcon agents={agents} who={row} size={16} />
-                  </span>
-                  <span className={"tree-title" + (row.state === "finished" ? " activity-new-answer" : "")}>{title}</span>
-                  <StateSign state={row.state} />
-                </button>
+              <li key={key}>
+                {under ? (
+                  <div className={"tree-row" + (isOn(row) ? " selected" : "")}>
+                    <button
+                      className="disclosure"
+                      aria-label={unfolded ? "Hide its conversations" : "Show its conversations"}
+                      aria-expanded={unfolded}
+                      onClick={fold}
+                    >
+                      {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    </button>
+                    {rowButton(row, "row-button")}
+                  </div>
+                ) : (
+                  rowButton(row, "tree-row row-button")
+                )}
+                {unfolded && under && (
+                  <ul className="tree-level activity-under" aria-label={`Conversations of “${row.title || "Untitled"}”`}>
+                    {under.map((chat) => (
+                      <li key={chatKey(chat)}>
+                        {rowButton(chat, "tree-row row-button")}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             );
           })}

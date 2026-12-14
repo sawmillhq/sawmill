@@ -376,6 +376,7 @@ esac
             device: None,
             conversation,
             record: None,
+            task: None,
             model: Default::default(),
         }
     }

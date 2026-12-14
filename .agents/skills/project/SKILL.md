@@ -612,9 +612,12 @@ For the `architecture` skill:
   share `ai::ONCE` (`ai_stop`). In the window they live in `answers`
   (ChatPanel.tsx), not in the panel's state, so they outlast a remount
   (the panel is keyed by space).
-- Mounting ChatPanel alone needs `SpaceContext` set and aliases for
-  `@tauri-apps/api` and `micromark*` too, and `<Dialogs />` beside it to
-  see its questions.
+- Mounting ChatPanel alone needs `SpaceContext` set and an alias for
+  `@tauri-apps/api` too, and `<Dialogs />` beside it to see its questions.
+  Alias only what the scratch file imports itself: the app's files find
+  their own packages, and a pattern such as `micromark*` also catches the
+  editor package's `micromark-util-*`, which then don't load. The page
+  icons plugin (`icons.vite.ts`) needs the scratch config to be a `.ts`.
 - To look at a part of the window that calls the Rust side (Settings › AI),
   mount it alone as under "Testing the editor" with `mockIPC` from
   `@tauri-apps/api/mocks`. A `Channel` argument arrives as the object: call

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { type ActivityRow, type Who, activity, listed, seeing, talkedToLast } from "./activity.ts";
-import type { ChatSummary } from "./api.ts";
+import type { ChatSummary, InboxItem, TaskSummary } from "./api.ts";
 import { type Answering, NEW_AGENT, asked } from "./chat.ts";
 
 const chat = (id: string, asked: number, agent: string | null = null, answered?: number): ChatSummary => ({
@@ -107,4 +107,55 @@ test("only the last conversations seen are kept", () => {
   let seen = { since: 0, at: {} };
   for (const id of ["1", "2", "3"]) seen = seeing(seen, { ...row("/a", id, 1, null), answered: Number(id) }, 2);
   expect(seen.at).toEqual({ "/a\n3": 3, "/a\n2": 2 });
+});
+
+const task = (id: string, done: boolean): TaskSummary => ({
+  id,
+  title: `Task ${id}`,
+  made: 1,
+  steps: [{ id: "s", title: "Triage", agent: "mail", skill: "triage", done: done ? 5 : null, result: done ? "14 archived" : null }],
+});
+const onTask = (c: ChatSummary, failed = false): ChatSummary => ({ ...c, agent: "mail", task: "t", step: "s", failed });
+const item = { task: "t" } as InboxItem;
+
+test("a task's conversations are one row, in the place of its newest, titled after the task once there are several", () => {
+  const chats = { "/a": [onTask(chat("3", 300, null, 310)), chat("2", 200, null, 210), onTask(chat("1", 100, null, 110))] };
+  const rows = activity(chats, [], ["/a"], undefined, { tasks: { "/a": [task("t", true)] } });
+  expect(rows.map((r) => [r.id, r.title])).toEqual([
+    ["3", "Task t"],
+    ["2", "Chat 2"],
+  ]);
+  expect(rows[0].of?.chats.map((c) => c.id)).toEqual(["3", "1"]);
+  // Finished is the task's to say, not each of its conversations'.
+  const unseen = activity(chats, [], ["/a"], { since: 0, at: {} }, { tasks: { "/a": [task("t", true)] } });
+  expect([unseen[0].state, ...unseen[0].of!.chats.map((c) => c.state)]).toEqual(["finished", "done", "done"]);
+  // One conversation looks as it does on its own.
+  const one = activity({ "/a": [onTask(chat("3", 300, null, 310))] }, [], ["/a"], undefined, { tasks: { "/a": [task("t", true)] } });
+  expect(one[0].title).toBe("Chat 3");
+});
+
+test("where a task stands follows from its step, its conversations and its Inbox items", () => {
+  const seen = { since: 0, at: {} };
+  const state = (chats: ChatSummary[], done: boolean, items: InboxItem[] = [], writing: Answering[] = []) => {
+    const [row] = activity({ "/a": chats }, writing, ["/a"], seen, { tasks: { "/a": [task("t", done)] }, items: { "/a": items } });
+    return [row.state, row.of?.needs];
+  };
+  const ended = onTask(chat("1", 100, null, 110));
+  // Its items wait for the person.
+  expect(state([ended], false, [item])).toEqual(["waiting", "items"]);
+  // At work.
+  expect(state([ended], false, [], [{ ...writing("/a", "1", 120), task: "t", step: "s" }])).toEqual(["working", null]);
+  // Ended without the step being done: is it?
+  expect(state([ended], false)).toEqual(["waiting", "check"]);
+  // Failed with the step open.
+  expect(state([onTask(chat("1", 100, null, 110), true)], false)).toEqual(["stuck", null]);
+  // Done, and not seen yet.
+  expect(state([ended], true)).toEqual(["finished", null]);
+  // An item still open keeps a done step's task waiting.
+  expect(state([ended], true, [item])).toEqual(["waiting", "items"]);
+});
+
+test("a conversation of a task that isn't in the space stays a row of its own", () => {
+  const rows = activity({ "/a": [onTask(chat("1", 100))] }, [], ["/a"], undefined, { tasks: { "/a": [] } });
+  expect(rows.map((r) => [r.id, r.of])).toEqual([["1", undefined]]);
 });

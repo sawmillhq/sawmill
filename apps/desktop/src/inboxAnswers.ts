@@ -39,7 +39,9 @@ export function useInboxAnswers(
       const chat = newChatId();
       relays.current.add(`${space}\n${chat}`);
       const said = group.map((one) => one.said).join("\n");
-      const where = { workspace: space, chat, agent };
+      // It carries on in the items' task, which the Rust side finds from them too.
+      const { task, step } = group[0];
+      const where = { workspace: space, chat, agent, task, step };
       void answers.ask(
         (chat, _agent, _question, _page, onProgress) =>
           spaceApi(space).inbox.answer(
