@@ -6,10 +6,11 @@ import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AgentList } from "./AgentList.tsx";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary, OnTask, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { runQuestion } from "./schedules.ts";
 import { SpaceContext } from "./space.ts";
+import { TaskTop } from "./TaskTop.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -70,11 +71,15 @@ const TASK = {
   id: "t1",
   title: "Triage, Mon 8:00",
   made: 1,
-  steps: [{ id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null }],
+  done: null,
+  steps: [
+    { id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null, skipped: null },
+    { id: "s2", title: "Report", agent: "mail", skill: null, done: null, result: null, skipped: null },
+  ],
 };
 
 /** The conversation beside the skill's page, starting with `startWith`. */
-async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"], onOpenTask = (_task: string) => {}) {
+async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"], onOpenTask = (_task: string) => {}, task: TaskSummary = TASK) {
   asked = [];
   mockIPC((cmd, args) => {
     if (cmd === "chat_list") return { chats: [], ai: "Claude Code" };
@@ -113,9 +118,21 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           startWith,
           onStarted: noop,
           onShowing: noop,
-          tasks: [TASK],
-          onTaskDone: noop,
-          onOpenTask,
+          taskTop: (on: OnTask, working: boolean) =>
+            createElement(TaskTop, {
+              on,
+              working,
+              task: on.task === task.id ? task : undefined,
+              row: undefined,
+              chats: [],
+              chat: null,
+              items: [],
+              onOpenTask,
+              onOpenChat: noop,
+              onOpenItem: noop,
+              onChanged: noop,
+              onError: noop,
+            }),
         }),
       ),
     ),
@@ -150,4 +167,19 @@ it("asks a new chat started on a task's step on that step, and leads to the task
 
   act(() => document.querySelector<HTMLButtonElement>(".chat-task-title")!.click());
   expect(onOpenTask).toHaveBeenCalledWith("t1");
+});
+
+it("shows all of a task of one step at the top of its conversation: where it stands, what came of it, and marking it done", async () => {
+  const one: TaskSummary = { ...TASK, steps: [{ ...TASK.steps[0], done: 5, result: "14 archived, 5 sent" }] };
+  await showChat({ agent: "mail", task: { task: "t1", step: "s1" } }, undefined, one);
+  const top = () => document.querySelector("[aria-label='Task “Triage, Mon 8:00”']");
+  await vi.waitFor(() => expect(top()).not.toBeNull());
+  expect(top()!.querySelector(".chat-task-name")?.textContent).toBe("Triage, Mon 8:00");
+  expect(top()!.textContent).toContain("Done");
+  expect(top()!.querySelector(".chat-task-result")?.textContent).toBe("14 archived, 5 sent");
+  // Done by its step: nothing to mark, and no link to a task that is this.
+  expect(top()!.querySelector("button")).toBeNull();
+  const open: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
+  await showChat({ agent: "mail", task: { task: "t1", step: "s1" } }, undefined, open);
+  await vi.waitFor(() => expect(top()?.querySelector("button")?.textContent).toBe("Mark as done"));
 });

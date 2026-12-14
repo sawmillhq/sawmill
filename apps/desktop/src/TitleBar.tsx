@@ -151,8 +151,8 @@ export function PageTitleBar({
   /** The button that opens the conversation beside what's shown, while it isn't showing. */
   ask?: ReactNode;
   onSelect: (id: string) => void;
-  /** The open page's display options (null while it loads). */
-  display: PageDisplay | null;
+  /** The open page's display options (null while it loads); undefined for what isn't styled as a page (a task). */
+  display: PageDisplay | null | undefined;
   onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
   /** "…": what else can be done with the open page or agent. */
   menu?: ReactNode;
@@ -202,7 +202,7 @@ export function PageTitleBar({
         </button>
       )}
       {ask}
-      {trail.length > 0 && <PageStyleMenu display={display} onChange={onDisplayChange} />}
+      {trail.length > 0 && display !== undefined && <PageStyleMenu display={display} onChange={onDisplayChange} />}
       {menu}
     </TitleBar>
   );

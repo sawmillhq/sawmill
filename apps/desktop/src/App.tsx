@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ActivityRow, type Who, activity, seenChats, talkedToLast } from "./activity.ts";
+import { type ActivityRow, type Who, activity, doneTasks, oneStepChat, seenChats, taskChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
+import { DoneTasksView } from "./DoneTasksView.tsx";
 import { useAddPage } from "./AddPageDialog.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { showUpdate, useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
+import { type AgentSummary, type InboxItem, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
@@ -47,8 +47,10 @@ import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
 import { runQuestion } from "./schedules.ts";
-import { markDone, startSkill } from "./taskActions.ts";
-import { TaskSteps } from "./TaskSteps.tsx";
+import { useBadge, useSaveOnLeave, useShownPages } from "./windowEffects.ts";
+import { startSkill } from "./taskActions.ts";
+import { TaskTop } from "./TaskTop.tsx";
+import { TaskView } from "./TaskView.tsx";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
@@ -298,23 +300,8 @@ function WorkspaceView({
   useEffect(() => () => void (beforeRestart.current = async () => {}), [beforeRestart]);
 
   // An AI agent shows a page: it may have just made it, so the list first.
-  const showPage = useRef<(space: string, id: string) => void>(() => {});
-  showPage.current = (space, id) => void reload(space).then((list) => openPage(space, id, null, list));
-  useEffect(() => {
-    const unlisten = events.onShowPage((space, id) => showPage.current(space, id));
-    return () => void unlisten.then((f) => f());
-  }, []);
-
-  // Save before the window goes away or loses focus (and so before a sync on refocus).
-  useEffect(() => {
-    const flush = () => void page.current?.flush();
-    window.addEventListener("blur", flush);
-    window.addEventListener("beforeunload", flush);
-    return () => {
-      window.removeEventListener("blur", flush);
-      window.removeEventListener("beforeunload", flush);
-    };
-  }, []);
+  useShownPages((space, id) => void reload(space).then((list) => openPage(space, id, null, list)));
+  useSaveOnLeave(useCallback(() => void page.current?.flush(), []));
 
   useCloseGone(selected, openAgent, { pages, agents, open: open.map((w) => w.path) }, () => setMain(null));
   useKeepPlace(selected, openAgent, current.path);
@@ -359,14 +346,18 @@ function WorkspaceView({
     });
 
   // A page in the main pane. `keepChat`: see `keepChatBeside`.
-  const select = (space: string, id: string | null, find: string | null = null, keepChat = false) =>
-    afterSave(() => {
+  // A task of one step is its conversation, where it has one (activity.ts).
+  const select = (space: string, id: string | null, find: string | null = null, keepChat = false) => {
+    const own = id ? oneStepChat(tasks[space], chats[space], id) : undefined;
+    if (own) return fillChat(false, { space, with: { agent: own.agent, chat: own.id } });
+    return afterSave(() => {
       if (keepChat && id) keepChatBeside();
       side.put("library", null);
       setReveal(find);
       setChosenSpace(space);
       setMain(id ? { kind: "page", space, page: id } : null);
     });
+  };
 
   // An agent's page.
   const selectAgent = (space: string, id: string, keepChat = false) =>
@@ -410,8 +401,8 @@ function WorkspaceView({
   const openChat = (row: ActivityRow) => void fillChat(false, { space: row.space, with: { agent: row.agent, chat: row.id } });
   // A row of Activity: a task with more than one conversation opens as the task, in Work's main pane.
   const openActivity = (row: ActivityRow) => (row.of && row.of.chats.length > 1 ? void select(row.space, row.of.task.id) : openChat(row));
-  // Every conversation, or every schedule, in place of a page.
-  const openList = (kind: "activity" | "schedules") => afterSave(() => setMain({ kind }));
+  // Every conversation, every schedule, or every done task, in place of a page.
+  const openList = (kind: "activity" | "schedules" | "done") => afterSave(() => setMain({ kind }));
   // A new tab in `to`'s main pane (`fresh`: beside the tabs there are), or one shown again.
   const openBlank = (to: Mode, fresh = false) =>
     afterSave(() => {
@@ -491,12 +482,7 @@ function WorkspaceView({
   const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
     (item) => needsYou(item) && !heldAnswers.some((answer) => sameItem(answer, item)),
   );
-  // Its count on the app's icon too, where the system shows one (the Dock on macOS).
-  useEffect(() => {
-    getCurrentWindow()
-      .setBadgeCount(shownInbox.length || undefined)
-      .catch(() => {});
-  }, [shownInbox.length]);
+  useBadge(shownInbox.length);
 
   // Every open space's conversations, and who a new one is with.
   const writing = useAnswers();
@@ -505,6 +491,8 @@ function WorkspaceView({
     () => activity(chats, writing, openPaths.split("\n"), seen, { tasks, items: inboxItems }),
     [chats, writing, openPaths, seen, tasks, inboxItems],
   );
+  // The tasks that are done, which have left Activity.
+  const done = useMemo(() => doneTasks(tasks, openPaths.split("\n"), activityRows), [tasks, openPaths, activityRows]);
   // The task open in the main pane.
   const openTask = selected?.space === current.path ? tasks[current.path]?.find((t) => t.id === selected.page) : undefined;
   const stillAround = (who: Who) => !who.agent || !!agents[who.space]?.some((a) => a.id === who.agent);
@@ -517,7 +505,7 @@ function WorkspaceView({
   };
   // The open page, for the title bar's "…"; the row on show as a page, if it is one.
   const openPageSummary = shownPages.find((p) => p.id === selectedPage);
-  // Locking it from there, except a database (a task has no "…": it's never edited, TaskSteps.tsx).
+  // Locking it from there, except a database (a task has no "…": it's never edited, TaskView.tsx).
   const pageLock = openDisplay && openPageSummary && openPageSummary.kind !== "database"
     ? { locked: openDisplay.locked === "on", set: (on: boolean) => void changeDisplay("locked", on ? "on" : null) } : undefined;
   const openAgentSummary = currentAgents?.find((a) => a.id === shownAgent?.agent);
@@ -539,7 +527,7 @@ function WorkspaceView({
         ? select(place.space, place.page)
         : place.kind === "agent"
           ? selectAgent(place.space, place.agent)
-          : place.kind === "activity" || place.kind === "schedules"
+          : place.kind === "activity" || place.kind === "schedules" || place.kind === "done"
             ? openList(place.kind)
             : place.kind === "new"
               ? openBlank(place.mode)
@@ -685,10 +673,16 @@ function WorkspaceView({
     sidePageWidth.width,
   );
 
-  // Under a task's title: its steps (TaskSteps.tsx), whose conversations open beside it.
-  const taskSteps = (task: TaskSummary) => (
-    <TaskSteps task={task} rows={activityRows} agents={agents} showing={sideKind === "chat" ? showingChat : null}
-      onChat={(start) => chatBeside(current.path, start)} onDone={(on) => markDone(current.path, on, reload, setError)} />
+  // What the window knows of task `id` of the space at hand, and what's done with it.
+  const taskOf = (id: string) => ({
+    task: tasks[current.path]?.find((t) => t.id === id), row: activityRows.find((r) => r.space === current.path && r.of?.task.id === id),
+    chats: taskChats(id, current.path, chats[current.path] ?? [], activityRows), items: (inboxItems[current.path] ?? []).filter((i) => i.task === id),
+    onOpenItem: (item: InboxItem) => openItem({ ...item, space: current.path }), onChanged: () => void reload(current.path), onError: setError,
+  });
+  // A task (TaskView.tsx), whose conversations open beside it.
+  const taskView = (task: TaskSummary) => (
+    <TaskView key={`${current.path}\n${task.id}`} {...taskOf(task.id)} task={task} agents={agents} showing={sideKind === "chat" ? showingChat : null}
+      diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={(start) => chatBeside(current.path, start)} onOpenLink={openLink} onLoaded={onShown} />
   );
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
@@ -747,6 +741,7 @@ function WorkspaceView({
           openTask={openTask && { space: current.path, task: openTask.id }}
           activityOpen={main?.kind === "activity"}
           onOpenActivity={() => void openList("activity")}
+          done={{ count: done.length, open: main?.kind === "done", onOpen: () => void openList("done") }}
           scheduled={{ open: main?.kind === "schedules", onOpen: () => void openList("schedules"), onNew: () => setDialog("schedule") }}
           talkedToLast={lastTalkedTo}
           onNewChat={newChat}
@@ -786,7 +781,7 @@ function WorkspaceView({
                 // While the conversation isn't in sight: put away, or under a page in the side pane.
                 ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
                 onSelect={(id) => id !== selectedPage && void select(current.path, id)}
-                display={openDisplay}
+                display={openTask ? undefined : openDisplay}
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
                 // None for a task yet: what's done to a page (favorites, duplicating, moving) isn't for one.
                 menu={openTask ? undefined : openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
@@ -807,6 +802,8 @@ function WorkspaceView({
                   onChanged={(space) => void reload(space)}
                   onError={setError}
                 />
+              ) : main?.kind === "done" ? (
+                <DoneTasksView tasks={done} agents={agents} spaces={open} onOpen={(space, id) => void select(space, id)} />
               ) : main?.kind === "activity" ? (
                 <ActivityView
                   rows={activityRows}
@@ -847,6 +844,8 @@ function WorkspaceView({
                   onError={setError}
                   linkable={linkable}
                 />
+              ) : openTask ? (
+                taskView(openTask)
               ) : selectedPage ? (
                 <PageView
                   key={`${current.path}\n${selectedPage}`}
@@ -861,7 +860,7 @@ function WorkspaceView({
                   onDisplay={onDisplay}
                   onLoaded={onShown}
                   onLeftChanged={skillLeft}
-                  {...(openTask ? { top: taskSteps(openTask), readOnly: true } : skillHeading)}
+                  {...skillHeading}
                   onDeleted={async () => {
                     // An agent's page: its agent's page shows in its place.
                     if (openSkill?.agent) void selectAgent(current.path, openSkill.agent);
@@ -940,9 +939,8 @@ function WorkspaceView({
             startWith={chatWith}
             onStarted={clearChatWith}
             onShowing={onShowingChat}
-            tasks={tasks[current.path] ?? []}
-            onTaskDone={(on) => markDone(current.path, on, reload, setError)}
-            onOpenTask={(id) => void select(current.path, id, null, true)}
+            taskTop={(on, working) => <TaskTop on={on} working={working} {...taskOf(on.task)} chat={showingChat?.chat ?? null}
+              onOpenTask={(id) => void select(current.path, id, null, true)} onOpenChat={openChat} />}
           />
         )}
         <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />

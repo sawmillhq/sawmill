@@ -1,7 +1,10 @@
 // What the window does with tasks (tasks-design.md): a skill started
-// as one, and a step the person says is done.
-import { type OnTask, type PageSummary, failed, spaceApi } from "./api.ts";
+// as one, a step the person says is done, and the whole task marked done
+// or opened again.
+import type { ActivityRow } from "./activity.ts";
+import { type OnTask, type PageSummary, type TaskSummary, failed, spaceApi } from "./api.ts";
 import { log } from "./devlog.ts";
+import { ask } from "./Dialogs.tsx";
 import { taskTitle } from "./schedules.ts";
 
 /** Start `skill` of `agent` as a task of its own, by the person: `then` gets the step its conversation works on. */
@@ -17,4 +20,50 @@ export function markDone(space: string, on: OnTask, reload: (space: string) => u
   spaceApi(space)
     .tasks.done(on)
     .then(() => reload(space), (e) => setError(failed("mark it done", e)));
+}
+
+/** "its 2 Inbox items leave the Inbox, and the conversation at work on it is stopped": what marking a task done ends besides. */
+export function whatEnds(items: number, working: number): string | null {
+  const parts = [
+    items === 1 ? "its Inbox item leaves the Inbox" : items > 1 ? `its ${items} Inbox items leave the Inbox` : null,
+    working === 1 ? "the conversation at work on it is stopped" : working > 1 ? `the ${working} conversations at work on it are stopped` : null,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  const text = parts.join(", and ");
+  return text[0].toUpperCase() + text.slice(1) + ".";
+}
+
+/**
+ * The person marks `task` of `space` done, whatever its steps say: asked
+ * first when it ends something still open (its `items` in the Inbox, its
+ * `chats` at work on this device, which are stopped). The space is read
+ * again after.
+ */
+export async function finishTask(
+  space: string,
+  task: TaskSummary,
+  open: { items: number; chats: ActivityRow[] },
+  reload: (space: string) => unknown,
+  setError: (message: string) => void,
+) {
+  const working = open.chats.filter((c) => c.state === "working" || c.state === "waiting");
+  const ends = whatEnds(open.items, working.length);
+  const title = task.title || "Untitled";
+  if (ends && !(await ask(`${ends} The steps not done yet are skipped.`, { title: `Mark “${title}” as done?`, okLabel: "Mark as done" }))) return;
+  const api = spaceApi(space);
+  try {
+    await Promise.all(working.map((c) => api.chat.stop(c.id)));
+    await api.tasks.finish(task.id);
+    log("info", "tasks", `Marked task ${task.id} done`);
+  } catch (e) {
+    setError(failed("mark the task as done", e));
+  }
+  await reload(space);
+}
+
+/** The person opens `task` of `space` again, which was marked done. */
+export function reopenTask(space: string, task: string, reload: (space: string) => unknown, setError: (message: string) => void) {
+  spaceApi(space)
+    .tasks.reopen(task)
+    .then(() => reload(space), (e) => setError(failed("open the task again", e)));
 }

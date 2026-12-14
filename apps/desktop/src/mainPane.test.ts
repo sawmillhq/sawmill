@@ -118,6 +118,14 @@ beforeEach(() => {
           return { chats: space.chats, ai: "Claude Code" };
         case "task_list":
           return space.tasks ?? [];
+        case "task_finish":
+        case "task_reopen": {
+          const task = space.tasks!.find((t) => t.id === (args as { task: string }).task)!;
+          const finish = cmd === "task_finish";
+          task.done = finish ? 9 : null;
+          task.steps = task.steps.map((s) => ({ ...s, skipped: finish && s.done === null ? 9 : null }));
+          return null;
+        }
         case "set_page_display": {
           const { key, value } = args as { key: string; value: string | null };
           displays.push([id, key, value]);
@@ -419,10 +427,11 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
       id: "ep42",
       title: "Ep. 42",
       made: 1,
+      done: null,
       steps: [
-        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words" },
-        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null },
-        { id: "record", title: "Record", agent: null, skill: null, done: null, result: null },
+        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words", skipped: null },
+        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null, skipped: null },
+        { id: "record", title: "Record", agent: null, skill: null, done: null, result: null, skipped: null },
       ],
     },
   ];
@@ -454,10 +463,12 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   expect(steps()[0]).toContain("Write the script");
   expect(steps()[1]).toContain("Check the hook");
   expect(steps()[2]).toContain("You");
-  expect(main()?.textContent).toContain("Some notes.");
+  // Where it stands, under its title, and what its agents wrote in it.
+  expect(main()?.querySelector(".task-standing")?.textContent).toContain("1 of 3 done");
+  await vi.waitFor(() => expect(main()?.querySelector("[aria-label='Notes']")?.textContent).toContain("Some notes."));
   // Shown, not edited: its agents write it.
   expect(main()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("false");
-  expect(main()?.querySelector<HTMLInputElement>("input[aria-label='Page title']")?.readOnly).toBe(true);
+  expect(main()?.querySelector("input[aria-label='Page title']")).toBeNull();
   // No "…": what's done to a page (favorites, duplicating, moving, locking) isn't for a task.
   expect(document.querySelector(".titlebar button[aria-label^='More for']")).toBeNull();
 
@@ -472,6 +483,80 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await vi.waitFor(() => expect(document.querySelector("aside.chat:not([aria-hidden])")).toBeNull());
   await showing("page", "Work");
+});
+
+it("marks a task as done, which skips its open steps and moves it from Activity to the done tasks, until it's reopened", async () => {
+  SPACES[SPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
+  SPACES[SPACE].chats.push(
+    { ...chat("c1", "Write the script", 5), agent: "mail", task: "ep42", step: "script" },
+    { ...chat("c2", "Check the hook", 4), agent: "mail", task: "ep42", step: "hook" },
+  );
+  SPACES[SPACE].tasks = [
+    {
+      id: "ep42",
+      title: "Ep. 42",
+      made: 1,
+      done: null,
+      steps: [
+        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words", skipped: null },
+        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null, skipped: null },
+      ],
+    },
+  ];
+  await start();
+  await click(button("Work"));
+  const labelled = (text: string) => [...document.querySelectorAll<HTMLButtonElement>(".task-header button")].find((b) => b.textContent === text) ?? null;
+  const inActivity = () => document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']");
+  const doneTasks = () => [...document.querySelectorAll<HTMLButtonElement>(".activity .activity-all")].find((b) => b.textContent === "Done tasks");
+  await vi.waitFor(() => expect(inActivity()).not.toBeNull());
+  expect(doneTasks()).toBeUndefined();
+  await click(inActivity());
+  await showing("page", "Work");
+  await vi.waitFor(() => expect(labelled("Mark as done")).not.toBeNull());
+  expect(document.querySelector(".task-standing")?.textContent).toContain("1 of 2 done");
+
+  // Nothing open in it: no question.
+  await click(labelled("Mark as done"));
+  await vi.waitFor(() => expect(inActivity()).toBeNull());
+  expect(document.querySelector(".task-standing")?.textContent).toContain("Done, 1 skipped");
+  const steps = () => [...document.querySelectorAll(".main-scroll .task-step")].map((s) => s.textContent);
+  expect(steps()[0]).toContain("Done: 1,840 words");
+  expect(steps()[1]).toContain("Skipped");
+
+  // In the list of done tasks, from which it opens.
+  await click(doneTasks()!);
+  await vi.waitFor(() => expect(main()?.querySelector("[aria-label='Done tasks']")?.textContent).toContain("Ep. 42"));
+  await click(main()!.querySelector<HTMLButtonElement>("[aria-label='Done tasks'] button"));
+  await showing("page", "Work");
+
+  // Reopened, it's back in Activity with its step open again.
+  await click(labelled("Reopen"));
+  await vi.waitFor(() => expect(inActivity()).not.toBeNull());
+  expect(doneTasks()).toBeUndefined();
+  expect(steps()[1]).not.toContain("Skipped");
+});
+
+it("opens a task of one step as its conversation, with all of the task at its top, also once it's done", async () => {
+  SPACES[SPACE].pages.push({ ...page("rev", "Revise a script"), kind: "task" });
+  SPACES[SPACE].chats.push({ ...chat("c9", "Revise a script", 6), agent: "mail", task: "rev", step: "s" });
+  const result = "Reworked “5 Things Every Python Developer Should Know” for the channel, with a new hook and a shorter middle part";
+  SPACES[SPACE].tasks = [
+    { id: "rev", title: "Revise a script", made: 1, done: null, steps: [{ id: "s", title: "Revise a script", agent: "mail", skill: null, done: 3, result, skipped: null }] },
+  ];
+  await start();
+  await click(button("Work"));
+  // Done and seen: not in Activity, but under "Done tasks".
+  const doneTasks = () => [...document.querySelectorAll<HTMLButtonElement>(".activity .activity-all")].find((b) => b.textContent === "Done tasks");
+  await vi.waitFor(() => expect(doneTasks()).toBeDefined());
+  await click(doneTasks()!);
+  await vi.waitFor(() => expect(main()?.querySelector("[aria-label='Done tasks'] button")).not.toBeNull());
+  await click(main()!.querySelector<HTMLButtonElement>("[aria-label='Done tasks'] button"));
+  await showing("chat", "Work");
+  const top = () => document.querySelector("[aria-label='Task “Revise a script”']");
+  await vi.waitFor(() => expect(top()).not.toBeNull());
+  expect(top()!.querySelector(".chat-task-standing")?.textContent).toContain("Done");
+  // What came of it, in full.
+  expect(top()!.querySelector(".chat-task-result")?.textContent).toBe(result);
 });
 
 it("locks a page from its menu, so it's shown and not edited, until it's unlocked", async () => {

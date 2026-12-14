@@ -13,7 +13,7 @@
 // is in chat.ts.
 import { Fragment, type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
+import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -93,42 +93,6 @@ export function AskButton({ onOpen }: { onOpen: () => void }) {
 const onTask = (chat: Pick<ChatSummary, "task" | "step">): OnTask | null =>
   chat.task && chat.step ? { task: chat.task, step: chat.step } : null;
 
-/**
- * At the top of a conversation on a task: which task, and whether its step
- * is done, with what came of it; while it isn't and nothing is at work, the
- * person can say it is (tasks-design.md, "Where a task stands"). The
- * task's name leads to the task.
- */
-function TaskLine({ on, task, working, onDone, onOpen }: { on: OnTask; task: TaskSummary | undefined; working: boolean; onDone: () => void; onOpen: () => void }) {
-  if (!task) return null;
-  const step = task.steps.find((s) => s.id === on.step);
-  const title = task.title || "Untitled";
-  return (
-    <div className="chat-task small" role="status">
-      <button className="link chat-task-title" title={step && step.title !== title ? `${title} › ${step.title}` : title} onClick={onOpen}>
-        {title}
-      </button>
-      {step?.done !== null && step?.done !== undefined ? (
-        <span className="chat-task-done">
-          <Check size={13} aria-hidden />
-          {step.result ? `Done: ${step.result}` : "Done"}
-        </span>
-      ) : (
-        step &&
-        !working && (
-          <>
-            <span className="muted">Not done yet</span>
-            <button className="button chat-task-button" onClick={onDone}>
-              Mark done
-            </button>
-          </>
-        )
-      )}
-    </div>
-  );
-}
-
-/** How long the button shows that an answer came. */
 const DONE_SHOWS = 4000;
 
 interface ChatPanelProps {
@@ -178,12 +142,8 @@ interface ChatPanelProps {
   onStarted: () => void;
   /** The chat showing changed; null: a new one, not asked in yet. */
   onShowing: (chat: string | null) => void;
-  /** The space's tasks: the one the chat works on shows at its top. */
-  tasks: TaskSummary[];
-  /** The person says the step the chat works on is done. */
-  onTaskDone: (on: OnTask) => void;
-  /** Open the task, by its page id. */
-  onOpenTask: (task: string) => void;
+  /** At its top, the task it works on (TaskTop.tsx), with whether an answer is being written. */
+  taskTop: (on: OnTask, working: boolean) => ReactNode;
 }
 
 export function ChatPanel(props: ChatPanelProps) {
@@ -556,15 +516,7 @@ export function ChatPanel(props: ChatPanelProps) {
             )}
           </PaneTitleBar>
           {main && props.notices}
-          {on && (
-            <TaskLine
-              on={on}
-              task={props.tasks.find((t) => t.id === on.task)}
-              working={!!writing}
-              onDone={() => props.onTaskDone(on)}
-              onOpen={() => props.onOpenTask(on.task)}
-            />
-          )}
+          {on && props.taskTop(on, !!writing)}
           <div
             className="chat-scroll"
             ref={scroller}

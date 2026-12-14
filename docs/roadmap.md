@@ -246,6 +246,7 @@ video pipeline, which needs it.
       the task's view in Work (#383, built), the line of steps in a conversation,
       "Start" on a step, and what an agent is told about its task.
 - [x] **The Inbox by task** (#387, #388); grouping is a choice in the Inbox.
+- [x] **Marking a task done** (#386); done tasks leave Activity for "Done tasks".
 - [ ] **Tasks on every device.** With "Running an agent": run records
       written, naming their task and step, so "working" and "stuck"
       show everywhere.

@@ -1146,7 +1146,7 @@ button.tree-row.row-button {
   padding-left: 22px;
 }
 
-/* "All activity" has no icon: its text lines up with the titles above it. */
+/* "All activity" and "Done tasks" have no icon: their text lines up with the titles above them. */
 .activity .activity-all {
   padding-left: 48px;
 }
@@ -1225,7 +1225,7 @@ button.tree-row.row-button {
   padding-right: 4px;
 }
 
-/* "All activity", under the conversations: quieter than one of them. */
+/* "All activity" and "Done tasks", under the conversations: quieter than one of them. */
 .activity-all {
   color: var(--muted);
 }

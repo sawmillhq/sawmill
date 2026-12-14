@@ -3,7 +3,8 @@
 // list, those that wait for the person first, then those at work, then
 // those that finished since they were last looked at, then the rest; which
 // of them the sidebar lists; and who was talked to last (product-design.md,
-// "The sidebar"; tasks-design.md, "Activity lists the work").
+// "The sidebar"; tasks-design.md, "Activity lists the work"). A task that is
+// done leaves Activity for the list of done tasks.
 import type { AgentSummary, ChatSummary, InboxItem, TaskStep, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
@@ -68,7 +69,7 @@ export interface Work {
  * one row for it: those that wait for the person, then those at work, then
  * those that finished since they were last `seen`, then the rest; the
  * newest first within each. A task without a conversation on this device
- * isn't listed.
+ * isn't listed, nor one that's done and seen (`doneTasks` lists those).
  */
 export function activity(
   chats: Record<string, ChatSummary[]>,
@@ -103,17 +104,64 @@ function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], s
     done.add(task.id);
     // Under it, they say whether they work or wait; that one finished is the task's to say.
     const chats = rows.filter((r) => r.task === task.id).map((r): ActivityRow => (r.state === "finished" ? { ...r, state: "done" } : r));
-    out.push(taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen));
+    const line = taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen);
+    // Done and seen: it's in the list of done tasks.
+    if (line.state !== "done") out.push(line);
   }
   return out;
+}
+
+/**
+ * The conversations on this device of task `task` in `space`, the newest
+ * first: as Activity has them while it lists the task, otherwise from the
+ * space's `chats` (a done task's have ended).
+ */
+export function taskChats(task: string, space: string, chats: ChatSummary[], rows: ActivityRow[]): ActivityRow[] {
+  const row = rows.find((r) => r.space === space && r.of?.task.id === task);
+  return row?.of?.chats ?? chats.filter((c) => c.task === task).map((c): ActivityRow => ({ ...c, space, state: "done" }));
+}
+
+/**
+ * The conversation a task of one step opens as, which shows the task at its
+ * top: its newest on this device. None for a task of several steps, or one
+ * without a conversation here: those open as the task.
+ */
+export function oneStepChat(tasks: TaskSummary[] = [], chats: ChatSummary[] = [], id: string): ChatSummary | undefined {
+  return tasks.find((t) => t.id === id)?.steps.length === 1 ? chats.find((c) => c.task === id) : undefined;
+}
+
+/** Every step is done or skipped, or someone marked the whole task done. */
+export const taskDone = (task: TaskSummary) =>
+  task.done !== null || (task.steps.length > 0 && task.steps.every((s) => s.done !== null || s.skipped !== null));
+
+/** When a done task was done: when it was marked done, or its last step's. */
+export const doneAt = (task: TaskSummary) => task.done ?? Math.max(task.made, ...task.steps.map((s) => s.done ?? s.skipped ?? 0));
+
+/** A task that is done, in its space. */
+export interface DoneTask {
+  space: string;
+  task: TaskSummary;
+}
+
+/**
+ * Every open space's done tasks that Activity doesn't list (`rows`): those
+ * just finished and not seen yet stay there until they are. The last done
+ * first.
+ */
+export function doneTasks(tasks: Record<string, TaskSummary[]>, spaces: string[], rows: ActivityRow[]): DoneTask[] {
+  const listed = new Set(rows.filter((r) => r.of).map((r) => chatKey({ space: r.space, id: r.of!.task.id })));
+  return spaces
+    .flatMap((space) => (tasks[space] ?? []).filter((task) => taskDone(task) && !listed.has(chatKey({ space, id: task.id }))).map((task) => ({ space, task })))
+    .sort((a, b) => doneAt(b.task) - doneAt(a.task));
 }
 
 /** A task's row, from its conversations (the newest first) and how many of its Inbox items are open. */
 export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen): ActivityRow {
   const newest = chats[0];
   // Done since the person last saw it: its newest conversation's end, unseen.
-  const unseen = !seenEnd(newest, seen);
-  const allDone = task.steps.length > 0 && task.steps.every((s) => s.done !== null);
+  // Marked done by the person, it's seen as it is.
+  const unseen = task.done === null && !seenEnd(newest, seen);
+  const allDone = taskDone(task);
   const asks = chats.some((c) => c.state === "waiting");
   const needs = items > 0 || asks ? "items" : null;
   const working = chats.some((c) => c.state === "working");

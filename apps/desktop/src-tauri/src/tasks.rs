@@ -4,18 +4,20 @@
 //! conversation without a task reports an Inbox item, and a conversation
 //! names the task and step it works on, which its agent is told with each
 //! question and finishes with `finish`. Where a task stands is worked out
-//! in the window, from its conversations and items (activity.ts).
+//! in the window, from its conversations and items (activity.ts). A person
+//! can mark a whole task done, whatever its steps say, which skips the
+//! steps left and closes its Inbox items, and open it again.
 
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::tasks::{By, Done, NewStep, Task};
+use docsync::tasks::{By, Done, NewStep, Said, Task};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::commands::{self, AppState, CmdResult};
-use crate::devlog;
 use crate::util::now_secs;
+use crate::{devlog, inbox};
 
 /// The task and step a conversation works on, by id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +34,9 @@ pub struct TaskSummary {
     title: String,
     /// Seconds since the Unix epoch.
     made: i64,
+    /// When it was marked done, in seconds since the Unix epoch; null
+    /// unless someone did.
+    done: Option<i64>,
     steps: Vec<StepSummary>,
 }
 
@@ -46,6 +51,8 @@ pub struct StepSummary {
     /// what came of it; null while it's open.
     done: Option<i64>,
     result: Option<String>,
+    /// When it was skipped, as its task was marked done; null otherwise.
+    skipped: Option<i64>,
 }
 
 impl From<Task> for TaskSummary {
@@ -54,12 +61,14 @@ impl From<Task> for TaskSummary {
             id: task.id,
             title: task.title,
             made: task.made,
+            done: task.done.map(|said| said.at),
             steps: task
                 .steps
                 .into_iter()
                 .map(|step| StepSummary {
                     done: step.done.as_ref().map(|done| done.at),
                     result: step.done.map(|done| done.result).filter(|r| !r.is_empty()),
+                    skipped: step.skipped.map(|said| said.at),
                     id: step.id,
                     title: step.title,
                     agent: step.agent,
@@ -96,17 +105,44 @@ pub fn exists(ws: &Workspace, on: &OnTask) -> bool {
 }
 
 /// A step is on its way again: a new conversation on a step that was done
-/// opens it again (`docs/tasks-design.md`, "Done can be undone").
+/// opens it again, and its task too if it was marked done
+/// (`docs/tasks-design.md`, "Done can be undone").
 pub fn reopen(ws: &Workspace, on: &OnTask) {
-    let done = ws
-        .read_task(&on.task)
-        .ok()
-        .and_then(|task| task.step(&on.step).map(|step| step.done.is_some()));
-    if done == Some(true)
+    let Ok(task) = ws.read_task(&on.task) else {
+        return;
+    };
+    if task.done.is_some()
+        && let Err(e) = ws.reopen_task(&on.task)
+    {
+        devlog::warn("tasks", format!("Couldn't open task {} again: {e}", on.task));
+    }
+    if task.step(&on.step).is_some_and(|step| step.done.is_some())
         && let Err(e) = ws.reopen_step(&on.task, &on.step)
     {
         devlog::warn("tasks", format!("Couldn't open step {} again: {e}", on.step));
     }
+}
+
+/// The person marks task `task` done, whatever its steps say: the steps
+/// left are skipped, and its open Inbox items leave the Inbox. Stopping a
+/// conversation at work on it is the window's, which knows of them.
+pub fn finish(ws: &Workspace, task: &str, by: Option<By>) -> CmdResult<()> {
+    ws.read_task(task)
+        .map_err(|_| "This task isn't in the space any more.")?;
+    let now = now_secs();
+    for item in inbox::list(ws)
+        .into_iter()
+        .filter(|item| item.task.as_deref() == Some(task))
+    {
+        if let Err(e) = ws.close_item(&item.agent, &item.id, now) {
+            devlog::warn(
+                "tasks",
+                format!("Couldn't close item {} of task {task}: {e}", item.id),
+            );
+        }
+    }
+    ws.finish_task(task, &Said { at: now, by })
+        .map_err(|e| e.to_string())
 }
 
 /// What the agent is told with each question of a conversation on `on`:
@@ -128,6 +164,7 @@ pub fn told(ws: &Workspace, on: &OnTask) -> Option<String> {
         let state = match &one.done {
             Some(done) if done.result.is_empty() => "done".to_string(),
             Some(done) => format!("done: {}", done.result),
+            None if one.skipped.is_some() => "skipped".to_string(),
             None => "open".to_string(),
         };
         let this = if one.id == step.id { " (this one)" } else { "" };
@@ -205,6 +242,36 @@ pub async fn task_done(
     .await
 }
 
+/// The person marks task `task` done (`finish`).
+#[tauri::command]
+pub async fn task_finish(state: State<'_, AppState>, workspace: PathBuf, task: String) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("task_finish", move || {
+        let by = engine.writer().person_id.map(By::Person);
+        finish(&Workspace::new(engine.root()), &task, by)?;
+        devlog::debug("tasks", format!("Marked task {task} done"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
+/// The person opens task `task` again, which was marked done: its skipped
+/// steps are open again.
+#[tauri::command]
+pub async fn task_reopen(state: State<'_, AppState>, workspace: PathBuf, task: String) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("task_reopen", move || {
+        Workspace::new(engine.root())
+            .reopen_task(&task)
+            .map_err(|_| "This task isn't in the space any more.")?;
+        devlog::debug("tasks", format!("Opened task {task} again"));
+        edited();
+        Ok(())
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,5 +318,51 @@ mod tests {
         assert!(told(&ws, &on).unwrap().contains("(this one): done: 14 archived"));
         reopen(&ws, &on);
         assert!(!ws.read_task(&on.task).unwrap().all_done());
+    }
+
+    #[test]
+    fn a_task_marked_done_closes_its_items_and_a_new_conversation_opens_it_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let email = ws.create_agent("Email", "").unwrap();
+        let skill = ws.create_skill(&email, "Triage", "Read it all.").unwrap();
+        let on = start(
+            &ws,
+            &email,
+            &skill,
+            "Triage, Mon 8:00",
+            &By::Schedule(skill.clone()),
+        )
+        .unwrap();
+        let other = start(
+            &ws,
+            &email,
+            &skill,
+            "Triage, Mon 16:00",
+            &By::Schedule(skill.clone()),
+        )
+        .unwrap();
+        let item = |name: &str, on: &OnTask| docsync::inbox::Report {
+            name: name.into(),
+            title: name.into(),
+            task: Some(on.task.clone()),
+            step: Some(on.step.clone()),
+            ..Default::default()
+        };
+        ws.report(&email, &item("replies", &on), 100).unwrap();
+        ws.report(&email, &item("later", &other), 100).unwrap();
+
+        finish(&ws, &on.task, Some(By::Person("me".into()))).unwrap();
+        let task = ws.read_task(&on.task).unwrap();
+        assert!(task.done.is_some());
+        assert!(task.steps[0].skipped.is_some() && task.steps[0].done.is_none());
+        // Its items leave the Inbox; another task's stay.
+        let left: Vec<String> = inbox::list(&ws).into_iter().map(|i| i.title).collect();
+        assert_eq!(left, ["later"]);
+        assert!(finish(&ws, "nothing", None).is_err());
+
+        reopen(&ws, &on);
+        let task = ws.read_task(&on.task).unwrap();
+        assert!(task.done.is_none() && task.steps[0].skipped.is_none());
     }
 }

@@ -14,6 +14,8 @@ export interface TaskStep {
   done: number | null;
   /** What came of it, in a line. */
   result: string | null;
+  /** When it was skipped, as its task was marked done; null otherwise. */
+  skipped: number | null;
 }
 
 /** A task, as Activity lists it. Its id is its page's. */
@@ -22,6 +24,8 @@ export interface TaskSummary {
   title: string;
   /** Seconds since the Unix epoch. */
   made: number;
+  /** When someone marked it done, whatever its steps said, in seconds since the Unix epoch; null unless someone did. */
+  done: number | null;
   /** In their order. */
   steps: TaskStep[];
 }
@@ -41,5 +45,9 @@ export function taskApi(call: Call) {
       call<OnTask>("task_start", { agent, skill, title, scheduled }),
     /** The person says the step is done. */
     done: (on: OnTask) => call<void>("task_done", { task: on.task, step: on.step }),
+    /** The person marks the whole task done: its open steps are skipped, its Inbox items leave the Inbox. */
+    finish: (task: string) => call<void>("task_finish", { task }),
+    /** The person opens a task marked done again, with its skipped steps. */
+    reopen: (task: string) => call<void>("task_reopen", { task }),
   };
 }

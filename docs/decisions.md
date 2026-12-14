@@ -10,6 +10,40 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-14: A task can be marked done, and done tasks leave Activity
+
+Work often ends before every step does: the rest isn't needed any more,
+or it was done another way. Then the task stayed waiting or stuck in
+Activity, as nothing said it was finished (#386). The proposal called
+this "settling" a task, after T3 Code.
+
+Decided:
+
+- **The word is "Mark as done",** the more common one (GitHub, Linear,
+  Asana), not "Settle", and the state is "Done", as for a task whose
+  steps are all done.
+- **A button by the task's progress line,** "Mark as done", and
+  "Reopen" once it's marked. The task has no menu of its own yet.
+- **Open steps become skipped,** not done, so what was really done stays
+  clear. Its open Inbox items leave the Inbox and its conversations at
+  work are stopped, asked about first when there are any.
+- **Done tasks are archived:** a done task, marked done or with every
+  step done, leaves Activity once it's seen and is listed under "Done
+  tasks", below "All activity". Activity shows only what is still going
+  on.
+- **Scheduled tasks work the same way.** One marked done counts as
+  finished for clearing them after the agent's "Keep" time (#382), which
+  stays a separate issue.
+- **A task is kept as a page but no longer shown as one.** In a page's
+  view a one-step task was mostly empty page, with a hint to write in it,
+  and no way to its conversation. What matters most shows first: a task
+  of one step opens as its conversation, with all of the task at its top
+  (where it stands, "Mark as done", what came of it in full, its Inbox
+  items and its other conversations). A task of several steps has a view
+  of its own: title and state, its steps with their conversations, its
+  Inbox items, and its notes only when there are some. Keeping it a page
+  keeps sync, the Trash, search and links as they are.
+
 ## 2026-12-14: "Asks first" comes with connections
 
 "Asks first" was an item of its own in step 5: every action with an

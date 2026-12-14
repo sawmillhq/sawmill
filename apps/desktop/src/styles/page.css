@@ -269,13 +269,34 @@ span.page-icon-button {
   margin-top: 0;
 }
 
-/* A task's steps under its title (TaskSteps.tsx): each with who does it, where it stands, and its conversations under it. */
-.task-steps {
-  margin: -12px 0 24px;
+/* A task (TaskView.tsx): its title with where it stands and "Mark as done", then its steps (TaskSteps.tsx), each
+   with who does it, where it stands and its conversations under it, what it has in the Inbox, and its notes. */
+.task-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
-.task-progress {
-  margin: 0 0 8px;
+.task-heading {
+  min-width: 0;
+}
+
+.task-heading .page-title {
+  margin: 0;
+}
+
+.task-standing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+.task-steps,
+.task-section {
+  margin: 0 0 24px;
 }
 
 .task-step-list,
@@ -313,18 +334,21 @@ span.page-icon-button {
   font-weight: 500;
 }
 
+.task-step-skipped .task-step-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .task-step-who {
   flex: none;
   font-size: 13px;
 }
 
+/* What came of a step, in full: it's what the task is for. */
 .task-step-state {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .task-step-button {

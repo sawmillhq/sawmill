@@ -1,7 +1,8 @@
 // "Activity" in Work's sidebar (product-design.md, "The sidebar"): every
 // space's tasks and the conversations of none as a list, a task's
 // conversations folding out under it, with the whole of it in the main pane
-// (ActivityView.tsx), and the button that starts a new one with whoever
+// (ActivityView.tsx) and the tasks that are done in a list of their own
+// (DoneTasksView.tsx), and the button that starts a new one with whoever
 // was talked to last. The logic is in activity.ts.
 import { useState } from "react";
 import { Activity as ActivityIcon, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Sparkles } from "lucide-react";
@@ -28,7 +29,7 @@ export function WhoIcon({ agents, who, size }: { agents: Agents; who: Who; size:
 const STATE = { waiting: "waits for you", working: "at work", stuck: "stuck", finished: "finished", done: "" } as const;
 
 /** What a row says of where it stands, in a word or a few. */
-function stateLabel(row: ActivityRow): string {
+export function stateLabel(row: ActivityRow): string {
   if (row.of?.needs === "check") return "needs you: is this done?";
   if (row.of?.needs === "items" && row.of.items > 0) return row.of.items === 1 ? "1 in the Inbox" : `${row.of.items} in the Inbox`;
   return STATE[row.state];
@@ -62,6 +63,7 @@ export function ActivityList({
   allOpen,
   onOpen,
   onOpenAll,
+  done,
 }: {
   rows: ActivityRow[];
   agents: Agents;
@@ -75,6 +77,8 @@ export function ActivityList({
   allOpen: boolean;
   onOpen: (row: ActivityRow) => void;
   onOpenAll: () => void;
+  /** "Done tasks", the tasks that are done, which leave this list: how many, whether it's open, and opening it. */
+  done: { count: number; open: boolean; onOpen: () => void };
 }) {
   const expanded = activityListOpen.use() === "on";
   const shown = listed(rows);
@@ -116,7 +120,7 @@ export function ActivityList({
     <section className="activity" aria-label="Activity">
       <div className="space-header">
         <button className="space-toggle" aria-expanded={expanded} onClick={() => activityListOpen.set(expanded ? "off" : "on")}>
-          {rows.length > 0 && (
+          {(rows.length > 0 || done.count > 0) && (
             <span className="space-chevron" aria-hidden>
               {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             </span>
@@ -132,7 +136,7 @@ export function ActivityList({
           </span>
         )}
       </div>
-      {expanded && rows.length > 0 && (
+      {expanded && (rows.length > 0 || done.count > 0) && (
         <ul className="tree-level">
           {shown.rows.map((row) => {
             const key = chatKey(row);
@@ -185,6 +189,18 @@ export function ActivityList({
               <span className="tree-title">{shown.more ? `All activity, ${shown.more} more` : "All activity"}</span>
             </button>
           </li>
+          {done.count > 0 && (
+            <li>
+              <button
+                className={"tree-row row-button activity-all" + (done.open ? " selected" : "")}
+                title="The tasks that are done, in every workspace"
+                aria-current={done.open ? "page" : undefined}
+                onClick={done.onOpen}
+              >
+                <span className="tree-title">Done tasks</span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </section>

@@ -15,6 +15,8 @@ export type Place =
   | { kind: "activity" }
   /** Every skill that starts by itself, from the sidebar's "Scheduled". */
   | { kind: "schedules" }
+  /** Every task that is done, from "Done tasks" under Activity. */
+  | { kind: "done" }
   /**
    * The conversation, filling the main pane, and which chat it shows once
    * that's known (none: a new one, or one not known yet). Each chat is a
