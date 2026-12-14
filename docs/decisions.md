@@ -34,6 +34,11 @@ Decided:
 - **Scheduled tasks work the same way.** One marked done counts as
   finished for clearing them after the agent's "Keep" time (#382), which
   stays a separate issue.
+- **A task is kept as a page but no longer shown as one.** In a page's
+  view a one-step task was mostly empty page, with a hint to write in it.
+  Its own view shows where it stands at a glance: title and state, its
+  steps, its Inbox items, and its notes only when there are some. Keeping
+  it a page keeps sync, the Trash, search and links as they are.
 
 ## 2026-12-14: "Asks first" comes with connections
 

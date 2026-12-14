@@ -417,13 +417,14 @@ For the `architecture` skill:
   shows the open page's space: `SpaceContext` says which. A command with
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
-- A page can be read-only: a task always, any other once it's locked from
-  its "…" menu (`locked` among its display options in `meta.json`, so it
-  syncs). That's `readOnly` on `PageView`, `PageBody` and the editor's
-  `PageEditorView`, which then leaves out its menus, handles and drops.
-  Blocks that draw their own controls (an image's crop and caption, an
-  embed's resize bar) work whatever the view says: hide them under
-  `.page-editor.read-only` (the editor's media.css). Agents still write
+- A page can be read-only once it's locked from its "…" menu (`locked`
+  among its display options in `meta.json`, so it syncs), and a task's
+  notes always are (TaskView.tsx). That's `readOnly` on `PageView`,
+  `PageBody` and the editor's `PageEditorView`, which then leaves out its
+  menus, handles and drops. Blocks that draw their own controls (an
+  image's crop and caption, an embed's resize bar) and the writing hint
+  work whatever the view says: hide them under `.page-editor.read-only`
+  (the editor's media.css, placeholders.css). Agents still write
   to a locked page; the lock is against editing by accident.
 - Text written as a page is goes through one component, `PageBody`
   (PageBody.tsx): a page (an agent's skill is one) and an agent's notes.

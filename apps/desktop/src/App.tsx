@@ -49,8 +49,8 @@ import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
 import { runQuestion } from "./schedules.ts";
 import { useSaveOnLeave } from "./saveOnLeave.ts";
-import { finishTask, markDone, reopenTask, startSkill } from "./taskActions.ts";
-import { TaskSteps } from "./TaskSteps.tsx";
+import { markDone, startSkill } from "./taskActions.ts";
+import { TaskView } from "./TaskView.tsx";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
@@ -513,7 +513,7 @@ function WorkspaceView({
   };
   // The open page, for the title bar's "…"; the row on show as a page, if it is one.
   const openPageSummary = shownPages.find((p) => p.id === selectedPage);
-  // Locking it from there, except a database (a task has no "…": it's never edited, TaskSteps.tsx).
+  // Locking it from there, except a database (a task has no "…": it's never edited, TaskView.tsx).
   const pageLock = openDisplay && openPageSummary && openPageSummary.kind !== "database"
     ? { locked: openDisplay.locked === "on", set: (on: boolean) => void changeDisplay("locked", on ? "on" : null) } : undefined;
   const openAgentSummary = currentAgents?.find((a) => a.id === shownAgent?.agent);
@@ -681,12 +681,12 @@ function WorkspaceView({
     sidePageWidth.width,
   );
 
-  // Under a task's title: its steps (TaskSteps.tsx), whose conversations open beside it.
-  const taskSteps = (task: TaskSummary) => (
-    <TaskSteps task={task} rows={activityRows} agents={agents} showing={sideKind === "chat" ? showingChat : null}
-      onChat={(start) => chatBeside(current.path, start)} onDone={(on) => markDone(current.path, on, reload, setError)}
-      onFinish={(chats) => void finishTask(current.path, task, { items: (inboxItems[current.path] ?? []).filter((i) => i.task === task.id).length, chats }, reload, setError)}
-      onReopen={() => reopenTask(current.path, task.id, reload, setError)} />
+  // A task (TaskView.tsx), whose conversations open beside it.
+  const taskView = (task: TaskSummary) => (
+    <TaskView key={`${current.path}\n${task.id}`} task={task} row={activityRows.find((r) => r.space === current.path && r.of?.task.id === task.id)}
+      items={(inboxItems[current.path] ?? []).filter((i) => i.task === task.id)} agents={agents} showing={sideKind === "chat" ? showingChat : null}
+      diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={(start) => chatBeside(current.path, start)} onChanged={() => void reload(current.path)}
+      onOpenItem={(item) => openItem({ ...item, space: current.path })} onOpenLink={openLink} onError={setError} onLoaded={onShown} />
   );
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
@@ -785,7 +785,7 @@ function WorkspaceView({
                 // While the conversation isn't in sight: put away, or under a page in the side pane.
                 ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
                 onSelect={(id) => id !== selectedPage && void select(current.path, id)}
-                display={openDisplay}
+                display={openTask ? undefined : openDisplay}
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
                 // None for a task yet: what's done to a page (favorites, duplicating, moving) isn't for one.
                 menu={openTask ? undefined : openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
@@ -848,6 +848,8 @@ function WorkspaceView({
                   onError={setError}
                   linkable={linkable}
                 />
+              ) : openTask ? (
+                taskView(openTask)
               ) : selectedPage ? (
                 <PageView
                   key={`${current.path}\n${selectedPage}`}
@@ -862,7 +864,7 @@ function WorkspaceView({
                   onDisplay={onDisplay}
                   onLoaded={onShown}
                   onLeftChanged={skillLeft}
-                  {...(openTask ? { top: taskSteps(openTask), readOnly: true } : skillHeading)}
+                  {...skillHeading}
                   onDeleted={async () => {
                     // An agent's page: its agent's page shows in its place.
                     if (openSkill?.agent) void selectAgent(current.path, openSkill.agent);

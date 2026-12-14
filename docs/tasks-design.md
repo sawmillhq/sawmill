@@ -465,9 +465,14 @@ Step 1, as it differs from the design above or adds to it:
 - **Activity lists a task only with a conversation on this device;** tasks
   on every device come with step 4. Conversations under a task say whether
   they work or wait; that it finished is the task's row to say.
-- **The task's view** (#383) is its page in Work's main pane, from
-  Activity, search, a link or the task's name at the top of one of its
-  conversations: under its title its steps, each with who does it, where
+- **The task's view** (#383) is in Work's main pane, from Activity, "Done
+  tasks", search, a link or the task's name at the top of one of its
+  conversations. The task is kept as a page, but it isn't shown as one
+  (#386): a page's view left a one-step task mostly empty, with a hint to
+  write in it, though nothing there is the person's to write. It's built
+  to say where the task stands at a glance: its title, with where it stands
+  ("1 in the Inbox", "Done, 1 skipped"), how far it is, when it started and
+  "Mark as done" or "Reopen"; then its steps, each with who does it, where
   it stands (done with its result, at work, waits for you, stuck) and
   "Mark done" while it's open, its conversations on this device always
   shown under it (not folded), and "New chat on this step", which starts
@@ -476,8 +481,11 @@ Step 1, as it differs from the design above or adds to it:
   opens the task once it has more than one conversation, and shows its
   conversations under it, as a page's pages; clicking the open task again
   shows or hides them. With one conversation it opens that conversation,
-  as designed. A task is read-only in the window (its title, icon and
-  text): what's in it is its agents' to write. Esc puts away the
+  as designed. Under the steps, its open
+  Inbox items, which open in the Inbox, and what its agents wrote in it
+  ("Notes"), only when there's something. A task is read-only in the
+  window (its title and text): what's in it is its agents' to write. With
+  one step, "Mark as done" is the only way to say it's done. Esc puts away the
   conversation beside it. No message box of its own yet, no
   editing of steps, Inbox items or pages under a step: those come with the
   rest of step 2.

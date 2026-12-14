@@ -29,7 +29,7 @@ export function WhoIcon({ agents, who, size }: { agents: Agents; who: Who; size:
 const STATE = { waiting: "waits for you", working: "at work", stuck: "stuck", finished: "finished", done: "" } as const;
 
 /** What a row says of where it stands, in a word or a few. */
-function stateLabel(row: ActivityRow): string {
+export function stateLabel(row: ActivityRow): string {
   if (row.of?.needs === "check") return "needs you: is this done?";
   if (row.of?.needs === "items" && row.of.items > 0) return row.of.items === 1 ? "1 in the Inbox" : `${row.of.items} in the Inbox`;
   return STATE[row.state];

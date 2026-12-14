@@ -463,10 +463,12 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   expect(steps()[0]).toContain("Write the script");
   expect(steps()[1]).toContain("Check the hook");
   expect(steps()[2]).toContain("You");
-  expect(main()?.textContent).toContain("Some notes.");
+  // Where it stands, under its title, and what its agents wrote in it.
+  expect(main()?.querySelector(".task-standing")?.textContent).toContain("1 of 3 done");
+  await vi.waitFor(() => expect(main()?.querySelector("[aria-label='Notes']")?.textContent).toContain("Some notes."));
   // Shown, not edited: its agents write it.
   expect(main()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("false");
-  expect(main()?.querySelector<HTMLInputElement>("input[aria-label='Page title']")?.readOnly).toBe(true);
+  expect(main()?.querySelector("input[aria-label='Page title']")).toBeNull();
   // No "…": what's done to a page (favorites, duplicating, moving, locking) isn't for a task.
   expect(document.querySelector(".titlebar button[aria-label^='More for']")).toBeNull();
 
@@ -503,7 +505,7 @@ it("marks a task as done, which skips its open steps and moves it from Activity 
   ];
   await start();
   await click(button("Work"));
-  const labelled = (text: string) => [...document.querySelectorAll<HTMLButtonElement>(".task-progress button")].find((b) => b.textContent === text) ?? null;
+  const labelled = (text: string) => [...document.querySelectorAll<HTMLButtonElement>(".task-header button")].find((b) => b.textContent === text) ?? null;
   const inActivity = () => document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']");
   const doneTasks = () => [...document.querySelectorAll<HTMLButtonElement>(".activity .activity-all")].find((b) => b.textContent === "Done tasks");
   await vi.waitFor(() => expect(inActivity()).not.toBeNull());
@@ -511,12 +513,12 @@ it("marks a task as done, which skips its open steps and moves it from Activity 
   await click(inActivity());
   await showing("page", "Work");
   await vi.waitFor(() => expect(labelled("Mark as done")).not.toBeNull());
-  expect(document.querySelector(".task-progress")?.textContent).toContain("1 of 2 done");
+  expect(document.querySelector(".task-standing")?.textContent).toContain("1 of 2 done");
 
   // Nothing open in it: no question.
   await click(labelled("Mark as done"));
   await vi.waitFor(() => expect(inActivity()).toBeNull());
-  expect(document.querySelector(".task-progress")?.textContent).toContain("Done, 1 skipped");
+  expect(document.querySelector(".task-standing")?.textContent).toContain("Done, 1 skipped");
   const steps = () => [...document.querySelectorAll(".main-scroll .task-step")].map((s) => s.textContent);
   expect(steps()[0]).toContain("Done: 1,840 words");
   expect(steps()[1]).toContain("Skipped");

@@ -269,21 +269,34 @@ span.page-icon-button {
   margin-top: 0;
 }
 
-/* A task's steps under its title (TaskSteps.tsx): each with who does it, where it stands, and its conversations under it. */
-.task-steps {
-  margin: -12px 0 24px;
+/* A task (TaskView.tsx): its title with where it stands and "Mark as done", then its steps (TaskSteps.tsx), each
+   with who does it, where it stands and its conversations under it, what it has in the Inbox, and its notes. */
+.task-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
-.task-progress {
+.task-heading {
+  min-width: 0;
+}
+
+.task-heading .page-title {
+  margin: 0;
+}
+
+.task-standing {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 8px;
+  gap: 6px;
+  margin: 4px 0 0;
 }
 
-.task-progress p {
-  margin: 0;
+.task-steps,
+.task-section {
+  margin: 0 0 24px;
 }
 
 .task-step-list,

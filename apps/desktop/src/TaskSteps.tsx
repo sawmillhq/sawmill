@@ -1,13 +1,10 @@
-// A task in Work's main pane (tasks-design.md, "The task"): it's a page, so
-// PageView shows its title and text, and this shows its steps under the
-// title, each with who does it, where it stands and what came of it, and
-// its conversations on this device under it. A conversation opens beside
-// the task; a new one can start on any step, and a step can be said to be
-// done, or the whole task, whatever its steps say (its open steps are then
-// skipped), and opened again.
+// A task's steps, in its view (TaskView.tsx): each with who does it, where
+// it stands and what came of it, and its conversations on this device under
+// it. A conversation opens beside the task; a new one can start on any
+// step, and a step can be said to be done.
 import { Check, Circle, MessageSquarePlus, Minus } from "lucide-react";
 import { useContext } from "react";
-import { type ActivityRow, taskDone, whoName } from "./activity.ts";
+import { type ActivityRow, whoName } from "./activity.ts";
 import { StateSign, WhoIcon } from "./Activity.tsx";
 import type { AgentSummary, OnTask, TaskStep, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
@@ -25,18 +22,16 @@ function stepState(step: TaskStep, chats: ActivityRow[]): { state: ActivityRow["
 
 export function TaskSteps({
   task,
-  rows,
+  chats,
   agents,
   showing,
   onChat,
   onDone,
-  onFinish,
-  onReopen,
 }: {
   /** A task of the space at hand. */
   task: TaskSummary;
-  /** Activity's rows: the task's has its conversations on this device. */
-  rows: ActivityRow[];
+  /** Its conversations on this device, the newest first. */
+  chats: ActivityRow[];
   agents: Record<string, AgentSummary[]>;
   /** The conversation beside, if any: its row is marked. */
   showing: { space: string; chat: string } | null;
@@ -47,36 +42,10 @@ export function TaskSteps({
   onChat: (start: { agent: string | null; chat?: string; task?: OnTask }) => void;
   /** The person says a step is done. */
   onDone: (on: OnTask) => void;
-  /** The person marks the whole task done, with its conversations on this device (to stop those at work). */
-  onFinish: (chats: ActivityRow[]) => void;
-  /** The person opens the task again, which was marked done. */
-  onReopen: () => void;
 }) {
   const space = useContext(SpaceContext)!;
-  const chats = rows.find((r) => r.space === space && r.of?.task.id === task.id)?.of?.chats ?? [];
-  const done = task.steps.filter((s) => s.done !== null).length;
-  const skipped = task.steps.filter((s) => s.skipped !== null).length;
-  const progress = taskDone(task)
-    ? skipped ? `Done, ${skipped} skipped` : "Done"
-    : `${done} of ${task.steps.length} done`;
   return (
     <section className="task-steps" aria-label="Steps">
-      <div className="task-progress">
-        <p className="muted small">
-          {progress} · started {chatWhen(task.made * 1000)}
-        </p>
-        {task.done !== null ? (
-          <button className="button task-step-button" title="Open this task again, with the steps that were skipped" onClick={onReopen}>
-            Reopen
-          </button>
-        ) : (
-          !taskDone(task) && (
-            <button className="button task-step-button" title="Say this task is finished: the steps left are skipped" onClick={() => onFinish(chats)}>
-              Mark as done
-            </button>
-          )
-        )}
-      </div>
       <ul className="task-step-list">
         {task.steps.map((step) => {
           const under = chats.filter((c) => c.step === step.id);
@@ -101,7 +70,8 @@ export function TaskSteps({
                 <span className="task-step-state muted" title={text}>
                   {text}
                 </span>
-                {state !== "done" && state !== "skipped" && state !== "working" && (
+                {/* One step: "Mark as done" above is the one way to say so. */}
+                {task.steps.length > 1 && state !== "done" && state !== "skipped" && state !== "working" && (
                   <button className="button task-step-button" onClick={() => onDone({ task: task.id, step: step.id })}>
                     Mark done
                   </button>
