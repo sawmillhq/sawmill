@@ -465,6 +465,13 @@ Step 1, as it differs from the design above or adds to it:
 - **Activity lists a task only with a conversation on this device;** tasks
   on every device come with step 4. Conversations under a task say whether
   they work or wait; that it finished is the task's row to say.
+- **A task of one step is its conversation** (#386): from Activity,
+  "Done tasks", search or a link it opens as its newest conversation on
+  this device, with all of the task at its top: where it stands, "Mark as
+  done" or "Reopen", what came of it in full, its open Inbox items and its
+  other conversations. Without a conversation here it opens as the task's
+  view. In a conversation on a task of several steps, the top is one line:
+  the task's name, which leads to it, and whether this step is done.
 - **The task's view** (#383) is in Work's main pane, from Activity, "Done
   tasks", search, a link or the task's name at the top of one of its
   conversations. The task is kept as a page, but it isn't shown as one

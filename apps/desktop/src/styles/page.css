@@ -344,13 +344,11 @@ span.page-icon-button {
   font-size: 13px;
 }
 
+/* What came of a step, in full: it's what the task is for. */
 .task-step-state {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .task-step-button {

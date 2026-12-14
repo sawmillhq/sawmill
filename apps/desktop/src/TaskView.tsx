@@ -30,6 +30,7 @@ export function taskStanding(task: TaskSummary, row: ActivityRow | undefined): s
 export function TaskView({
   task,
   row,
+  chats,
   items,
   agents,
   showing,
@@ -45,8 +46,10 @@ export function TaskView({
 }: {
   /** A task of the space at hand. */
   task: TaskSummary;
-  /** Its row in Activity, with its conversations on this device; none once it's done, or without any. */
+  /** Its row in Activity, while it lists it. */
   row: ActivityRow | undefined;
+  /** Its conversations on this device, the newest first (`taskChats`). */
+  chats: ActivityRow[];
   /** Its open Inbox items. */
   items: InboxItem[];
   agents: Record<string, AgentSummary[]>;
@@ -77,7 +80,6 @@ export function TaskView({
     return () => void (current = false);
   }, [api.workspace, task.id, diskVersion]);
   useEffect(() => onLoaded?.(), [onLoaded]);
-  const chats = row?.of?.chats ?? [];
   const space = api.workspace;
   const done = task.steps.filter((s) => s.done !== null).length;
   const agentsOf = [...new Set(task.steps.map((s) => s.agent).filter((a): a is string => !!a))];

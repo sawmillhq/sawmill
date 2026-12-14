@@ -536,6 +536,29 @@ it("marks a task as done, which skips its open steps and moves it from Activity 
   expect(steps()[1]).not.toContain("Skipped");
 });
 
+it("opens a task of one step as its conversation, with all of the task at its top, also once it's done", async () => {
+  SPACES[SPACE].pages.push({ ...page("rev", "Revise a script"), kind: "task" });
+  SPACES[SPACE].chats.push({ ...chat("c9", "Revise a script", 6), agent: "mail", task: "rev", step: "s" });
+  const result = "Reworked “5 Things Every Python Developer Should Know” for the channel, with a new hook and a shorter middle part";
+  SPACES[SPACE].tasks = [
+    { id: "rev", title: "Revise a script", made: 1, done: null, steps: [{ id: "s", title: "Revise a script", agent: "mail", skill: null, done: 3, result, skipped: null }] },
+  ];
+  await start();
+  await click(button("Work"));
+  // Done and seen: not in Activity, but under "Done tasks".
+  const doneTasks = () => [...document.querySelectorAll<HTMLButtonElement>(".activity .activity-all")].find((b) => b.textContent === "Done tasks");
+  await vi.waitFor(() => expect(doneTasks()).toBeDefined());
+  await click(doneTasks()!);
+  await vi.waitFor(() => expect(main()?.querySelector("[aria-label='Done tasks'] button")).not.toBeNull());
+  await click(main()!.querySelector<HTMLButtonElement>("[aria-label='Done tasks'] button"));
+  await showing("chat", "Work");
+  const top = () => document.querySelector("[aria-label='Task “Revise a script”']");
+  await vi.waitFor(() => expect(top()).not.toBeNull());
+  expect(top()!.querySelector(".chat-task-standing")?.textContent).toContain("Done");
+  // What came of it, in full.
+  expect(top()!.querySelector(".chat-task-result")?.textContent).toBe(result);
+});
+
 it("locks a page from its menu, so it's shown and not edited, until it's unlocked", async () => {
   await start();
   const title = () => main()!.querySelector<HTMLInputElement>("input[aria-label='Page title']")!;

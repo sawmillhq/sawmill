@@ -111,6 +111,25 @@ function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], s
   return out;
 }
 
+/**
+ * The conversations on this device of task `task` in `space`, the newest
+ * first: as Activity has them while it lists the task, otherwise from the
+ * space's `chats` (a done task's have ended).
+ */
+export function taskChats(task: string, space: string, chats: ChatSummary[], rows: ActivityRow[]): ActivityRow[] {
+  const row = rows.find((r) => r.space === space && r.of?.task.id === task);
+  return row?.of?.chats ?? chats.filter((c) => c.task === task).map((c): ActivityRow => ({ ...c, space, state: "done" }));
+}
+
+/**
+ * The conversation a task of one step opens as, which shows the task at its
+ * top: its newest on this device. None for a task of several steps, or one
+ * without a conversation here: those open as the task.
+ */
+export function oneStepChat(tasks: TaskSummary[] = [], chats: ChatSummary[] = [], id: string): ChatSummary | undefined {
+  return tasks.find((t) => t.id === id)?.steps.length === 1 ? chats.find((c) => c.task === id) : undefined;
+}
+
 /** Every step is done or skipped, or someone marked the whole task done. */
 export const taskDone = (task: TaskSummary) =>
   task.done !== null || (task.steps.length > 0 && task.steps.every((s) => s.done !== null || s.skipped !== null));

@@ -35,10 +35,14 @@ Decided:
   finished for clearing them after the agent's "Keep" time (#382), which
   stays a separate issue.
 - **A task is kept as a page but no longer shown as one.** In a page's
-  view a one-step task was mostly empty page, with a hint to write in it.
-  Its own view shows where it stands at a glance: title and state, its
-  steps, its Inbox items, and its notes only when there are some. Keeping
-  it a page keeps sync, the Trash, search and links as they are.
+  view a one-step task was mostly empty page, with a hint to write in it,
+  and no way to its conversation. What matters most shows first: a task
+  of one step opens as its conversation, with all of the task at its top
+  (where it stands, "Mark as done", what came of it in full, its Inbox
+  items and its other conversations). A task of several steps has a view
+  of its own: title and state, its steps with their conversations, its
+  Inbox items, and its notes only when there are some. Keeping it a page
+  keeps sync, the Trash, search and links as they are.
 
 ## 2026-12-14: "Asks first" comes with connections
 

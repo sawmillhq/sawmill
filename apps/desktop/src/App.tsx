@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ActivityRow, type Who, activity, doneTasks, seenChats, talkedToLast } from "./activity.ts";
+import { type ActivityRow, type Who, activity, doneTasks, oneStepChat, seenChats, taskChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
 import { DoneTasksView } from "./DoneTasksView.tsx";
 import { useAddPage } from "./AddPageDialog.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { showUpdate, useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
+import { type AgentSummary, type InboxItem, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
@@ -48,8 +47,9 @@ import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
 import { runQuestion } from "./schedules.ts";
-import { useSaveOnLeave } from "./saveOnLeave.ts";
-import { markDone, startSkill } from "./taskActions.ts";
+import { useBadge, useSaveOnLeave, useShownPages } from "./windowEffects.ts";
+import { startSkill } from "./taskActions.ts";
+import { TaskTop } from "./TaskTop.tsx";
 import { TaskView } from "./TaskView.tsx";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
@@ -300,14 +300,7 @@ function WorkspaceView({
   useEffect(() => () => void (beforeRestart.current = async () => {}), [beforeRestart]);
 
   // An AI agent shows a page: it may have just made it, so the list first.
-  const showPage = useRef<(space: string, id: string) => void>(() => {});
-  showPage.current = (space, id) => void reload(space).then((list) => openPage(space, id, null, list));
-  useEffect(() => {
-    const unlisten = events.onShowPage((space, id) => showPage.current(space, id));
-    return () => void unlisten.then((f) => f());
-  }, []);
-
-  // Save before the window goes away or loses focus (and so before a sync on refocus).
+  useShownPages((space, id) => void reload(space).then((list) => openPage(space, id, null, list)));
   useSaveOnLeave(useCallback(() => void page.current?.flush(), []));
 
   useCloseGone(selected, openAgent, { pages, agents, open: open.map((w) => w.path) }, () => setMain(null));
@@ -353,14 +346,18 @@ function WorkspaceView({
     });
 
   // A page in the main pane. `keepChat`: see `keepChatBeside`.
-  const select = (space: string, id: string | null, find: string | null = null, keepChat = false) =>
-    afterSave(() => {
+  // A task of one step is its conversation, where it has one (activity.ts).
+  const select = (space: string, id: string | null, find: string | null = null, keepChat = false) => {
+    const own = id ? oneStepChat(tasks[space], chats[space], id) : undefined;
+    if (own) return fillChat(false, { space, with: { agent: own.agent, chat: own.id } });
+    return afterSave(() => {
       if (keepChat && id) keepChatBeside();
       side.put("library", null);
       setReveal(find);
       setChosenSpace(space);
       setMain(id ? { kind: "page", space, page: id } : null);
     });
+  };
 
   // An agent's page.
   const selectAgent = (space: string, id: string, keepChat = false) =>
@@ -485,12 +482,7 @@ function WorkspaceView({
   const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
     (item) => needsYou(item) && !heldAnswers.some((answer) => sameItem(answer, item)),
   );
-  // Its count on the app's icon too, where the system shows one (the Dock on macOS).
-  useEffect(() => {
-    getCurrentWindow()
-      .setBadgeCount(shownInbox.length || undefined)
-      .catch(() => {});
-  }, [shownInbox.length]);
+  useBadge(shownInbox.length);
 
   // Every open space's conversations, and who a new one is with.
   const writing = useAnswers();
@@ -681,12 +673,16 @@ function WorkspaceView({
     sidePageWidth.width,
   );
 
+  // What the window knows of task `id` of the space at hand, and what's done with it.
+  const taskOf = (id: string) => ({
+    task: tasks[current.path]?.find((t) => t.id === id), row: activityRows.find((r) => r.space === current.path && r.of?.task.id === id),
+    chats: taskChats(id, current.path, chats[current.path] ?? [], activityRows), items: (inboxItems[current.path] ?? []).filter((i) => i.task === id),
+    onOpenItem: (item: InboxItem) => openItem({ ...item, space: current.path }), onChanged: () => void reload(current.path), onError: setError,
+  });
   // A task (TaskView.tsx), whose conversations open beside it.
   const taskView = (task: TaskSummary) => (
-    <TaskView key={`${current.path}\n${task.id}`} task={task} row={activityRows.find((r) => r.space === current.path && r.of?.task.id === task.id)}
-      items={(inboxItems[current.path] ?? []).filter((i) => i.task === task.id)} agents={agents} showing={sideKind === "chat" ? showingChat : null}
-      diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={(start) => chatBeside(current.path, start)} onChanged={() => void reload(current.path)}
-      onOpenItem={(item) => openItem({ ...item, space: current.path })} onOpenLink={openLink} onError={setError} onLoaded={onShown} />
+    <TaskView key={`${current.path}\n${task.id}`} {...taskOf(task.id)} task={task} agents={agents} showing={sideKind === "chat" ? showingChat : null}
+      diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={(start) => chatBeside(current.path, start)} onOpenLink={openLink} onLoaded={onShown} />
   );
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
@@ -943,9 +939,8 @@ function WorkspaceView({
             startWith={chatWith}
             onStarted={clearChatWith}
             onShowing={onShowingChat}
-            tasks={tasks[current.path] ?? []}
-            onTaskDone={(on) => markDone(current.path, on, reload, setError)}
-            onOpenTask={(id) => void select(current.path, id, null, true)}
+            taskTop={(on, working) => <TaskTop on={on} working={working} {...taskOf(on.task)} chat={showingChat?.chat ?? null}
+              onOpenTask={(id) => void select(current.path, id, null, true)} onOpenChat={openChat} />}
           />
         )}
         <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />
