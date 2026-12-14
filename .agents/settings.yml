@@ -18,12 +18,12 @@ involvement:
   review: before-pr                        # on-pr | before-pr | all-but-low-risk: where you look at the work
 #   merge: agent                          # agent | maintainer: who merges an approved PR
 
-# unattended:
-#   # What may merge without review: a list of categories, all or none.
-#   # Off unless named here: docs, seo, new-tests, unused-code, refactors,
-#   # performance, ui-fixes, wording, features, major-updates,
-#   # new-dependencies. The unattended-work skill says what each one covers.
-#   merge-without-review: [dependencies, typos, links, accessibility, bug-fixes, tests, lessons, reverts]
+unattended:
+  # What may merge without review: a list of categories, all or none.
+  # Off unless named here: docs, seo, new-tests, unused-code, refactors,
+  # performance, ui-fixes, wording, features, major-updates,
+  # new-dependencies. The unattended-work skill says what each one covers.
+  merge-without-review: [dependencies, typos, links, accessibility, bug-fixes, tests, lessons, reverts, ui-fixes, refactors, unused-code]
 #   prs-per-run: 5                        # the most PRs one run opens
 #   review-queue: 5                       # with this many PRs waiting for you, a run opens no more for review
 #   max-lines: 300                        # an issue likely to change more is too big for a run
