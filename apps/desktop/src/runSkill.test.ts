@@ -70,7 +70,8 @@ const TASK = {
   id: "t1",
   title: "Triage, Mon 8:00",
   made: 1,
-  steps: [{ id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null }],
+  done: null,
+  steps: [{ id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null, skipped: null }],
 };
 
 /** The conversation beside the skill's page, starting with `startWith`. */

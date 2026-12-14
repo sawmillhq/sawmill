@@ -3,7 +3,7 @@
 **Status: steps 1 and 3 of the [order](#order) are built** (#380, #387):
 the `task` field, a task for every skill started and every Inbox item
 reported from a conversation without one, `finish`, Activity listing
-tasks, and the Inbox by task. The main
+tasks, and the Inbox by task. So is marking a task done (#386). The main
 choices were decided on 2026-12-14 ([Decided so far](#decided-so-far));
 the rest is the design proposed to go with them, not confirmed point by
 point. It builds on
@@ -117,7 +117,7 @@ open in it, in this order:
 | **Working** | One of its conversations is at work, on this device or another |
 | **Stuck** | Its last conversation failed or was stopped, and steps are left |
 | **Ready** | Nothing moves and the next step is an agent's: "Next: Thumbnail", with "Start" |
-| **Done** | Every step is done or skipped, and nothing of it is open |
+| **Done** | Every step is done or skipped, and nothing of it is open, or someone marked it done |
 
 A step is done when someone says so:
 
@@ -139,29 +139,24 @@ Steps have an order, which is the plan, and no rules about it: a step can
 start while an earlier one is open (the thumbnail while the edit runs).
 An agent sees the whole task, so it can say when it's too early.
 
-### Settling a task
+### Marking a task done
 
-**Proposed on 2026-12-14, not decided** (#386). Work often ends before
-every step does: the rest isn't needed any more, or it was done another
-way. Then the task would stay waiting or stuck in Activity, as nothing
-says it's finished. **Settling** a task says so, whatever its steps say
-(the word comes from T3 Code, where a finished thread is settled):
+Decided on 2026-12-14 (#386). Work often ends before every step does: the
+rest isn't needed any more, or it was done another way. **"Mark as
+done"**, a button by the task's progress line, says so, whatever its
+steps say. Scheduled tasks work the same way.
 
 - **Its open steps become skipped,** not done, so it stays clear what
   was really done.
 - **What's still open of it is asked about first:** its open Inbox items
-  are withdrawn, and a conversation at work on it is stopped.
-- **It leaves Activity's active rows at once,** and "All activity" lists
-  it as settled.
-- **"Unsettle" undoes it,** and so does a new conversation in it, as
-  "Done can be undone" above.
-- **It's kept as what someone said:** a `settled` field in the task
-  (when, and by whom), as a step keeps `done`, so it syncs.
-
-Left to decide: the word ("Settle", or the more common "Done" or "Mark
-as done"); where it is (the first item of a menu of the task's own, which
-it has none of yet, or a button by its progress line); and whether a
-settled task a schedule made is cleared sooner (#382).
+  leave the Inbox, and its conversations at work are stopped.
+- **It leaves Activity at once,** for "Done tasks" ([Activity lists the
+  work](#activity-lists-the-work)).
+- **"Reopen" undoes it,** skipped steps and all, and so does a new
+  conversation in it, as "Done can be undone" above.
+- **It's kept as what someone said:** a `done` field in the task (when,
+  and by whom), as a step keeps `done` and a skipped step `skipped`, so
+  it syncs.
 
 ## In the window
 
@@ -188,8 +183,12 @@ finished since it was seen, then the last others.
 - **A task with one step and one conversation looks as a conversation
   does today,** and a click opens that conversation. Nothing gets heavier
   for simple work.
-- **"All activity"** lists every task and chat, also the finished ones,
-  to search and filter by state, agent and space.
+- **"All activity"** lists every task and chat still going on, and the
+  chats that finished, to search and filter by state, agent and space.
+- **"Done tasks"**, under it, lists the tasks that are done, the last
+  done first: Activity shows only what is still going on. A task done by
+  its steps stays in Activity, with its tick, until it's seen; one marked
+  done leaves at once. It opens from there, and can be reopened.
 
 ### The task
 
@@ -344,6 +343,7 @@ A task is a page whose `meta.json` has a `task` field, as a skill's has
   "task": {
     "made": 1765700000,
     "by": {"person": "<person-id>"},
+    "done": {"at": 1765800000, "by": {"person": "<person-id>"}},
     "steps": {
       "<step-id>": {
         "title": "Edit",
@@ -366,8 +366,9 @@ A task is a page whose `meta.json` has a `task` field, as a skill's has
 - **Steps are keyed by id,** as columns and views are, so two devices
   that change different steps, or different fields of one, merge without
   a conflict.
-- **Only what someone said is stored:** who does a step, and that it's
-  done or skipped. Working, needs you and stuck are worked out from the
+- **Only what someone said is stored:** who does a step, that it's
+  done or skipped (`skipped`, with `at` and `by`), and that the whole
+  task was marked done (`done` on the task). Working, needs you and stuck are worked out from the
   run records and Inbox items, so a device that dies can't leave a step
   "working" for good.
 - **A step without `agent` is a person's.** Which person comes with
@@ -484,8 +485,6 @@ Step 1, as it differs from the design above or adds to it:
 
 ## Open questions
 
-- **Settling a task,** proposed above (#386): the word, where it is, and
-  how it meets clearing scheduled tasks.
 - **The list of pages grows** by a page for every task. Clearing the
   finished ones a schedule made should keep that in hand; whether it
   does shows in use.

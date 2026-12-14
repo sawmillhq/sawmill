@@ -176,6 +176,7 @@ export function isPlace(v: unknown): v is Place {
     }
     case "activity":
     case "schedules":
+    case "done":
       return true;
     case "new":
       return p.mode === "work" || p.mode === "library";

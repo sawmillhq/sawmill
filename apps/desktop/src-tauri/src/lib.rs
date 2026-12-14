@@ -268,6 +268,8 @@ pub fn run() {
             tasks::task_list,
             tasks::task_start,
             tasks::task_done,
+            tasks::task_finish,
+            tasks::task_reopen,
             commands::dev_info,
             commands::dev_log_entries,
             commands::dev_log_clear,

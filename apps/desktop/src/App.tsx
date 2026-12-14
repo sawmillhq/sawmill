@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ActivityRow, type Who, activity, seenChats, talkedToLast } from "./activity.ts";
+import { type ActivityRow, type Who, activity, doneTasks, seenChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
+import { DoneTasksView } from "./DoneTasksView.tsx";
 import { useAddPage } from "./AddPageDialog.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
@@ -47,7 +48,8 @@ import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
 import { runQuestion } from "./schedules.ts";
-import { markDone, startSkill } from "./taskActions.ts";
+import { useSaveOnLeave } from "./saveOnLeave.ts";
+import { finishTask, markDone, reopenTask, startSkill } from "./taskActions.ts";
 import { TaskSteps } from "./TaskSteps.tsx";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
@@ -306,15 +308,7 @@ function WorkspaceView({
   }, []);
 
   // Save before the window goes away or loses focus (and so before a sync on refocus).
-  useEffect(() => {
-    const flush = () => void page.current?.flush();
-    window.addEventListener("blur", flush);
-    window.addEventListener("beforeunload", flush);
-    return () => {
-      window.removeEventListener("blur", flush);
-      window.removeEventListener("beforeunload", flush);
-    };
-  }, []);
+  useSaveOnLeave(useCallback(() => void page.current?.flush(), []));
 
   useCloseGone(selected, openAgent, { pages, agents, open: open.map((w) => w.path) }, () => setMain(null));
   useKeepPlace(selected, openAgent, current.path);
@@ -410,8 +404,8 @@ function WorkspaceView({
   const openChat = (row: ActivityRow) => void fillChat(false, { space: row.space, with: { agent: row.agent, chat: row.id } });
   // A row of Activity: a task with more than one conversation opens as the task, in Work's main pane.
   const openActivity = (row: ActivityRow) => (row.of && row.of.chats.length > 1 ? void select(row.space, row.of.task.id) : openChat(row));
-  // Every conversation, or every schedule, in place of a page.
-  const openList = (kind: "activity" | "schedules") => afterSave(() => setMain({ kind }));
+  // Every conversation, every schedule, or every done task, in place of a page.
+  const openList = (kind: "activity" | "schedules" | "done") => afterSave(() => setMain({ kind }));
   // A new tab in `to`'s main pane (`fresh`: beside the tabs there are), or one shown again.
   const openBlank = (to: Mode, fresh = false) =>
     afterSave(() => {
@@ -505,6 +499,8 @@ function WorkspaceView({
     () => activity(chats, writing, openPaths.split("\n"), seen, { tasks, items: inboxItems }),
     [chats, writing, openPaths, seen, tasks, inboxItems],
   );
+  // The tasks that are done, which have left Activity.
+  const done = useMemo(() => doneTasks(tasks, openPaths.split("\n"), activityRows), [tasks, openPaths, activityRows]);
   // The task open in the main pane.
   const openTask = selected?.space === current.path ? tasks[current.path]?.find((t) => t.id === selected.page) : undefined;
   const stillAround = (who: Who) => !who.agent || !!agents[who.space]?.some((a) => a.id === who.agent);
@@ -539,7 +535,7 @@ function WorkspaceView({
         ? select(place.space, place.page)
         : place.kind === "agent"
           ? selectAgent(place.space, place.agent)
-          : place.kind === "activity" || place.kind === "schedules"
+          : place.kind === "activity" || place.kind === "schedules" || place.kind === "done"
             ? openList(place.kind)
             : place.kind === "new"
               ? openBlank(place.mode)
@@ -688,7 +684,9 @@ function WorkspaceView({
   // Under a task's title: its steps (TaskSteps.tsx), whose conversations open beside it.
   const taskSteps = (task: TaskSummary) => (
     <TaskSteps task={task} rows={activityRows} agents={agents} showing={sideKind === "chat" ? showingChat : null}
-      onChat={(start) => chatBeside(current.path, start)} onDone={(on) => markDone(current.path, on, reload, setError)} />
+      onChat={(start) => chatBeside(current.path, start)} onDone={(on) => markDone(current.path, on, reload, setError)}
+      onFinish={(chats) => void finishTask(current.path, task, { items: (inboxItems[current.path] ?? []).filter((i) => i.task === task.id).length, chats }, reload, setError)}
+      onReopen={() => reopenTask(current.path, task.id, reload, setError)} />
   );
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
@@ -747,6 +745,7 @@ function WorkspaceView({
           openTask={openTask && { space: current.path, task: openTask.id }}
           activityOpen={main?.kind === "activity"}
           onOpenActivity={() => void openList("activity")}
+          done={{ count: done.length, open: main?.kind === "done", onOpen: () => void openList("done") }}
           scheduled={{ open: main?.kind === "schedules", onOpen: () => void openList("schedules"), onNew: () => setDialog("schedule") }}
           talkedToLast={lastTalkedTo}
           onNewChat={newChat}
@@ -807,6 +806,8 @@ function WorkspaceView({
                   onChanged={(space) => void reload(space)}
                   onError={setError}
                 />
+              ) : main?.kind === "done" ? (
+                <DoneTasksView tasks={done} agents={agents} spaces={open} onOpen={(space, id) => void select(space, id)} />
               ) : main?.kind === "activity" ? (
                 <ActivityView
                   rows={activityRows}

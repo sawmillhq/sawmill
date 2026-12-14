@@ -95,8 +95,8 @@ const onTask = (chat: Pick<ChatSummary, "task" | "step">): OnTask | null =>
 
 /**
  * At the top of a conversation on a task: which task, and whether its step
- * is done, with what came of it; while it isn't and nothing is at work, the
- * person can say it is (tasks-design.md, "Where a task stands"). The
+ * is done, with what came of it, or skipped; while it's open and nothing is
+ * at work, the person can say it's done (tasks-design.md, "Where a task stands"). The
  * task's name leads to the task.
  */
 function TaskLine({ on, task, working, onDone, onOpen }: { on: OnTask; task: TaskSummary | undefined; working: boolean; onDone: () => void; onOpen: () => void }) {
@@ -113,6 +113,8 @@ function TaskLine({ on, task, working, onDone, onOpen }: { on: OnTask; task: Tas
           <Check size={13} aria-hidden />
           {step.result ? `Done: ${step.result}` : "Done"}
         </span>
+      ) : step?.skipped ? (
+        <span className="muted">Skipped</span>
       ) : (
         step &&
         !working && (

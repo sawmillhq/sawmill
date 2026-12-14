@@ -28,9 +28,10 @@ const step = (id: string, done: number | null = null, result: string | null = nu
   skill: null,
   done,
   result,
+  skipped: null,
 });
 
-const task = (id: string, steps: TaskStep[], made = 100): TaskSummary => ({ id, title: id, made, steps });
+const task = (id: string, steps: TaskStep[], made = 100): TaskSummary => ({ id, title: id, made, done: null, steps });
 
 test("items of one task stand together, where its first one is; one of no task alone", () => {
   const tasks = { "/a": [task("t1", [step("s")]), task("t2", [step("s")])] };

@@ -67,6 +67,8 @@ interface SidebarProps {
   /** The Activity view, with every conversation, is what's open. */
   activityOpen: boolean;
   onOpenActivity: () => void;
+  /** "Done tasks", the tasks that left Activity: how many, whether it's what's open, and opening it. */
+  done: { count: number; open: boolean; onOpen: () => void };
   /** Who a new chat is with (null: Sawyer). */
   talkedToLast: Who | null;
   /** A new chat with `who`; null: with whoever was talked to last. */
@@ -232,6 +234,7 @@ export function Sidebar(props: SidebarProps) {
                 allOpen={props.activityOpen}
                 onOpen={props.onOpenChat}
                 onOpenAll={props.onOpenActivity}
+                done={props.done}
               />
               {open.length > 0 && (
                 <AgentList

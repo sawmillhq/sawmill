@@ -5,13 +5,17 @@
 //! ```text
 //! pages/<task>/meta.json   {"name": "Triage the inbox, Mon 8:00", "task": {
 //!                             "made": <secs>, "by": {"person": "<id>"},
+//!                             "done"?: {"at", "by"},
 //!                             "steps": {"<step>": {"title", "position", "agent"?, "skill"?,
-//!                                                  "done"?: {"at", "by", "result", "pages"}}}}}
+//!                                                  "done"?: {"at", "by", "result", "pages"},
+//!                                                  "skipped"?: {"at", "by"}}}}}
 //! ```
 //!
 //! Steps are keyed by id, as columns are, so two devices that change
 //! different steps, or different fields of one, merge without a conflict.
-//! Only what someone said is kept: who does a step, and that it's done.
+//! Only what someone said is kept: who does a step, that it's done or
+//! skipped, and that the whole task is done (marked done, whatever its
+//! steps say: its open steps are then skipped).
 //! Whether a task is at work or waits for someone is worked out from its
 //! conversations and Inbox items, which name it.
 
@@ -68,6 +72,31 @@ pub struct Done {
     pub pages: Vec<String>,
 }
 
+/// That someone said so, and when: a task marked done, a step skipped.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Said {
+    /// Seconds since the Unix epoch.
+    pub at: i64,
+    pub by: Option<By>,
+}
+
+impl Said {
+    fn to_json(&self) -> Value {
+        let mut kept = json!({ "at": self.at });
+        if let Some(by) = &self.by {
+            kept["by"] = by.to_json();
+        }
+        kept
+    }
+
+    fn from_json(value: &Value) -> Option<Said> {
+        Some(Said {
+            at: value["at"].as_i64()?,
+            by: By::from_json(&value["by"]),
+        })
+    }
+}
+
 /// One part of a task: one job for a person or an agent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -79,6 +108,15 @@ pub struct Step {
     /// The agent's skill it does, by page id.
     pub skill: Option<String>,
     pub done: Option<Done>,
+    /// Left out: the task was marked done while it was open.
+    pub skipped: Option<Said>,
+}
+
+impl Step {
+    /// Done or skipped: nothing is left of it.
+    pub fn is_closed(&self) -> bool {
+        self.done.is_some() || self.skipped.is_some()
+    }
 }
 
 /// A step to add to a task.
@@ -98,6 +136,8 @@ pub struct Task {
     /// Seconds since the Unix epoch.
     pub made: i64,
     pub by: Option<By>,
+    /// Marked done by someone, whatever its steps said.
+    pub done: Option<Said>,
     /// In their order.
     pub steps: Vec<Step>,
 }
@@ -127,6 +167,7 @@ impl Task {
                         .filter_map(|page| page.as_str().map(String::from))
                         .collect(),
                 }),
+                skipped: Said::from_json(&step["skipped"]),
             })
             .collect();
         steps.sort_by(|a, b| a.position.total_cmp(&b.position).then_with(|| a.id.cmp(&b.id)));
@@ -135,6 +176,7 @@ impl Task {
             title: page_name(meta).to_string(),
             made: task["made"].as_i64().unwrap_or_default(),
             by: By::from_json(&task["by"]),
+            done: Said::from_json(&task["done"]),
             steps,
         })
     }
@@ -143,9 +185,9 @@ impl Task {
         self.steps.iter().find(|step| step.id == id)
     }
 
-    /// Every step is done. A task without steps isn't.
+    /// Every step is done or skipped. A task without steps isn't.
     pub fn all_done(&self) -> bool {
-        !self.steps.is_empty() && self.steps.iter().all(|step| step.done.is_some())
+        !self.steps.is_empty() && self.steps.iter().all(Step::is_closed)
     }
 }
 
@@ -203,7 +245,8 @@ impl Workspace {
         Ok(tasks)
     }
 
-    /// Say step `step` of task `task` is done, with what came of it.
+    /// Say step `step` of task `task` is done, with what came of it. A
+    /// skipped step done after all isn't skipped any more.
     pub fn finish_step(&self, task: &str, step: &str, done: &Done) -> Result<()> {
         let mut kept = json!({ "at": done.at, "result": done.result, "pages": done.pages });
         if let Some(by) = &done.by {
@@ -211,6 +254,7 @@ impl Workspace {
         }
         self.change_step(task, step, |fields| {
             fields.insert("done".into(), kept);
+            fields.remove("skipped");
         })
     }
 
@@ -218,6 +262,46 @@ impl Workspace {
     pub fn reopen_step(&self, task: &str, step: &str) -> Result<()> {
         self.change_step(task, step, |fields| {
             fields.remove("done");
+        })
+    }
+
+    /// Mark task `task` done, whatever its steps say: those still open are
+    /// skipped, not done, so what was really done stays clear.
+    pub fn finish_task(&self, task: &str, said: &Said) -> Result<()> {
+        self.change_task(task, |fields| {
+            fields.insert("done".into(), said.to_json());
+            let steps = fields.get_mut("steps").and_then(Value::as_object_mut);
+            for step in steps.into_iter().flat_map(|steps| steps.values_mut()) {
+                if let Some(step) = step.as_object_mut()
+                    && !step.contains_key("done")
+                    && !step.contains_key("skipped")
+                {
+                    step.insert("skipped".into(), said.to_json());
+                }
+            }
+        })
+    }
+
+    /// Open a task that was marked done again: its skipped steps are open
+    /// again too.
+    pub fn reopen_task(&self, task: &str) -> Result<()> {
+        self.change_task(task, |fields| {
+            fields.remove("done");
+            let steps = fields.get_mut("steps").and_then(Value::as_object_mut);
+            for step in steps.into_iter().flat_map(|steps| steps.values_mut()) {
+                if let Some(step) = step.as_object_mut() {
+                    step.remove("skipped");
+                }
+            }
+        })
+    }
+
+    fn change_task(&self, task: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
+        self.read_task(task)?;
+        self.update_json(&self.page_dir(task).join(PAGE_META), |meta| {
+            if let Some(fields) = meta.get_mut(PAGE_TASK).and_then(Value::as_object_mut) {
+                change(fields);
+            }
         })
     }
 
@@ -317,5 +401,69 @@ mod tests {
 
         ws.reopen_step(&task.id, &edit).unwrap();
         assert_eq!(ws.read_task(&task.id).unwrap().steps[0].done, None);
+    }
+
+    #[test]
+    fn a_task_marked_done_skips_its_open_steps_and_can_be_opened_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let task = ws
+            .create_task(
+                "Ep. 42",
+                None,
+                &[
+                    step("Script", "coach"),
+                    step("Edit", "editor"),
+                    step("Shorts", "shorts"),
+                ],
+                100,
+            )
+            .unwrap();
+        let [script, edit, shorts] = [0, 1, 2].map(|n| task.steps[n].id.clone());
+        let done = Done {
+            at: 150,
+            by: None,
+            result: "1,840 words".into(),
+            pages: vec![],
+        };
+        ws.finish_step(&task.id, &script, &done).unwrap();
+
+        let said = Said {
+            at: 200,
+            by: Some(By::Person("me".into())),
+        };
+        ws.finish_task(&task.id, &said).unwrap();
+        let task = ws.read_task(&task.id).unwrap();
+        assert_eq!(task.done, Some(said.clone()));
+        assert!(task.all_done());
+        // What was done stays done; only what was open is skipped.
+        assert_eq!(task.step(&script).unwrap().done, Some(done));
+        assert_eq!(task.step(&script).unwrap().skipped, None);
+        assert_eq!(task.step(&edit).unwrap().skipped, Some(said.clone()));
+        assert_eq!(task.step(&edit).unwrap().done, None);
+
+        // A skipped step done after all is done, not skipped.
+        let shorts_done = Done {
+            at: 300,
+            by: None,
+            result: String::new(),
+            pages: vec![],
+        };
+        ws.finish_step(&task.id, &shorts, &shorts_done).unwrap();
+        assert_eq!(
+            ws.read_task(&task.id).unwrap().step(&shorts).unwrap().skipped,
+            None
+        );
+
+        ws.reopen_task(&task.id).unwrap();
+        let task = ws.read_task(&task.id).unwrap();
+        assert_eq!(task.done, None);
+        assert_eq!(task.step(&edit).unwrap().skipped, None);
+        assert!(task.step(&script).unwrap().done.is_some());
+        assert!(!task.all_done());
+
+        assert!(ws.finish_task("..", &said).is_err());
+        let page = ws.create_page("Notes", None).unwrap();
+        assert!(ws.finish_task(&page, &said).is_err());
     }
 }

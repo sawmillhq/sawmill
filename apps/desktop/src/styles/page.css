@@ -275,7 +275,15 @@ span.page-icon-button {
 }
 
 .task-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0 0 8px;
+}
+
+.task-progress p {
+  margin: 0;
 }
 
 .task-step-list,
@@ -311,6 +319,11 @@ span.page-icon-button {
 
 .task-step-title {
   font-weight: 500;
+}
+
+.task-step-skipped .task-step-title {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 
 .task-step-who {
