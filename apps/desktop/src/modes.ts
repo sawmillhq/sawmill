@@ -12,12 +12,12 @@ export type Mode = "work" | "library";
 /**
  * The mode of what the main pane holds (null: nothing). A page is
  * Library's, and so is an empty pane, which offers a page to start with;
- * the Inbox, a conversation, Activity, an agent and its skills (pages of
- * the agent) are Work's. A new tab is the mode's it was opened in.
+ * the Inbox, a conversation, Activity, a task, an agent and its skills
+ * (pages of the agent) are Work's. A new tab is the mode's it was opened in.
  */
 export function modeOf(main: Place | null): Mode {
   if (main?.kind === "new") return main.mode;
-  return main === null || (main.kind === "page" && !main.agent) ? "library" : "work";
+  return main === null || (main.kind === "page" && !main.agent && !main.task) ? "library" : "work";
 }
 
 /**

@@ -1,13 +1,14 @@
 // "…" for a page or a skill: in the title bar for the open page, and on
 // its row in the sidebar, also on a right-click (pageRows.tsx). One menu,
 // the same everywhere, headed by what kind of page it is: rename,
-// duplicate, Favorites, moving it between Library and Work, and the Trash.
+// duplicate, Favorites, moving it between Library and Work, and the Trash;
+// in the title bar also locking it, so it isn't edited by accident.
 // Moving is what a drag can't do, as Library and Work never show at once:
 // on a page of Library, "Move to an agent…": an agent, to be its skill, or a
 // skill or a page under one, to go under it. On a skill or a page under one, "Move to Library…": where in
 // Library's tree. The pages under it go along (pageMoves.ts).
 import { type ReactNode, useState } from "react";
-import { AppWindow, BookOpen, Bot, Copy, Ellipsis, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import { AppWindow, BookOpen, Bot, Copy, Ellipsis, Lock, LockOpen, Pencil, Star, StarOff, Trash2 } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -28,6 +29,8 @@ export interface PageMenuActions {
   remove: () => void;
   /** On a row in the sidebar: the page in a new tab (tabs.ts). */
   openInNewTab?: () => void;
+  /** In the title bar, for a page that can be locked: lock or unlock it. */
+  setLocked?: (locked: boolean) => void;
 }
 
 /** A command in a menu of the sidebar's or the title bar's, with its icon; the first takes the keyboard. */
@@ -63,6 +66,7 @@ export function PageMenu({
   agents,
   space,
   favorite,
+  locked = false,
   actions,
   open: controlled,
   onOpenChange,
@@ -76,6 +80,8 @@ export function PageMenu({
   space: PageMenuSpace;
   /** It's one of this person's favorites. */
   favorite: boolean;
+  /** It's locked: shown, not edited. */
+  locked?: boolean;
   actions: PageMenuActions;
   /** Set by a row, which also opens it on a right-click, `at` the pointer. */
   open?: boolean;
@@ -93,9 +99,13 @@ export function PageMenu({
   const toLibrary = !!page.agent;
   const movable = toLibrary || page.kind === "page";
   const moveLabel = toLibrary ? "Move to Library" : "Move to an agent";
-  const item = (icon: ReactNode, label: string, act: () => void, options: { danger?: boolean; first?: boolean } = {}) => (
-    <MenuItem icon={icon} label={label} {...options} onClick={() => (setOpen(false), act())} />
-  );
+  // The first item shown takes the keyboard, whichever it is.
+  let shownYet = false;
+  const item = (icon: ReactNode, label: string, act: () => void, options: { danger?: boolean } = {}) => {
+    const first = !shownYet;
+    shownYet = true;
+    return <MenuItem icon={icon} label={label} {...options} first={first} onClick={() => (setOpen(false), act())} />;
+  };
 
   return (
     <Popover
@@ -134,12 +144,17 @@ export function PageMenu({
         ) : (
           <>
             <div className="db-menu-title">{KIND[page.kind] ?? "Page"}</div>
-            {actions.openInNewTab && item(<AppWindow size={14} />, "Open in new tab", actions.openInNewTab, { first: true })}
-            {item(<Pencil size={14} />, "Rename", actions.rename, { first: !actions.openInNewTab })}
+            {actions.openInNewTab && item(<AppWindow size={14} />, "Open in new tab", actions.openInNewTab)}
+            {/* A locked page's title isn't edited. */}
+            {!locked && item(<Pencil size={14} />, "Rename", actions.rename)}
             {page.kind !== "row" && item(<Copy size={14} />, "Duplicate", actions.duplicate)}
             {favorite
               ? item(<StarOff size={14} />, "Remove from Favorites", () => actions.setFavorite(false))
               : item(<Star size={14} />, "Add to Favorites", () => actions.setFavorite(true))}
+            {actions.setLocked &&
+              (locked
+                ? item(<LockOpen size={14} />, "Unlock page", () => actions.setLocked!(false))
+                : item(<Lock size={14} />, "Lock page", () => actions.setLocked!(true)))}
             {movable && (
               <button role="menuitem" className="menu-item" onClick={() => setChoosing(true)}>
                 <span className="menu-check" aria-hidden>

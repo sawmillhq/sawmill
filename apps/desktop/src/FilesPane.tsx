@@ -17,7 +17,7 @@ import { showInFolderLabel } from "./fileManager.ts";
 import { FileView } from "./FileView.tsx";
 import { Resizer } from "./Resizer.tsx";
 import { SIDE_PAGE_WIDTH } from "./sidebarLayout.ts";
-import { typing } from "./SidePage.tsx";
+import { useEscCloses } from "./SidePage.tsx";
 import type { Slide } from "./slide.ts";
 import { useSpace } from "./space.ts";
 import { PaneTitleBar } from "./TitleBar.tsx";
@@ -96,13 +96,7 @@ export function FilesPane({
       current = false;
     };
   }, [agents, agent, shownFile, diskVersion, onError]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !typing()) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscCloses(true, onClose);
 
   /** Back to the tree, with `folder` and the folders it's in open. */
   const showFolder = (folder: string | null) => {

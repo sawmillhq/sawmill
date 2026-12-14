@@ -167,7 +167,7 @@ export function isPlace(v: unknown): v is Place {
   const p = v as Record<string, unknown>;
   switch (p.kind) {
     case "page":
-      return isString(p.space) && isString(p.page) && isOptional(p.agent);
+      return isString(p.space) && isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true);
     case "agent":
       return isString(p.space) && isString(p.agent);
     case "inbox": {

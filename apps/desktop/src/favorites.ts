@@ -27,7 +27,8 @@ export function favoritePages(
     if (!list) return [];
     return space.favorites.flatMap((id) => {
       const page = list.find((p) => p.id === id);
-      if (!page) return [];
+      // A task is Work's, in Activity: not one of Library's favorites, even one made so before.
+      if (!page || page.kind === "task") return [];
       const hasPages = list.some((p) => p.parent === id && p.kind !== "row");
       const agent = page.agent ? agents[space.path]?.find((a) => a.id === page.agent)?.name : undefined;
       return [{ space, page, hasPages, agent }];

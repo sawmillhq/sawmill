@@ -58,6 +58,7 @@ export function ActivityList({
   agents,
   spaceName,
   showing,
+  openTask,
   allOpen,
   onOpen,
   onOpenAll,
@@ -68,6 +69,8 @@ export function ActivityList({
   spaceName: (space: string) => string | undefined;
   /** The conversation that fills the main pane. */
   showing: { space: string; chat: string } | null;
+  /** The task open in the main pane. */
+  openTask?: { space: string; task: string } | null;
   /** The Activity view, with every conversation, is what's open. */
   allOpen: boolean;
   onOpen: (row: ActivityRow) => void;
@@ -77,9 +80,15 @@ export function ActivityList({
   const shown = listed(rows);
   // The tasks whose conversations are folded out, by their row's key.
   const [unfoldedTasks, setUnfoldedTasks] = useState<Set<string>>(new Set());
-  const isOn = (row: ActivityRow) => showing?.space === row.space && showing.chat === row.id;
+  // A task's row that opens the task (more than one conversation) is on while the task is open, not while its
+  // newest conversation is, whose id it has: that conversation's own row under it is.
+  const isOn = (row: ActivityRow) =>
+    row.of && row.of.chats.length > 1
+      ? openTask?.space === row.space && openTask.task === row.of.task.id
+      : showing?.space === row.space && showing.chat === row.id;
   // A function, not a component: a component made in each render would be a new one, and lose the focus.
-  const rowButton = (row: ActivityRow, className: string) => {
+  /** `onClick`: also done on a click, before opening it (a task's folding). */
+  const rowButton = (row: ActivityRow, className: string, onClick?: () => void) => {
     const on = isOn(row);
     const title = row.title || "Untitled";
     const state = stateLabel(row);
@@ -90,7 +99,10 @@ export function ActivityList({
         title={`${title}\n${about.filter(Boolean).join(" · ")}`}
         aria-label={[title, state].filter(Boolean).join(", ")}
         aria-current={on ? "page" : undefined}
-        onClick={() => onOpen(row)}
+        onClick={() => {
+          onClick?.();
+          onOpen(row);
+        }}
       >
         <span className="tree-icon" aria-hidden>
           <WhoIcon agents={agents} who={row} size={16} />
@@ -126,10 +138,11 @@ export function ActivityList({
             const key = chatKey(row);
             const under = row.of && row.of.chats.length > 1 ? row.of.chats : null;
             const unfolded = !!under && unfoldedTasks.has(key);
-            const fold = () =>
+            const fold = (to = !unfolded) =>
               setUnfoldedTasks((now) => {
                 const next = new Set(now);
-                if (!next.delete(key)) next.add(key);
+                if (to) next.add(key);
+                else next.delete(key);
                 return next;
               });
             return (
@@ -140,11 +153,12 @@ export function ActivityList({
                       className="disclosure"
                       aria-label={unfolded ? "Hide its conversations" : "Show its conversations"}
                       aria-expanded={unfolded}
-                      onClick={fold}
+                      onClick={() => fold()}
                     >
                       {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </button>
-                    {rowButton(row, "row-button")}
+                    {/* As with a page: a click opens the task and shows its conversations; on the open one it shows or hides them. */}
+                    {rowButton(row, "row-button", () => fold(isOn(row) ? !unfolded : true))}
                   </div>
                 ) : (
                   rowButton(row, "tree-row row-button")

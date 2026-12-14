@@ -357,3 +357,33 @@ describe("the page link menu", () => {
     expect(container.querySelector(".page-link-menu")).toBeNull();
   });
 });
+
+test("a read-only page offers nothing that edits it, until it's editable again", async () => {
+  const host = newContainer();
+  const root = createRoot(host);
+  let editor!: PageEditor;
+  const render = (readOnly: boolean) =>
+    root.render(<PageEditorView markdown={"Some words here.\n\n- [ ] A to-do\n"} readOnly={readOnly} onReady={(e) => (editor = e)} />);
+  await act(async () => render(true));
+  await act(async () => {});
+  const { view } = editor;
+  expect(view.editable).toBe(false);
+  expect(host.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("false");
+  expect(host.querySelector(".page-editor")?.classList.contains("read-only")).toBe(true);
+  // A selection brings no toolbar, and there's no grip to drag a block by.
+  await act(() => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6, 11))));
+  expect(host.querySelector(".page-toolbar")).toBeNull();
+  expect(host.querySelector(".page-block-handle")).toBeNull();
+  // A click left of the to-do doesn't tick it. (jsdom has no layout for ProseMirror to place it.)
+  document.elementFromPoint = () => null;
+  const item = host.querySelector<HTMLElement>('li[data-item-type="task"]')!;
+  await act(() => void item.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: -10 })));
+  expect(editor.save()).toBeNull();
+
+  await act(async () => render(false));
+  expect(view.editable).toBe(true);
+  expect(host.querySelector(".page-editor")?.classList.contains("read-only")).toBe(false);
+  await act(() => item.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: -10 })));
+  expect(editor.save()).toBe("Some words here.\n\n- [x] A to-do\n");
+  act(() => root.unmount());
+});

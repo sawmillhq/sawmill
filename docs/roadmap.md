@@ -243,7 +243,7 @@ video pipeline, which needs it.
 
 - [x] **Tasks around what exists** (#380, #384); clearing scheduled tasks is #382.
 - [ ] **Steps.** An agent plans them and a person adds and changes them;
-      the task's view in Work, the line of steps in a conversation,
+      the task's view in Work (#383, built), the line of steps in a conversation,
       "Start" on a step, and what an agent is told about its task.
 - [ ] **The Inbox by task.** Items of one task together under it, and
       the empty Inbox's overview made of tasks.

@@ -138,6 +138,30 @@ Steps have an order, which is the plan, and no rules about it: a step can
 start while an earlier one is open (the thumbnail while the edit runs).
 An agent sees the whole task, so it can say when it's too early.
 
+### Settling a task
+
+**Proposed on 2026-12-14, not decided** (#386). Work often ends before
+every step does: the rest isn't needed any more, or it was done another
+way. Then the task would stay waiting or stuck in Activity, as nothing
+says it's finished. **Settling** a task says so, whatever its steps say
+(the word comes from T3 Code, where a finished thread is settled):
+
+- **Its open steps become skipped,** not done, so it stays clear what
+  was really done.
+- **What's still open of it is asked about first:** its open Inbox items
+  are withdrawn, and a conversation at work on it is stopped.
+- **It leaves Activity's active rows at once,** and "All activity" lists
+  it as settled.
+- **"Unsettle" undoes it,** and so does a new conversation in it, as
+  "Done can be undone" above.
+- **It's kept as what someone said:** a `settled` field in the task
+  (when, and by whom), as a step keeps `done`, so it syncs.
+
+Left to decide: the word ("Settle", or the more common "Done" or "Mark
+as done"); where it is (the first item of a menu of the task's own, which
+it has none of yet, or a button by its progress line); and whether a
+settled task a schedule made is cleared sooner (#382).
+
 ## In the window
 
 ### Activity lists the work
@@ -436,12 +460,28 @@ Step 1, as it differs from the design above or adds to it:
 - **Activity lists a task only with a conversation on this device;** tasks
   on every device come with step 4. Conversations under a task say whether
   they work or wait; that it finished is the task's row to say.
-- **Left for later:** clearing the tasks a schedule made (#382), and the
-  task's own view in Work (#383); until then a task page opened from search
-  opens as a page.
+- **The task's view** (#383) is its page in Work's main pane, from
+  Activity, search, a link or the task's name at the top of one of its
+  conversations: under its title its steps, each with who does it, where
+  it stands (done with its result, at work, waits for you, stuck) and
+  "Mark done" while it's open, its conversations on this device always
+  shown under it (not folded), and "New chat on this step", which starts
+  one beside the task on that step, with the step's agent or Sawyer for a
+  person's. A conversation opens beside the task. In Activity a task's row
+  opens the task once it has more than one conversation, and shows its
+  conversations under it, as a page's pages; clicking the open task again
+  shows or hides them. With one conversation it opens that conversation,
+  as designed. A task is read-only in the window (its title, icon and
+  text): what's in it is its agents' to write. Esc puts away the
+  conversation beside it. No message box of its own yet, no
+  editing of steps, Inbox items or pages under a step: those come with the
+  rest of step 2.
+- **Left for later:** clearing the tasks a schedule made (#382).
 
 ## Open questions
 
+- **Settling a task,** proposed above (#386): the word, where it is, and
+  how it meets clearing scheduled tasks.
 - **The list of pages grows** by a page for every task. Clearing the
   finished ones a schedule made should keep that in hand; whether it
   does shows in use.

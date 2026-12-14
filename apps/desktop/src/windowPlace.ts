@@ -173,3 +173,28 @@ export function useKeepPlace(
   }, [agent]);
   useEffect(() => keepLastSpace(space), [space]);
 }
+
+/**
+ * Closes the open page (`selected`) or agent's page (`agent`) once it's
+ * gone: deleted here or by a sync, or its space closed (`open`, the open
+ * spaces' folders).
+ */
+export function useCloseGone(
+  selected: { space: string; page: string } | null,
+  agent: { space: string; agent: string } | null,
+  lists: { pages: Record<string, PageSummary[]>; agents: Record<string, AgentSummary[]>; open: string[] },
+  close: () => void,
+) {
+  const { pages, agents, open } = lists;
+  const openKey = open.join("\n");
+  useEffect(() => {
+    if (!selected) return;
+    const list = pages[selected.space];
+    if (!open.includes(selected.space) || (list?.length && !list.some((p) => p.id === selected.page))) close();
+  }, [pages, selected, openKey]);
+  useEffect(() => {
+    if (!agent) return;
+    const list = agents[agent.space];
+    if (!open.includes(agent.space) || (list && !list.some((a) => a.id === agent.agent))) close();
+  }, [agents, agent, openKey]);
+}

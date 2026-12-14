@@ -18,7 +18,7 @@ import { type Linkable, usePageLinks } from "./pageLinks.tsx";
 import { useSpace } from "./space.ts";
 import { writeOnBelow } from "./writeOnBelow.ts";
 
-type Passed = "markdown" | "onReady" | "onChange" | "onOpenLink" | "reader" | "imageSrc" | "addImage" | "downloadImage";
+type Passed = "markdown" | "onReady" | "onChange" | "onOpenLink" | "reader" | "imageSrc" | "addImage" | "downloadImage" | "readOnly";
 
 interface PageBodyProps extends Pick<PageEditorViewProps, Passed> {
   /** Where the text is: what its links start from, and what its open toggles are kept under. */

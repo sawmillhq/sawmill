@@ -108,12 +108,23 @@ export function PageIconControl({
   page,
   icon,
   onChange,
+  readOnly = false,
 }: {
   page: string;
   icon: string | null;
   onChange: (icon: string | null) => Promise<void>;
+  /** Shown, not changed: no picker, and no "Add icon". */
+  readOnly?: boolean;
 }) {
   const api = useSpace();
+  if (readOnly)
+    return icon ? (
+      <div className="page-icon-bar">
+        <span className="page-icon-button">
+          <PageIcon icon={icon} page={page} size={64} />
+        </span>
+      </div>
+    ) : null;
   return (
     <IconControl
       hasIcon={!!icon}

@@ -7,7 +7,7 @@ import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary, ChatSummary, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { Dialogs } from "./Dialogs.tsx";
 import { chatPlace, developerMode } from "./preferences.ts";
 import { isMac } from "./shortcuts.ts";
@@ -41,9 +41,9 @@ const page = (id: string, title: string, agent?: string): PageSummary => ({
   icon: null,
 });
 const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
-const chat = (id: string, title: string, asked: number) => ({ id, title, asked, agent: null });
-// Each space's pages, agents and chats: a page is only there in its own.
-const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: ReturnType<typeof chat>[] }> = {
+const chat = (id: string, title: string, asked: number): Partial<ChatSummary> => ({ id, title, asked, agent: null });
+// Each space's pages, agents, chats and tasks: a page is only there in its own.
+const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
   [SPACE]: { name: "Team", pages: [], agents: [mail], chats: [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)] },
   [HOME]: { name: "Home", pages: [], agents: [], chats: [chat("h1", "Seeds to buy", 1)] },
 };
@@ -51,6 +51,8 @@ const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: Agent
 let missing: string[] = [];
 /** What was asked of the backend about files, beyond reading them. */
 let fileCalls: unknown[] = [];
+/** The display options set, as [page, key, value]. */
+let displays: unknown[][] = [];
 
 let root: Root;
 beforeEach(() => {
@@ -60,8 +62,11 @@ beforeEach(() => {
   developerMode.set("off");
   missing = [];
   fileCalls = [];
+  displays = [];
   SPACES[SPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
   SPACES[HOME].pages = [page("garden", "Garden")];
+  SPACES[SPACE].chats = [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)];
+  SPACES[SPACE].tasks = [];
   // Where the window was left: on the page, from before there were tabs.
   localStorage.setItem("sawmill.lastSpace", SPACE);
   localStorage.setItem(`sawmill.lastPage.${SPACE}`, "notes");
@@ -111,6 +116,13 @@ beforeEach(() => {
         }
         case "chat_list":
           return { chats: space.chats, ai: "Claude Code" };
+        case "task_list":
+          return space.tasks ?? [];
+        case "set_page_display": {
+          const { key, value } = args as { key: string; value: string | null };
+          displays.push([id, key, value]);
+          return null;
+        }
         case "chat_read":
           return [{ question: "Where are my notes?", asked: 1, answer: "In [Notes](../notes/page.md).", steps: [] }];
         case "inbox_list":
@@ -394,4 +406,97 @@ it("opens an agent's files beside its page, and the developer panel, in develope
   await act(async () => developerMode.set("off"));
   expect(pane()).toBeNull();
   expect(byText(".agent-page .button", " Files")).toBeNull();
+});
+
+it("opens a task from Activity in Work's main pane, with its steps, their conversations and its text", async () => {
+  SPACES[SPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
+  SPACES[SPACE].chats.push(
+    { ...chat("c1", "Write the script", 5), agent: "mail", task: "ep42", step: "script" },
+    { ...chat("c2", "Check the hook", 4), agent: "mail", task: "ep42", step: "hook" },
+  );
+  SPACES[SPACE].tasks = [
+    {
+      id: "ep42",
+      title: "Ep. 42",
+      made: 1,
+      steps: [
+        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words" },
+        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null },
+        { id: "record", title: "Record", agent: null, skill: null, done: null, result: null },
+      ],
+    },
+  ];
+  await start();
+  await click(button("Work"));
+  await vi.waitFor(() => expect(document.querySelector(".activity button[aria-label^='Ep. 42']")).not.toBeNull());
+  await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
+  await showing("page", "Work");
+  // Not in Library's tree, and marked in Activity, with its conversations shown under it, as a page's pages are.
+  expect(document.querySelector(".activity .selected")?.textContent).toContain("Ep. 42");
+  const under = () => document.querySelector(".activity .activity-under")?.textContent ?? null;
+  expect(under()).toContain("Write the script");
+  // Clicking the open task again hides them, and once more shows them.
+  await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
+  expect(under()).toBeNull();
+  await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
+  expect(under()).toContain("Check the hook");
+  await showing("page", "Work");
+
+  // Its newest conversation, opened from under it, is the only row marked: not the task too.
+  await click(document.querySelector<HTMLButtonElement>(".activity-under button[aria-label^='Write the script']"));
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect([...document.querySelectorAll(".activity .selected")].map((r) => r.textContent)).toEqual(["Write the script"]));
+  await click(button("Back"));
+  await showing("page", "Work");
+  const steps = () => [...document.querySelectorAll(".main-scroll .task-step")].map((s) => s.textContent);
+  await vi.waitFor(() => expect(steps()).toHaveLength(3));
+  expect(steps()[0]).toContain("Done: 1,840 words");
+  expect(steps()[0]).toContain("Write the script");
+  expect(steps()[1]).toContain("Check the hook");
+  expect(steps()[2]).toContain("You");
+  expect(main()?.textContent).toContain("Some notes.");
+  // Shown, not edited: its agents write it.
+  expect(main()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("false");
+  expect(main()?.querySelector<HTMLInputElement>("input[aria-label='Page title']")?.readOnly).toBe(true);
+  // No "…": what's done to a page (favorites, duplicating, moving, locking) isn't for a task.
+  expect(document.querySelector(".titlebar button[aria-label^='More for']")).toBeNull();
+
+  // A conversation opens beside the task, which stays.
+  await click([...document.querySelectorAll<HTMLButtonElement>(".task-step-chat")].find((b) => b.textContent?.includes("Check the hook"))!);
+  await vi.waitFor(() => expect(document.querySelector("aside.chat:not([aria-hidden]):not(.chat-main)")).not.toBeNull());
+  await showing("page", "Work");
+  await vi.waitFor(() => expect(document.querySelector("aside.chat .chat-task-title")?.textContent).toBe("Ep. 42"));
+
+  // Esc puts the conversation beside away, from its question box too; the task stays.
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Your question"));
+  await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await vi.waitFor(() => expect(document.querySelector("aside.chat:not([aria-hidden])")).toBeNull());
+  await showing("page", "Work");
+});
+
+it("locks a page from its menu, so it's shown and not edited, until it's unlocked", async () => {
+  await start();
+  const title = () => main()!.querySelector<HTMLInputElement>("input[aria-label='Page title']")!;
+  const editable = () => main()!.querySelector(".ProseMirror")!.getAttribute("contenteditable");
+  await vi.waitFor(() => expect(editable()).toBe("true"));
+  expect(title().readOnly).toBe(false);
+
+  await click(document.querySelector<HTMLButtonElement>(".titlebar button[aria-label='More for “Notes”']"));
+  const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent === label) ?? null;
+  await click(menuItem("Lock page"));
+  await vi.waitFor(() => expect(editable()).toBe("false"));
+  expect(title().readOnly).toBe(true);
+  expect(displays).toEqual([["notes", "locked", "on"]]);
+  // Its menu offers to unlock it, and no renaming meanwhile.
+  await click(document.querySelector<HTMLButtonElement>(".titlebar button[aria-label='More for “Notes”']"));
+  expect(menuItem("Rename")).toBeNull();
+  expect(menuItem("Unlock page")).not.toBeNull();
+  await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+
+  // "Locked" in the title bar unlocks it.
+  await click(document.querySelector<HTMLButtonElement>(".titlebar-locked"));
+  await vi.waitFor(() => expect(editable()).toBe("true"));
+  expect(title().readOnly).toBe(false);
+  expect(displays).toEqual([["notes", "locked", "on"], ["notes", "locked", null]]);
+  expect(document.querySelector(".titlebar-locked")).toBeNull();
 });

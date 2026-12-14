@@ -260,3 +260,20 @@
 .page-image-crop-e, .page-image-crop-w { top: calc(50% - 20px); width: 8px; height: 40px; cursor: ew-resize; }
 .page-image-crop-e { right: -8px; }
 .page-image-crop-w { left: -8px; }
+
+/*
+ * A page that's read-only (`readOnly` in PageEditorView): what the blocks'
+ * own controls would change isn't offered. Downloading and expanding an
+ * image, and opening an embed in the browser, still are.
+ */
+.page-editor.read-only :is(
+    .page-image-tools button:is([title="Caption"], [title="Crop"]),
+    .page-image-resize,
+    .page-embed-resize
+  ) {
+  display: none;
+}
+
+.page-editor.read-only :is(.page-image-caption, .page-code-language) {
+  pointer-events: none;
+}

@@ -7,7 +7,8 @@ describe("modeOf", () => {
     expect(modeOf(null)).toBe("library");
   });
 
-  it("is Work for the Inbox, a conversation, Activity, an agent and its skills", () => {
+  it("is Work for the Inbox, a conversation, Activity, a task, an agent and its skills", () => {
+    expect(modeOf({ kind: "page", space: "/s", page: "ep42", task: true })).toBe("work");
     expect(modeOf({ kind: "inbox", item: null })).toBe("work");
     expect(modeOf({ kind: "chat" })).toBe("work");
     expect(modeOf({ kind: "activity" })).toBe("work");

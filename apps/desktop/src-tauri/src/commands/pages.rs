@@ -44,10 +44,16 @@ pub struct PageDisplay {
     width: Option<String>,
     /// "small" or "large".
     text_size: Option<String>,
+    /// "on": locked, so it isn't edited by accident; agents still write to it.
+    locked: Option<String>,
 }
 
 /// The values each display option may take (anything else reads as the default).
-const DISPLAY_OPTIONS: &[(&str, &[&str])] = &[("width", &["full"]), ("textSize", &["small", "large"])];
+const DISPLAY_OPTIONS: &[(&str, &[&str])] = &[
+    ("width", &["full"]),
+    ("textSize", &["small", "large"]),
+    ("locked", &["on"]),
+];
 
 /// A page's display option `key`, when it's set to one of its choices.
 pub(crate) fn display_option(meta: &serde_json::Value, key: &str) -> Option<String> {
@@ -126,6 +132,7 @@ fn read_page_from(ws: &Workspace, id: &str) -> CmdResult<Page> {
         display: PageDisplay {
             width: display_option(&meta, "width"),
             text_size: display_option(&meta, "textSize"),
+            locked: display_option(&meta, "locked"),
         },
         database: if row.is_some() {
             None
@@ -533,7 +540,7 @@ pub async fn resolve_conflict(
 
 #[cfg(test)]
 mod tests {
-    use super::{check_icon, check_icon_in, display_option};
+    use super::{check_display, check_icon, check_icon_in, display_option};
     use serde_json::json;
 
     #[test]
@@ -580,5 +587,9 @@ mod tests {
         assert_eq!(display_option(&meta, "width").as_deref(), Some("full"));
         assert_eq!(display_option(&meta, "textSize"), None);
         assert_eq!(display_option(&json!({"title": "x"}), "width"), None);
+        let locked = json!({"display": {"locked": "on"}});
+        assert_eq!(display_option(&locked, "locked").as_deref(), Some("on"));
+        assert!(check_display("locked", "on").is_ok());
+        assert!(check_display("locked", "yes").is_err());
     }
 }

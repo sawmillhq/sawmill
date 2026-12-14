@@ -44,8 +44,9 @@
 
 /* ---- the conversation (ChatPanel.tsx) ---------------------------------------- */
 
-/* "Ask" in the main pane's bar, while the conversation isn't in sight (AskButton). */
-.ask-button {
+/* "Ask" in the main pane's bar, while the conversation isn't in sight (AskButton), and "Locked" beside it (TitleBar.tsx). */
+.ask-button,
+.titlebar-locked {
   position: relative;
   display: inline-flex;
   flex: none;
@@ -62,13 +63,15 @@
   cursor: pointer;
 }
 
-.ask-button:hover {
+.ask-button:hover,
+.titlebar-locked:hover {
   background: var(--hover);
   color: var(--text);
 }
 
 /* Pressed, as an icon button (base.css). */
-.ask-button:active {
+.ask-button:active,
+.titlebar-locked:active {
   background: color-mix(in srgb, var(--hover), var(--text) 8%);
   transition-duration: 0s;
 }
@@ -669,7 +672,10 @@
 .chat-task-title {
   flex: 1;
   overflow: hidden;
+  color: var(--text);
+  font-size: inherit;
   font-weight: 500;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
