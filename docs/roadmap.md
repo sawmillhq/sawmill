@@ -262,14 +262,24 @@ an agent in one space uses what another makes
 ([product-design.md](product-design.md#access-across-spaces)).
 
 - [x] **Several spaces at once** (#126, #148, #150).
-- [ ] **Reading other spaces.** An agent lives in one space and has a list
-      of spaces it may read. The MCP server serves several spaces, reading
-      for those on the list and writing only where the agent lives. The
-      agent's skills also show on the pages it can only read, marked with
-      where the result goes.
-- [ ] **Links and views across spaces.** Links that carry the space's id as
-      well as the page's, and views that show a table from another space,
-      so one space uses what another makes without copies.
+"Reading other spaces" and "Links and views across spaces" were dropped on
+2026-12-14 ([decisions.md](decisions.md)): a workspace becomes one
+repository with folders in place of spaces, and agents that belong to it.
+
+- [ ] **Folders: the format.** (#390) `folders/<id>/`, a top-level page
+      names its folder, an existing workspace gets one folder holding
+      every page, and agents list folders and put pages in them.
+- [ ] **Folders in the window.** The sidebar shows the workspace's
+      folders, with making, renaming, ordering and deleting them and
+      moving pages between them. One window shows one workspace, with a
+      switch and "open in new window"; a workspace that isn't shown keeps
+      syncing and running schedules, and its Inbox shows on the switch.
+- [ ] **A space becomes a folder.** Bring an existing space into another
+      workspace as a folder, with its pages, databases and agents, so
+      today's spaces can become one repository.
+- [ ] **What only served several repositories goes:** an agent's reading
+      list, Inbox items labelled by space, the space's id in links, and
+      the design notes that describe spaces as repositories.
 
 ### Drafts, review and the rest
 
@@ -365,7 +375,8 @@ moved to [step 5](#5-agents-as-files) on 2026-11-30.
       app lists the spaces a person can open there, and creates new ones in
       it.
 - [ ] **A private space** for each person, synced only between their own
-      devices, for personal notes and personal agents.
+      devices, for personal notes and personal agents. Later, as a
+      workspace of its own (2026-12-14).
 - [ ] **People.** `people/<person-id>/profile.json` (name, colour, optional
       email) and a profile picture resized to a small size before it is
       saved, since git keeps every version. The id is random, not an email.

@@ -22,7 +22,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::layout::PAGE_META;
-use crate::workspace::{Workspace, new_id, page_name};
+use crate::workspace::{PAGE_NAME, Workspace, new_id, page_name};
 use crate::{Error, Result};
 
 /// The field of a page's meta.json that makes it a task.
@@ -195,7 +195,6 @@ impl Workspace {
     /// Make a task at the top level, with `steps` in their order.
     pub fn create_task(&self, title: &str, by: Option<&By>, steps: &[NewStep], now: i64) -> Result<Task> {
         let id = new_id();
-        self.create_page_with_id(&id, title, None)?;
         let mut kept = Map::new();
         for (n, step) in steps.iter().enumerate() {
             let mut fields = json!({ "title": step.title, "position": n + 1 });
@@ -211,9 +210,9 @@ impl Workspace {
         if let Some(by) = by {
             task["by"] = by.to_json();
         }
-        self.update_json(&self.page_dir(&id).join(PAGE_META), |meta| {
-            meta.insert(PAGE_TASK.into(), task);
-        })?;
+        // In no folder: a task is in Work, not among the pages.
+        let meta = json!({ "id": id, PAGE_NAME: title, "parent": null, "properties": {}, PAGE_TASK: task });
+        self.write_new_page(&id, &meta, "")?;
         self.read_task(&id)
     }
 

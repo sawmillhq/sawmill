@@ -14,10 +14,11 @@ its own.
 ```text
 workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"?}
 assets/...                          the workspace's own files (an uploaded icon)
-pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?, "task"?: {...}}
+pages/<page-id>/meta.json           {"id", "name", "parent", "folder"?, "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?, "task"?: {...}}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"?, "database"?}}, "agent"?}
+folders/<folder-id>/folder.json     a folder of pages: {"id", "name", "icon"?, "position"}
 agents/<agent-id>/agent.json        an agent's manifest, with notes.md, runs/ and inbox/ beside it
 people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
 trash.json                          what was deleted forever: {"forgotten": {"<commit>:<folder>": <when, ms>}}
@@ -38,7 +39,7 @@ The format is designed so most concurrent edits never conflict:
 Everything stays readable and editable without the app.
 
 **The format has a version:** the `"format"` field of `workspace.json`
-(`docsync::WORKSPACE_FORMAT`, now 4; a workspace without the field is
+(`docsync::WORKSPACE_FORMAT`, now 5; a workspace without the field is
 format 1). Format 2 made database rows pages of their own; format 1 kept
 them in `databases/<db-id>/rows/`. Format 3 renamed a page's `title` field
 to `name` and gave every database a title column, whose cell is the row
@@ -47,11 +48,15 @@ page's `name`. Format 4 made an agent's skills pages that name it
 `agents/<agent-id>/skills/<skill-id>/SKILL.md`, with Markdown files and
 other files beside it. Their pages get ids worked out from the old paths,
 so two devices that move the same skills make the same pages, and links
-and schedules that named them follow. The engine moves a
+and schedules that named them follow. Format 5 put the pages in folders
+(below): a workspace from before gets one folder, with the workspace's id
+and name, and its top-level pages name it, so two devices that do this
+make the same folder. The engine moves a
 workspace's files to the current format when it opens, joins or syncs it,
 and moves rows in the old layout that arrive from a device not yet updated
 (`Workspace::move_rows_into_pages`, `Workspace::rename_title_fields`,
-`Workspace::give_databases_titles`, `Workspace::move_skills_into_pages`). A page that still says `title` (a
+`Workspace::give_databases_titles`, `Workspace::move_skills_into_pages`,
+`Workspace::give_pages_a_folder`). A page that still says `title` (a
 hand edit, an agent) reads as its name until then. A change that older versions of the app would misread raises it
 and comes with a migration. A version that finds a newer format than it
 knows changes nothing: it won't open the workspace, join it, or take in
@@ -126,6 +131,26 @@ properties.
 Two devices doing this at once make the same change, which merges cleanly.
 Importing Markdown files and folders does the same for each file
 (`docsync::import`).
+
+The pages are grouped in folders (`docsync::folders`), which take the
+place of the separate workspaces a company's parts used to be
+([decisions.md](decisions.md), 2026-12-14). A folder is
+`folders/<folder-id>/folder.json`: its name, an icon like a page's, and a
+`position` among the folders (the time it was added, until it's moved by
+hand). It is an entity like a page, with a random id, so renaming one
+changes a field and never a path, and it holds page trees and nothing
+else: it has no text and no folder is inside another. A top-level page
+names its folder in its `meta.json`'s `folder`; the pages under it are
+where it is and have no such field, so moving a tree to another folder
+changes one field in one file. A page moved under another page loses the
+field, and one moved to the top level keeps the folder it was in. Rows,
+tasks, agents and their skills are in no folder. A top-level page that
+names no folder, or one that's gone, shows in the first, so no page is
+ever out of sight; a new page is written with the first folder's id until
+it's put in another. A workspace always has a folder: a new one starts
+with "General", and one that has none after a sync gets its first one
+again. A folder is not a list of who may see it: everyone who has the
+workspace has all its folders.
 
 An agent is a folder in `agents/`
 ([agents-design.md](agents-design.md#the-format)), an entity like a page:

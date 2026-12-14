@@ -417,6 +417,14 @@ For the `architecture` skill:
   shows the open page's space: `SpaceContext` says which. A command with
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
+- Only a top-level page of Library's tree names a folder (`folder` in
+  its `meta.json`, `docsync::folders`): a page under another, a row, a
+  task and a skill name none. `Workspace::create_page` and
+  `create_database_page` write the first folder's id; something that
+  makes a page another way (`create_task`, `create_skill`) writes its
+  meta itself, without one. Ask `tree::list_pages` which folder a page is
+  in (`PageSummary::folder`), not its `meta.json`: a page that names a
+  folder that's gone shows in the first.
 - A page can be read-only once it's locked from its "…" menu (`locked`
   among its display options in `meta.json`, so it syncs), and a task's
   notes always are (TaskView.tsx). That's `readOnly` on `PageView`,

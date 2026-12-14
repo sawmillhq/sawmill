@@ -35,6 +35,10 @@ classDiagram
         pages/id/page.md
         assets/
     }
+    class Folder {
+        folders/id/folder.json
+        name, icon, position
+    }
     class Database {
         databases/id/schema.json
         columns
@@ -75,6 +79,8 @@ classDiagram
         .docsync/chats/ (device only)
     }
     Workspace "1" *-- "*" Page
+    Workspace "1" *-- "1..*" Folder
+    Folder "1" o-- "*" Page : top-level pages (meta.folder)
     Workspace "1" *-- "*" Database
     Workspace "1" *-- "*" Agent
     Workspace "1" *-- "*" Person
@@ -98,6 +104,7 @@ classDiagram
 |---|---|---|
 | Workspace (space) | a git repository, `workspace.json` | `docsync::Workspace`, `SyncEngine`; `session::Session` in the app |
 | Page | `pages/<id>/meta.json` + `page.md` + `assets/` | `docsync::workspace`, `tree.rs` |
+| Folder | `folders/<id>/folder.json`; a top-level page's `meta.json` names it in `folder` | `docsync::folders`, `tree.rs` |
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
 | Row | a page whose `meta.json` has `row` | `page_properties.rs` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |

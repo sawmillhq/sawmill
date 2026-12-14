@@ -1,6 +1,6 @@
 //! How pages look and where they are, and what the space is called: a
-//! page's icon and display options (which update_page sets), moving a page
-//! in the sidebar, and the space's name and icon.
+//! page's icon and display options (which update_page sets), the folders
+//! and moving a page in the sidebar, and the space's name and icon.
 
 use std::collections::BTreeMap;
 
@@ -14,10 +14,17 @@ use crate::tree;
 pub(super) fn definitions() -> Vec<Value> {
     vec![
         json!({
+            "name": "list_folders",
+            "description": "The folders the pages are grouped in, in sidebar order: each one's id, \
+                            name and icon. A page at the top level is in one folder, and the \
+                            pages under it are there with it.",
+            "inputSchema": { "type": "object", "properties": {} },
+        }),
+        json!({
             "name": "move_page",
             "description": "Move a page, with the pages under it, in the sidebar: under another \
-                            page, to the top level, or to another place among the pages beside \
-                            it. Database rows aren't moved this way.",
+                            page, to the top level, to another folder, or to another place among \
+                            the pages beside it. Database rows aren't moved this way.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -26,6 +33,7 @@ pub(super) fn definitions() -> Vec<Value> {
                         "type": ["string", "null"],
                         "description": "The id of the page to put it under; \"\" or null for the top level. Left out: it stays under the page it's under.",
                     },
+                    "folder": { "type": "string", "description": "The id of the folder to put it in, at the top level (from list_folders). Left out: it stays in its folder." },
                     "before": { "type": "string", "description": "The id of a page under the same parent to put it just before." },
                     "after": { "type": "string", "description": "The id of a page under the same parent to put it just after." },
                 },
@@ -53,10 +61,25 @@ pub(super) fn definitions() -> Vec<Value> {
 impl Tools {
     pub(super) fn call_arrange(&mut self, name: &str, args: &Value) -> Option<CmdResult<Value>> {
         Some(match name {
+            "list_folders" => self.list_folders(),
             "move_page" => self.move_page(args),
             "update_space" => self.update_space(args),
             _ => return None,
         })
+    }
+
+    fn list_folders(&self) -> CmdResult<Value> {
+        let folders = self.ws().list_folders().map_err(text)?;
+        Ok(folders
+            .iter()
+            .map(|folder| {
+                let mut entry = json!({ "id": folder.id, "name": folder.name });
+                if let Some(icon) = &folder.icon {
+                    entry["icon"] = icon.as_str().into();
+                }
+                entry
+            })
+            .collect())
     }
 
     fn move_page(&mut self, args: &Value) -> CmdResult<Value> {
@@ -78,12 +101,21 @@ impl Tools {
             Some(Value::String(parent)) => Some(Some(parent.as_str()).filter(|p| !p.is_empty())),
             Some(_) => return Err("“parent” is a page's id, or null for the top level.".into()),
         };
+        let folder = super::folder_arg(&ws, args)?;
+        // A folder holds top-level pages, so naming one means the top level.
+        let parent = match (folder, parent) {
+            (Some(_), Some(Some(_))) => return Err(super::PARENT_OR_FOLDER.into()),
+            (Some(_), _) => Some(None),
+            (None, parent) => parent,
+        };
         let (before, after) = (optional(args, "before"), optional(args, "after"));
         if before.is_some() && after.is_some() {
             return Err("Give “before” or “after”, not both.".into());
         }
         if parent.is_none() && before.is_none() && after.is_none() {
-            return Err("Say where it goes: a “parent”, or a page to put it “before” or “after”.".into());
+            return Err(
+                "Say where it goes: a “parent”, a “folder”, or a page to put it “before” or “after”.".into(),
+            );
         }
         let pages = tree::list_pages(&ws).map_err(text)?;
         let page = pages
@@ -94,9 +126,15 @@ impl Tools {
         if let Some(parent) = parent {
             self.may_change(&ws, parent)?;
         }
+        // At the top level the pages beside it are its folder's.
+        let folder = folder.or(page.folder.as_deref()).filter(|_| parent.is_none());
+        let beside = |p: &&tree::PageSummary| {
+            p.parent.as_deref() == parent && (parent.is_some() || p.folder.as_deref() == folder)
+        };
         let others: Vec<(&str, f64)> = pages
             .iter()
-            .filter(|p| p.kind != "row" && p.id != id && p.parent.as_deref() == parent)
+            .filter(|p| p.kind != "row" && p.id != id)
+            .filter(beside)
             .map(|p| (p.id.as_str(), p.position.unwrap_or(f64::INFINITY)))
             .collect();
         let index = match (before, after) {
@@ -111,9 +149,16 @@ impl Tools {
             .collect();
         let title = super::shown(&page.title).to_string();
         self.edit(&format!("Move page “{title}”"), |edit| {
-            tree::move_page(edit.workspace(), id, parent, tree::Owner::Same, &positions)
+            tree::move_page(
+                edit.workspace(),
+                id,
+                parent,
+                folder,
+                tree::Owner::Same,
+                &positions,
+            )
         })?;
-        Ok(json!({ "id": id, "parent": parent }))
+        Ok(json!({ "id": id, "parent": parent, "folder": folder }))
     }
 
     fn update_space(&mut self, args: &Value) -> CmdResult<Value> {
@@ -212,7 +257,7 @@ impl Looks {
 /// Where page `id` is among `others`, which are under the same parent.
 fn sibling(others: &[(&str, f64)], id: &str) -> CmdResult<usize> {
     others.iter().position(|(other, _)| *other == id).ok_or_else(|| {
-        format!("“{id}” isn't a page under the same parent: give one that is, or leave it out to put the page last.")
+        format!("“{id}” isn't a page under the same parent, or at the top level of the same folder: give one that is, or leave it out to put the page last.")
     })
 }
 

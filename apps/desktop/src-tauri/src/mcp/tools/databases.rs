@@ -51,6 +51,7 @@ pub(super) fn definitions() -> Vec<Value> {
                         },
                     },
                     "parent": { "type": "string", "description": "The id of the page to put the database's page under. Left out: the top level." },
+                    "folder": { "type": "string", "description": "For a page at the top level, the id of the folder to put it in (from list_folders). Left out: the first folder." },
                     "view": {
                         "type": "object",
                         "description": "How its page shows it, as set_view takes it. Left out: a table.",
@@ -150,6 +151,7 @@ impl Tools {
         if let Some(parent) = parent {
             self.may_change(&self.ws(), parent)?;
         }
+        let folder = super::new_page_folder(&self.ws(), args, parent)?;
         self.edit(&format!("Create database “{name}”"), |edit| {
             let ws = edit.workspace();
             if let Some(parent) = parent {
@@ -174,6 +176,9 @@ impl Tools {
                 }
             }
             let page = ws.create_database_page(&name, parent, Some(&db)).map_err(text)?;
+            if folder.is_some() {
+                ws.set_page_folder(&page, folder).map_err(text)?;
+            }
             let schema = ws.read_schema(&db).map_err(text)?;
             if let Some(view_args) = &view_args {
                 let meta = ws.read_page_meta(&page).map_err(text)?;

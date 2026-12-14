@@ -15,6 +15,7 @@ pub mod database;
 pub mod database_page;
 mod engine;
 mod error;
+pub mod folders;
 pub mod front_matter;
 pub mod git;
 pub mod import;

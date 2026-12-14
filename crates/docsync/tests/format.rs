@@ -356,3 +356,72 @@ fn the_title_column_can_be_renamed_and_moved_but_not_deleted_or_retyped() {
     assert!(a.ws.remove_column(&db, &title).is_err());
     assert!(a.ws.add_column(&db, "Another", ColumnType::Title).is_err());
 }
+
+/// Make `device`'s workspace look as format 4 left it: no folders, and no
+/// page naming one.
+fn write_format_4(device: &common::Device, pages: &[&str]) {
+    fs::remove_dir_all(device.root().join("folders")).unwrap();
+    for page in pages {
+        device.ws.set_page_folder(page, None).unwrap();
+    }
+    write_format(device.root(), 4);
+}
+
+#[test]
+fn opening_a_format_4_workspace_puts_its_pages_in_a_first_folder() {
+    let net = Net::new();
+    let a = net.device("a");
+    a.ws.set_name("Acme").unwrap();
+    let plans = a.ws.create_page("Plans", None).unwrap();
+    let trip = a.ws.create_page("Trip", Some(&plans)).unwrap();
+    write_format_4(&a, &[&plans]);
+    a.commit();
+
+    let a = net.reopen(a);
+    let folders = a.ws.list_folders().unwrap();
+    assert_eq!(folders.len(), 1);
+    assert_eq!(folders[0].name, "Acme");
+    assert_eq!(Some(&folders[0].id), a.ws.id().as_ref());
+    assert_eq!(
+        a.ws.read_page_meta(&plans).unwrap()["folder"],
+        folders[0].id.as_str()
+    );
+    assert!(a.ws.read_page_meta(&trip).unwrap().get("folder").is_none());
+    let head = a.engine.head().unwrap().unwrap();
+    assert_eq!(a.engine.format_at(&head).unwrap(), WORKSPACE_FORMAT);
+}
+
+#[test]
+fn two_devices_that_add_folders_to_a_workspace_agree() {
+    let net = Net::new();
+    let (a, b) = (net.device("a"), net.device("b"));
+    a.ws.set_name("Acme").unwrap();
+    let plans = a.ws.create_page("Plans", None).unwrap();
+    write_format_4(&a, &[&plans]);
+    a.sync();
+    // `b` adds the folder as it takes the old format in, `a` as it opens,
+    // and neither has seen the other's.
+    b.sync();
+    let a = net.reopen(a);
+    assert_eq!(a.ws.list_folders().unwrap(), b.ws.list_folders().unwrap());
+    assert_ne!(a.engine.head().unwrap(), b.engine.head().unwrap());
+    let notes = b.ws.create_page("Notes", None).unwrap();
+    common::settle(&[&a, &b]);
+    common::assert_converged(&[&a, &b]);
+    let folders = a.ws.list_folders().unwrap();
+    assert_eq!(folders.len(), 1);
+    assert_eq!(
+        a.ws.read_page_meta(&plans).unwrap()["folder"],
+        folders[0].id.as_str()
+    );
+    assert!(a.ws.page_exists(&notes));
+}
+
+#[test]
+fn a_new_workspace_starts_with_a_folder() {
+    let net = Net::new();
+    let a = net.device("a");
+    let folders = a.ws.list_folders().unwrap();
+    assert_eq!(folders.len(), 1);
+    assert_eq!(folders[0].name, "General");
+}

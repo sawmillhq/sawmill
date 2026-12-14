@@ -167,6 +167,7 @@ fn speaks_the_protocol() {
             "add_rows",
             "update_row",
             "query_database",
+            "list_folders",
             "move_page",
             "update_space",
             "delete_page",
@@ -427,9 +428,10 @@ fn builds_and_queries_a_database() {
 
     // It has a page in the sidebar that shows it.
     let pages = agent.ask("list_pages", json!({}));
+    let folder = agent.ws().id().unwrap();
     assert_eq!(
         pages,
-        json!([{ "id": page, "title": "Tasks", "kind": "database", "database": db }])
+        json!([{ "id": page, "title": "Tasks", "kind": "database", "database": db, "folder": folder }])
     );
     let text = agent
         .call("update_page", json!({ "id": page, "text": "Hello" }))

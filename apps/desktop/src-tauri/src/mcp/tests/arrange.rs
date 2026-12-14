@@ -68,6 +68,93 @@ fn an_agent_sets_a_pages_icon_and_how_it_is_shown() {
 }
 
 #[test]
+fn an_agent_puts_pages_in_folders() {
+    let mut agent = Agent::new();
+    let sales = agent.ws().create_folder("Sales").unwrap();
+    let folders = agent.ask("list_folders", json!({}));
+    assert_eq!(folders[0]["name"], "General");
+    assert_eq!(folders[1], json!({ "id": sales, "name": "Sales" }));
+    let general = folders[0]["id"].as_str().unwrap().to_string();
+
+    // A new page is in the first folder, or in the one that's named.
+    let notes = page(&mut agent, "Notes", None);
+    let leads = agent.ask("create_page", json!({ "title": "Leads", "folder": sales }))["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let deals = agent.ask("create_database", json!({ "name": "Deals", "folder": sales }))["page"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let calls = page(&mut agent, "Calls", Some(&leads));
+    let listed = |agent: &mut Agent, id: &str| -> Value {
+        let pages = agent.ask("list_pages", json!({}));
+        pages
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(listed(&mut agent, &notes)["folder"], general.as_str());
+    assert_eq!(listed(&mut agent, &leads)["folder"], sales.as_str());
+    assert_eq!(listed(&mut agent, &deals)["folder"], sales.as_str());
+    // A page under another says its parent: it's in that page's folder.
+    assert!(listed(&mut agent, &calls).get("folder").is_none());
+
+    // To another folder, among the pages there.
+    agent.ask(
+        "move_page",
+        json!({ "id": notes, "folder": sales, "before": leads }),
+    );
+    assert_eq!(listed(&mut agent, &notes)["folder"], sales.as_str());
+    let pages = agent.ask("list_pages", json!({}));
+    assert_eq!(titles(&pages)[..3], ["Deals", "Notes", "Leads"]);
+    // Out from under a page: the top level of the folder it was in.
+    agent.ask("move_page", json!({ "id": calls, "parent": null }));
+    assert_eq!(listed(&mut agent, &calls)["folder"], sales.as_str());
+    agent.ask("move_page", json!({ "id": calls, "folder": general }));
+    assert_eq!(listed(&mut agent, &calls)["folder"], general.as_str());
+
+    for (tool, wrong, why) in [
+        (
+            "move_page",
+            json!({ "id": notes, "folder": "nope" }),
+            "list_folders",
+        ),
+        (
+            "move_page",
+            json!({ "id": notes, "folder": general, "parent": leads }),
+            "not both",
+        ),
+        (
+            "move_page",
+            json!({ "id": notes, "folder": general, "before": leads }),
+            "same folder",
+        ),
+        (
+            "create_page",
+            json!({ "title": "X", "folder": "nope" }),
+            "list_folders",
+        ),
+        (
+            "create_page",
+            json!({ "title": "X", "folder": sales, "parent": leads }),
+            "not both",
+        ),
+        (
+            "create_database",
+            json!({ "name": "X", "folder": sales, "parent": leads }),
+            "not both",
+        ),
+    ] {
+        let refused = agent.call(tool, wrong.clone()).unwrap_err();
+        assert!(refused.contains(why), "{wrong}: {refused}");
+    }
+}
+
+#[test]
 fn an_agent_moves_pages_in_the_sidebar() {
     let mut agent = Agent::new();
     let a = page(&mut agent, "A", None);

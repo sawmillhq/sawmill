@@ -357,6 +357,7 @@ pub async fn move_page(
             &Workspace::new(engine.root()),
             &id,
             parent.as_deref(),
+            None,
             owner,
             &positions,
         )?;

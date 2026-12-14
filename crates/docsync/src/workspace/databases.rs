@@ -33,10 +33,10 @@ impl Workspace {
         if let Some(database) = database {
             field["id"] = database.into();
         }
-        let meta =
+        let mut meta =
             json!({ "id": id, PAGE_NAME: title, "parent": parent, "properties": {}, "database": field });
-        self.write_json(&self.page_dir(&id).join(PAGE_META), &meta)?;
-        self.write_file(&self.page_dir(&id).join(PAGE_BODY), b"")?;
+        self.put_new_page_in_a_folder(&mut meta)?;
+        self.write_new_page(&id, &meta, "")?;
         Ok(id)
     }
 
