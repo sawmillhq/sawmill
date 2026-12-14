@@ -829,6 +829,9 @@ function WorkspaceView({
                   onChat={(item) => chatBeside(item.space, { agent: item.agent, draft: chatAbout(item) })}
                   onOpenPage={(id) => openPage(current.path, id)}
                   onOpenLink={openLink}
+                  tasks={tasks}
+                  rows={activityRows}
+                  onOpenTask={(space, task) => void select(space, task)}
                 />
               ) : shownAgent ? (
                 <AgentPage

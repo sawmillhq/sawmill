@@ -11,7 +11,9 @@
 // keyboard (`keyAction` in inbox.ts). An answer or "Done" takes the item
 // out of the Inbox, on every device. The Inbox shows its items that way, as
 // a list, or one at a time (`inboxLayout`): an item as it shows opened, with
-// a way to the one before and after it.
+// a way to the one before and after it. Items of one task stand together
+// under a line for it, unless the person chose one list (`inboxByTask`); an empty Inbox shows where the tasks stand instead
+// (InboxOverview.tsx).
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownNarrowWide,
@@ -19,13 +21,15 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Inbox,
   List,
+  ListChecks,
   MessageSquare,
+  Rows3,
   RectangleHorizontal,
   Send,
 } from "lucide-react";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { ActivityRow } from "./activity.ts";
+import type { AgentSummary, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
@@ -54,6 +58,8 @@ import {
   stepFrom,
   wasUpdated,
 } from "./inbox.ts";
+import { InboxOverview } from "./InboxOverview.tsx";
+import { byTask, inboxByTask, overview, stepsDone, taskOf } from "./inboxTasks.ts";
 import { keysLabel, modHeld } from "./shortcuts.ts";
 import { SpaceContext } from "./space.ts";
 
@@ -77,6 +83,11 @@ interface InboxViewProps {
   /** Open a page of the open item's space. */
   onOpenPage: (id: string) => void;
   onOpenLink: (href: string) => void;
+  /** Every open space's tasks, by folder, and Activity's rows, which say which are at work. */
+  tasks: Record<string, TaskSummary[]>;
+  rows: ActivityRow[];
+  /** Open a task, in Work's main pane. */
+  onOpenTask: (space: string, task: string) => void;
 }
 
 /** Keys that a button, a link or a choice with the keyboard's focus keeps for itself. */
@@ -89,8 +100,10 @@ export function InboxView(props: InboxViewProps) {
   const { items, open, onOpen, onAnswer, onUndo, onChat, onDone } = props;
   const order = inboxOrder.use();
   const layout = inboxLayout.use();
-  // The cards in the order they show.
-  const listed = ordered(items, order);
+  const grouping = inboxByTask.use() === "on";
+  // The cards in the order they show: those of one task together, when they're grouped.
+  const groups = grouping ? byTask(ordered(items, order), props.tasks) : null;
+  const listed = groups ? groups.flatMap((group) => group.items) : ordered(items, order);
   // One at a time, there's always one: where the person left off when none is open.
   const shownAt = useRef(0);
   const item = layout === "one" ? shownOne(listed, open, shownAt.current) : open && items.find((item) => sameItem(item, open));
@@ -193,6 +206,7 @@ export function InboxView(props: InboxViewProps) {
           {...props}
           item={item}
           from={from(item)}
+          task={taskOf(item, props.tasks)}
           picks={picks}
           onPick={onPick}
           one={layout === "one" ? { at: itemAt, of: listed.length, step: (step) => stepFrom(listed, item, step) } : undefined}
@@ -204,16 +218,29 @@ export function InboxView(props: InboxViewProps) {
   const all = answersFor(listed, picks);
   const unchosen = all.answers.filter((answer) => !answer.options.length).length;
   if (items.length === 0) {
-    return (
-      <div className="empty">
-        <span className="choice-icon tint-accent" aria-hidden>
-          <Inbox size={20} />
-        </span>
-        <h2>Nothing in your Inbox</h2>
-        <p>What your agents need you to decide or do shows here.</p>
-      </div>
-    );
+    return <InboxOverview overview={overview(props.tasks, props.rows)} spaces={props.spaces} onOpenTask={props.onOpenTask} />;
   }
+  const card = (item: SpaceItem) => {
+    const ref = refOf(item);
+    const decision = decisionOf(item.decision);
+    return (
+      <Card
+        key={itemKey(item)}
+        item={item}
+        from={from(item)}
+        // Grouped, the line above says it.
+        task={grouping ? undefined : taskOf(item, props.tasks)?.title}
+        chosen={decision ? chosenIn(item, decision, picks) : []}
+        focused={itemKey(item) === cursor}
+        onOpen={() => onOpen(ref)}
+        onPick={(options) => onPick(item, options)}
+        onAnswer={(options) => decision && onAnswer([{ ...ref, options, said: saidOf(decision, options), task: item.task, step: item.step }])}
+        onChat={() => onChat(item)}
+        onDone={() => onDone(ref)}
+        onOpenLink={props.onOpenLink}
+      />
+    );
+  };
   return (
     <article className="page inbox-page">
       <header className="page-header inbox-header">
@@ -227,30 +254,44 @@ export function InboxView(props: InboxViewProps) {
             {order === "oldest" ? <ArrowDownNarrowWide size={14} aria-hidden /> : <ArrowUpNarrowWide size={14} aria-hidden />}
             <span>{order === "oldest" ? "Oldest first" : "Newest first"}</span>
           </button>
+          <button
+            className="button inbox-order"
+            title={grouping ? "Show them in one list" : "Show the items of one task together"}
+            onClick={() => inboxByTask.set(grouping ? "off" : "on")}
+          >
+            {grouping ? <ListChecks size={14} aria-hidden /> : <Rows3 size={14} aria-hidden />}
+            <span>{grouping ? "By task" : "One list"}</span>
+          </button>
           <LayoutSwitch layout={layout} onList={() => onOpen(null)} />
         </div>
       </header>
-      <ul className="inbox-list">
-        {listed.map((item) => {
-          const ref = refOf(item);
-          const decision = decisionOf(item.decision);
-          return (
-            <Card
-              key={itemKey(item)}
-              item={item}
-              from={from(item)}
-              chosen={decision ? chosenIn(item, decision, picks) : []}
-              focused={itemKey(item) === cursor}
-              onOpen={() => onOpen(ref)}
-              onPick={(options) => onPick(item, options)}
-              onAnswer={(options) => decision && onAnswer([{ ...ref, options, said: saidOf(decision, options), task: item.task, step: item.step }])}
-              onChat={() => onChat(item)}
-              onDone={() => onDone(ref)}
-              onOpenLink={props.onOpenLink}
-            />
-          );
-        })}
-      </ul>
+      {groups ? (
+        <div className="inbox-groups">
+          {groups.map((group) =>
+            group.task ? (
+              <TaskGroup
+                key={`${group.space}\n${group.task.id}`}
+                space={group.space}
+                task={group.task}
+                items={group.items}
+                picks={picks}
+                // With one group, "Send all" below is the same.
+                sendable={groups.length > 1}
+                onOpenTask={props.onOpenTask}
+                onAnswer={onAnswer}
+              >
+                {group.items.map(card)}
+              </TaskGroup>
+            ) : (
+              <ul key={itemKey(group.items[0])} className="inbox-list">
+                {card(group.items[0])}
+              </ul>
+            ),
+          )}
+        </div>
+      ) : (
+        <ul className="inbox-list">{listed.map(card)}</ul>
+      )}
       {/* In view while the cards are: it stays at the bottom of the window. */}
       {all.answers.length > 1 && (
         <div className="inbox-all">
@@ -271,9 +312,60 @@ export function InboxView(props: InboxViewProps) {
   );
 }
 
+/**
+ * Items of one task, under a line for it: its title, which opens it, how
+ * many of its items wait and how far it is, and a way to send what's
+ * chosen in its cards alone.
+ */
+function TaskGroup({
+  space,
+  task,
+  items,
+  picks,
+  sendable,
+  onOpenTask,
+  onAnswer,
+  children,
+}: {
+  space: string;
+  task: TaskSummary;
+  items: SpaceItem[];
+  picks: Picks;
+  sendable: boolean;
+  onOpenTask: (space: string, task: string) => void;
+  onAnswer: (answers: ItemAnswer[]) => void;
+  children: ReactNode;
+}) {
+  const these = answersFor(items, picks);
+  const title = task.title || "Untitled";
+  return (
+    <section className="inbox-task" aria-label={title}>
+      <div className="inbox-task-line">
+        <button className="link inbox-task-title" title="Open the task" onClick={() => onOpenTask(space, task.id)}>
+          <ListChecks size={14} aria-hidden />
+          <span>{title}</span>
+        </button>
+        <span className="muted small">{[`${items.length} waiting`, stepsDone(task)].filter(Boolean).join(" · ")}</span>
+        {sendable && these.answers.length > 1 && (
+          <button
+            className="button small inbox-task-send"
+            title={`Send what's chosen in this task's ${these.answers.length} items`}
+            disabled={!these.ready}
+            onClick={() => onAnswer(these.answers)}
+          >
+            <Send size={13} aria-hidden /> Send {these.answers.length}
+          </button>
+        )}
+      </div>
+      <ul className="inbox-list">{children}</ul>
+    </section>
+  );
+}
+
 function ItemView({
   item,
   from,
+  task,
   pages,
   onOpen,
   onDone,
@@ -281,12 +373,15 @@ function ItemView({
   onChat,
   onOpenPage,
   onOpenLink,
+  onOpenTask,
   picks,
   onPick,
   one,
 }: InboxViewProps & {
   item: SpaceItem;
   from: From;
+  /** The task it came from, if it's still there. */
+  task: TaskSummary | null;
   picks: Picks;
   onPick: (item: SpaceItem, options: string[]) => void;
   /** One at a time: where the item is among them, and the one a step away, if any. */
@@ -342,6 +437,18 @@ function ItemView({
       </header>
       {item.summary && <p className="agent-page-about">{item.summary}</p>}
       <dl className="inbox-context">
+        {task && (
+          <>
+            <dt>Task</dt>
+            <dd className="inbox-about">
+              <button className="chat-page" title="Open the task" onClick={() => onOpenTask(item.space, task.id)}>
+                <ListChecks size={14} aria-hidden />
+                <span>{task.title || "Untitled"}</span>
+              </button>
+              {stepsDone(task) && <span className="muted small">{stepsDone(task)}</span>}
+            </dd>
+          </>
+        )}
         {about.length > 0 && (
           <>
             <dt>About</dt>

@@ -245,8 +245,7 @@ video pipeline, which needs it.
 - [ ] **Steps.** An agent plans them and a person adds and changes them;
       the task's view in Work (#383, built), the line of steps in a conversation,
       "Start" on a step, and what an agent is told about its task.
-- [ ] **The Inbox by task.** Items of one task together under it, and
-      the empty Inbox's overview made of tasks.
+- [x] **The Inbox by task** (#387, #388); grouping is a choice in the Inbox.
 - [ ] **Tasks on every device.** With "Running an agent": run records
       written, naming their task and step, so "working" and "stuck"
       show everywhere.

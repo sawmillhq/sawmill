@@ -28,9 +28,12 @@ export function Card({
   onChat,
   onDone,
   onOpenLink,
+  task,
 }: {
   item: SpaceItem;
   from: From;
+  /** The title of the task it came from, to name on its line; none when it's said elsewhere. */
+  task?: string;
   /** What's chosen in its decision. */
   chosen: string[];
   /** The keyboard is on it. */
@@ -61,7 +64,7 @@ export function Card({
               <span className="inbox-row-title">{item.title}</span>
               <span className="muted small">{(wasUpdated(item) ? "Updated " : "") + itemWhen(item)}</span>
             </span>
-            <span className="inbox-row-line muted">{[name, space?.name, item.changed].filter(Boolean).join(" · ")}</span>
+            <span className="inbox-row-line muted">{[name, space?.name, task, item.changed].filter(Boolean).join(" · ")}</span>
           </span>
           <ChevronRight className="inbox-row-open" size={16} aria-hidden />
         </button>
