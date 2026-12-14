@@ -795,10 +795,11 @@ fn files_are_plain_and_readable_without_the_app() {
     a.ws.set_page_property(&page, "tags", json!(["x"])).unwrap();
     a.sync();
     let meta = a.file(&format!("pages/{page}/meta.json")).unwrap();
+    let folder = a.ws.id().unwrap();
     assert_eq!(
         meta,
         format!(
-            "{{\n  \"id\": \"{page}\",\n  \"name\": \"Readme\",\n  \"parent\": null,\n  \"properties\": {{\n    \"tags\": [\n      \"x\"\n    ]\n  }}\n}}\n"
+            "{{\n  \"folder\": \"{folder}\",\n  \"id\": \"{page}\",\n  \"name\": \"Readme\",\n  \"parent\": null,\n  \"properties\": {{\n    \"tags\": [\n      \"x\"\n    ]\n  }}\n}}\n"
         )
     );
     assert_eq!(a.file(&format!("pages/{page}/page.md")).unwrap(), "# Hello\n");

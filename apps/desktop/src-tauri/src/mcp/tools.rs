@@ -1,6 +1,6 @@
 //! The tools an agent has, one module per kind: pages (`pages.rs`),
-//! databases and their rows (`databases.rs`), moving pages and naming the
-//! space (`arrange.rs`), the Trash (`trash.rs`), adding files to pages
+//! databases and their rows (`databases.rs`), folders, moving pages and
+//! naming the space (`arrange.rs`), the Trash (`trash.rs`), adding files to pages
 //! (`files.rs`), changing columns (`columns.rs`) and views (`views.rs`). A
 //! server started for an agent also has the tools to change that agent
 //! itself (`itself.rs`), for its Inbox items (`inbox.rs`) and to finish its
@@ -159,6 +159,32 @@ fn is_id(id: &str) -> bool {
     !id.is_empty() && !id.contains(['/', '\\', '.'])
 }
 
+/// What create_page, create_database and move_page say to both a page to
+/// go under and a folder.
+const PARENT_OR_FOLDER: &str =
+    "Give “parent” or “folder”, not both: a page under another page is in that page's folder.";
+
+/// The folder “folder” names, if it's given; an id that isn't a folder's
+/// says how to find one.
+fn folder_arg<'a>(ws: &Workspace, args: &'a Value) -> CmdResult<Option<&'a str>> {
+    match optional(args, "folder") {
+        Some(id) if !is_id(id) || !ws.folder_exists(id) => Err(format!(
+            "No folder has the id “{id}”. Find folders with list_folders."
+        )),
+        folder => Ok(folder),
+    }
+}
+
+/// The folder a new page goes in: “folder”, which only a page at the top
+/// level takes. `None` leaves it in the first folder, where it's made.
+fn new_page_folder<'a>(ws: &Workspace, args: &'a Value, parent: Option<&str>) -> CmdResult<Option<&'a str>> {
+    let folder = folder_arg(ws, args)?;
+    if folder.is_some() && parent.is_some() {
+        return Err(PARENT_OR_FOLDER.into());
+    }
+    Ok(folder)
+}
+
 // ---- pages -------------------------------------------------------------------
 
 /// What a page is; an id that isn't a page's says how to find one.
@@ -187,8 +213,10 @@ fn page_json(page: &PageSummary) -> Value {
     if let Some(icon) = &page.icon {
         entry["icon"] = icon.as_str().into();
     }
-    if let Some(parent) = &page.parent {
-        entry["parent"] = parent.as_str().into();
+    match (&page.parent, &page.folder) {
+        (Some(parent), _) => entry["parent"] = parent.as_str().into(),
+        (None, Some(folder)) => entry["folder"] = folder.as_str().into(),
+        (None, None) => {}
     }
     if let Some(database) = &page.database {
         entry["database"] = database.as_str().into();

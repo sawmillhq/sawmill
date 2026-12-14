@@ -3,10 +3,11 @@
 //! ```text
 //! workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"}
 //! assets/...                          the workspace's own files (an uploaded icon)
-//! pages/<page-id>/meta.json           name, parent, properties (+ their types), display, database, row, agent
+//! pages/<page-id>/meta.json           name, parent, folder, properties (+ their types), display, database, row, agent
 //! pages/<page-id>/page.md             page body
 //! pages/<page-id>/assets/...          attachments
 //! databases/<db-id>/schema.json       name, columns, and the agent it belongs to
+//! folders/<folder-id>/folder.json     a folder of pages: {"id", "name", "icon"?, "position"} (see [`crate::folders`])
 //! agents/<agent-id>/agent.json        an agent's manifest (see [`crate::agent`])
 //! agents/<agent-id>/notes.md          feedback, read at the start of every run
 //! agents/<agent-id>/runs/<run-id>.json
@@ -20,8 +21,8 @@
 //! its database, and its properties are its cells (see [`crate::database`]).
 //!
 //! Paths are derived from stable random ids, never from titles, so renaming
-//! or moving a page only edits a JSON field. Each page, database and agent
-//! is an *entity*: a directory that is created, deleted and restored as a
+//! or moving a page only edits a JSON field. Each page, database, folder and
+//! agent is an *entity*: a directory that is created, deleted and restored as a
 //! whole.
 
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
@@ -29,6 +30,9 @@ use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 pub const PAGES_DIR: &str = "pages";
 pub const DATABASES_DIR: &str = "databases";
 pub const AGENTS_DIR: &str = "agents";
+/// The folders the pages are grouped in (see [`crate::folders`]).
+pub const FOLDERS_DIR: &str = "folders";
+pub const FOLDER_FILE: &str = "folder.json";
 /// What belongs to one person rather than to everyone, by the person's id
 /// (see [`crate::Person`]).
 pub const PEOPLE_DIR: &str = "people";
@@ -88,13 +92,13 @@ pub fn file_kind(path: &str) -> FileKind {
     }
 }
 
-/// The page, database or agent directory a path belongs to, if any.
+/// The page, database, folder or agent directory a path belongs to, if any.
 pub fn dir_entity(path: &str) -> Option<&str> {
     let mut parts = path.splitn(3, '/');
     let top = parts.next()?;
     let id = parts.next()?;
     parts.next()?; // must be a file inside the entity directory
-    if [PAGES_DIR, DATABASES_DIR, AGENTS_DIR].contains(&top) && !id.is_empty() {
+    if [PAGES_DIR, DATABASES_DIR, FOLDERS_DIR, AGENTS_DIR].contains(&top) && !id.is_empty() {
         Some(&path[..top.len() + 1 + id.len()])
     } else {
         None
@@ -208,6 +212,7 @@ mod tests {
         assert_eq!(dir_entity("pages/abc/meta.json"), Some("pages/abc"));
         assert_eq!(dir_entity("pages/abc/assets/x.png"), Some("pages/abc"));
         assert_eq!(dir_entity("databases/d1/schema.json"), Some("databases/d1"));
+        assert_eq!(dir_entity("folders/f1/folder.json"), Some("folders/f1"));
         assert_eq!(dir_entity("agents/e1/skills/triage/SKILL.md"), Some("agents/e1"));
         assert_eq!(dir_entity("pages/abc"), None);
         assert_eq!(dir_entity("workspace.json"), None);

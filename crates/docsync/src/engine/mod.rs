@@ -37,7 +37,11 @@ pub const OTHER_CHANGES_LABEL: &str = "Changed elsewhere";
 /// - 4: an agent's skills are pages that name it in their meta.json's
 ///   `agent` (see [`crate::skills`]), no longer `skills/<id>/SKILL.md` in
 ///   its folder ([`crate::Workspace::move_skills_into_pages`]).
-pub const WORKSPACE_FORMAT: u32 = 4;
+/// - 5: pages are in folders (see [`crate::folders`]): `folders/<id>/`, and
+///   a top-level page's meta.json names its folder. A workspace gets a
+///   first folder holding every page
+///   ([`crate::Workspace::give_pages_a_folder`]).
+pub const WORKSPACE_FORMAT: u32 = 5;
 
 /// How a workspace's first commit names its id: a line of its message.
 const ROOT_ID_PREFIX: &str = "Workspace ";
@@ -287,6 +291,7 @@ impl SyncEngine {
     fn start_workspace(&self) -> Result<()> {
         let id = crate::workspace::new_id();
         self.write_initial_files(&id)?;
+        Workspace::new(&self.root).give_pages_a_folder()?;
         // The id in the message too makes every workspace's first commit
         // unique, even two made on one device in the same second, so
         // they're never taken for the same workspace. It's where
@@ -312,6 +317,8 @@ impl SyncEngine {
         changed |= workspace.give_databases_titles()? > 0;
         changed |= workspace.move_skills_into_pages()? > 0;
         changed |= self.give_id(&workspace)?;
+        // After the id, which the first folder takes.
+        changed |= workspace.give_pages_a_folder()? > 0;
         if workspace.format() < WORKSPACE_FORMAT {
             workspace.set_format(WORKSPACE_FORMAT)?;
             changed = true;

@@ -10,6 +10,43 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-14: One repository per workspace, with folders in place of spaces
+
+Each space being its own Git repository made it unclear where agents
+live and who can see what: an agent lived in one space and had a list of
+others to read, links and views had to carry a space's id, and the Inbox
+labelled its items by space. All of that paid for separate lists of
+people, which nobody uses yet. This reverses "a company is several
+repositories" (2026-11-25) and "every space listed at once" and "an agent
+lives in one space and reads others" (2026-11-30).
+
+Decided:
+
+- **A workspace is one repository, with folders in it.** What were spaces
+  become folders. Everyone with the workspace sees every folder.
+- **Agents belong to the workspace,** not to a folder, and read and change
+  all of it.
+- **The app shows one workspace at a time:** a switch between workspaces,
+  or several windows with one each.
+- **A folder is a thing of its own,** not a top-level page: it has a name
+  and an icon, holds page trees, has no text and isn't nested
+  ([sync-design.md](sync-design.md#on-disk-format)).
+- **A part only some people may see is another workspace,** with no
+  links, views or agents across the two. Accepted until a real case asks
+  for more.
+- **Private notes come later.** The private space of 2026-11-25 would be a
+  workspace of its own.
+
+The order: the file format with its migration and the agents' tools
+(#390); the window (folders in the sidebar, the switch, a window per
+workspace); bringing an existing space into another workspace as a
+folder; then taking out what only served several repositories (the
+reading list, Inbox items labelled by space, the space's id in links) and
+bringing the design notes in line. Until that last step
+[product-design.md](product-design.md#spaces) and
+[agents-design.md](agents-design.md) still describe spaces as
+repositories in places.
+
 ## 2026-12-14: A task can be marked done, and done tasks leave Activity
 
 Work often ends before every step does: the rest isn't needed any more,

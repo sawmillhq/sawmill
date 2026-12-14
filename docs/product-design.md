@@ -38,7 +38,9 @@ Decided on 2026-11-25:
   those words.
 - **A company is several repositories,** called spaces, each with its own
   list of people. What one space needs from another must not turn into
-  copies everywhere ([Spaces](#spaces)).
+  copies everywhere ([Spaces](#spaces)). Reversed on 2026-12-14: a
+  workspace is one repository with folders in it
+  ([decisions.md](decisions.md)).
 - **Agent and task.** The bundle of instructions, rules, connections and
   files that used to be called a task is an **agent**
   ([agents-design.md](agents-design.md)). A **task** is a piece of work
@@ -166,6 +168,13 @@ A developer mode can show files, Git and an agent's raw steps, for whoever
 builds the agents. It's off by default.
 
 ## Spaces
+
+> Changed on 2026-12-14 ([decisions.md](decisions.md)): a workspace is one
+> repository, and what this section calls spaces become folders in it,
+> with agents that belong to the workspace. What follows, and "Access
+> across spaces", is the earlier design, kept until the window and the
+> agents no longer work this way. A part only some people may see is then
+> another workspace, without links, views or agents across the two.
 
 A **space** is one Git repository: what [sync-design.md](sync-design.md) and
 the code call a workspace. A **company** is a set of spaces. Git hosts grant

@@ -13,8 +13,8 @@ use serde_json::{Map, Value, json};
 
 use super::cells::{CELLS, cell_for_agent};
 use super::{
-    Tools, appended, arrange, check_parent, columns, limit, optional, page_json, page_kind, required, shown,
-    views, with_newline,
+    Tools, appended, arrange, check_parent, columns, limit, new_page_folder, optional, page_json, page_kind,
+    required, shown, views, with_newline,
 };
 use crate::commands::{CmdResult, text};
 use crate::page_properties::{self, Kind, Properties};
@@ -26,8 +26,9 @@ pub(super) fn definitions() -> Vec<Value> {
         json!({
             "name": "list_pages",
             "description": "Every page in the workspace as a flat list, in sidebar order: its id, \
-                            title, icon, parent page and kind (\"page\", \"database\" for a page \
-                            that shows a database, or \"skill\" for an agent's skill, with that \
+                            title, icon, parent page (or, at the top level, its folder: see \
+                            list_folders) and kind (\"page\", \"database\" for a page that \
+                            shows a database, or \"skill\" for an agent's skill, with that \
                             agent's id). Rows of databases aren't listed: get them with \
                             query_database.",
             "inputSchema": { "type": "object", "properties": {} },
@@ -61,6 +62,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     "title": { "type": "string" },
                     "text": { "type": "string", "description": "The page's text, as Markdown, without its title." },
                     "parent": { "type": "string", "description": "The id of the page to put it under. Left out: the top level." },
+                    "folder": { "type": "string", "description": "For a page at the top level, the id of the folder to put it in (from list_folders). Left out: the first folder." },
                 },
                 "required": ["title"],
             },
@@ -230,6 +232,7 @@ impl Tools {
         if let Some(parent) = parent {
             self.may_change(&self.ws(), parent)?;
         }
+        let folder = new_page_folder(&self.ws(), args, parent)?;
         let id = self.edit(&format!("Create page “{}”", shown(title)), |edit| {
             let ws = edit.workspace();
             if let Some(parent) = parent {
@@ -238,6 +241,9 @@ impl Tools {
             let id = new_id();
             ws.create_page_with(&id, title, parent, Map::new(), &body)
                 .map_err(text)?;
+            if folder.is_some() {
+                ws.set_page_folder(&id, folder).map_err(text)?;
+            }
             // Front matter is the page's name (and fields kept aside), not its text.
             ws.lift_front_matter(&id).map_err(text)?;
             Ok(id)

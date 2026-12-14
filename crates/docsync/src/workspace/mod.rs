@@ -242,7 +242,8 @@ impl Workspace {
         self.create_page_with(id, title, parent, Map::new(), "")
     }
 
-    /// Create a page with its properties and body in one go.
+    /// Create a page with its properties and body in one go. At the top
+    /// level it goes in the first folder ([`crate::folders`]).
     pub fn create_page_with(
         &self,
         id: &str,
@@ -251,8 +252,15 @@ impl Workspace {
         properties: Map<String, Value>,
         body: &str,
     ) -> Result<()> {
-        let meta = json!({ "id": id, PAGE_NAME: title, "parent": parent, "properties": properties });
-        self.write_json(&self.page_dir(id).join(PAGE_META), &meta)?;
+        let mut meta = json!({ "id": id, PAGE_NAME: title, "parent": parent, "properties": properties });
+        self.put_new_page_in_a_folder(&mut meta)?;
+        self.write_new_page(id, &meta, body)
+    }
+
+    /// Write a new page's files. Naming a folder is up to the caller: a
+    /// task and a skill are in none.
+    pub(crate) fn write_new_page(&self, id: &str, meta: &Value, body: &str) -> Result<()> {
+        self.write_json(&self.page_dir(id).join(PAGE_META), meta)?;
         self.write_file(&self.page_dir(id).join(PAGE_BODY), body.as_bytes())
     }
 
@@ -297,10 +305,14 @@ impl Workspace {
     }
 
     /// Put a page under `parent` (`None`: the top level) at `position`, in
-    /// one write.
+    /// one write. Under a parent it's in that page's folder, so it names
+    /// none itself ([`crate::folders`]).
     pub fn move_page(&self, id: &str, parent: Option<&str>, position: Option<f64>) -> Result<()> {
         self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
             meta.insert("parent".into(), parent.into());
+            if parent.is_some() {
+                meta.remove(crate::folders::PAGE_FOLDER);
+            }
             put_position(meta, position);
         })
     }
@@ -659,7 +671,7 @@ fn mark_edited(meta: &mut Map<String, Value>) {
 /// The time in milliseconds, but always after the last one handed out
 /// here, so what's added in one go (an import, an agent) stays in the order
 /// it was added.
-fn next_ms() -> u64 {
+pub(crate) fn next_ms() -> u64 {
     static LAST: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
