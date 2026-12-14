@@ -1,6 +1,7 @@
 // Hints in empty blocks, as in Notion: the empty block with the cursor says
 // what it is and how to get the block menu, and a page with nothing in it
 // says so even before it's clicked. Only decorations: nothing is saved.
+// A read-only page shows none (styles/placeholders.css).
 import { type EditorState, Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 

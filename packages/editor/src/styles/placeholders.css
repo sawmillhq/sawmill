@@ -9,3 +9,8 @@
   pointer-events: none;
   user-select: none;
 }
+
+/* Nothing to write on a page that's read-only (a task, a locked page): no hint either. */
+.page-editor.read-only .ProseMirror .page-placeholder::before {
+  content: none;
+}
