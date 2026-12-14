@@ -104,7 +104,7 @@ classDiagram
 |---|---|---|
 | Workspace (space) | a git repository, `workspace.json` | `docsync::Workspace`, `SyncEngine`; `session::Session` in the app |
 | Page | `pages/<id>/meta.json` + `page.md` + `assets/` | `docsync::workspace`, `tree.rs` |
-| Folder | `folders/<id>/folder.json`; a top-level page's `meta.json` names it in `folder` | `docsync::folders`, `tree.rs` |
+| Folder | `folders/<id>/folder.json`; a top-level page's `meta.json` names it in `folder` | `docsync::folders`, `tree.rs`, `folders.rs` |
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
 | Row | a page whose `meta.json` has `row` | `page_properties.rs` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
@@ -206,7 +206,7 @@ flowchart LR
 | How git is run | `crates/docsync/src/git/libgit.rs` (and `libgit/`), `apps/desktop/src-tauri/src/git.rs` (the app's, with the sign-in) |
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
 | Opening, creating, joining, moving a space | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
-| A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
+| A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
 | What an agent can do in a space | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device) |
 | The chat, agents' instructions, the Inbox | `chat.rs`, `agents.rs`, `inbox.rs` and the matching `.ts`/`.tsx` |

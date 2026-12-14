@@ -6,13 +6,17 @@
 // Moving is what a drag can't do, as Library and Work never show at once:
 // on a page of Library, "Move to an agent…": an agent, to be its skill, or a
 // skill or a page under one, to go under it. On a skill or a page under one, "Move to Library…": where in
-// Library's tree. The pages under it go along (pageMoves.ts).
+// Library's tree. In a space with more than one folder, a page of Library's
+// also has "Move to folder…", to the top of another folder; dragging does
+// that too, but only between folders that show at once. The pages under it
+// go along (pageMoves.ts).
 import { type ReactNode, useState } from "react";
-import { AppWindow, BookOpen, Bot, Copy, Ellipsis, Lock, LockOpen, Pencil, Star, StarOff, Trash2 } from "lucide-react";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import { AppWindow, BookOpen, Bot, Copy, Ellipsis, FolderInput, Lock, LockOpen, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import type { AgentSummary, FolderInfo, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
-import { agentPlaces, libraryPlaces, type MovePlace, moveTo, type PageMove, placeTitle } from "./pageMoves.ts";
+import { agentPlaces, folderPlaces, libraryPlaces, type MovePlace, moveTo, type PageMove, placeTitle } from "./pageMoves.ts";
+import { FolderIcon } from "./FolderHeader.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { titleRank } from "./pageTree.ts";
 import { type Point, Popover } from "./Popover.tsx";
@@ -64,6 +68,7 @@ export function PageMenu({
   page,
   pages,
   agents,
+  folders = [],
   space,
   favorite,
   locked = false,
@@ -74,9 +79,10 @@ export function PageMenu({
   triggerClass = "icon-button",
 }: {
   page: PageSummary;
-  /** Its space's pages and agents. */
+  /** Its space's pages, agents and folders of pages. */
   pages: PageSummary[];
   agents: AgentSummary[];
+  folders?: FolderInfo[];
   space: PageMenuSpace;
   /** It's one of this person's favorites. */
   favorite: boolean;
@@ -92,13 +98,15 @@ export function PageMenu({
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
-  // The first step lists the commands; the second, where it goes.
-  const [choosing, setChoosing] = useState(false);
+  // The first step lists the commands; the second, where it goes: to an agent or Library, or to a folder.
+  const [choosing, setChoosing] = useState<"owner" | "folder" | null>(null);
   const title = page.title || "Untitled";
   // A page of an agent's goes to Library; a page of Library's (no database, no row) to an agent.
   const toLibrary = !!page.agent;
   const movable = toLibrary || page.kind === "page";
   const moveLabel = toLibrary ? "Move to Library" : "Move to an agent";
+  // A page of Library's, in a space whose folders show.
+  const toFolder = !page.agent && (page.kind === "page" || page.kind === "database") && folders.length > 1;
   // The first item shown takes the keyboard, whichever it is.
   let shownYet = false;
   const item = (icon: ReactNode, label: string, act: () => void, options: { danger?: boolean } = {}) => {
@@ -114,7 +122,7 @@ export function PageMenu({
       at={at}
       onOpenChange={(on) => {
         setOpen(on);
-        setChoosing(false);
+        setChoosing(null);
       }}
       trigger={(toggle, expanded) => (
         <button
@@ -132,13 +140,29 @@ export function PageMenu({
       {() =>
         choosing ? (
           <PlaceChoices
-            title={moveLabel}
-            places={toLibrary ? libraryPlaces(pages) : agentPlaces(pages, agents)}
+            title={choosing === "folder" ? "Move to folder" : moveLabel}
+            places={
+              choosing === "folder"
+                ? folderPlaces(page, folders)
+                : toLibrary
+                  ? libraryPlaces(pages, folders)
+                  : agentPlaces(pages, agents)
+            }
             space={space}
-            empty={toLibrary ? "No page found." : agents.length ? "Nothing found." : "This space has no agents yet."}
+            empty={
+              choosing === "folder"
+                ? "No folder found."
+                : toLibrary
+                  ? "No page found."
+                  : agents.length
+                    ? "Nothing found."
+                    : "This space has no agents yet."
+            }
             onChoose={(place) => {
               setOpen(false);
-              actions.move(moveTo(page.id, place));
+              const move = moveTo(page.id, place);
+              // A page of Library's stays one: it only changes folder.
+              actions.move(choosing === "folder" ? { ...move, library: undefined } : move);
             }}
           />
         ) : (
@@ -155,8 +179,16 @@ export function PageMenu({
               (locked
                 ? item(<LockOpen size={14} />, "Unlock page", () => actions.setLocked!(false))
                 : item(<Lock size={14} />, "Lock page", () => actions.setLocked!(true)))}
+            {toFolder && (
+              <button role="menuitem" className="menu-item" onClick={() => setChoosing("folder")}>
+                <span className="menu-check" aria-hidden>
+                  <FolderInput size={14} />
+                </span>
+                <span className="menu-label">Move to folder…</span>
+              </button>
+            )}
             {movable && (
-              <button role="menuitem" className="menu-item" onClick={() => setChoosing(true)}>
+              <button role="menuitem" className="menu-item" onClick={() => setChoosing("owner")}>
                 <span className="menu-check" aria-hidden>
                   {toLibrary ? <BookOpen size={14} /> : <Bot size={14} />}
                 </span>
@@ -224,7 +256,15 @@ function PlaceChoices({
       <div className="menu-places">
         {shown.map((place) => (
           <button
-            key={place.kind === "top" ? "" : place.kind === "agent" ? `agent ${place.agent.id}` : place.page.id}
+            key={
+              place.kind === "top"
+                ? ""
+                : place.kind === "folder"
+                  ? `folder ${place.folder.id}`
+                  : place.kind === "agent"
+                    ? `agent ${place.agent.id}`
+                    : place.page.id
+            }
             role="menuitem"
             className="menu-item"
             style={{ paddingLeft: 4 + (searching ? 0 : place.depth) * 14 }}
@@ -233,6 +273,8 @@ function PlaceChoices({
             <span className="menu-check" aria-hidden>
               {place.kind === "top" ? (
                 <WorkspaceAvatar name={space.name} icon={space.icon} workspace={space.path} size={16} />
+              ) : place.kind === "folder" ? (
+                <FolderIcon icon={place.folder.icon} size={16} />
               ) : place.kind === "agent" ? (
                 <AgentIcon icon={place.agent.icon} agent={place.agent.id} workspace={space.path} size={16} />
               ) : (

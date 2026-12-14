@@ -40,11 +40,11 @@ wins.
   (the workflows are path-filtered), so it would merge before CI
   finishes.
 - After merging, clean up **before** settling or organizing the thread.
-- **Tauri commands live in their feature's module** (`databases.rs`,
-  `agents.rs`, `inbox.rs`, `trash.rs`, `ai.rs`), beside the logic they
-  call. `src-tauri/src/commands/` is the older place: a file there moves
-  into its feature's module the next time it's changed
-  (`commands/pages.rs` first), never as a move on its own.
+- **Tauri commands live in their feature's module** (`pages.rs`,
+  `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs`,
+  `ai.rs`), beside the logic they call. `src-tauri/src/commands/` is the
+  older place: a file there moves into its feature's module the next time
+  it's changed, never as a move on its own.
 
 ## Setup
 
@@ -424,7 +424,10 @@ For the `architecture` skill:
   makes a page another way (`create_task`, `create_skill`) writes its
   meta itself, without one. Ask `tree::list_pages` which folder a page is
   in (`PageSummary::folder`), not its `meta.json`: a page that names a
-  folder that's gone shows in the first.
+  folder that's gone shows in the first. The window's `create_page`,
+  `create_database_page` and `move_page` take a `folder` for the top
+  level. A space with one folder shows no folder rows (PageTree.tsx), so a
+  test of folder rows needs two.
 - A page can be read-only once it's locked from its "…" menu (`locked`
   among its display options in `meta.json`, so it syncs), and a task's
   notes always are (TaskView.tsx). That's `readOnly` on `PageView`,
@@ -644,7 +647,7 @@ For the `architecture` skill:
 - The whole window mounts the same way, to walk through the panes and
   the two modes: `<App />` with `<Dialogs />`, `mockWindows("main")`, and
   `mockIPC(handler, { shouldMockEvents: true })` answering
-  `open_workspaces`, `list_pages`, `read_page`, `agent_list`,
+  `open_workspaces`, `list_pages`, `list_folders`, `read_page`, `agent_list`,
   `agent_read`, `inbox_list`, `chat_list`, `chat_read` and
   `ai_providers`, with null for the rest.
 - What the main pane holds is one `Place` (`main`, App.tsx), and the

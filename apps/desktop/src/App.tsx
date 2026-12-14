@@ -213,7 +213,7 @@ function WorkspaceView({
     setErrorState(message);
   }, []);
   const openPaths = open.map((w) => w.path).join("\n");
-  const { pages, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useSpaceLists(openPaths, setError);
+  const { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useSpaceLists(openPaths, setError);
   // What makes a page Work's, so it opens in Work's main pane: the agent
   // it belongs to, as its skill or under one, or that it's a task. `list`: a newer page list.
   const workOf = (space: string, id: string, list = pages[space]) => {
@@ -578,7 +578,7 @@ function WorkspaceView({
   };
 
   const searchSpaces = spacesToSearch(open, current, pages, agents);
-  const addPage = useAddPage({ spaces: open, pages, create, onError: setError });
+  const addPage = useAddPage({ spaces: open, pages, folders, create, onError: setError });
 
   // From ⌘K, or from a new tab (`inTab`), where what's chosen takes the tab's place, a page in the main pane.
   const runSearch = (action: SearchAction, inTab = false) => {
@@ -711,7 +711,7 @@ function WorkspaceView({
 
   return (
     <SpaceContext.Provider value={current.path}>
-      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, spaces: open, pages, agents, openInNewTab }}>
+      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, spaces: open, pages, agents, folders, openInNewTab }}>
       <div
         inert={adding}
         className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
@@ -749,7 +749,9 @@ function WorkspaceView({
           onToggleSpace={toggleSpace}
           onReorder={reorderSpaces}
           onSelect={(space, id) => void select(space, id)}
-          onCreate={(space, parent) => void create(space, parent)}
+          folders={folders}
+          onFoldersChanged={(space) => void reload(space)}
+          onCreate={(space, parent, folder) => void create(space, parent, "", "page", null, folder ?? null)}
           onAdd={addPage.ask}
           onMove={(space, id, move) => void movePage(space, id, move)}
           onImport={(space, sources) => void importPages(space, sources)}

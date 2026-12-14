@@ -23,6 +23,7 @@
 
 use serde_json::{Value, json};
 
+use crate::error::IoContext;
 use crate::layout::{FOLDER_FILE, FOLDERS_DIR, PAGE_META};
 use crate::skills::page_agent;
 use crate::tasks::is_task;
@@ -86,16 +87,80 @@ impl Workspace {
         Ok(id)
     }
 
-    fn write_folder(&self, id: &str, name: &str, position: f64) -> Result<()> {
-        let path = self.folder_file(id);
+    /// Rename a folder; its pages don't change.
+    pub fn rename_folder(&self, id: &str, name: &str) -> Result<()> {
+        let name = self.folder_name(id, name)?;
+        self.update_folder(id, |folder| {
+            folder.insert("name".into(), name.into());
+        })
+    }
+
+    /// Set a folder's icon, an emoji or an icon by name; `None` removes it.
+    pub fn set_folder_icon(&self, id: &str, icon: Option<&str>) -> Result<()> {
+        self.update_folder(id, |folder| match icon {
+            Some(icon) => {
+                folder.insert(PAGE_ICON.into(), icon.into());
+            }
+            None => {
+                folder.remove(PAGE_ICON);
+            }
+        })
+    }
+
+    /// Put the folders in this order: each that isn't where it should be
+    /// gets a new position. Folders left out keep theirs.
+    pub fn reorder_folders(&self, order: &[String]) -> Result<()> {
+        for (index, id) in order.iter().enumerate() {
+            let position = index as f64;
+            let now = self.read_json(&self.folder_file(id))?;
+            if now["position"].as_f64() != Some(position) {
+                self.update_folder(id, |folder| {
+                    folder.insert("position".into(), position.into());
+                })?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Delete a folder's own file. Its pages are the caller's: what shows
+    /// in it ([`crate::folders`]) goes with it, or moves elsewhere first.
+    /// The last folder stays, as a workspace always has one.
+    pub fn delete_folder(&self, id: &str) -> Result<()> {
+        let dir = self.root().join(FOLDERS_DIR).join(id);
+        if !self.folder_exists(id) {
+            return Err(Error::InvalidState("the folder no longer exists".into()));
+        }
+        if self.list_folders()?.len() < 2 {
+            return Err(Error::InvalidState("a workspace always has a folder".into()));
+        }
+        std::fs::remove_dir_all(&dir).at(&dir)
+    }
+
+    fn update_folder(&self, id: &str, edit: impl FnOnce(&mut serde_json::Map<String, Value>)) -> Result<()> {
+        if !self.folder_exists(id) {
+            return Err(Error::InvalidState("the folder no longer exists".into()));
+        }
+        self.update_json(&self.folder_file(id), edit)
+    }
+
+    /// `name` trimmed, refused when it's empty.
+    fn folder_name(&self, id: &str, name: &str) -> Result<String> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::InvalidData {
-                path: path.display().to_string(),
+                path: self.folder_file(id).display().to_string(),
                 message: "a folder's name can't be empty".into(),
             });
         }
-        self.write_json(&path, &json!({ "id": id, "name": name, "position": position }))
+        Ok(name.to_string())
+    }
+
+    fn write_folder(&self, id: &str, name: &str, position: f64) -> Result<()> {
+        let name = self.folder_name(id, name)?;
+        self.write_json(
+            &self.folder_file(id),
+            &json!({ "id": id, "name": name, "position": position }),
+        )
     }
 
     fn folder_file(&self, id: &str) -> std::path::PathBuf {
@@ -242,5 +307,30 @@ mod tests {
         assert_eq!(names, ["Acme", "Sales", "Finance"]);
         assert!(ws.folder_exists(&sales) && ws.folder_exists(&finance));
         assert!(ws.create_folder("  ").is_err());
+    }
+
+    #[test]
+    fn a_folder_is_renamed_given_an_icon_reordered_and_deleted() {
+        let (_dir, ws) = workspace();
+        ws.give_pages_a_folder().unwrap();
+        let sales = ws.create_folder("Sales").unwrap();
+        ws.rename_folder(&sales, " Deals ").unwrap();
+        ws.set_folder_icon(&sales, Some("💰")).unwrap();
+        ws.reorder_folders(&[sales.clone(), "acme00000000".into()])
+            .unwrap();
+        let folders = ws.list_folders().unwrap();
+        assert_eq!(
+            (folders[0].name.as_str(), folders[0].icon.as_deref()),
+            ("Deals", Some("💰"))
+        );
+        ws.set_folder_icon(&sales, None).unwrap();
+        assert_eq!(ws.list_folders().unwrap()[0].icon, None);
+        assert!(ws.rename_folder(&sales, " ").is_err());
+
+        ws.delete_folder(&sales).unwrap();
+        assert!(!ws.folder_exists(&sales));
+        assert!(ws.rename_folder(&sales, "Back").is_err());
+        // The last one stays.
+        assert!(ws.delete_folder("acme00000000").is_err());
     }
 }

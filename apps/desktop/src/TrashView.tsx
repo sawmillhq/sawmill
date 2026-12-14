@@ -5,7 +5,7 @@
 // device only); "Delete forever" takes it out of the Trash on every device,
 // and "Empty Trash" all of it.
 import { useEffect, useMemo, useState } from "react";
-import { Bot, FileText, MessageSquare, RotateCcw, Search as SearchIcon, Sheet, Table2, Trash2, Zap } from "lucide-react";
+import { Bot, FileText, Folder, MessageSquare, RotateCcw, Search as SearchIcon, Sheet, Table2, Trash2, Zap } from "lucide-react";
 import { type TrashItem, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
 import { PageIcon } from "./IconPicker.tsx";
@@ -13,7 +13,7 @@ import { SpaceContext } from "./space.ts";
 import { type SpaceTrashItem, allDeleted, keysBySpace, matches, trashLine } from "./trash.ts";
 import { Waiting } from "./Waiting.tsx";
 
-const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, agent: Bot, chat: MessageSquare };
+const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, agent: Bot, folder: Folder, chat: MessageSquare };
 
 export function TrashView({
   spaces,

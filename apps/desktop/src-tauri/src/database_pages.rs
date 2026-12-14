@@ -120,15 +120,14 @@ pub async fn create_database_page(
     title: String,
     parent: Option<String>,
     database: Option<String>,
+    folder: Option<String>,
 ) -> CmdResult<String> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("create_database_page", move || {
-        let id = create(
-            &Workspace::new(engine.root()),
-            &title,
-            parent.as_deref(),
-            database.as_deref(),
-        )?;
+        let ws = Workspace::new(engine.root());
+        crate::folders::check_new_page(&ws, parent.as_deref(), folder.as_deref())?;
+        let id = create(&ws, &title, parent.as_deref(), database.as_deref())?;
+        crate::folders::put_new_page(&ws, &id, folder.as_deref())?;
         devlog::info("app", format!("Created database page {id}"));
         edited();
         Ok(id)

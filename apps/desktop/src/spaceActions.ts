@@ -31,18 +31,22 @@ export interface SpaceActionsDeps {
 
 export function spaceActions(deps: SpaceActionsDeps) {
   const { flush, reload, refresh, setSpaces, updateInfo, setError, show, expand, reread, removeOpen } = deps;
-  /** A page, or a page showing a database: a new one, or `database` when given. */
+  /** A page, or a page showing a database: a new one, or `database` when given; at the top of `folder` when given. */
   const create = async (
     space: string,
     parent: string | null,
     title = "",
     kind: "page" | "database" = "page",
     database: string | null = null,
+    folder: string | null = null,
   ) => {
     try {
       await flush();
       const at = spaceApi(space);
-      const id = kind === "database" ? await at.createDatabasePage(title, parent, database) : await at.createPage(title, parent);
+      const id =
+        kind === "database"
+          ? await at.createDatabasePage(title, parent, database, folder)
+          : await at.createPage(title, parent, folder);
       await reload(space);
       show(space, id);
       expand(space);
@@ -53,7 +57,7 @@ export function spaceActions(deps: SpaceActionsDeps) {
 
   const movePage = async (space: string, id: string, move: PageMove) => {
     try {
-      await spaceApi(space).movePage(id, move.parent, move.positions, move.agent, move.library);
+      await spaceApi(space).movePage(id, move.parent, move.positions, move.agent, move.library, move.folder);
     } catch (e) {
       setError(failed("move the page", e));
     }

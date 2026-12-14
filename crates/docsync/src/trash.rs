@@ -3,7 +3,7 @@
 //! Nothing is moved anywhere when something is deleted: its folder goes,
 //! and the history keeps it. The Trash is read from the history, as the
 //! commits that deleted a page's `meta.json`, a database's `schema.json`,
-//! an agent's `agent.json` or (before skills were pages) a skill's
+//! a folder's `folder.json`, an agent's `agent.json` or (before skills were pages) a skill's
 //! `SKILL.md`, newest first, leaving out what's back (restored
 //! here, or kept by a merge with an edit from another device). So whatever
 //! deleted it (the app, an agent, another program, a device that synced) and
@@ -11,6 +11,8 @@
 //!
 //! What one commit deleted together is one item: a page with the pages
 //! inside it, and with the databases they showed and those databases' rows.
+//! A folder of pages is an item with the top-level pages that named it and
+//! everything that goes with them.
 //! An agent is an item with its folder (notes, runs, Inbox items), its
 //! skills with the pages under them, and its own databases. A database
 //! deleted on its own is an item with its rows, a row deleted from its
@@ -27,8 +29,11 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use crate::agent::{AGENT_MANIFEST, AGENT_SKILLS, Agent, SKILL_FILE};
+use crate::folders::page_folder;
 use crate::git::{GitBackend, Oid};
-use crate::layout::{self, AGENTS_DIR, DATABASE_SCHEMA, DATABASES_DIR, PAGE_META, PAGES_DIR};
+use crate::layout::{
+    self, AGENTS_DIR, DATABASE_SCHEMA, DATABASES_DIR, FOLDER_FILE, FOLDERS_DIR, PAGE_META, PAGES_DIR,
+};
 use crate::skills::page_agent;
 use crate::workspace::{legacy_skill, page_icon, page_name, row_database};
 use crate::{Error, Result, Workspace};
@@ -49,6 +54,8 @@ pub enum DeletedKind {
     Skill,
     /// An agent, with its own databases.
     Agent,
+    /// A folder of pages, with the pages that were in it.
+    Folder,
 }
 
 /// One item in the Trash.
@@ -88,6 +95,7 @@ pub(crate) fn list(git: &dyn GitBackend, root: &Path, head: &Oid) -> Result<Vec<
         format!(":(glob){PAGES_DIR}/*/{PAGE_META}"),
         format!(":(glob){DATABASES_DIR}/*/{DATABASE_SCHEMA}"),
         format!(":(glob){AGENTS_DIR}/*/{AGENT_MANIFEST}"),
+        format!(":(glob){FOLDERS_DIR}/*/{FOLDER_FILE}"),
         format!(":(glob){AGENTS_DIR}/*/{AGENT_SKILLS}/*/{SKILL_FILE}"),
     ];
     let pathspecs: Vec<&str> = pathspecs.iter().map(String::as_str).collect();
@@ -144,6 +152,7 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     let mut databases: Vec<(String, Value)> = Vec::new();
     let mut skills: Vec<(String, String, String)> = Vec::new();
     let mut agents: Vec<(String, Value)> = Vec::new();
+    let mut folders_gone: Vec<(String, Value)> = Vec::new();
     for Gone { folder, content } in gone {
         let mut parts = folder.split('/');
         match (parts.next(), parts.next(), parts.next(), parts.next()) {
@@ -157,6 +166,12 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
             }
             (Some(DATABASES_DIR), Some(id), None, None) => {
                 databases.push((
+                    id.to_string(),
+                    serde_json::from_slice(&content).unwrap_or_default(),
+                ));
+            }
+            (Some(FOLDERS_DIR), Some(id), None, None) => {
+                folders_gone.push((
                     id.to_string(),
                     serde_json::from_slice(&content).unwrap_or_default(),
                 ));
@@ -235,6 +250,25 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
             icon: agent.icon.filter(|icon| !icon.starts_with(layout::PAGE_ASSETS)),
             ..item(DeletedKind::Agent, id, None, &agent.name, &Value::Null, folders)
         });
+    }
+    // A folder with the top-level pages that named it, and what goes with
+    // each: the pages inside, the databases they showed.
+    for (id, folder) in &folders_gone {
+        let mut folders = vec![format!("{FOLDERS_DIR}/{id}")];
+        for (i, (_, meta)) in pages.iter().enumerate() {
+            if parent_of(meta).is_none() && page_folder(meta) == Some(id.as_str()) {
+                for i in with_pages(i, &mut folders, &mut placed) {
+                    if let Some(db) = pages[i].1["database"]["id"].as_str()
+                        && databases.iter().any(|(id, _)| id == db)
+                        && claimed_databases.insert(db.to_string())
+                    {
+                        with_rows(db, &mut folders, &mut claimed_rows);
+                    }
+                }
+            }
+        }
+        let name = folder["name"].as_str().unwrap_or_default();
+        items.push(item(DeletedKind::Folder, id, None, name, folder, folders));
     }
     // The pages whose parent stayed head an item each, with those inside
     // them; then any left, which can only be in a loop of parents (a hand

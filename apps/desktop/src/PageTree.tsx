@@ -1,17 +1,23 @@
-// The pages in the sidebar, as a tree. Clicking a page opens it and shows
+// A space's pages in the sidebar, as a tree. With more than one folder,
+// each folder is a section with its row (FolderHeader.tsx) and its pages;
+// with one, its pages show as they are. Clicking a page opens it and shows
 // the pages inside it; clicking the open page again shows or hides them.
 // Drag a page to move it: onto another page to put it inside, or between
 // two to put it there: at the end of a list, out of it; far to the right,
-// into the list above (treeGaps.ts). A folded page held over opens. Esc
-// puts it back. "…" or a right-click opens the page's menu (pageRows.tsx).
+// into the list above (treeGaps.ts); onto a folder's row, into it. A folded
+// page or folder held over opens. Esc puts it back. Drag a folder's row to
+// put the folders in another order. "…" or a right-click opens the page's
+// menu (pageRows.tsx).
 import { useContext, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet, Zap } from "lucide-react";
-import type { PageSummary } from "./api.ts";
+import type { FolderInfo, PageSummary } from "./api.ts";
+import { type FolderActions, FolderHeader, FolderIcon, NewFolderInput } from "./FolderHeader.tsx";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
 import { childrenOf } from "./pageTree.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { inRowControl, type RowMenus, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { SpaceContext } from "./space.ts";
+import { useSpaceDrag } from "./spaceOrder.ts";
 import { useTreeDrag, type DropLine, type TreeDrag } from "./treeDrag.tsx";
 import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
 
@@ -21,25 +27,58 @@ const PAD = 22;
 
 type Drag = TreeDrag<PageDrop, PageMove>;
 
+/** The pages at the top of `folder` (undefined: of every folder), from `children`. */
+function topOf(children: Map<string | null, PageSummary[]>, folder: string | undefined): PageSummary[] {
+  const top = children.get(null) ?? [];
+  return folder === undefined ? top : top.filter((p) => p.folder === folder);
+}
+
 export function PageTree({
   pages,
+  folders,
   selected,
+  closedFolders,
+  naming,
   onSelect,
   onCreate,
+  onNewPage,
   onMove,
+  onToggleFolder,
+  onNamed,
+  folderActions,
 }: {
   pages: PageSummary[];
+  /** The space's folders, in order: sections of their own once there are two. */
+  folders: FolderInfo[];
   selected: string | null;
+  /** The folders whose pages are hidden. */
+  closedFolders: Set<string>;
+  /** A new folder's name is being typed, below the others. */
+  naming: boolean;
   onSelect: (id: string) => void;
+  /** "+" by a page: asks what to add inside it. */
   onCreate: (parent: string | null) => void;
+  /** "New page" in an empty folder (undefined: in the space's only one). */
+  onNewPage: (folder: string | undefined) => void;
   onMove: (id: string, move: PageMove) => void;
+  onToggleFolder: (folder: string) => void;
+  /** The new folder's name, or null for none. */
+  onNamed: (name: string | null) => void;
+  folderActions: FolderActions;
 }) {
   // Rows are pages too, but they're shown in their database, not here.
   const shown = useMemo(() => pages.filter((p) => p.kind !== "row"), [pages]);
   const children = useMemo(() => childrenOf(shown), [shown]);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
-  const tree = useRef<HTMLUListElement>(null);
+  const tree = useRef<HTMLDivElement>(null);
   const rows = useRowMenus();
+  // One folder shows as no folder at all: its pages, as before there were folders.
+  const sections: (FolderInfo | undefined)[] = folders.length > 1 || naming ? folders : [undefined];
+  const order = useSpaceDrag(
+    folders.map((f) => f.id),
+    (next) => void folderActions.reorder(next),
+    "folder",
+  );
 
   const toggle = (id: string) =>
     setClosed((now) => {
@@ -52,14 +91,25 @@ export function PageTree({
 
   /** The drop at (x, y) for page `id`, dragged from `startX`, and where its line goes. */
   const dropAt = (id: string, x: number, y: number, startX: number): { drop: PageDrop | null; line: DropLine | null } => {
-    const list = tree.current;
-    const nav = list?.closest<HTMLElement>(".tree");
+    const nowhere = { drop: null, line: null };
+    const root = tree.current;
+    const nav = root?.closest<HTMLElement>(".tree");
     const box = nav?.getBoundingClientRect();
     // Only within this tree's space: the others' trees are below and above it.
-    const space = list?.closest(".space")?.getBoundingClientRect() ?? box;
-    if (!list || !nav || !box || !space || x < box.left || x > box.right || y > Math.min(box.bottom, space.bottom))
-      return { drop: null, line: null };
+    const space = root?.closest(".space")?.getBoundingClientRect() ?? box;
+    if (!root || !nav || !box || !space || x < box.left || x > box.right || y > Math.min(box.bottom, space.bottom))
+      return nowhere;
     const origin = box.top - nav.scrollTop;
+    // The folder it's over: the last whose section starts above the pointer.
+    const all = [...root.querySelectorAll<HTMLElement>(":scope > .folder")];
+    const section = all.filter((s) => s.getBoundingClientRect().top <= y).pop() ?? all[0];
+    if (!section) return nowhere;
+    const folder = section.dataset.folder || undefined;
+    const header = section.querySelector(":scope > .folder-header")?.getBoundingClientRect();
+    if (folder && header && y < header.bottom) return { drop: { folder }, line: null };
+    const list = section.querySelector<HTMLElement>(":scope > .tree-level");
+    // A folded or empty folder: below its row is into it, as on it.
+    if (!list) return folder ? { drop: { folder }, line: null } : nowhere;
     const rows = [...list.querySelectorAll<HTMLElement>("[data-page]")].map((el) => ({
       id: el.dataset.page!,
       parent: el.dataset.parent || null,
@@ -71,12 +121,14 @@ export function PageTree({
     // The gap above row `at` (rows.length: below the last); `lower`: the pointer is in its lower part.
     const gap = (at: number, lower: boolean) => {
       const level = gapLevel(rows.slice(0, at), rows[at] ?? null, dragged, lower, side);
-      const index = indexAfter(children.get(level.parent) ?? [], level.after, id);
+      const siblings = level.parent === null ? topOf(children, folder) : (children.get(level.parent) ?? []);
+      const index = indexAfter(siblings, level.after, id);
       const edge = at > 0 ? rows[at - 1].rect.bottom : rows[0].rect.top;
       const line = { top: edge - origin, left: PAD + level.depth * INDENT };
-      return { drop: level.inside ? { inside: level.inside } : { parent: level.parent, index }, line };
+      if (level.inside) return { drop: { inside: level.inside }, line };
+      return { drop: level.parent === null && folder ? { parent: null, index, folder } : { parent: level.parent, index }, line };
     };
-    if (!rows.length) return { drop: null, line: null };
+    if (!rows.length) return folder ? { drop: { folder }, line: null } : nowhere;
     const at = rows.findIndex((r) => y < r.rect.bottom);
     if (at < 0) return gap(rows.length, true);
     const { rect } = rows[at];
@@ -93,13 +145,18 @@ export function PageTree({
     dropAt,
     plan: (id, drop) => planMove(pages, id, drop),
     folded: (drop) =>
-      "inside" in drop && closed.has(drop.inside) && children.get(drop.inside)?.length
-        ? { key: drop.inside, open: () => expand(drop.inside) }
-        : null,
+      "inside" in drop
+        ? closed.has(drop.inside) && children.get(drop.inside)?.length
+          ? { key: drop.inside, open: () => expand(drop.inside) }
+          : null
+        : !("parent" in drop) && closedFolders.has(drop.folder)
+          ? { key: drop.folder, open: () => onToggleFolder(drop.folder) }
+          : null,
     onDrop: (id, drop, move) => {
-      // Open the page it went into, so it can be seen there.
-      const into = "inside" in drop ? drop.inside : drop.parent;
+      // Open the page or folder it went into, so it can be seen there.
+      const into = "inside" in drop ? drop.inside : "parent" in drop ? drop.parent : null;
       if (into) expand(into);
+      if ("folder" in drop && drop.folder && closedFolders.has(drop.folder)) onToggleFolder(drop.folder);
       onMove(id, move);
     },
     onClick: (id) => {
@@ -121,25 +178,67 @@ export function PageTree({
 
   // Its space, for "Open in new tab" (NewTabMenu.tsx).
   const space = useContext(SpaceContext) ?? undefined;
+  const dragged = folders.find((f) => f.id === order.drag?.key);
   return (
     <>
-      <ul className="tree-level" role="tree" ref={tree} data-space={space}>
-        {(children.get(null) ?? []).map((page) => (
-          <TreeItem
-            key={page.id}
-            page={page}
-            children={children}
-            depth={0}
-            selected={selected}
-            closed={closed}
-            drag={drag}
-            pointer={pointer}
-            rows={rows}
-            onToggle={toggle}
-            onCreate={onCreate}
-          />
-        ))}
-      </ul>
+      <div className="folders" ref={tree} {...order.handlers}>
+        {sections.map((folder) => {
+          const open = !folder || !closedFolders.has(folder.id);
+          const top = topOf(children, folder?.id);
+          return (
+            <div
+              key={folder?.id ?? ""}
+              className={"folder" + (order.drag && order.drag.key === folder?.id ? " dragging" : "")}
+              data-folder={folder?.id ?? ""}
+            >
+              {folder && (
+                <FolderHeader
+                  space={space ?? ""}
+                  folder={folder}
+                  open={open}
+                  only={folders.length < 2}
+                  dropTarget={!!drag?.drop && !("inside" in drag.drop) && !("parent" in drag.drop) && drag.drop.folder === folder.id}
+                  onToggle={() => !order.wasDrag() && onToggleFolder(folder.id)}
+                  actions={folderActions}
+                />
+              )}
+              {open && top.length > 0 && (
+                <ul className="tree-level" role="tree" aria-label={folder?.name} data-space={space}>
+                  {top.map((page) => (
+                    <TreeItem
+                      key={page.id}
+                      page={page}
+                      children={children}
+                      depth={0}
+                      selected={selected}
+                      closed={closed}
+                      drag={drag}
+                      pointer={pointer}
+                      rows={rows}
+                      onToggle={toggle}
+                      onCreate={onCreate}
+                    />
+                  ))}
+                </ul>
+              )}
+              {open && top.length === 0 && (
+                <button className="tree-new" onClick={() => onNewPage(folder?.id)}>
+                  <Plus size={14} aria-hidden />
+                  <span>New page</span>
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {naming && <NewFolderInput onDone={onNamed} />}
+        {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 1), left: 8 }} aria-hidden />}
+        {order.drag && (
+          <div className="tree-ghost space-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
+            <FolderIcon icon={dragged?.icon ?? null} size={16} />
+            <span>{dragged?.name}</span>
+          </div>
+        )}
+      </div>
       {overlay}
     </>
   );

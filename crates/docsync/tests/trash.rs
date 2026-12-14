@@ -329,3 +329,38 @@ fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
     assert!(a.ws.page_exists(&row));
     assert_eq!(titles(&a), [(DeletedKind::Skill, "monthly".to_string())]);
 }
+
+#[test]
+fn a_folder_comes_back_with_its_pages() {
+    let net = Net::new();
+    let a = net.device("laptop");
+    let sales = a.ws.create_folder("Sales").unwrap();
+    let deals = a.ws.create_page("Deals", None).unwrap();
+    a.ws.set_page_folder(&deals, Some(&sales)).unwrap();
+    let acme = a.ws.create_page("Acme", Some(&deals)).unwrap();
+    let stays = a.ws.create_page("Stays", None).unwrap();
+    a.commit();
+
+    for page in [&acme, &deals] {
+        a.ws.delete_page(page).unwrap();
+    }
+    a.ws.delete_folder(&sales).unwrap();
+    a.commit();
+
+    let trash = a.engine.trash().unwrap();
+    assert_eq!(trash.len(), 1, "{trash:#?}");
+    let item = &trash[0];
+    assert_eq!((item.kind, item.title.as_str()), (DeletedKind::Folder, "Sales"));
+    assert_eq!(
+        item.folders,
+        [
+            format!("folders/{sales}"),
+            format!("pages/{deals}"),
+            format!("pages/{acme}")
+        ]
+    );
+    a.engine.restore_deleted(&item.key).unwrap();
+    assert!(a.ws.folder_exists(&sales) && a.ws.page_exists(&deals) && a.ws.page_exists(&acme));
+    assert!(a.ws.page_exists(&stays));
+    assert!(titles(&a).is_empty());
+}

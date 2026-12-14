@@ -1,13 +1,14 @@
-// What the window lists of every open space: its pages, agents, Inbox
+// What the window lists of every open space: its folders, pages, agents, Inbox
 // items, tasks, chats and sync status, read as spaces open and again when asked.
 
 import { useCallback, useEffect, useState } from "react";
-import { type AgentSummary, type ChatSummary, type InboxItem, type PageSummary, type SyncStatus, type TaskSummary, events, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type SyncStatus, type TaskSummary, events, failed, spaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 
 /** `openPaths`: the open spaces' paths, one per line. */
 export function useSpaceLists(openPaths: string, setError: (message: string | null) => void) {
   const [pages, setPages] = useState<Record<string, PageSummary[]>>({});
+  const [folders, setFolders] = useState<Record<string, FolderInfo[]>>({});
   const [statuses, setStatuses] = useState<Record<string, SyncStatus | null>>({});
   const [agents, setAgents] = useState<Record<string, AgentSummary[]>>({});
   const [inboxItems, setInboxItems] = useState<Record<string, InboxItem[]>>({});
@@ -26,6 +27,10 @@ export function useSpaceLists(openPaths: string, setError: (message: string | nu
       spaceApi(space)
         .tasks.list()
         .then((list) => setTasks((now) => ({ ...now, [space]: list })), () => {});
+      // A folder may have been made, renamed or deleted, here or on another device.
+      spaceApi(space)
+        .folders.list()
+        .then((list) => setFolders((now) => ({ ...now, [space]: list })), () => {});
       // Or reported something, or an item was marked done on another device.
       spaceApi(space)
         .inbox.list()
@@ -68,5 +73,5 @@ export function useSpaceLists(openPaths: string, setError: (message: string | nu
     return () => void unlisten.then((f) => f());
   }, []);
 
-  return { pages, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats };
+  return { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats };
 }

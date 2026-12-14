@@ -1,8 +1,10 @@
-// Dragging a space's row in the sidebar to put the spaces in another order.
-// The order is this device's own (`reorder_workspaces`), like the list itself.
+// Dragging a space's row in the sidebar to put the spaces in another order,
+// or a folder's to put a space's folders in another. The spaces' order is
+// this device's own (`reorder_workspaces`), like the list itself; the
+// folders' syncs (`reorder_folders`).
 import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 
-/** How far the pointer moves before a press on a space's row becomes a drag. */
+/** How far the pointer moves before a press on a section's row becomes a drag. */
 const DRAG_DISTANCE = 4;
 
 /** `order` with `moved` put before `before` (null: at the end). */
@@ -14,8 +16,9 @@ export function reordered(order: string[], moved: string, before: string | null)
 }
 
 interface Drag {
-  space: string;
-  /** The space it would go before; null for the end. */
+  /** The section dragged: a space's folder, or a folder's id. */
+  key: string;
+  /** The section it would go before; null for the end. */
   before: string | null;
   /** Where the line showing that goes, in the list's coordinates. */
   line: number;
@@ -25,26 +28,28 @@ interface Drag {
 }
 
 /**
- * Pointer handlers for the spaces' list (`.tree`, with a `.space` per
- * space and its row in `.space-header`), the drag in progress, and whether
- * the last press was a drag (so it doesn't also open or close the space).
+ * Pointer handlers for a list of sections: the spaces' (`.tree`, with a
+ * `.space` per space, `data-space` its folder and its row in
+ * `.space-header`), or a space's folders (`kind` "folder": `.folder`,
+ * `data-folder`, `.folder-header`). Also the drag in progress, and whether
+ * the last press was a drag (so it doesn't also open or close the section).
  */
-export function useSpaceDrag(order: string[], onReorder: (order: string[]) => void) {
+export function useSpaceDrag(order: string[], onReorder: (order: string[]) => void, kind: "space" | "folder" = "space") {
   const [drag, setDrag] = useState<Drag | null>(null);
-  const press = useRef<{ space: string; y: number } | null>(null);
+  const press = useRef<{ key: string; y: number } | null>(null);
   const dragged = useRef(false);
   const current = useRef<Drag | null>(null);
 
-  const target = (list: HTMLElement, space: string, x: number, y: number): Drag => {
+  const target = (list: HTMLElement, key: string, x: number, y: number): Drag => {
     const box = list.getBoundingClientRect();
     const origin = box.top - list.scrollTop;
-    const sections = [...list.querySelectorAll<HTMLElement>(":scope > .space")];
+    const sections = [...list.querySelectorAll<HTMLElement>(`:scope > .${kind}`)];
     for (const section of sections) {
       const rect = section.getBoundingClientRect();
-      if (y < rect.top + rect.height / 2) return { space, before: section.dataset.space!, line: rect.top - origin, x, y };
+      if (y < rect.top + rect.height / 2) return { key, before: section.dataset[kind]!, line: rect.top - origin, x, y };
     }
     const last = sections[sections.length - 1]?.getBoundingClientRect();
-    return { space, before: null, line: (last?.bottom ?? box.top) - origin, x, y };
+    return { key, before: null, line: (last?.bottom ?? box.top) - origin, x, y };
   };
 
   const stop = () => {
@@ -56,15 +61,17 @@ export function useSpaceDrag(order: string[], onReorder: (order: string[]) => vo
   const handlers = {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       const el = e.target as HTMLElement;
-      const row = el.closest<HTMLElement>(".space-header");
+      const row = el.closest<HTMLElement>(`.${kind}-header`);
       // The row's buttons (other than the name) and the rename field do their own thing.
       if (e.button !== 0 || !row || el.closest(".icon-button, input")) return;
-      const space = row.closest<HTMLElement>(".space")?.dataset.space;
-      if (!space) return;
+      const section = row.closest<HTMLElement>(`.${kind}`);
+      const key = section?.dataset[kind];
+      // Only this list's own sections, not those of a list inside one.
+      if (!key || section.parentElement !== e.currentTarget) return;
       // No text selection: it would follow the pointer over the sidebar.
       e.preventDefault();
       dragged.current = false;
-      press.current = { space, y: e.clientY };
+      press.current = { key, y: e.clientY };
     },
     onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
       const p = press.current;
@@ -78,7 +85,7 @@ export function useSpaceDrag(order: string[], onReorder: (order: string[]) => vo
         e.currentTarget.setPointerCapture(e.pointerId);
       }
       dragged.current = true;
-      const next = target(e.currentTarget, p.space, e.clientX, e.clientY);
+      const next = target(e.currentTarget, p.key, e.clientX, e.clientY);
       current.current = next;
       setDrag(next);
     },
@@ -86,7 +93,7 @@ export function useSpaceDrag(order: string[], onReorder: (order: string[]) => vo
       const d = current.current;
       stop();
       if (!d) return;
-      const next = reordered(order, d.space, d.before);
+      const next = reordered(order, d.key, d.before);
       if (next.some((p, i) => p !== order[i])) onReorder(next);
     },
     onLostPointerCapture: () => {

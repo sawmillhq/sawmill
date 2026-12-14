@@ -326,10 +326,11 @@ out when the app next opens the workspace.
 
 ## The Trash
 
-Deleting a page, a database or an agent removes its folder, and nothing more:
+Deleting a page, a database, a folder of pages or an agent removes its folder, and nothing more:
 the history keeps the files. The Trash is read from the history
 (`docsync::trash`, `SyncEngine::trash`): the commits that deleted a page's
-`meta.json`, a database's `schema.json`, an agent's `agent.json` or, from
+`meta.json`, a database's `schema.json`, a folder's `folder.json`, an
+agent's `agent.json` or, from
 before format 4, a skill's `SKILL.md`, newest first, one `git log` with the deleted files' last versions, read in one
 `git cat-file --batch`. A folder counts once, at its last deletion, and
 only while it's still gone, so what was restored, or kept by a merge with an
@@ -338,7 +339,10 @@ deleted it, the app, an agent, another program or another device, it's
 there, with who did it and when.
 
 What one commit deleted together is one item: a page with the pages inside
-it, the databases they showed and those databases' rows. An agent is one
+it, the databases they showed and those databases' rows. A folder of pages
+is one with the top-level pages that named it and all that goes with each;
+the window deletes a folder with every page that shows in it, and never the
+last one (`folders.rs` in the app). An agent is one
 with its folder (notes, runs, Inbox items), its skills (the pages that name
 it, with the pages under them) and its own databases. A database deleted on
 its own is an item with its rows, a row deleted from its database one, and

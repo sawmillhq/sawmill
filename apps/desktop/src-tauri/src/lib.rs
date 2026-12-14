@@ -9,6 +9,7 @@ mod commands;
 mod database_pages;
 mod databases;
 mod devlog;
+mod folders;
 mod git;
 mod github;
 mod inbox;
@@ -200,6 +201,12 @@ pub fn run() {
             pages::set_page_display,
             pages::set_page_icon,
             pages::delete_page,
+            folders::list_folders,
+            folders::create_folder,
+            folders::rename_folder,
+            folders::set_folder_icon,
+            folders::reorder_folders,
+            folders::delete_folder,
             trash::trash_list,
             trash::trash_restore,
             trash::trash_forget,
