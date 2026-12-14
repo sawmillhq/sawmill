@@ -1,8 +1,9 @@
 # Tasks: work with an end, in steps
 
-**Status: step 1 of the [order](#order) is built** (#380): the `task`
-field, a task for every skill started and every Inbox item reported from a
-conversation without one, `finish`, and Activity listing tasks. The main
+**Status: steps 1 and 3 of the [order](#order) are built** (#380, #387):
+the `task` field, a task for every skill started and every Inbox item
+reported from a conversation without one, `finish`, Activity listing
+tasks, and the Inbox by task. The main
 choices were decided on 2026-12-14 ([Decided so far](#decided-so-far));
 the rest is the design proposed to go with them, not confirmed point by
 point. It builds on
@@ -261,6 +262,9 @@ The message box says "About: Ep. 42 · Edit".
   that is where to look for whether every reply went out.
 - **The empty Inbox's overview** lists tasks, not conversations: done
   today, at work, ready for their next step.
+- **Grouping is a setting,** on by default, per device (Settings ›
+  Preferences › Inbox): with it off the Inbox is one list, and a card
+  names its task on its line.
 
 ### In Library
 

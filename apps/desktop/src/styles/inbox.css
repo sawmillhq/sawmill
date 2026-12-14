@@ -61,6 +61,51 @@
   list-style: none;
 }
 
+/* Grouped by task: each task's cards under a line for it, an item of none alone. */
+.inbox-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inbox-task + *,
+* + .inbox-task {
+  margin-top: 16px;
+}
+
+/* A task's line: its title, which opens it, how many wait, and "Send" for its cards. */
+.inbox-task-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 6px;
+}
+
+.inbox-task-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.inbox-task-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-task-send {
+  margin-left: auto;
+}
+
+/* The empty Inbox's overview: how many more tasks Activity has. */
+.inbox-more-tasks {
+  margin: 6px 0 0;
+}
+
 /* An item in the list: the row that opens it, then all it says and what it
    asks, to answer here. */
 .inbox-card {
