@@ -423,8 +423,16 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   await vi.waitFor(() => expect(document.querySelector(".activity button[aria-label^='Ep. 42']")).not.toBeNull());
   await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
   await showing("page", "Work");
-  // Not in Library's tree, and marked in Activity.
+  // Not in Library's tree, and marked in Activity, with its conversations shown under it, as a page's pages are.
   expect(document.querySelector(".activity .selected")?.textContent).toContain("Ep. 42");
+  const under = () => document.querySelector(".activity .activity-under")?.textContent ?? null;
+  expect(under()).toContain("Write the script");
+  // Clicking the open task again hides them, and once more shows them.
+  await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
+  expect(under()).toBeNull();
+  await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
+  expect(under()).toContain("Check the hook");
+  await showing("page", "Work");
   const steps = () => [...document.querySelectorAll(".main-scroll .task-step")].map((s) => s.textContent);
   await vi.waitFor(() => expect(steps()).toHaveLength(3));
   expect(steps()[0]).toContain("Done: 1,840 words");

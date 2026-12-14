@@ -444,8 +444,10 @@ Step 1, as it differs from the design above or adds to it:
   shown under it (not folded), and "New chat on this step", which starts
   one beside the task on that step, with the step's agent or Sawyer for a
   person's. A conversation opens beside the task. In Activity a task's row
-  opens the task once it has more than one conversation; with one it opens
-  that conversation, as designed. No message box of its own yet, no
+  opens the task once it has more than one conversation, and shows its
+  conversations under it, as a page's pages; clicking the open task again
+  shows or hides them. With one conversation it opens that conversation,
+  as designed. No message box of its own yet, no
   editing of steps, Inbox items or pages under a step: those come with the
   rest of step 2.
 - **Left for later:** clearing the tasks a schedule made (#382).
