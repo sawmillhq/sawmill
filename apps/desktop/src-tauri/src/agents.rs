@@ -12,7 +12,8 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::ai::skills;
-use crate::commands::{self, AppState, CmdResult, Conflict, text};
+use crate::commands::{self, AppState, CmdResult, text};
+use crate::pages::{self, Conflict};
 use crate::{ai, devlog};
 
 pub mod device;
@@ -74,11 +75,11 @@ impl TextWrite {
     fn from(write: docsync::PageWrite, body: &str) -> Self {
         match write {
             docsync::PageWrite::Written => Self::Written {
-                conflicts: commands::conflicts_in(body),
+                conflicts: pages::conflicts_in(body),
             },
             docsync::PageWrite::Merged { body, .. } => Self::Merged {
                 page: Text {
-                    conflicts: commands::conflicts_in(&body),
+                    conflicts: pages::conflicts_in(&body),
                     body,
                 },
             },
@@ -240,7 +241,7 @@ pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdRe
         Field::Name => ("name", Some(value.ok_or("The agent needs a name.")?)),
         Field::Icon => {
             if let Some(icon) = value {
-                commands::check_icon(icon)?;
+                pages::check_icon(icon)?;
             }
             (AGENT_ICON, value)
         }

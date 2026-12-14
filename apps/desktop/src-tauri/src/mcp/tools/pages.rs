@@ -215,7 +215,7 @@ impl Tools {
         }
         // Only what isn't the default, by the names update_page takes.
         for (key, arg) in [("width", "width"), ("textSize", "text_size")] {
-            if let Some(value) = crate::commands::display_option(&meta, key) {
+            if let Some(value) = crate::pages::display_option(&meta, key) {
                 page[arg] = value.into();
             }
         }

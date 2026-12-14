@@ -18,13 +18,11 @@ use crate::workspaces::AppSettings;
 
 mod dev;
 mod github;
-mod pages;
 mod sync;
 mod workspace;
 
 pub use dev::*;
 pub use github::*;
-pub use pages::*;
 pub use sync::*;
 pub use workspace::*;
 

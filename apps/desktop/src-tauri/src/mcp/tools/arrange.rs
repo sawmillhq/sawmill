@@ -8,7 +8,8 @@ use docsync::{Workspace, layout};
 use serde_json::{Value, json};
 
 use super::{Tools, optional, page_kind, required};
-use crate::commands::{CmdResult, check_icon, check_icon_in, text};
+use crate::commands::{CmdResult, text};
+use crate::pages::{check_icon, check_icon_in};
 use crate::tree;
 
 pub(super) fn definitions() -> Vec<Value> {
@@ -225,7 +226,7 @@ impl Looks {
             if let Some(value) = optional(args, arg) {
                 let value = Some(value.to_string()).filter(|v| v != normal);
                 if let Some(value) = &value {
-                    crate::commands::check_display(key, value)
+                    crate::pages::check_display(key, value)
                         .map_err(|_| format!("“{value}” isn't a choice for “{arg}”."))?;
                 }
                 looks.display.push((key, value));

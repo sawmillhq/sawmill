@@ -14,7 +14,7 @@ use crate::search::{self, Backlink, Place, TextMatch};
 use crate::tree::{self, PageSummary};
 use crate::{devlog, trash};
 
-use super::*;
+use crate::commands::{AppState, CmdResult, blocking, text};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
