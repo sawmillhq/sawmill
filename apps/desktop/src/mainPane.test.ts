@@ -458,10 +458,8 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   // Shown, not edited: its agents write it.
   expect(main()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("false");
   expect(main()?.querySelector<HTMLInputElement>("input[aria-label='Page title']")?.readOnly).toBe(true);
-  // Its "…" offers only the Trash: no renaming, duplicating, Favorites or lock.
-  await click(document.querySelector<HTMLButtonElement>(".titlebar button[aria-label='More for “Ep. 42”']"));
-  expect([...document.querySelectorAll("[role=menuitem]")].map((b) => b.textContent)).toEqual(["Move to Trash"]);
-  await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  // No "…": what's done to a page (favorites, duplicating, moving, locking) isn't for a task.
+  expect(document.querySelector(".titlebar button[aria-label^='More for']")).toBeNull();
 
   // A conversation opens beside the task, which stays.
   await click([...document.querySelectorAll<HTMLButtonElement>(".task-step-chat")].find((b) => b.textContent?.includes("Check the hook"))!);

@@ -20,6 +20,11 @@ test("favorites show in the spaces' order, then the order they were added", () =
   expect(favoritePages(open, pages).map((f) => `${f.space.path} ${f.page.id}`)).toEqual(["/b b2", "/b b1", "/a a1"]);
 });
 
+test("a task isn't a favorite, even one made so before: it's Work's, in Activity", () => {
+  const open = [space("/a", ["ep42", "notes"])];
+  expect(favoritePages(open, { "/a": [page("ep42", null, "task"), page("notes")] }).map((f) => f.page.id)).toEqual(["notes"]);
+});
+
 test("a favorite whose page is gone, or whose space has no pages listed yet, doesn't show", () => {
   const open = [space("/a", ["gone", "here"]), space("/unlisted", ["y"])];
   expect(favoritePages(open, { "/a": [page("here")] }).map((f) => f.page.id)).toEqual(["here"]);

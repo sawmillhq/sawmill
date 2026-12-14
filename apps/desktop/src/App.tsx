@@ -517,8 +517,8 @@ function WorkspaceView({
   };
   // The open page, for the title bar's "…"; the row on show as a page, if it is one.
   const openPageSummary = shownPages.find((p) => p.id === selectedPage);
-  // Locking it from there, except a database, and a task, which is never edited (TaskSteps.tsx).
-  const pageLock = openDisplay && openPageSummary && openPageSummary.kind !== "database" && openPageSummary.kind !== "task"
+  // Locking it from there, except a database (a task has no "…": it's never edited, TaskSteps.tsx).
+  const pageLock = openDisplay && openPageSummary && openPageSummary.kind !== "database"
     ? { locked: openDisplay.locked === "on", set: (on: boolean) => void changeDisplay("locked", on ? "on" : null) } : undefined;
   const openAgentSummary = currentAgents?.find((a) => a.id === shownAgent?.agent);
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
@@ -788,7 +788,8 @@ function WorkspaceView({
                 onSelect={(id) => id !== selectedPage && void select(current.path, id)}
                 display={openDisplay}
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
-                menu={openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
+                // None for a task yet: what's done to a page (favorites, duplicating, moving) isn't for one.
+                menu={openTask ? undefined : openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
                   : openAgentSummary && <SpaceAgentMenu space={current.path} agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
               />
             )}
