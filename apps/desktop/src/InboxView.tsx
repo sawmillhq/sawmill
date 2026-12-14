@@ -243,7 +243,7 @@ export function InboxView(props: InboxViewProps) {
               focused={itemKey(item) === cursor}
               onOpen={() => onOpen(ref)}
               onPick={(options) => onPick(item, options)}
-              onAnswer={(options) => decision && onAnswer([{ ...ref, options, said: saidOf(decision, options) }])}
+              onAnswer={(options) => decision && onAnswer([{ ...ref, options, said: saidOf(decision, options), task: item.task, step: item.step }])}
               onChat={() => onChat(item)}
               onDone={() => onDone(ref)}
               onOpenLink={props.onOpenLink}
@@ -373,7 +373,7 @@ function ItemView({
           chosen={chosenIn(item, decision, picks)}
           to={from.name}
           onPick={(options) => onPick(item, options)}
-          onAnswer={(options) => onAnswer([{ ...ref, options, said: saidOf(decision, options) }])}
+          onAnswer={(options) => onAnswer([{ ...ref, options, said: saidOf(decision, options), task: item.task, step: item.step }])}
         />
       )}
     </article>

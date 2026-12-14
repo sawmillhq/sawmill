@@ -22,6 +22,8 @@ pub const SAWMILL: Builtin = builtin!("sawmill");
 pub const WORKING: Builtin = builtin!("working");
 /// How an agent reports in the Inbox.
 pub const INBOX: Builtin = builtin!("inbox");
+/// How an agent works on a task and finishes its step.
+pub const TASKS: Builtin = builtin!("tasks");
 /// How an agent changes itself, and follows what its skills link to.
 pub const SKILLS: Builtin = builtin!("skills");
 /// How Sawyer makes a new agent with the person.
@@ -32,7 +34,16 @@ pub const SCRIPTS: Builtin = builtin!("scripts");
 pub const TIDY: Builtin = builtin!("tidy");
 
 #[cfg(test)]
-const ALL: [Builtin; 7] = [SAWMILL, WORKING, INBOX, SKILLS, MAKING_AGENTS, SCRIPTS, TIDY];
+const ALL: [Builtin; 8] = [
+    SAWMILL,
+    WORKING,
+    INBOX,
+    TASKS,
+    SKILLS,
+    MAKING_AGENTS,
+    SCRIPTS,
+    TIDY,
+];
 
 /// The built-in skills read when the work needs them, by the id `read_skill`
 /// takes: `sawmill/<name>`. An agent's own skill can't have a `/` in its id.

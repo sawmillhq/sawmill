@@ -930,11 +930,17 @@ An item's file:
   "made": 1764489600,
   "name": "reply-anna-sponsorship",
   "needs": "Sending an email asks first",
+  "step": "<step-id>",
   "summary": "Sponsorship Q1: she asks whether the March slot is still open",
+  "task": "<task page id>",
   "title": "Reply to Anna de Vries",
   "updated": 1764518400
 }
 ```
+
+`task` and `step` name the task the item came from
+([tasks-design.md](tasks-design.md#the-format)), kept from its first
+report; an answer carries on in that task.
 
 `needs` says why the item waits for a person; `report` refuses an item
 without it and without a `decision` (2026-12-11), and the window leaves

@@ -26,6 +26,7 @@ mod merge;
 pub mod schedule;
 pub mod scripts;
 pub mod skills;
+pub mod tasks;
 pub mod text_merge;
 pub mod trash;
 pub mod workspace;

@@ -55,10 +55,8 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
     let mut later = report.clone();
     later["title"] = json!("9 replies to approve");
     later["changed"] = json!("4 new since 8:00");
-    assert_eq!(
-        agent.ask("report", later.clone()),
-        json!({ "id": id, "did": "updated" })
-    );
+    let updated = agent.ask("report", later.clone());
+    assert_eq!((&updated["id"], &updated["did"]), (&json!(id), &json!("updated")));
     let item = ws.read_item(&email, id).unwrap();
     assert_eq!(
         (item.title.as_str(), item.changed.as_deref()),

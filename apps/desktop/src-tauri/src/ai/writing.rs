@@ -67,6 +67,7 @@ fn write(
         conversation: Conversation::Once,
         // The person sees both the text and what came of it, in the page.
         record: None,
+        task: None,
         model,
     };
     let mut written = String::new();

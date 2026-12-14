@@ -2,7 +2,7 @@
 //! and change a workspace through tools rather than by editing its files:
 //!
 //! ```text
-//! sawmill mcp [workspace folder] [--agent <agent id>|new]
+//! sawmill mcp [workspace folder] [--agent <agent id>|new] [--task <task id> --step <step id>]
 //! ```
 //!
 //! Without a folder it serves the first workspace in the app's list. Started
@@ -29,6 +29,7 @@ use docsync::{Person, SyncEngine, SystemClock, Workspace, layout};
 use serde_json::{Value, json};
 
 use crate::commands::text;
+use crate::tasks::OnTask;
 use crate::workspaces::{AppSettings, folder_label};
 use crate::{git, person, session};
 pub use tools::{For, NEW_AGENT};
@@ -45,6 +46,8 @@ const UNNAMED_AGENT: &str = "AI";
 pub struct Requested {
     workspace: Option<PathBuf>,
     who: For,
+    /// The task and step the conversation works on (`--task <id> --step <id>`).
+    task: Option<OnTask>,
 }
 
 /// Whether the program was started as `sawmill mcp [workspace] [--agent
@@ -61,16 +64,19 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<Requested> {
     if args.next()? != "mcp" {
         return None;
     }
-    let (mut workspace, mut agent) = (None, None);
+    let (mut workspace, mut agent, mut task, mut step) = (None, None, None, None);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--agent" => agent = args.next(),
+            "--task" => task = args.next(),
+            "--step" => step = args.next(),
             _ => workspace = Some(PathBuf::from(arg)),
         }
     }
     Some(Requested {
         workspace,
         who: For::from_arg(agent.as_deref()),
+        task: task.zip(step).map(|(task, step)| OnTask { task, step }),
     })
 }
 
@@ -92,6 +98,7 @@ pub fn run(identifier: &str, requested: Requested) -> Result<(), String> {
         .or_else(|| settings.workspaces.first().map(|w| w.path.clone()))
         .ok_or("Which workspace? Give its folder (sawmill mcp <folder>), or open one in the app first.")?;
     let mut server = Server::open(&root, requested.who)?;
+    server.work_on(requested.task);
     server
         .serve(std::io::stdin().lock(), std::io::stdout().lock())
         .map_err(text)
@@ -124,6 +131,11 @@ impl Server {
         Ok(Self {
             tools: tools::Tools::new(engine, who),
         })
+    }
+
+    /// Work on `task`: reports go to it, and `finish` finishes its step.
+    pub fn work_on(&mut self, task: Option<OnTask>) {
+        self.tools.work_on(task);
     }
 
     /// Answer the messages on `input`, one per line, until it ends.

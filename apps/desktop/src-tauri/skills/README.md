@@ -9,7 +9,7 @@ per skill, with a `SKILL.md` that starts with its `name` and a
 Write them to the agent, in plain words. A paragraph is one line: the
 text goes to the AI as it is.
 
-`working`, `skills` and `inbox` are in every agent's prompt, `making-agents`
+`working`, `skills`, `inbox` and `tasks` are in every agent's prompt, `making-agents`
 in a new agent's chat, and `sawmill` is the MCP server's instructions.
 Those listed in `ON_DEMAND` are named in the prompt with their
 `description` and read with `read_skill` as `sawmill/<name>`, so a

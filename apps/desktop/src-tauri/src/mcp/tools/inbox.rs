@@ -7,10 +7,12 @@
 //! lands in the file is something the window can draw.
 
 use docsync::inbox::{Report, is_item_name};
+use docsync::tasks::{By, NewStep};
 use serde_json::{Value, json};
 
 use super::{For, Tools, optional, page_kind, required};
 use crate::commands::{CmdResult, text};
+use crate::tasks::OnTask;
 use crate::util::now_secs;
 
 /// The most a report holds, as JSON: it refers to pages and rows, and
@@ -283,7 +285,7 @@ impl Tools {
                     .into(),
             );
         }
-        let report = Report {
+        let mut report = Report {
             name: name.to_string(),
             summary: line(args, "summary")?.unwrap_or_default(),
             needs,
@@ -292,16 +294,61 @@ impl Tools {
             blocks,
             decision,
             title,
+            ..Report::default()
         };
-        let reported = self.edit(&format!("Report “{}”", report.title), |edit| {
-            edit.workspace().report(&agent, &report, now_secs()).map_err(text)
+        // The task it goes to: the conversation's, or else the one an item
+        // of this name is in already, or else a new one, which the rest of
+        // the conversation works on.
+        let open_in = ws
+            .list_items(&agent)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|item| item.is_open() && item.name == name)
+            .and_then(|item| {
+                Some(OnTask {
+                    task: item.task?,
+                    step: item.step?,
+                })
+            });
+        let given = [self.task.clone(), open_in]
+            .into_iter()
+            .flatten()
+            .find(|on| crate::tasks::exists(&ws, on));
+        let (reported, on) = self.edit(&format!("Report “{}”", report.title), |edit| {
+            let ws = edit.workspace();
+            let on = match given {
+                Some(on) => on,
+                None => {
+                    let step = NewStep {
+                        title: report.title.clone(),
+                        agent: Some(agent.clone()),
+                        skill: None,
+                    };
+                    let task = ws
+                        .create_task(
+                            &report.title,
+                            Some(&By::Agent(agent.clone())),
+                            &[step],
+                            now_secs(),
+                        )
+                        .map_err(text)?;
+                    OnTask {
+                        step: task.steps[0].id.clone(),
+                        task: task.id,
+                    }
+                }
+            };
+            report.task = Some(on.task.clone());
+            report.step = Some(on.step.clone());
+            Ok((ws.report(&agent, &report, now_secs()).map_err(text)?, on))
         })?;
+        self.task.get_or_insert(on.clone());
         let did = match (reported.new, reported.written) {
             (true, _) => "made",
             (false, true) => "updated",
             (false, false) => "unchanged: the item says this already",
         };
-        Ok(json!({ "id": reported.id, "did": did }))
+        Ok(json!({ "id": reported.id, "did": did, "task": on.task, "step": on.step }))
     }
 
     fn list_reports(&self, args: &Value) -> CmdResult<Value> {

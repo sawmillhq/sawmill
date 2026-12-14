@@ -8,7 +8,7 @@ import { useAddPage } from "./AddPageDialog.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { showUpdate, useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type PageSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
+import { type AgentSummary, type OnTask, type PageSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
@@ -47,6 +47,7 @@ import { SendingNote } from "./SendingNote.tsx";
 import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
 import { runQuestion } from "./schedules.ts";
+import { markDone, startSkill } from "./taskActions.ts";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { SpaceContext } from "./space.ts";
@@ -66,7 +67,7 @@ const NO_PAGES: PageSummary[] = [];
 const NO_AGENTS: AgentSummary[] = [];
 
 /** What a chat starts with: who it's with, and an existing chat, a draft or a question to ask. */
-type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string };
+type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask };
 
 export function App() {
   // Every space on this device, opened at start; null until then.
@@ -203,7 +204,7 @@ function WorkspaceView({
     setErrorState(message);
   }, []);
   const openPaths = open.map((w) => w.path).join("\n");
-  const { pages, statuses, agents, inboxItems, setInboxItems, chats, reload, listChats } = useSpaceLists(openPaths, setError);
+  const { pages, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useSpaceLists(openPaths, setError);
   // The agent a page belongs to, as its skill or under one: it opens in Work's main pane. `list`: a newer page list.
   const agentOf = (space: string, id: string, list = pages[space]) => list?.find((p) => p.id === id)?.agent;
   // An agent's page shows in its own space only: another may be chosen a step before it goes.
@@ -456,12 +457,10 @@ function WorkspaceView({
     reloadCurrent();
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
-  // "Run" on a skill: a new chat with its agent, in its space, asked to do
-  // it, filling the window.
-  const runSkill = (space: string, agent: string, skill: PageSummary) => {
-    log("info", "agents", `Running skill ${skill.id} of agent ${agent}`);
-    void fillChat(false, { space, with: { agent, ask: runQuestion(skill.title) } });
-  };
+  // "Run" on a skill: a task for it, and a new chat with its agent on its
+  // step, in its space, asked to do it, filling the window.
+  const runSkill = (space: string, agent: string, skill: PageSummary) =>
+    startSkill(space, agent, skill, (task) => void fillChat(false, { space, with: { agent, ask: runQuestion(skill.title), task } }), setError);
   const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError, run: runSkill });
   // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or agent.
   const agentDeps = { agents, spaces: open.map((w) => w.path), selectAgent, openInbox, reload, setError };
@@ -505,7 +504,10 @@ function WorkspaceView({
   // Every open space's conversations, and who a new one is with.
   const writing = useAnswers();
   const seen = useSyncExternalStore(seenChats.subscribe, seenChats.get);
-  const activityRows = useMemo(() => activity(chats, writing, openPaths.split("\n"), seen), [chats, writing, openPaths, seen]);
+  const activityRows = useMemo(
+    () => activity(chats, writing, openPaths.split("\n"), seen, { tasks, items: inboxItems }),
+    [chats, writing, openPaths, seen, tasks, inboxItems],
+  );
   const stillAround = (who: Who) => !who.agent || !!agents[who.space]?.some((a) => a.id === who.agent);
   const lastTalkedTo = talkedToLast(activityRows, stillAround);
   // In the main pane, with who was talked to last unless it's said who.
@@ -935,6 +937,8 @@ function WorkspaceView({
             startWith={chatWith}
             onStarted={clearChatWith}
             onShowing={onShowingChat}
+            tasks={tasks[current.path] ?? []}
+            onTaskDone={(on) => markDone(current.path, on, reload, setError)}
           />
         )}
         <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />

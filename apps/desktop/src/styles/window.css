@@ -1178,6 +1178,18 @@ button.tree-row.row-button {
   font-weight: 600;
 }
 
+/* Stuck: its last conversation failed with work left, in the colour of a problem. */
+.activity-stuck {
+  flex: none;
+  margin: 0 2px;
+  color: var(--danger);
+}
+
+/* A task's conversations, under it. */
+.activity .activity-under .tree-row {
+  padding-left: 44px;
+}
+
 /* At work: the spinner, where the dot would be. */
 .activity .saw-spinner {
   flex: none;

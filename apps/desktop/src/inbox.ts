@@ -120,6 +120,9 @@ export function saidOf(decision: Decision, options: string[]): string {
 export interface ItemAnswer extends ItemRef {
   options: string[];
   said: string;
+  /** The task the item came from, and its step: the answer carries on there. */
+  task?: string | null;
+  step?: string | null;
 }
 
 /**
@@ -152,7 +155,7 @@ export function answersFor(items: SpaceItem[], picks: Picks): { answers: ItemAns
     const decision = decisionOf(item.decision);
     if (!decision || decision.options.length < 2) return [];
     const options = chosenIn(item, decision, picks);
-    return [{ space: item.space, agent: item.agent, id: item.id, options, said: saidOf(decision, options) }];
+    return [{ space: item.space, agent: item.agent, id: item.id, options, said: saidOf(decision, options), task: item.task, step: item.step }];
   });
   return { answers, ready: answers.length > 0 && answers.every((answer) => answer.options.length > 0) };
 }
@@ -202,8 +205,8 @@ export function keyAction(
     // One alone is what Enter agrees to.
     const answer = options.length === 1 ? [options[0].label] : chosen;
     if (!answer.length) return null;
-    const { space, agent, id } = item;
-    return { kind: "send", answers: [{ space, agent, id, options: answer, said: saidOf(decision, answer) }] };
+    const { space, agent, id, task, step } = item;
+    return { kind: "send", answers: [{ space, agent, id, options: answer, said: saidOf(decision, answer), task, step }] };
   }
   const option = options.length > 1 && /^[1-9]$/.test(key) ? options[Number(key) - 1] : undefined;
   if (!option) return null;
@@ -269,11 +272,11 @@ export class Held {
   }
 }
 
-/** Answers by the agent they go to: an agent gets its answers as one message. */
+/** Answers by the agent they go to and the task they came from: an agent gets those of one task as one message, which carries on in that task. */
 export function byAgent(answers: ItemAnswer[]): ItemAnswer[][] {
   const groups = new Map<string, ItemAnswer[]>();
   for (const answer of answers) {
-    const key = `${answer.space}\n${answer.agent}`;
+    const key = `${answer.space}\n${answer.agent}\n${answer.task ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), answer]);
   }
   return [...groups.values()];

@@ -15,7 +15,8 @@ pub struct PageSummary {
     /// page that doesn't exist.
     pub parent: Option<String>,
     /// "page", "database" for a page that shows a database, "row" for a
-    /// database's row, or "skill" for an agent's skill.
+    /// database's row, "skill" for an agent's skill, or "task" for a task
+    /// (`docsync::tasks`), which Library's tree leaves out.
     pub kind: &'static str,
     /// The database a database page shows, once chosen.
     pub database: Option<String>,
@@ -56,6 +57,7 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
             kind: match (&agent, &database) {
                 (Some(_), _) => "skill",
                 (None, Some(_)) => "database",
+                (None, None) if docsync::tasks::is_task(&meta) => "task",
                 (None, None) => "page",
             },
             agent: agent.map(str::to_string),
@@ -357,6 +359,15 @@ mod tests {
             (get(&plans).agent.as_ref(), get(&left).agent.as_ref()),
             (None, None)
         );
+    }
+
+    #[test]
+    fn a_task_is_listed_as_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let task = ws.create_task("Email, Mon 8:00", None, &[], 1).unwrap();
+        let all = list_pages(&ws).unwrap();
+        assert_eq!(all.iter().find(|p| p.id == task.id).unwrap().kind, "task");
     }
 
     #[test]

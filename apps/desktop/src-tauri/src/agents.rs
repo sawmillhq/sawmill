@@ -166,7 +166,7 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     if !agent.description.is_empty() {
         text.push_str(&format!(" What you do: {}", agent.description));
     }
-    for skill in [skills::WORKING, skills::SKILLS, skills::INBOX] {
+    for skill in [skills::WORKING, skills::SKILLS, skills::INBOX, skills::TASKS] {
         text.push_str(&format!("\n\n{}", skill.instructions()));
     }
     text.push_str(&format!(
@@ -365,7 +365,7 @@ mod tests {
         let plain = instructions(&ws, &id).unwrap();
         assert!(plain.starts_with("You are “Script coach”, an agent in Sawmill"));
         assert!(plain.contains("What you do: Helps write video scripts."));
-        for skill in [skills::WORKING, skills::SKILLS, skills::INBOX] {
+        for skill in [skills::WORKING, skills::SKILLS, skills::INBOX, skills::TASKS] {
             assert!(plain.contains(skill.instructions()));
         }
         // Read when the work calls for them.

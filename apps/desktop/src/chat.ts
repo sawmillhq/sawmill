@@ -173,6 +173,9 @@ export interface Answering {
   chat: string;
   /** The agent the chat is with; null: Sawyer. */
   agent: string | null;
+  /** The task and step it works on, when that's known as it starts. */
+  task?: string | null;
+  step?: string | null;
   turn: ChatTurn;
   /** What it asks to do on this device, waiting for the person's yes. */
   asking: ChatAsking[];
@@ -326,7 +329,14 @@ export function chatsWithAnswers(
   const here = writing.filter((a) => a.workspace === workspace);
   const started = here
     .filter((a) => !chats.some((c) => c.id === a.chat))
-    .map((a) => ({ id: a.chat, title: a.title ?? a.turn.question.split("\n")[0].trim(), asked: a.turn.asked, agent: a.agent }));
+    .map((a) => ({
+      id: a.chat,
+      title: a.title ?? a.turn.question.split("\n")[0].trim(),
+      asked: a.turn.asked,
+      agent: a.agent,
+      task: a.task,
+      step: a.step,
+    }));
   return [...started.reverse(), ...chats].map((c) => {
     const writing = here.find((a) => a.chat === c.id);
     return { ...c, answering: !!writing, asking: !!writing?.asking.length };

@@ -14,7 +14,7 @@ its own.
 ```text
 workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"?}
 assets/...                          the workspace's own files (an uploaded icon)
-pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?}
+pages/<page-id>/meta.json           {"id", "name", "parent", "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?, "task"?: {...}}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"?, "database"?}}, "agent"?}

@@ -59,6 +59,10 @@ classDiagram
         agents/id/inbox/item.json
         blocks, decision, answer
     }
+    class Task {
+        a Page with meta.task
+        steps by id
+    }
     class RunRecord {
         agents/id/runs/run.json
         not written yet
@@ -85,6 +89,9 @@ classDiagram
     Agent "1" *-- "*" RunRecord
     Agent "0..1" --> "*" Database : owns (schema.agent)
     Chat "*" --> "0..1" Agent : with
+    Task --|> Page
+    Chat "*" --> "0..1" Task : works on
+    InboxItem "*" --> "0..1" Task : came from
 ```
 
 | Concept | Where | Code |
@@ -96,6 +103,7 @@ classDiagram
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
 | Agent, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
 | Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
+| Task | a page whose `meta.json` has `task`, with its steps; chats and Inbox items name it | `docsync::tasks`, `tasks.rs`, `activity.ts` |
 | Inbox item | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
 | Person | `people/<id>/`, and the author of each commit | `docsync::Person`, `person.rs` |

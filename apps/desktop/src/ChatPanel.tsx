@@ -13,7 +13,7 @@
 // is in chat.ts.
 import { Fragment, type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type PageSummary, aiApi, errorText, failed } from "./api.ts";
+import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -88,6 +88,44 @@ export function AskButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+/** The task and step a chat summary says it works on, if any. */
+const onTask = (chat: Pick<ChatSummary, "task" | "step">): OnTask | null =>
+  chat.task && chat.step ? { task: chat.task, step: chat.step } : null;
+
+/**
+ * At the top of a conversation on a task: which task, and whether its step
+ * is done, with what came of it; while it isn't and nothing is at work, the
+ * person can say it is (tasks-design.md, "Where a task stands").
+ */
+function TaskLine({ on, task, working, onDone }: { on: OnTask; task: TaskSummary | undefined; working: boolean; onDone: () => void }) {
+  if (!task) return null;
+  const step = task.steps.find((s) => s.id === on.step);
+  const title = task.title || "Untitled";
+  return (
+    <div className="chat-task small" role="status">
+      <span className="chat-task-title" title={step && step.title !== title ? `${title} › ${step.title}` : title}>
+        {title}
+      </span>
+      {step?.done !== null && step?.done !== undefined ? (
+        <span className="chat-task-done">
+          <Check size={13} aria-hidden />
+          {step.result ? `Done: ${step.result}` : "Done"}
+        </span>
+      ) : (
+        step &&
+        !working && (
+          <>
+            <span className="muted">Not done yet</span>
+            <button className="button chat-task-button" onClick={onDone}>
+              Mark done
+            </button>
+          </>
+        )
+      )}
+    </div>
+  );
+}
+
 /** How long the button shows that an answer came. */
 const DONE_SHOWS = 4000;
 
@@ -133,11 +171,15 @@ interface ChatPanelProps {
    * what the question starts with if it's about something, or with `ask`
    * asked at once (a skill's "Run"). Null: none asked for.
    */
-  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string } | null;
+  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
   /** The chat showing changed; null: a new one, not asked in yet. */
   onShowing: (chat: string | null) => void;
+  /** The space's tasks: the one the chat works on shows at its top. */
+  tasks: TaskSummary[];
+  /** The person says the step the chat works on is done. */
+  onTaskDone: (on: OnTask) => void;
 }
 
 export function ChatPanel(props: ChatPanelProps) {
@@ -165,6 +207,8 @@ export function ChatPanel(props: ChatPanelProps) {
   showing.current = chat;
   // Who it's with: an agent's id, or null for Sawyer.
   const [agent, setAgent] = useState<string | null>(null);
+  // The task and step it works on, if any.
+  const [on, setOn] = useState<OnTask | null>(null);
   // Its questions and answers; null while they're read.
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
   // The answer being written in it, if any.
@@ -181,9 +225,10 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const fail = (e: unknown) => setProblem(errorText(e));
 
-  const open = (opened: Pick<ChatSummary, "id" | "agent" | "model" | "effort" | "fast">) => {
+  const open = (opened: Pick<ChatSummary, "id" | "agent" | "model" | "effort" | "fast" | "task" | "step">) => {
     setChat(opened.id);
     setAgent(opened.agent);
+    setOn(onTask(opened));
     setChatChoice(choiceOf(opened));
     setPicked({});
     setTurns(null);
@@ -195,6 +240,7 @@ export function ChatPanel(props: ChatPanelProps) {
   const startNew = (withAgent = agent) => {
     setChat(null);
     setAgent(withAgent);
+    setOn(null);
     setChatChoice({});
     setPicked({});
     setTurns([]);
@@ -203,31 +249,40 @@ export function ChatPanel(props: ChatPanelProps) {
   };
 
   // With the model, effort and speed picked, if they were: otherwise the chat's own, or the chats'.
-  const askWith: typeof chatApi.ask = (chat, agent, question, page, onProgress) =>
-    chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null);
+  // A new chat on a task's step (a skill started) says which.
+  const askOn =
+    (task: OnTask | null = null): typeof chatApi.ask =>
+    (chat, agent, question, page, onProgress) =>
+      chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null, task);
+  const askWith = askOn();
 
-  /** Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it. */
-  const begin = (question: string, withAgent: string | null, inChat: string | null = null) => {
+  /** Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it, on `task` if it's given. */
+  const begin = (question: string, withAgent: string | null, inChat: string | null = null, task: OnTask | null = null) => {
     const id = inChat ?? newChatId();
     setChat(id);
     setAgent(withAgent);
     if (!inChat) setTurns([]);
+    if (!inChat) setOn(task);
     setProblem(null);
     following.current = true;
-    const where = { workspace, chat: id, agent: withAgent };
-    void answers.ask(askWith, where, question, page, onBeforeAsk);
+    const where = { workspace, chat: id, agent: withAgent, ...task };
+    void answers.ask(askOn(task), where, question, page, onBeforeAsk);
     if (!inChat) answers.name(where, question, chatApi.name);
   };
 
   const listAgents = () => agentApi.list().then(setAgents, () => {});
   // Who the chat showing is with: a "New agent" chat is with the agent it
-  // made once it has.
-  const relist = () =>
+  // made once it has. `opened`: the one just opened, which may not be in
+  // `showing` yet when the list comes.
+  const relist = (opened?: string) =>
     chatApi.list().then((found) => {
-      const now = found.chats.find((c) => c.id === showing.current);
+      const id = opened ?? showing.current;
+      const now = found.chats.find((c) => c.id === id);
       if (now) {
         setAgent(now.agent);
         setChatChoice(choiceOf(now));
+        // Its first report may have made its task.
+        setOn(onTask(now));
       }
     }, () => {});
 
@@ -257,13 +312,13 @@ export function ChatPanel(props: ChatPanelProps) {
     started.current = true;
     if (startWith.chat) {
       open({ id: startWith.chat, agent: startWith.agent });
-      // Its model, which the one asking for it doesn't know.
-      void relist();
+      // Its model and task, which the one asking for it doesn't know.
+      void relist(startWith.chat);
       onStarted();
       return;
     }
     if (startWith.ask) {
-      begin(startWith.ask, startWith.agent);
+      begin(startWith.ask, startWith.agent, null, startWith.task ?? null);
       onStarted();
       return;
     }
@@ -493,6 +548,14 @@ export function ChatPanel(props: ChatPanelProps) {
             )}
           </PaneTitleBar>
           {main && props.notices}
+          {on && (
+            <TaskLine
+              on={on}
+              task={props.tasks.find((t) => t.id === on.task)}
+              working={!!writing}
+              onDone={() => props.onTaskDone(on)}
+            />
+          )}
           <div
             className="chat-scroll"
             ref={scroller}

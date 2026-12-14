@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // "Run" on a skill: the sidebar's skill rows have it, and the chat it opens
-// asks the agent to do the skill at once.
+// asks the agent to do the skill at once, on the step of its task.
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -64,7 +64,7 @@ it("runs a skill from its row in the sidebar, not a page under it", () => {
   expect(onRun).toHaveBeenCalledWith(SPACE, "mail", triage);
 });
 
-it("asks the agent to do the skill in a new chat, beside the open page", async () => {
+it("asks the agent to do the skill in a new chat on its task's step, beside the open page", async () => {
   const asked: Record<string, unknown>[] = [];
   mockIPC((cmd, args) => {
     if (cmd === "chat_list") return { chats: [], ai: "Claude Code" };
@@ -101,14 +101,26 @@ it("asks the agent to do the skill in a new chat, beside the open page", async (
           onChatIn: noop,
           onConnect: noop,
           onClose: noop,
-          startWith: { agent: "mail", ask: question },
+          startWith: { agent: "mail", ask: question, task: { task: "t1", step: "s1" } },
           onStarted: noop,
           onShowing: noop,
+          tasks: [
+            {
+              id: "t1",
+              title: "Triage, Mon 8:00",
+              made: 1,
+              steps: [{ id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null }],
+            },
+          ],
+          onTaskDone: noop,
         }),
       ),
     ),
   );
   await vi.waitFor(() => expect(asked).toHaveLength(1));
-  expect(asked[0]).toMatchObject({ workspace: SPACE, agent: "mail", question, page: "triage" });
+  expect(asked[0]).toMatchObject({ workspace: SPACE, agent: "mail", question, page: "triage", task: { task: "t1", step: "s1" } });
+  // The conversation says which task it works on; while it answers, it can't be marked done.
+  expect(document.querySelector(".chat-task-title")?.textContent).toBe("Triage, Mon 8:00");
+  expect(document.querySelector(".chat-task-button")).toBeNull();
   expect(document.querySelector(".chat-picker")?.textContent).toBe("Mail");
 });
