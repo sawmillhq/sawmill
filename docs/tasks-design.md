@@ -436,9 +436,19 @@ Step 1, as it differs from the design above or adds to it:
 - **Activity lists a task only with a conversation on this device;** tasks
   on every device come with step 4. Conversations under a task say whether
   they work or wait; that it finished is the task's row to say.
-- **Left for later:** clearing the tasks a schedule made (#382), and the
-  task's own view in Work (#383); until then a task page opened from search
-  opens as a page.
+- **The task's view** (#383) is its page in Work's main pane, from
+  Activity, search, a link or the task's name at the top of one of its
+  conversations: under its title its steps, each with who does it, where
+  it stands (done with its result, at work, waits for you, stuck) and
+  "Mark done" while it's open, its conversations on this device always
+  shown under it (not folded), and "New chat on this step", which starts
+  one beside the task on that step, with the step's agent or Sawyer for a
+  person's. A conversation opens beside the task. In Activity a task's row
+  opens the task once it has more than one conversation; with one it opens
+  that conversation, as designed. No message box of its own yet, no
+  editing of steps, Inbox items or pages under a step: those come with the
+  rest of step 2.
+- **Left for later:** clearing the tasks a schedule made (#382).
 
 ## Open questions
 

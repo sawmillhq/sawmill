@@ -7,8 +7,8 @@ import type { ItemRef } from "./inbox.ts";
 import type { Mode } from "./modes.ts";
 
 export type Place =
-  /** With `agent`: the agent's skill, or a page under one, which is Work's. */
-  | { kind: "page"; space: string; page: string; agent?: string }
+  /** With `agent`: the agent's skill, or a page under one; with `task`: a task. Both are Work's. */
+  | { kind: "page"; space: string; page: string; agent?: string; task?: true }
   | { kind: "agent"; space: string; agent: string }
   | { kind: "inbox"; item: ItemRef | null }
   /** Every conversation, from the sidebar's "Activity". */

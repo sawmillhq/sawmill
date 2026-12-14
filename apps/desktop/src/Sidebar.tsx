@@ -60,7 +60,9 @@ interface SidebarProps {
   activity: ActivityRow[];
   /** The conversation that fills the main pane. */
   showingChat: { space: string; chat: string } | null;
-  /** A conversation, filling the main pane. */
+  /** The task open in the main pane. */
+  openTask: { space: string; task: string } | null | undefined;
+  /** A conversation, filling the main pane, or a task. */
   onOpenChat: (row: ActivityRow) => void;
   /** The Activity view, with every conversation, is what's open. */
   activityOpen: boolean;
@@ -226,6 +228,7 @@ export function Sidebar(props: SidebarProps) {
                 agents={props.agents}
                 spaceName={(path) => (open.length > 1 ? open.find((s) => s.workspace.path === path)?.workspace.name : undefined)}
                 showing={props.showingChat}
+                openTask={props.openTask}
                 allOpen={props.activityOpen}
                 onOpen={props.onOpenChat}
                 onOpenAll={props.onOpenActivity}

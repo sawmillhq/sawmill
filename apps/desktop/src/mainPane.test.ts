@@ -7,7 +7,7 @@ import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary, ChatSummary, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { Dialogs } from "./Dialogs.tsx";
 import { chatPlace, developerMode } from "./preferences.ts";
 import { isMac } from "./shortcuts.ts";
@@ -41,9 +41,9 @@ const page = (id: string, title: string, agent?: string): PageSummary => ({
   icon: null,
 });
 const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
-const chat = (id: string, title: string, asked: number) => ({ id, title, asked, agent: null });
-// Each space's pages, agents and chats: a page is only there in its own.
-const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: ReturnType<typeof chat>[] }> = {
+const chat = (id: string, title: string, asked: number): Partial<ChatSummary> => ({ id, title, asked, agent: null });
+// Each space's pages, agents, chats and tasks: a page is only there in its own.
+const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
   [SPACE]: { name: "Team", pages: [], agents: [mail], chats: [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)] },
   [HOME]: { name: "Home", pages: [], agents: [], chats: [chat("h1", "Seeds to buy", 1)] },
 };
@@ -62,6 +62,8 @@ beforeEach(() => {
   fileCalls = [];
   SPACES[SPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
   SPACES[HOME].pages = [page("garden", "Garden")];
+  SPACES[SPACE].chats = [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)];
+  SPACES[SPACE].tasks = [];
   // Where the window was left: on the page, from before there were tabs.
   localStorage.setItem("sawmill.lastSpace", SPACE);
   localStorage.setItem(`sawmill.lastPage.${SPACE}`, "notes");
@@ -111,6 +113,8 @@ beforeEach(() => {
         }
         case "chat_list":
           return { chats: space.chats, ai: "Claude Code" };
+        case "task_list":
+          return space.tasks ?? [];
         case "chat_read":
           return [{ question: "Where are my notes?", asked: 1, answer: "In [Notes](../notes/page.md).", steps: [] }];
         case "inbox_list":
@@ -394,4 +398,44 @@ it("opens an agent's files beside its page, and the developer panel, in develope
   await act(async () => developerMode.set("off"));
   expect(pane()).toBeNull();
   expect(byText(".agent-page .button", " Files")).toBeNull();
+});
+
+it("opens a task from Activity in Work's main pane, with its steps, their conversations and its text", async () => {
+  SPACES[SPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
+  SPACES[SPACE].chats.push(
+    { ...chat("c1", "Write the script", 5), agent: "mail", task: "ep42", step: "script" },
+    { ...chat("c2", "Check the hook", 4), agent: "mail", task: "ep42", step: "hook" },
+  );
+  SPACES[SPACE].tasks = [
+    {
+      id: "ep42",
+      title: "Ep. 42",
+      made: 1,
+      steps: [
+        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words" },
+        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null },
+        { id: "record", title: "Record", agent: null, skill: null, done: null, result: null },
+      ],
+    },
+  ];
+  await start();
+  await click(button("Work"));
+  await vi.waitFor(() => expect(document.querySelector(".activity button[aria-label^='Ep. 42']")).not.toBeNull());
+  await click(document.querySelector<HTMLButtonElement>(".activity button[aria-label^='Ep. 42']"));
+  await showing("page", "Work");
+  // Not in Library's tree, and marked in Activity.
+  expect(document.querySelector(".activity .selected")?.textContent).toContain("Ep. 42");
+  const steps = () => [...document.querySelectorAll(".main-scroll .task-step")].map((s) => s.textContent);
+  await vi.waitFor(() => expect(steps()).toHaveLength(3));
+  expect(steps()[0]).toContain("Done: 1,840 words");
+  expect(steps()[0]).toContain("Write the script");
+  expect(steps()[1]).toContain("Check the hook");
+  expect(steps()[2]).toContain("You");
+  expect(main()?.textContent).toContain("Some notes.");
+
+  // A conversation opens beside the task, which stays.
+  await click([...document.querySelectorAll<HTMLButtonElement>(".task-step-chat")].find((b) => b.textContent?.includes("Check the hook"))!);
+  await vi.waitFor(() => expect(document.querySelector("aside.chat:not([aria-hidden]):not(.chat-main)")).not.toBeNull());
+  await showing("page", "Work");
+  await vi.waitFor(() => expect(document.querySelector("aside.chat .chat-task-title")?.textContent).toBe("Ep. 42"));
 });

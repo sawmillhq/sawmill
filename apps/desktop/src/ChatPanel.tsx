@@ -95,17 +95,18 @@ const onTask = (chat: Pick<ChatSummary, "task" | "step">): OnTask | null =>
 /**
  * At the top of a conversation on a task: which task, and whether its step
  * is done, with what came of it; while it isn't and nothing is at work, the
- * person can say it is (tasks-design.md, "Where a task stands").
+ * person can say it is (tasks-design.md, "Where a task stands"). The
+ * task's name leads to the task.
  */
-function TaskLine({ on, task, working, onDone }: { on: OnTask; task: TaskSummary | undefined; working: boolean; onDone: () => void }) {
+function TaskLine({ on, task, working, onDone, onOpen }: { on: OnTask; task: TaskSummary | undefined; working: boolean; onDone: () => void; onOpen: () => void }) {
   if (!task) return null;
   const step = task.steps.find((s) => s.id === on.step);
   const title = task.title || "Untitled";
   return (
     <div className="chat-task small" role="status">
-      <span className="chat-task-title" title={step && step.title !== title ? `${title} › ${step.title}` : title}>
+      <button className="link chat-task-title" title={step && step.title !== title ? `${title} › ${step.title}` : title} onClick={onOpen}>
         {title}
-      </span>
+      </button>
       {step?.done !== null && step?.done !== undefined ? (
         <span className="chat-task-done">
           <Check size={13} aria-hidden />
@@ -180,6 +181,8 @@ interface ChatPanelProps {
   tasks: TaskSummary[];
   /** The person says the step the chat works on is done. */
   onTaskDone: (on: OnTask) => void;
+  /** Open the task, by its page id. */
+  onOpenTask: (task: string) => void;
 }
 
 export function ChatPanel(props: ChatPanelProps) {
@@ -237,10 +240,11 @@ export function ChatPanel(props: ChatPanelProps) {
     chatApi.read(opened.id).then(setTurns, fail);
   };
 
-  const startNew = (withAgent = agent) => {
+  /** A new chat with `withAgent`, on `task` if it's given. */
+  const startNew = (withAgent = agent, task: OnTask | null = null) => {
     setChat(null);
     setAgent(withAgent);
-    setOn(null);
+    setOn(task);
     setChatChoice({});
     setPicked({});
     setTurns([]);
@@ -322,7 +326,7 @@ export function ChatPanel(props: ChatPanelProps) {
       onStarted();
       return;
     }
-    startNew(startWith.agent);
+    startNew(startWith.agent, startWith.task ?? null);
     // What it's about, unless a question is being written already.
     if (startWith.draft) setDraft((now) => now || startWith.draft!);
     // It may be new since the agents were listed.
@@ -390,7 +394,8 @@ export function ChatPanel(props: ChatPanelProps) {
       return;
     }
     setDraft("");
-    begin(question, agent, chat);
+    // A new chat started on a task's step is asked on it.
+    begin(question, agent, chat, chat ? null : on);
   };
 
   /** Talk to someone else: in a new chat, unless this one hasn't started. */
@@ -554,6 +559,7 @@ export function ChatPanel(props: ChatPanelProps) {
               task={props.tasks.find((t) => t.id === on.task)}
               working={!!writing}
               onDone={() => props.onTaskDone(on)}
+              onOpen={() => props.onOpenTask(on.task)}
             />
           )}
           <div

@@ -58,6 +58,7 @@ export function ActivityList({
   agents,
   spaceName,
   showing,
+  openTask,
   allOpen,
   onOpen,
   onOpenAll,
@@ -68,6 +69,8 @@ export function ActivityList({
   spaceName: (space: string) => string | undefined;
   /** The conversation that fills the main pane. */
   showing: { space: string; chat: string } | null;
+  /** The task open in the main pane. */
+  openTask?: { space: string; task: string } | null;
   /** The Activity view, with every conversation, is what's open. */
   allOpen: boolean;
   onOpen: (row: ActivityRow) => void;
@@ -77,7 +80,8 @@ export function ActivityList({
   const shown = listed(rows);
   // The tasks whose conversations are folded out, by their row's key.
   const [unfoldedTasks, setUnfoldedTasks] = useState<Set<string>>(new Set());
-  const isOn = (row: ActivityRow) => showing?.space === row.space && showing.chat === row.id;
+  const isOn = (row: ActivityRow) =>
+    row.of && openTask ? openTask.space === row.space && openTask.task === row.of.task.id : showing?.space === row.space && showing.chat === row.id;
   // A function, not a component: a component made in each render would be a new one, and lose the focus.
   const rowButton = (row: ActivityRow, className: string) => {
     const on = isOn(row);

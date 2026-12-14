@@ -424,9 +424,10 @@ For the `architecture` skill:
   `AgentPage`: those pass on only what differs, such as saving and
   images.
 - The window's page list holds the agents' skills and the pages under
-  them too, marked with `agent`. What is Library's (its tree,
-  previous/next page, the last page the switch leads to) leaves those
-  out; they open in Work's main pane (`agentOf` in App.tsx).
+  them too, marked with `agent`, and the tasks (`kind: "task"`). What is
+  Library's (its tree, previous/next page, the last page the switch leads
+  to) leaves those out; they open in Work's main pane (`workOf` in
+  App.tsx), and their place says so (`agent`, `task`), which `modeOf` reads.
 - Page views (`PageView`, `DatabasePageView`) have effects on their props
   (`initial`, `onDisplay`, `reread`) that set state in `App`. Pass them
   stable values (`useMemo`, `useCallback`), never `{ ...page }` or an
