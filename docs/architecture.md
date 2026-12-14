@@ -350,8 +350,9 @@ What counts as a security problem is in [SECURITY.md](../SECURITY.md).
 
 ## Known limits
 
-- **Agents don't run on their own yet:** no run records written and no
-  "asks first" for outside actions. A schedule starts its skill as a chat
+- **Agents don't run on their own yet:** no run records written, and
+  nothing the app enforces for outside actions ("asks first" comes with
+  connections). A schedule starts its skill as a chat
   with the agent, from the window of the one device it names, only while
   the app is open there (`schedules.ts`)
   ([roadmap step 5](roadmap.md#5-agents-as-files)).

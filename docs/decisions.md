@@ -4,10 +4,90 @@ Decisions that shaped the [roadmap](roadmap.md) or the product, newest
 first, with the reason for each. Decisions about how something works go in
 the design notes ([sync-design.md](sync-design.md),
 [product-design.md](product-design.md), [agents-design.md](agents-design.md),
+[tasks-design.md](tasks-design.md),
 [views-design.md](views-design.md), [markdown.md](markdown.md)); this file is for the order of the work and the
 choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
+
+## 2026-12-14: "Asks first" comes with connections
+
+"Asks first" was an item of its own in step 5: every action with an
+effect outside the space waits for approval, enforced by the app, whose
+tool for the action makes something to approve and never acts
+(2026-12-01). Going over the roadmap showed it no longer fits as it
+stood:
+
+- **The app can only hold back what it runs itself.** Since 2026-12-10
+  agents act through their own scripts, and to the app a script that
+  sends an email is a command like any other. What an agent's tools may
+  touch on a device is set there already (commands, the web, folders,
+  2026-12-04), which is another thing.
+- **What it was for works another way.** The email agent, in daily use,
+  asks because its skill says so, and the approval is the decision of
+  its Inbox item. To let it do something alone, a person tells it, and
+  it changes its skill.
+- **Tasks add two moments the app does control:** a step starts when a
+  person presses "Start", and a step set to "you check" isn't done until
+  they say so.
+
+Decided:
+
+- **"Asks first" is no item of its own.** It is part of "Connections":
+  an action the app runs through a connection, with a credential the app
+  holds, can be set to ask first, and then it is a guarantee. That
+  matters most once a team or a runner uses credentials the company
+  owns.
+- **"Handing work over" waits with it:** counting a person's answers and
+  offering to let the agent do something alone needs a switch the app
+  can turn.
+- **Until then asking is the agent's promise,** written in its skill,
+  not the app's guarantee: an agent that may run commands could act
+  without asking. That is how it is today.
+
+## 2026-12-14: A task is a page with steps
+
+A conversation stood in for a task, and in daily use that fell short.
+The email agent's round is one conversation for the triage and another
+for each answer from the Inbox, with nothing tying them together, so
+nothing said whether the round was finished. A video goes through
+scripting, recording, editing, thumbnails, uploading and shorts, by a
+person and several agents, and where it stood showed nowhere.
+
+Decided ([tasks-design.md](tasks-design.md)):
+
+- **A task is a page with steps.** It gathers the conversations, Inbox
+  items and pages that belong to it, and says where it stands. Its text
+  syncs, so it is what the next conversation reads and what another
+  device shows. A file of its own was turned down, as a second form of
+  a page was for skills (2026-12-11).
+- **Every skill that is started makes a task,** the scheduled ones too.
+  A task only for work in several steps would leave the email round as
+  unsure as it is.
+- **Activity is one list,** of tasks and of the chats that belong to
+  none, not a list for each.
+- **A person's step stays out of the Inbox.** It can wait for a week,
+  and the Inbox is for what's answered in a click.
+- **A person starts the next step,** and a step can be set to start by
+  itself.
+
+What moved:
+
+- **"Tasks" is a part of step 5** in the [roadmap](roadmap.md#tasks),
+  in six steps of its own. The first is next: the email agent is in
+  daily use, and it is the one that says whether a round is done. "Steps"
+  comes before the video pipeline, which is work in steps.
+- **Workflows** are no longer a database whose Status options are the
+  steps: a database's rows are tasks, with the steps a new row starts
+  with.
+- **"Tasks" in step 7** shrinks to giving a step to a named person.
+- **"Inbox: runs" left step 5.** An item for every run had already been
+  turned down on 2026-12-11. A run that failed shows as a task that is
+  stuck, what started a run and its steps are the task's, and cancelling
+  from another device comes with "Tasks on every device".
+- **"Running an agent" was built as a chat** (#334), so what is left of
+  it is a skill's button on the pages its agent works on, and the task
+  a started skill makes.
 
 ## 2026-12-11: The Inbox holds only what needs you
 

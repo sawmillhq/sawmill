@@ -4,14 +4,16 @@ The order of the work. Why it is in this order, and when that changed, is
 in [decisions.md](decisions.md). Concrete work is tracked in GitHub issues;
 an item that has one shows its number.
 
-Where we are (2026-11-30): steps 1 to 4 are done and an installed release is
-in daily use, with an AI chat and writing commands. Next is the first part
-of step 5, for the email agent and the video pipeline.
+Where we are (2026-12-14): steps 1 to 4 are done and an installed release is
+in daily use, with agents, their skills as pages, the Inbox, schedules and
+the window in two modes. Step 5 is under way; its open items were gone
+over on 2026-12-14, when [tasks](#tasks) joined it.
 
 Finished items are kept to one line, with the PRs where the details are.
 How things work is in the design notes: [sync-design.md](sync-design.md),
 [product-design.md](product-design.md), [agents-design.md](agents-design.md),
-[views-design.md](views-design.md) and [markdown.md](markdown.md).
+[tasks-design.md](tasks-design.md), [views-design.md](views-design.md) and
+[markdown.md](markdown.md).
 
 ## 1. Harden what we have — done
 
@@ -128,23 +130,22 @@ Right after step 4 and in this order, so both can be used daily.
       component (#291). Open in
       [agents-design.md](agents-design.md#open-issues); #179 stays open
       for the notes until then.
-- [ ] **Running an agent.** Start an agent from a conversation: a skill's button
-      on the pages the agent works on, "Run" on the skill's page (there,
-      and on its row in the sidebar, as a chat for now), or a
-      message to it. Its changes go
-      straight in, as the chat's do, until drafts arrive below. An agent's
-      scripts need the harness's own tools for files and commands, so its
-      permission requests are answered in the conversation.
-- [ ] **Asks first.** Every action with side effects, such as sending an
-      email, waits for approval, enforced by the app: its tool makes
-      something to approve, and only approving acts. "Always allow" on an
-      approval lets the agent do it alone from then on; the agent page's
-      "Asks first" puts it back. No rule language: finer rules wait for an
-      agent that needs one
-      ([agents-design.md](agents-design.md#asks-first)).
+- [x] **Running an agent, as a chat.** (#253, PR #334) "Run" on a skill's
+      page and its row in the sidebar, a message to the agent, or a
+      schedule; permission requests answered in the conversation. Next:
+      a started skill makes a task ([Tasks](#tasks)), and the item below.
+- [ ] **A skill's button on the pages its agent works on.** In the
+      conversation beside such a page (`works_on` in the manifest), one
+      click starts the skill on that page
+      ([agents-design.md](agents-design.md#skills)).
 - [ ] **Connections,** for credentials: they stay in the system keychain
       and never sync. Later outside services through MCP servers, with the
-      scopes the agent may use.
+      scopes the agent may use. "Asks first" is part of this since
+      2026-12-14, no longer an item of its own: an action the app runs
+      through a connection can be set to wait for approval, which the app
+      then enforces. Until then an agent asks because its skill says so,
+      with an Inbox item's decision as the approval
+      ([agents-design.md](agents-design.md#asks-first)).
 - [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
       agents; "New agent" asks which space it lives in.
 - [x] **Skills in the page editor.** (#184, #185) An agent's skills under
@@ -155,35 +156,35 @@ Right after step 4 and in this order, so both can be used daily.
       description; properties in plain words (where it lives, what it asks
       first, connections, how long finished items are kept); its notes as
       the body, edited in place, with links to pages and views of its
-      tables; its latest activity from the run records, so on every device,
-      with "All activity". A record can be deleted by hand; pause,
-      duplicate and delete in the `...` menu
-      ([agents-design.md](agents-design.md#the-agent-page)).
+      tables; its latest activity, which is its [tasks](#tasks), so on
+      every device, with "All activity"; pause and duplicate in the `...`
+      menu ([agents-design.md](agents-design.md#the-agent-page)). Built:
+      name, icon, where it lives, what it may use on this device, the
+      notes, and delete. The properties come with the items they show
+      ("Connections", "Agent data stays small").
 - [x] **Inbox: items an agent reports.** (#201, PR #208)
 - [x] **Inbox: one decision per item.** (#205, PR #208)
 - [x] **Inbox: answer from the list.** (#206, PR #208)
-- [ ] **Inbox: runs.** With "Running an agent": every run leaves an item,
-      made by the app when the agent reports nothing or the run failed.
-      The item says what started it and shows the run's steps, and the
-      conversation in an open item is about that item. Any device can
-      cancel a run that hasn't finished.
-- [ ] **Inbox: for the email agent.** With "Asks first": an item for each
-      reply to approve, with sending it as its decision, and a page block,
-      for a page the agent wrote. Whether many items of one kind are
-      grouped, with one button for all, is decided then. Mentions and
+- [ ] **Inbox: for the email agent.** An item for each reply to approve,
+      with sending it as its decision, works with what is built. Left: a
+      page block, for a page the agent wrote. Many items of one kind
+      stand together under their task ([Tasks](#tasks)). Mentions and
       replies join in step 7.
-- [ ] **Notes.** "Tell it why" on an item or a run adds a line to the
+- [ ] **Notes.** "Tell it why" on an item or a task adds a line to the
       agent's notes, the body of its page, which it reads at the start of
       every run. Later "Tidy up", which moves notes about one job into that
       skill as suggestions.
 - [ ] **Agent data stays small.** Store what the agent made and refer to
       what it read: a draft row holds the reply and the message's id, never
       the email. Queue tables say which statuses are finished, and finished
-      rows and run records are cleared after the agent's "Keep" time
+      rows, run records and the finished tasks a schedule made are
+      cleared after the agent's "Keep" time
       ([agents-design.md](agents-design.md#keeping-the-data-small)).
-- [ ] **First agent: email.** Triage, drafts and sending after approval.
+- [x] **First agent: email.** Triage, drafts and sending after approval, in
+      daily use; approval is an Inbox item's decision.
 - [x] **Schedules on one device.** (#320, PR #322) With "Scheduled" in Work.
-- [ ] **Video pipeline.** The pipeline's scripts, scripts for the videos
+- [ ] **Video pipeline.** After "Steps" under [Tasks](#tasks), which is
+      where a video's steps show. The pipeline's scripts, scripts for the videos
       and settings live in the agent's folder; footage and renders stay in
       an ordinary folder outside the workspace, set per device. The
       large-file store below replaces that folder later, when other spaces
@@ -215,10 +216,10 @@ follows in this order, each useful without the next.
 - [x] **Each mode its own panes.** (#289, PR #293) Next: #290.
 - [ ] **The Inbox beside its item.** An item opens in the side pane and
       the list keeps its place; the conversation about an item is in the
-      item. An empty Inbox shows what is at work, and, once there are runs
-      and schedules, what agents did without the person today and what
-      comes next ([product-design.md](product-design.md#the-inbox)).
-- [ ] **Handing work over.** With "Asks first": the app counts how each
+      item, and belongs to the item's task. The empty Inbox's overview is
+      under [Tasks](#tasks) ([product-design.md](product-design.md#the-inbox)).
+- [ ] **Handing work over.** Waits for "Connections", and the actions
+      that ask first through one: the app counts how each
       action's approvals were answered, offers to let the agent do it
       alone after a run of unchanged ones, and the agent's page shows each
       action's step with those answers. "This was wrong" puts an action
@@ -231,6 +232,34 @@ follows in this order, each useful without the next.
       a conversation is about stays in the message box until it's taken
       out, where today it follows the page in the other pane.
 - [x] **Tabs**, one row for both modes, each with its own history (#350).
+
+### Tasks
+
+Decided on 2026-12-14 ([tasks-design.md](tasks-design.md),
+[decisions.md](decisions.md#2026-12-14-a-task-is-a-page-with-steps)). In
+this order, each useful without the next. The first is next in step 5,
+for the email agent that is in daily use, and "Steps" comes before the
+video pipeline, which needs it.
+
+- [ ] **Tasks around what exists.** A page with a `task` field. A skill
+      that is started (its button, "Run", a schedule) and an Inbox item
+      reported from a chat each make one, with one step. Conversations
+      and Inbox items name their task, an answer from the Inbox carries
+      on in it, the agent finishes its step with what came of it, and
+      Activity lists tasks with their conversations under them. This
+      says whether the email round is done.
+- [ ] **Steps.** An agent plans them and a person adds and changes them;
+      the task's view in Work, the line of steps in a conversation,
+      "Start" on a step, and what an agent is told about its task.
+- [ ] **The Inbox by task.** Items of one task together under it, and
+      the empty Inbox's overview made of tasks.
+- [ ] **Tasks on every device.** With "Running an agent": run records
+      written, naming their task and step, so "working" and "stuck"
+      show everywhere.
+- [ ] **Workflows.** Moved here from "Drafts, review and the rest",
+      below.
+- [ ] **Steps for people.** With "Tasks" in
+      [step 7](#7-spaces-people-and-the-inbox).
 
 ### More than one space
 
@@ -282,10 +311,11 @@ an agent in one space uses what another makes
       analytics (tool calls, the agent's own scripts, composed views),
       then Stripe invoices (the app's own confirmation), then social media
       scheduling ([views-design.md](views-design.md#order)).
-- [ ] **Workflows.** A database whose Status options are the steps, each
-      with a skill attached or a person's to do: the board shows where
-      every row is, and a row's page gets a step bar with the current
-      step's action ([agents-design.md](agents-design.md#workflows)).
+- [ ] **Workflows.** A database whose rows are tasks, with the steps a
+      new row starts with, each an agent's skill or a person's to do: the
+      board shows where every row is, by the step it's at, and a row's
+      page shows its steps ([tasks-design.md](tasks-design.md#workflows)).
+      Part of [Tasks](#tasks), above.
 - [ ] **Large files.** A pointer in git and the bytes in a file store,
       fetched when a file is opened, so video, audio and generated images
       stay out of the repo
@@ -375,8 +405,10 @@ moved to [step 5](#5-agents-as-files) on 2026-11-30.
 - [ ] **Mentions.** `@` opens a menu of people and agents (also pages and
       dates) and inserts a link to the person's id. A "person" column type
       for databases, for assigning rows.
-- [ ] **Tasks.** A thread with an owner, who is a person or an agent, and a
-      status. "Tasks" in the sidebar shows them as a list or a board.
+- [ ] **Tasks.** A task's step is given to a named person
+      ([tasks-design.md](tasks-design.md), which replaced "a thread with
+      an owner and a status" on 2026-12-14). Whether it then shows in
+      that person's Inbox is decided here.
 - [ ] **Inbox, for people.** The Inbox from step 5 also takes mentions,
       replies, changes to pages you follow and what someone else asks you
       to approve, worked out on each device after a sync, since there is no
