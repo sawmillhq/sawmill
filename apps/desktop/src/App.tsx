@@ -517,6 +517,9 @@ function WorkspaceView({
   };
   // The open page, for the title bar's "…"; the row on show as a page, if it is one.
   const openPageSummary = shownPages.find((p) => p.id === selectedPage);
+  // Locking it from there, except a database, and a task, which is never edited (TaskSteps.tsx).
+  const pageLock = openDisplay && openPageSummary && openPageSummary.kind !== "database" && openPageSummary.kind !== "task"
+    ? { locked: openDisplay.locked === "on", set: (on: boolean) => void changeDisplay("locked", on ? "on" : null) } : undefined;
   const openAgentSummary = currentAgents?.find((a) => a.id === shownAgent?.agent);
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
@@ -785,7 +788,7 @@ function WorkspaceView({
                 onSelect={(id) => id !== selectedPage && void select(current.path, id)}
                 display={openDisplay}
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
-                menu={openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} />
+                menu={openPageSummary ? <SpacePageMenu space={current.path} page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
                   : openAgentSummary && <SpaceAgentMenu space={current.path} agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
               />
             )}
@@ -854,7 +857,7 @@ function WorkspaceView({
                   onDisplay={onDisplay}
                   onLoaded={onShown}
                   onLeftChanged={skillLeft}
-                  {...(openTask ? { top: taskSteps(openTask) } : skillHeading)}
+                  {...(openTask ? { top: taskSteps(openTask), readOnly: true } : skillHeading)}
                   onDeleted={async () => {
                     // An agent's page: its agent's page shows in its place.
                     if (openSkill?.agent) void selectAgent(current.path, openSkill.agent);

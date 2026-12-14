@@ -77,8 +77,16 @@ export function SpacePageMenu({
   page,
   rename,
   inNewTab = false,
+  lock,
   ...rest
-}: { space: string; page: PageSummary; rename: () => void; inNewTab?: boolean } & Pick<
+}: {
+  space: string;
+  page: PageSummary;
+  rename: () => void;
+  inNewTab?: boolean;
+  /** In the title bar: whether the open page is locked, and locking or unlocking it. */
+  lock?: { locked: boolean; set: (locked: boolean) => void };
+} & Pick<
   ComponentProps<typeof PageMenu>,
   "open" | "onOpenChange" | "at" | "triggerClass"
 >) {
@@ -93,6 +101,7 @@ export function SpacePageMenu({
       agents={shared.agents[space] ?? []}
       space={info}
       favorite={info.favorites.includes(page.id)}
+      locked={lock?.locked}
       actions={{
         rename,
         duplicate: () => actions.duplicate(space, page.id),
@@ -100,6 +109,7 @@ export function SpacePageMenu({
         move: (move) => actions.move(space, page.id, move),
         remove: () => actions.remove(space, page.id),
         openInNewTab: inNewTab ? () => shared.openInNewTab(space, { page: page.id }) : undefined,
+        setLocked: lock?.set,
       }}
       {...rest}
     />

@@ -62,6 +62,12 @@ export interface PageEditorViewProps extends ImageOptions {
   renderIconPicker?: RenderIconPicker;
   /** The picture of a callout's own icon (an emoji, `fluent:…`), as an address for an `<img>`; null for none. */
   iconPicture?: (icon: string) => Promise<string | null>;
+  /**
+   * Shown, not edited: no typing, menus, handles, drops or ticking to-dos.
+   * Links still open, toggles still open and close, and text can be
+   * selected and copied. Can change while the editor is open.
+   */
+  readOnly?: boolean;
   className?: string;
 }
 
@@ -92,6 +98,7 @@ export function PageEditorView({
   renderLinkPreview,
   renderIconPicker,
   iconPicture,
+  readOnly = false,
   className,
   imageSrc,
   addImage,
@@ -161,6 +168,13 @@ export function PageEditorView({
     }
   }, [editor, markdown]);
 
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.setProps({ editable: () => !readOnly });
+    // The menus read whether it's editable from the view.
+    rerender();
+  }, [editor, readOnly]);
+
   const { person = null, personId = null, device = null, deviceId = null } = reader ?? {};
   useEffect(() => editor?.setReader({ person, personId, device, deviceId }), [editor, person, personId, device, deviceId]);
 
@@ -177,7 +191,7 @@ export function PageEditorView({
 
   // Clicking a to-do's checkbox (drawn left of the item) ticks it.
   const onMouseDown = (event: React.MouseEvent) => {
-    if (!editor) return;
+    if (!editor || readOnly) return;
     const item = (event.target as HTMLElement).closest<HTMLElement>('li[data-item-type="task"]');
     if (item && event.clientX < item.getBoundingClientRect().left) {
       event.preventDefault();
@@ -204,29 +218,11 @@ export function PageEditorView({
   };
 
   return (
-    <div ref={container} className={["page-editor", className].filter(Boolean).join(" ")}>
+    <div ref={container} className={["page-editor", readOnly && "read-only", className].filter(Boolean).join(" ")}>
       <div ref={root} onMouseDown={onMouseDown} onClick={onClick} />
-      {editor && <SelectionToolbar editor={editor} container={container} writer={writer} />}
-      {editor && <SuggestionBar editor={editor} container={container} />}
-      {editor && <LinkPopover editor={editor} container={container} onOpen={openLink} renderPreview={renderLinkPreview} />}
-      {editor && (
-        <SlashMenu
-          editor={editor}
-          container={container}
-          keyHandler={slashKeys}
-          images={!!addImage}
-          emoji={!!findEmoji}
-          pageLinks={pageLinks}
-          onOpenLink={openLink}
-        />
-      )}
-      {editor && findEmoji && <PageEmojiMenu editor={editor} find={findEmoji} keyHandler={emojiKeys} />}
-      {editor && pageLinks && <PageLinkMenu editor={editor} links={pageLinks} keyHandler={pageLinkKeys} />}
-      {editor && <EmbedPrompt editor={editor} keyHandler={embedKeys} />}
-      {editor && renderIconPicker && <CalloutIconPicker editor={editor} render={renderIconPicker} />}
-      {editor && <BlockHandle editor={editor} container={container} onOpenLink={openLink} />}
-      {editor && <TableHandles editor={editor} container={container} />}
+      {/* A conflict can be settled on a page that's read-only too: it's what sync left, not an edit. */}
       {editor && <ConflictFrames editor={editor} container={container} />}
+      {/* An image's crop and viewer: read-only, its crop isn't offered (media.css). */}
       {editor && (
         <ImageDialogs
           editor={editor}
@@ -236,7 +232,30 @@ export function PageEditorView({
           }}
         />
       )}
-      {editor && addImage && <FileDrop view={editor.view} container={container} addImage={dropImage} />}
+      {/* Read-only, none of what edits the page: its links still open on a click. */}
+      {editor && !readOnly && (
+        <>
+          <SelectionToolbar editor={editor} container={container} writer={writer} />
+          <SuggestionBar editor={editor} container={container} />
+          <LinkPopover editor={editor} container={container} onOpen={openLink} renderPreview={renderLinkPreview} />
+          <SlashMenu
+            editor={editor}
+            container={container}
+            keyHandler={slashKeys}
+            images={!!addImage}
+            emoji={!!findEmoji}
+            pageLinks={pageLinks}
+            onOpenLink={openLink}
+          />
+          {findEmoji && <PageEmojiMenu editor={editor} find={findEmoji} keyHandler={emojiKeys} />}
+          {pageLinks && <PageLinkMenu editor={editor} links={pageLinks} keyHandler={pageLinkKeys} />}
+          <EmbedPrompt editor={editor} keyHandler={embedKeys} />
+          {renderIconPicker && <CalloutIconPicker editor={editor} render={renderIconPicker} />}
+          <BlockHandle editor={editor} container={container} onOpenLink={openLink} />
+          <TableHandles editor={editor} container={container} />
+          {addImage && <FileDrop view={editor.view} container={container} addImage={dropImage} />}
+        </>
+      )}
     </div>
   );
 }

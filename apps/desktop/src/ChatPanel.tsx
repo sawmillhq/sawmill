@@ -37,6 +37,7 @@ import { Popover } from "./Popover.tsx";
 import { Resizer } from "./Resizer.tsx";
 import { tip } from "./shortcuts.ts";
 import { CHAT_WIDTH } from "./sidebarLayout.ts";
+import { useEscCloses } from "./SidePage.tsx";
 import { PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
 
 /** The answers being written, in every space and chat. */
@@ -188,6 +189,8 @@ interface ChatPanelProps {
 export function ChatPanel(props: ChatPanelProps) {
   const { hidden, opened, place, page, aiVersion, onBeforeAsk } = props;
   const main = place === "main";
+  // Beside what's open, Esc puts it away, as it does a page there.
+  useEscCloses(!main && !hidden, props.onClose);
   const { chat: chatApi, agents: agentApi } = useSpace();
   const workspace = useContext(SpaceContext)!;
   const [ai, setAi] = useState<string | null>(null);

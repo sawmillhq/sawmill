@@ -7,7 +7,7 @@
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
 import { Fragment, type ReactNode, useContext } from "react";
-import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Maximize2, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Lock, Maximize2, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import type { AgentSummary, PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon, PageIcon } from "./IconPicker.tsx";
@@ -194,6 +194,13 @@ export function PageTitleBar({
         })}
       </nav>
       <div className="spacer" />
+      {/* Locked from its "…" menu: a click unlocks it. */}
+      {display?.locked === "on" && (
+        <button className="titlebar-locked" title="Unlock the page to edit it" onClick={() => onDisplayChange("locked", null)}>
+          <Lock size={13} aria-hidden />
+          <span>Locked</span>
+        </button>
+      )}
       {ask}
       {trail.length > 0 && <PageStyleMenu display={display} onChange={onDisplayChange} />}
       {menu}

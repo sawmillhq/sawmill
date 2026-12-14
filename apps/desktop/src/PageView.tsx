@@ -59,6 +59,8 @@ interface PageViewProps {
   about?: string;
   /** What a skill shows under that: its schedule. */
   top?: ReactNode;
+  /** Shown, not edited (a task): its title, icon and text. A page locked from its menu is too (`display.locked`). */
+  readOnly?: boolean;
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
@@ -120,8 +122,10 @@ export function PageView(props: PageViewProps) {
   return <LoadedPage {...props} initial={page} />;
 }
 
-function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, top, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
+function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, top, readOnly: alwaysReadOnly, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
   const [title, setTitle] = useState(initial.title);
+  const shown = display ?? initial.display;
+  const readOnly = !!alwaysReadOnly || shown.locked === "on";
   // The conflict blocks in the file, and how many the editor shows as blocks right now.
   const [conflicts, setConflicts] = useState<Conflict[]>(initial.conflicts);
   const [conflictsInPage, setConflictsInPage] = useState(0);
@@ -388,11 +392,11 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
     <article
       ref={article}
       className="page"
-      data-width={(display ?? initial.display).width ?? undefined}
-      data-text-size={(display ?? initial.display).textSize ?? undefined}
+      data-width={shown.width ?? undefined}
+      data-text-size={shown.textSize ?? undefined}
     >
       {notice && <div className="banner banner-warn">{notice}</div>}
-      <PageIconControl page={id} icon={pageIcon.icon} onChange={pageIcon.change} />
+      <PageIconControl page={id} icon={pageIcon.icon} onChange={pageIcon.change} readOnly={readOnly} />
       <header className="page-header">
         <input
           ref={titleInput}
@@ -400,6 +404,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
           placeholder="Untitled"
           value={title}
           aria-label="Page title"
+          readOnly={readOnly}
           onChange={(e) => {
             setTitle(e.target.value);
             onTitleChange?.(e.target.value);
@@ -462,6 +467,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         imageSrc={(src) => imageUrl(api.workspace, id, src)}
         addImage={addImage}
         downloadImage={(src) => void downloadImage(src)}
+        readOnly={readOnly}
       />
       <Backlinks to={{ page: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>

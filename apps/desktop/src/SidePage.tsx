@@ -23,6 +23,22 @@ export const typing = () => {
   return !!field && !field.closest(".chat-ask");
 };
 
+/**
+ * Esc closes what's in the side pane (`close`) while `on`: a page, an
+ * agent's files, the conversation. Not while typing, nor when a menu or
+ * the like took the key first (`defaultPrevented`).
+ */
+export function useEscCloses(on: boolean, close: () => void) {
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !typing()) close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [on, close]);
+}
+
 export function SidePage({
   id,
   reveal,
@@ -66,13 +82,7 @@ export function SidePage({
 }) {
   // Its own width and text size don't apply here: the pane has its own width.
   const [display, setDisplay] = useState<PageDisplay | null>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !typing()) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscCloses(true, onClose);
 
   return (
     <aside

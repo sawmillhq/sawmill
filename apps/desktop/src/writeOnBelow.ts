@@ -7,12 +7,13 @@ import type { PageEditor } from "@sawmill/editor";
  * page's background counts, below the text: never one on text, buttons or
  * the editor's menus. Returns what stops it.
  */
-export function writeOnBelow(editor: Pick<PageEditor, "commands"> & { view: { dom: Element } }): () => void {
+export function writeOnBelow(editor: Pick<PageEditor, "commands"> & { view: { dom: Element; editable?: boolean } }): () => void {
   const text = editor.view.dom;
   const page = text.closest<HTMLElement>(".page");
   if (!page) return () => {};
   const onMouseDown = (e: MouseEvent) => {
-    if (e.button !== 0 || !isBackground(e.target as Element, page)) return;
+    // Not on a page that's read-only (a task, or a locked page).
+    if (e.button !== 0 || editor.view.editable === false || !isBackground(e.target as Element, page)) return;
     if (e.clientY <= text.getBoundingClientRect().bottom) return;
     e.preventDefault();
     editor.commands.continueAtEnd();

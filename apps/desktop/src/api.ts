@@ -228,6 +228,8 @@ export interface PageDisplay {
   /** "full": as wide as the window. */
   width: "full" | null;
   textSize: "small" | "large" | null;
+  /** "on": locked from its "…" menu, so it isn't edited by accident. Agents still write to it. */
+  locked: "on" | null;
 }
 
 export type PageDisplayKey = keyof PageDisplay;

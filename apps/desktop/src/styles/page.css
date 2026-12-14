@@ -124,8 +124,13 @@
   cursor: pointer;
 }
 
-.page-icon-button:hover {
+button.page-icon-button:hover {
   background: var(--hover);
+}
+
+/* On a page that's read-only the icon is only shown (PageIconControl). */
+span.page-icon-button {
+  cursor: default;
 }
 
 .icon-picker {

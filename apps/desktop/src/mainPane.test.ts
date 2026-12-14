@@ -51,6 +51,8 @@ const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: Agent
 let missing: string[] = [];
 /** What was asked of the backend about files, beyond reading them. */
 let fileCalls: unknown[] = [];
+/** The display options set, as [page, key, value]. */
+let displays: unknown[][] = [];
 
 let root: Root;
 beforeEach(() => {
@@ -60,6 +62,7 @@ beforeEach(() => {
   developerMode.set("off");
   missing = [];
   fileCalls = [];
+  displays = [];
   SPACES[SPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
   SPACES[HOME].pages = [page("garden", "Garden")];
   SPACES[SPACE].chats = [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)];
@@ -115,6 +118,11 @@ beforeEach(() => {
           return { chats: space.chats, ai: "Claude Code" };
         case "task_list":
           return space.tasks ?? [];
+        case "set_page_display": {
+          const { key, value } = args as { key: string; value: string | null };
+          displays.push([id, key, value]);
+          return null;
+        }
         case "chat_read":
           return [{ question: "Where are my notes?", asked: 1, answer: "In [Notes](../notes/page.md).", steps: [] }];
         case "inbox_list":
@@ -447,10 +455,46 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   expect(steps()[1]).toContain("Check the hook");
   expect(steps()[2]).toContain("You");
   expect(main()?.textContent).toContain("Some notes.");
+  // Shown, not edited: its agents write it.
+  expect(main()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("false");
+  expect(main()?.querySelector<HTMLInputElement>("input[aria-label='Page title']")?.readOnly).toBe(true);
 
   // A conversation opens beside the task, which stays.
   await click([...document.querySelectorAll<HTMLButtonElement>(".task-step-chat")].find((b) => b.textContent?.includes("Check the hook"))!);
   await vi.waitFor(() => expect(document.querySelector("aside.chat:not([aria-hidden]):not(.chat-main)")).not.toBeNull());
   await showing("page", "Work");
   await vi.waitFor(() => expect(document.querySelector("aside.chat .chat-task-title")?.textContent).toBe("Ep. 42"));
+
+  // Esc puts the conversation beside away, from its question box too; the task stays.
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Your question"));
+  await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await vi.waitFor(() => expect(document.querySelector("aside.chat:not([aria-hidden])")).toBeNull());
+  await showing("page", "Work");
+});
+
+it("locks a page from its menu, so it's shown and not edited, until it's unlocked", async () => {
+  await start();
+  const title = () => main()!.querySelector<HTMLInputElement>("input[aria-label='Page title']")!;
+  const editable = () => main()!.querySelector(".ProseMirror")!.getAttribute("contenteditable");
+  await vi.waitFor(() => expect(editable()).toBe("true"));
+  expect(title().readOnly).toBe(false);
+
+  await click(document.querySelector<HTMLButtonElement>(".titlebar button[aria-label='More for “Notes”']"));
+  const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent === label) ?? null;
+  await click(menuItem("Lock page"));
+  await vi.waitFor(() => expect(editable()).toBe("false"));
+  expect(title().readOnly).toBe(true);
+  expect(displays).toEqual([["notes", "locked", "on"]]);
+  // Its menu offers to unlock it, and no renaming meanwhile.
+  await click(document.querySelector<HTMLButtonElement>(".titlebar button[aria-label='More for “Notes”']"));
+  expect(menuItem("Rename")).toBeNull();
+  expect(menuItem("Unlock page")).not.toBeNull();
+  await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+
+  // "Locked" in the title bar unlocks it.
+  await click(document.querySelector<HTMLButtonElement>(".titlebar-locked"));
+  await vi.waitFor(() => expect(editable()).toBe("true"));
+  expect(title().readOnly).toBe(false);
+  expect(displays).toEqual([["notes", "locked", "on"], ["notes", "locked", null]]);
+  expect(document.querySelector(".titlebar-locked")).toBeNull();
 });
