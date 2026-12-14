@@ -241,7 +241,7 @@ this order, each useful without the next. The first is next in step 5,
 for the email agent that is in daily use, and "Steps" comes before the
 video pipeline, which needs it.
 
-- [x] **Tasks around what exists** (#380); clearing scheduled tasks is #382.
+- [x] **Tasks around what exists** (#380, #384); clearing scheduled tasks is #382.
 - [ ] **Steps.** An agent plans them and a person adds and changes them;
       the task's view in Work, the line of steps in a conversation,
       "Start" on a step, and what an agent is told about its task.
