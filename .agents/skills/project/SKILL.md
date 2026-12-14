@@ -33,7 +33,9 @@ wins.
   as the steps.
 - The design notes are `docs/*-design.md` and `docs/markdown.md`.
 - **The repository is public**: no private details in issues or PRs.
-- The maintainer tries the work in the app before asking for a PR.
+- The maintainer tries the work in the app while reviewing the PR, from
+  its worktree: the PR description says what you tried and what you
+  couldn't, not that it was tested in the app.
 - Don't use GitHub's auto-merge: `main` has no required status checks
   (the workflows are path-filtered), so it would merge before CI
   finishes.
