@@ -138,6 +138,30 @@ Steps have an order, which is the plan, and no rules about it: a step can
 start while an earlier one is open (the thumbnail while the edit runs).
 An agent sees the whole task, so it can say when it's too early.
 
+### Settling a task
+
+**Proposed on 2026-12-14, not decided** (#386). Work often ends before
+every step does: the rest isn't needed any more, or it was done another
+way. Then the task would stay waiting or stuck in Activity, as nothing
+says it's finished. **Settling** a task says so, whatever its steps say
+(the word comes from T3 Code, where a finished thread is settled):
+
+- **Its open steps become skipped,** not done, so it stays clear what
+  was really done.
+- **What's still open of it is asked about first:** its open Inbox items
+  are withdrawn, and a conversation at work on it is stopped.
+- **It leaves Activity's active rows at once,** and "All activity" lists
+  it as settled.
+- **"Unsettle" undoes it,** and so does a new conversation in it, as
+  "Done can be undone" above.
+- **It's kept as what someone said:** a `settled` field in the task
+  (when, and by whom), as a step keeps `done`, so it syncs.
+
+Left to decide: the word ("Settle", or the more common "Done" or "Mark
+as done"); where it is (the first item of a menu of the task's own, which
+it has none of yet, or a button by its progress line); and whether a
+settled task a schedule made is cleared sooner (#382).
+
 ## In the window
 
 ### Activity lists the work
@@ -456,6 +480,8 @@ Step 1, as it differs from the design above or adds to it:
 
 ## Open questions
 
+- **Settling a task,** proposed above (#386): the word, where it is, and
+  how it meets clearing scheduled tasks.
 - **The list of pages grows** by a page for every task. Clearing the
   finished ones a schedule made should keep that in hand; whether it
   does shows in use.
