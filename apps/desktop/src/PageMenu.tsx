@@ -2,7 +2,8 @@
 // its row in the sidebar, also on a right-click (pageRows.tsx). One menu,
 // the same everywhere, headed by what kind of page it is: rename,
 // duplicate, Favorites, moving it between Library and Work, and the Trash;
-// in the title bar also locking it, so it isn't edited by accident.
+// in the title bar also locking it, so it isn't edited by accident. A
+// task offers only the Trash.
 // Moving is what a drag can't do, as Library and Work never show at once:
 // on a page of Library, "Move to an agent…": an agent, to be its skill, or a
 // skill or a page under one, to go under it. On a skill or a page under one, "Move to Library…": where in
@@ -95,6 +96,8 @@ export function PageMenu({
   // The first step lists the commands; the second, where it goes.
   const [choosing, setChoosing] = useState(false);
   const title = page.title || "Untitled";
+  // A task offers no more than going to the Trash.
+  const task = page.kind === "task";
   // A page of an agent's goes to Library; a page of Library's (no database, no row) to an agent.
   const toLibrary = !!page.agent;
   const movable = toLibrary || page.kind === "page";
@@ -146,11 +149,13 @@ export function PageMenu({
             <div className="db-menu-title">{KIND[page.kind] ?? "Page"}</div>
             {actions.openInNewTab && item(<AppWindow size={14} />, "Open in new tab", actions.openInNewTab)}
             {/* A locked page's title isn't edited, nor a task's, which its agents write. */}
-            {!locked && page.kind !== "task" && item(<Pencil size={14} />, "Rename", actions.rename)}
-            {page.kind !== "row" && item(<Copy size={14} />, "Duplicate", actions.duplicate)}
-            {favorite
-              ? item(<StarOff size={14} />, "Remove from Favorites", () => actions.setFavorite(false))
-              : item(<Star size={14} />, "Add to Favorites", () => actions.setFavorite(true))}
+            {!locked && !task && item(<Pencil size={14} />, "Rename", actions.rename)}
+            {/* A task copied as it is would bring its done steps along; and it's Work's, listed in Activity, not among Library's favorites. */}
+            {page.kind !== "row" && !task && item(<Copy size={14} />, "Duplicate", actions.duplicate)}
+            {(!task || favorite) &&
+              (favorite
+                ? item(<StarOff size={14} />, "Remove from Favorites", () => actions.setFavorite(false))
+                : item(<Star size={14} />, "Add to Favorites", () => actions.setFavorite(true)))}
             {actions.setLocked &&
               (locked
                 ? item(<LockOpen size={14} />, "Unlock page", () => actions.setLocked!(false))
@@ -163,7 +168,7 @@ export function PageMenu({
                 <span className="menu-label">{moveLabel}…</span>
               </button>
             )}
-            <div className="menu-separator" role="separator" />
+            {!task && <div className="menu-separator" role="separator" />}
             {item(<Trash2 size={14} />, "Move to Trash", actions.remove, { danger: true })}
           </>
         )
