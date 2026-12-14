@@ -12,8 +12,7 @@
 // out of the Inbox, on every device. The Inbox shows its items that way, as
 // a list, or one at a time (`inboxLayout`): an item as it shows opened, with
 // a way to the one before and after it. Items of one task stand together
-// under a line for it, unless the person turned that off in Settings
-// (`inboxByTask`); an empty Inbox shows where the tasks stand instead
+// under a line for it, unless the person chose one list (`inboxByTask`); an empty Inbox shows where the tasks stand instead
 // (InboxOverview.tsx).
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -25,6 +24,7 @@ import {
   List,
   ListChecks,
   MessageSquare,
+  Rows3,
   RectangleHorizontal,
   Send,
 } from "lucide-react";
@@ -253,6 +253,14 @@ export function InboxView(props: InboxViewProps) {
           >
             {order === "oldest" ? <ArrowDownNarrowWide size={14} aria-hidden /> : <ArrowUpNarrowWide size={14} aria-hidden />}
             <span>{order === "oldest" ? "Oldest first" : "Newest first"}</span>
+          </button>
+          <button
+            className="button inbox-order"
+            title={grouping ? "Show them in one list" : "Show the items of one task together"}
+            onClick={() => inboxByTask.set(grouping ? "off" : "on")}
+          >
+            {grouping ? <ListChecks size={14} aria-hidden /> : <Rows3 size={14} aria-hidden />}
+            <span>{grouping ? "By task" : "One list"}</span>
           </button>
           <LayoutSwitch layout={layout} onList={() => onOpen(null)} />
         </div>

@@ -15,7 +15,6 @@ import { IconPicker } from "./IconPicker.tsx";
 import { pickFolder, useDismiss } from "./menu.ts";
 import { Row } from "./SettingsRow.tsx";
 import { pageFont } from "./pageFont.ts";
-import { inboxByTask } from "./inboxTasks.ts";
 import { developerMode, spellcheck } from "./preferences.ts";
 import { keysLabel, SHORTCUTS } from "./shortcuts.ts";
 import { Switch } from "./Switch.tsx";
@@ -189,7 +188,6 @@ function Preferences(props: Pick<SettingsProps, "workspace" | "onWorkspaceChange
   const font = pageFont.use();
   const level = useZoom();
   const spelling = spellcheck.use();
-  const byTask = inboxByTask.use();
   return (
     <>
       <h2>Preferences</h2>
@@ -234,11 +232,6 @@ function Preferences(props: Pick<SettingsProps, "workspace" | "onWorkspaceChange
       <h3 className="settings-subtitle">Writing</h3>
       <Row label="Check spelling" hint="Underlines misspelled words as you type, with your device's own dictionaries.">
         <Switch label="Check spelling" checked={spelling === "on"} onChange={(on) => spellcheck.set(on ? "on" : "off")} />
-      </Row>
-
-      <h3 className="settings-subtitle">Inbox</h3>
-      <Row label="Group by task" hint="Shows the items of one task together, under the task.">
-        <Switch label="Group by task" checked={byTask === "on"} onChange={(on) => inboxByTask.set(on ? "on" : "off")} />
       </Row>
 
       <h3 className="settings-subtitle">This device</h3>

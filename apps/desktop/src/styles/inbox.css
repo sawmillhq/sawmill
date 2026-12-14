@@ -29,7 +29,7 @@
   gap: 12px;
 }
 
-/* Beside the title: the order, and a list or one at a time. */
+/* Beside the title: the order, by task or one list, and a list or one at a time. */
 .inbox-tools {
   display: flex;
   align-items: center;

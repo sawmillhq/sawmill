@@ -262,9 +262,9 @@ The message box says "About: Ep. 42 · Edit".
   that is where to look for whether every reply went out.
 - **The empty Inbox's overview** lists tasks, not conversations: done
   today, at work, ready for their next step.
-- **Grouping is a setting,** on by default, per device (Settings ›
-  Preferences › Inbox): with it off the Inbox is one list, and a card
-  names its task on its line.
+- **Grouping can be turned off** from the Inbox's header ("By task" or
+  "One list", per device, by task at first): as one list, a card names
+  its task on its line.
 
 ### In Library
 

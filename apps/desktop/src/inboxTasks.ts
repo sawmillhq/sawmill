@@ -6,7 +6,7 @@ import type { TaskStep, TaskSummary } from "./api.ts";
 import { devicePref } from "./devicePref.ts";
 import type { SpaceItem } from "./inbox.ts";
 
-/** Whether the Inbox shows items of one task together, under it, on this device: it does unless the person chose otherwise. */
+/** Whether the Inbox shows items of one task together, under it, on this device: it does unless the person chose one list, from the Inbox's header. */
 export const inboxByTask = devicePref<"on" | "off">(
   "sawmill.inboxByTask",
   (saved) => (saved === "off" ? "off" : "on"),
