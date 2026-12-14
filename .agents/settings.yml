@@ -15,7 +15,7 @@ skills:
 
 involvement:
 #   plan: never                           # never | larger | always: a plan to approve before building
-  review: before-pr                        # on-pr | before-pr | all-but-low-risk: where you look at the work
+#   review: on-pr                         # on-pr | before-pr | all-but-low-risk: where you look at the work
 #   merge: agent                          # agent | maintainer: who merges an approved PR
 
 unattended:
