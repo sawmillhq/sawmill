@@ -11,9 +11,11 @@
 //! "Close Window" moves to ⇧⌘W, as in a browser.
 
 #[cfg(target_os = "macos")]
+use tauri::Manager;
+#[cfg(target_os = "macos")]
 use tauri::menu::{AboutMetadata, PredefinedMenuItem, Submenu};
 use tauri::menu::{Menu, MenuEvent, MenuItem, MenuItemKind};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Runtime};
 
 use crate::{updater, windows};
 
