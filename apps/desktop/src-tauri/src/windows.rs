@@ -10,8 +10,9 @@
 //! "windows-changed".
 //!
 //! Also kept, in `windows.json` beside the settings: the same list with each
-//! window's place on the screen, written as it changes and as the app quits,
-//! so the windows open again as they were at the next start.
+//! window's place on the screen and its zoom (zoom.ts), written as it
+//! changes and as the app quits, so the windows open again as they were at
+//! the next start.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,6 +38,8 @@ pub struct Shown {
     /// Where the window is, once known; the window doesn't need it.
     #[serde(skip)]
     place: Option<Place>,
+    /// How far its page is zoomed (1 is actual size); none until it's set.
+    pub zoom: Option<f64>,
 }
 
 /// A window's place on the screen, in logical pixels: its outer corner and
@@ -67,6 +70,8 @@ struct Saved {
     workspace: PathBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     place: Option<Place>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    zoom: Option<f64>,
 }
 
 /// The windows open, the first opened first.
@@ -81,7 +86,7 @@ pub struct Windows {
 }
 
 impl Windows {
-    fn add(&self, label: &str, workspace: Option<PathBuf>) {
+    fn add(&self, label: &str, workspace: Option<PathBuf>, zoom: Option<f64>) {
         let mut list = self.list.lock().unwrap();
         let place = list.iter().find(|w| w.label == label).and_then(|w| w.place);
         list.retain(|w| w.label != label);
@@ -89,7 +94,18 @@ impl Windows {
             label: label.into(),
             workspace,
             place,
+            zoom,
         });
+    }
+
+    fn zoom_of(&self, label: &str) -> Option<f64> {
+        self.list.lock().unwrap().iter().find(|w| w.label == label)?.zoom
+    }
+
+    fn set_zoom(&self, label: &str, zoom: f64) {
+        if let Some(w) = self.list.lock().unwrap().iter_mut().find(|w| w.label == label) {
+            w.zoom = Some(zoom);
+        }
     }
 
     fn place(&self, label: &str, place: Place) {
@@ -108,6 +124,7 @@ impl Windows {
                 Some(Saved {
                     workspace: w.workspace.clone()?,
                     place: w.place,
+                    zoom: w.zoom,
                 })
             })
             .collect()
@@ -144,6 +161,7 @@ impl Windows {
                 label: label.into(),
                 workspace: Some(workspace.to_path_buf()),
                 place: None,
+                zoom: None,
             }),
         }
         true
@@ -161,7 +179,7 @@ impl Windows {
 }
 
 /// The windows at start: those open when the app quit, each on its
-/// workspace and where it was, the first as the main window. A workspace
+/// workspace, where it was and zoomed as it was, the first as the main window. A workspace
 /// no longer on this device's list, or whose folder has gone, is left out;
 /// with none left, the main window opens on its own. Made here rather than
 /// by the config, to answer the windows their pages ask for
@@ -175,11 +193,15 @@ pub fn open_at_start(app: &AppHandle) -> tauri::Result<()> {
     let mut saved = to_reopen(read_saved(app), &known, &screens(app), workspaces::is_workspace).into_iter();
     let windows = app.state::<Windows>();
     let first = saved.next();
-    windows.add(MAIN, first.as_ref().map(|w| w.workspace.clone()));
+    windows.add(
+        MAIN,
+        first.as_ref().map(|w| w.workspace.clone()),
+        first.as_ref().and_then(|w| w.zoom),
+    );
     build(app, MAIN, first.as_ref().and_then(|w| w.place))?;
     for w in saved {
         let label = windows.next_label();
-        windows.add(&label, Some(w.workspace.clone()));
+        windows.add(&label, Some(w.workspace.clone()), w.zoom);
         if let Err(e) = build(app, &label, w.place) {
             windows.remove(&label);
             devlog::warn(
@@ -205,6 +227,8 @@ fn to_reopen(
         .filter(|w| known.iter().any(|k| workspaces::same(k, &w.workspace)) && is_there(&w.workspace))
         .map(|w| Saved {
             place: w.place.filter(|p| p.on(screens)),
+            // Only a level the window offers (zoom.ts); another starts at actual size.
+            zoom: w.zoom.filter(|z| (0.5..=2.0).contains(z)),
             ..w
         })
         .collect()
@@ -383,11 +407,21 @@ pub fn window_show(
     true
 }
 
+/// The window that asks is zoomed to `level` now (zoom.ts): kept for the
+/// next start.
+#[tauri::command]
+pub fn window_zoom(app: AppHandle, window: WebviewWindow, windows: State<'_, Windows>, level: f64) {
+    windows.set_zoom(window.label(), level);
+    save(&app);
+}
+
 /// "Open in new window": a window of its own for `workspace`, or the one
-/// that shows it already, brought forward.
+/// that shows it already, brought forward. It's zoomed as the window it's
+/// opened from.
 #[tauri::command]
 pub fn window_open(
     app: AppHandle,
+    window: WebviewWindow,
     state: State<'_, AppState>,
     windows: State<'_, Windows>,
     workspace: PathBuf,
@@ -399,7 +433,7 @@ pub fn window_open(
     }
     let label = windows.next_label();
     // Listed before it loads, so it finds what it shows.
-    windows.add(&label, Some(workspace.clone()));
+    windows.add(&label, Some(workspace.clone()), windows.zoom_of(window.label()));
     if let Err(e) = build(&app, &label, None) {
         windows.remove(&label);
         return Err(text(e));
@@ -416,11 +450,11 @@ mod tests {
     #[test]
     fn a_workspace_shows_in_one_window_only() {
         let windows = Windows::default();
-        windows.add(MAIN, None);
+        windows.add(MAIN, None, None);
         assert!(windows.show(MAIN, Path::new("/a")));
         let second = windows.next_label();
         assert_eq!(second, "space-1");
-        windows.add(&second, Some("/b".into()));
+        windows.add(&second, Some("/b".into()), None);
         // The second window can't take what the first shows, nor the first the second's.
         assert!(!windows.show(&second, Path::new("/a")));
         assert!(!windows.show(MAIN, Path::new("/b")));
@@ -444,13 +478,14 @@ mod tests {
     #[test]
     fn only_windows_that_show_a_workspace_are_saved_with_their_place() {
         let windows = Windows::default();
-        windows.add(MAIN, Some("/a".into()));
+        windows.add(MAIN, Some("/a".into()), None);
         windows.place(MAIN, place(10.0, 20.0));
+        windows.set_zoom(MAIN, 1.25);
         let second = windows.next_label();
-        windows.add(&second, Some("/b".into()));
+        windows.add(&second, Some("/b".into()), None);
         let third = windows.next_label();
-        windows.add(&third, None);
-        // Showing another workspace keeps the window where it is.
+        windows.add(&third, None, None);
+        // Showing another workspace keeps the window where it is, zoomed as it is.
         assert!(windows.show(MAIN, Path::new("/c")));
         let saved = windows.saved();
         assert_eq!(
@@ -459,10 +494,12 @@ mod tests {
                 Saved {
                     workspace: "/c".into(),
                     place: Some(place(10.0, 20.0)),
+                    zoom: Some(1.25),
                 },
                 Saved {
                     workspace: "/b".into(),
                     place: None,
+                    zoom: None,
                 },
             ]
         );
@@ -476,18 +513,22 @@ mod tests {
             Saved {
                 workspace: "/gone".into(),
                 place: Some(place(0.0, 0.0)),
+                zoom: None,
             },
             Saved {
                 workspace: "/b".into(),
                 place: Some(place(3000.0, 0.0)),
+                zoom: Some(9.0),
             },
             Saved {
                 workspace: "/forgotten".into(),
                 place: None,
+                zoom: None,
             },
             Saved {
                 workspace: "/a".into(),
                 place: Some(place(100.0, 50.0)),
+                zoom: Some(1.5),
             },
         ];
         let known: Vec<PathBuf> = ["/a", "/b", "/gone"].map(PathBuf::from).into();
@@ -501,14 +542,16 @@ mod tests {
         assert_eq!(
             reopened,
             [
-                // Its screen is unplugged: placed afresh.
+                // Its screen is unplugged: placed afresh; a zoom it can't have: actual size.
                 Saved {
                     workspace: "/b".into(),
                     place: None,
+                    zoom: None,
                 },
                 Saved {
                     workspace: "/a".into(),
                     place: Some(place(100.0, 50.0)),
+                    zoom: Some(1.5),
                 },
             ]
         );
@@ -517,12 +560,12 @@ mod tests {
     #[test]
     fn windows_stay_in_the_order_they_opened() {
         let windows = Windows::default();
-        windows.add(MAIN, None);
+        windows.add(MAIN, None, None);
         let second = windows.next_label();
-        windows.add(&second, Some("/b".into()));
+        windows.add(&second, Some("/b".into()), None);
         windows.remove(MAIN);
         let third = windows.next_label();
-        windows.add(&third, Some("/c".into()));
+        windows.add(&third, Some("/c".into()), None);
         let labels: Vec<_> = windows.list().into_iter().map(|w| w.label).collect();
         assert_eq!(labels, ["space-1", "space-2"]);
         assert_eq!(windows.showing(Path::new("/a"), None), None);

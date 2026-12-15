@@ -1,5 +1,8 @@
 // Zooming the whole window in and out, as in a browser: ⌘+ / ⌘− / ⌘0 (Ctrl
-// elsewhere). The level is kept per device, like the sidebar's width.
+// elsewhere). Each window has its own level, kept with the window for the
+// next start (windows.rs); a new window takes the level of the one it's
+// opened from. The level used last is also kept on the device, for a window
+// that has none yet.
 //
 // What's in the title bar zooms too, as in Notion. On macOS the window's own
 // buttons don't, and stay where they are, so the bar keeps its height and the
@@ -7,9 +10,10 @@
 // styles do that with `--chrome-zoom` (see styles/window.css).
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { errorText } from "./api.ts";
+import { api, errorText } from "./api.ts";
 import { log } from "./devlog.ts";
 import { isMac } from "./shortcuts.ts";
+import { thisWindow } from "./windows.ts";
 
 /** The steps browsers use. */
 const ZOOM_LEVELS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
@@ -40,12 +44,19 @@ export function nextZoom(level: number, key: ZoomKey): number {
   return [...ZOOM_LEVELS].reverse().find((l) => l < level - 0.001) ?? ZOOM_LEVELS[0];
 }
 
-function saved(): number {
+const isLevel = (level: unknown): level is number => ZOOM_LEVELS.includes(level as (typeof ZOOM_LEVELS)[number]);
+
+/** The level a window starts at: its own, kept with it, or else the one used last on the device. */
+export function startZoom(own: number | null | undefined, usedLast: unknown): number {
+  if (isLevel(own)) return own;
+  return isLevel(usedLast) ? usedLast : 1;
+}
+
+function usedLast(): number | null {
   try {
-    const level = Number(localStorage.getItem(KEY));
-    return ZOOM_LEVELS.includes(level as (typeof ZOOM_LEVELS)[number]) ? level : 1;
+    return Number(localStorage.getItem(KEY));
   } catch {
-    return 1;
+    return null;
   }
 }
 
@@ -62,6 +73,12 @@ async function apply() {
   }
 }
 
+function setLevel(start: number) {
+  level = start;
+  if (level !== 1) void apply();
+  listeners.forEach((f) => f(level));
+}
+
 /** Zoom by a key's step (as ⌘+ / ⌘− / ⌘0 do), and keep the level for next time. */
 export function zoom(key: ZoomKey) {
   const next = nextZoom(level, key);
@@ -69,10 +86,11 @@ export function zoom(key: ZoomKey) {
   level = next;
   void apply();
   listeners.forEach((f) => f(level));
+  api.windowZoom(level).catch((e) => log("warn", "ui", `Couldn't keep the window's zoom: ${errorText(e)}`));
   try {
     localStorage.setItem(KEY, String(level));
   } catch {
-    // Not kept: it resets on the next start, nothing worse.
+    // Not kept for a new window: it starts at actual size, nothing worse.
   }
 }
 
@@ -87,11 +105,13 @@ export function useZoom(): number {
   return now;
 }
 
-/** Restores the saved level and listens for the keys. Only in the app. */
+/** Restores this window's level and listens for the keys. Only in the app. */
 export function setUpZoom() {
   if (!("__TAURI_INTERNALS__" in window)) return;
-  level = saved();
-  if (level !== 1) void apply();
+  void api.windowList().then(
+    (list) => setLevel(startZoom(list.find((w) => w.label === thisWindow())?.zoom, usedLast())),
+    () => setLevel(startZoom(null, usedLast())),
+  );
 
   window.addEventListener(
     "keydown",

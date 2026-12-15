@@ -185,6 +185,7 @@ pub fn run() {
             windows::window_list,
             windows::window_show,
             windows::window_open,
+            windows::window_zoom,
             pages::list_pages,
             pages::read_page,
             pages::import_markdown,

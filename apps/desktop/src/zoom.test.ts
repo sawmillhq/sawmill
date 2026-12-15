@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { nextZoom, zoomKey } from "./zoom.ts";
+import { nextZoom, startZoom, zoomKey } from "./zoom.ts";
 
 const press = (init: Partial<KeyboardEvent>) =>
   ({ key: "", code: "", metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...init }) as KeyboardEvent;
@@ -28,4 +28,12 @@ test("steps like a browser and stops at the ends", () => {
   expect(nextZoom(2, "in")).toBe(2);
   expect(nextZoom(0.5, "out")).toBe(0.5);
   expect(nextZoom(1.75, "reset")).toBe(1);
+});
+
+test("a window starts at its own level, else the one used last, else actual size", () => {
+  expect(startZoom(1.25, 1.5)).toBe(1.25);
+  expect(startZoom(null, 1.5)).toBe(1.5);
+  expect(startZoom(undefined, 0)).toBe(1);
+  // Only a level a window can have.
+  expect(startZoom(1.3, 7)).toBe(1);
 });

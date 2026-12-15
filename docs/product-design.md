@@ -506,8 +506,10 @@ first starts the scheduled skills of all of them.
   page open last in Library).
 - **"New folder"** is the last row of Library's list, below the folders.
 - **The windows come back** after a restart (#397): those open when the
-  app quit, in the order they opened, each on its workspace and where it
-  was on the screen. One whose workspace is gone is left out; one whose
+  app quit, in the order they opened, each on its workspace, where it
+  was on the screen and at its zoom: page zoom (⌘+, ⌘−) is each
+  window's own, and a new window takes the zoom of the one it's opened
+  from. One whose workspace is gone is left out; one whose
   screen is unplugged is placed afresh. With none, the main window opens
   on the workspace last worked in.
 
