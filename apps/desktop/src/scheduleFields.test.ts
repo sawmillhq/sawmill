@@ -68,9 +68,9 @@ function newSchedule() {
   act(() =>
     root.render(
       createElement(NewSchedule, {
-        spaces: [{ path: SPACE, name: "Team", deviceId: "mac" } as WorkspaceInfo],
-        agents: { [SPACE]: [agent([])] },
-        pages: { [SPACE]: [triage] },
+        workspace: { path: SPACE, name: "Team", deviceId: "mac" } as WorkspaceInfo,
+        agents: [agent([])],
+        pages: [triage],
         onSaved: noop,
         onClose: noop,
       }),

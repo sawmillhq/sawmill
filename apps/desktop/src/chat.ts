@@ -198,9 +198,9 @@ type ChatAsker = (
 ) => Promise<ChatTurn>;
 
 /**
- * The answers being written, in every space. They're kept here rather than
- * in the panel, so an answer carries on while the panel shows another chat
- * or another space's, and several chats can be answering at once.
+ * The answers being written, in every workspace. They're kept here rather
+ * than in the panel, so an answer carries on while the panel shows another
+ * chat or another workspace's, and several chats can be answering at once.
  */
 export class Answers {
   private writing: Answering[] = [];

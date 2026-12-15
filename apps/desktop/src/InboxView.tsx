@@ -29,8 +29,7 @@ import {
   Send,
 } from "lucide-react";
 import type { ActivityRow } from "./activity.ts";
-import type { AgentSummary, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
-import { WorkspaceAvatar } from "./Graphics.tsx";
+import type { AgentSummary, PageSummary, TaskSummary } from "./api.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { BlockView, Card, DecisionView, type From } from "./InboxCard.tsx";
@@ -66,8 +65,6 @@ import { SpaceContext } from "./space.ts";
 interface InboxViewProps {
   /** Every open space's items, the last updated first. */
   items: SpaceItem[];
-  /** The open spaces, with each one's agents and pages by its folder. */
-  spaces: WorkspaceInfo[];
   agents: Record<string, AgentSummary[]>;
   pages: Record<string, PageSummary[]>;
   /** The item that's open; the list without one. */
@@ -191,11 +188,10 @@ export function InboxView(props: InboxViewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Who an item is from: its agent, and its space when there are several.
+  // Who an item is from: its agent.
   const from = (item: SpaceItem): From => {
     const agent = props.agents[item.space]?.find((agent) => agent.id === item.agent);
-    const space = props.spaces.find((space) => space.path === item.space);
-    return { agent, name: agent?.name ?? "An agent", space: props.spaces.length > 1 ? space : undefined };
+    return { agent, name: agent?.name ?? "An agent" };
   };
 
   if (item) {
@@ -218,7 +214,7 @@ export function InboxView(props: InboxViewProps) {
   const all = answersFor(listed, picks);
   const unchosen = all.answers.filter((answer) => !answer.options.length).length;
   if (items.length === 0) {
-    return <InboxOverview overview={overview(props.tasks, props.rows)} spaces={props.spaces} onOpenTask={props.onOpenTask} />;
+    return <InboxOverview overview={overview(props.tasks, props.rows)} onOpenTask={props.onOpenTask} />;
   }
   const card = (item: SpaceItem) => {
     const ref = refOf(item);
@@ -424,13 +420,6 @@ function ItemView({
       <p className="inbox-item-from">
         <AgentIcon icon={from.agent?.icon ?? null} agent={item.agent} workspace={item.space} size={16} />
         <span>{from.name}</span>
-        {from.space && (
-          <>
-            <span className="muted">in</span>
-            <WorkspaceAvatar name={from.space.name} icon={from.space.icon} workspace={from.space.path} size={16} />
-            <span>{from.space.name}</span>
-          </>
-        )}
       </p>
       <header className="page-header">
         <h1 className="page-title">{item.title}</h1>

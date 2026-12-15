@@ -15,9 +15,9 @@ export interface SearchResult {
   key: string;
   icon: "page" | "database" | "skill" | "text" | "create" | "chat";
   /** The page's own icon, shown instead of `icon` (see `PageSummary.icon`). */
-  pageIcon?: { space: string; page: string; icon: string };
+  pageIcon?: { page: string; icon: string };
   title: string;
-  /** Where it is: the space (when there's more than one) and the parent pages. */
+  /** Where it is: the parent pages. */
   detail?: string;
   /** For text matches: the line, split around the match. */
   snippet?: { before: string; matched: string; after: string };
@@ -29,115 +29,86 @@ interface SearchSection {
   results: SearchResult[];
 }
 
-/** An open space, as search sees it. */
-export interface SearchSpace {
+/** The workspace, as search sees it. */
+export interface SearchWorkspace {
   path: string;
-  name: string;
   pages: PageSummary[];
   /** Its agents: a skill, or a page under one, shows its agent's name. */
   agents?: AgentSummary[];
 }
 
-/** Every open space, as search sees it, `current` first: a new page goes there. */
-export function spacesToSearch(
-  open: { path: string; name: string }[],
-  current: { path: string },
-  pages: Record<string, PageSummary[]>,
-  agents: Record<string, AgentSummary[]>,
-): SearchSpace[] {
-  return [...open.filter((w) => w.path === current.path), ...open.filter((w) => w.path !== current.path)].map((w) => ({
-    path: w.path,
-    name: w.name,
-    pages: pages[w.path] ?? [],
-    agents: agents[w.path] ?? [],
-  }));
-}
-
 const MAX_TITLES = 30;
 
 /**
- * Sections for `query` over every open space, the current one (where a new
- * page goes) first. `text` holds each space's matches in page text for the
- * same query, by its path (missing until they arrive). In a new tab
- * (`inTab`) a new page, a new database and a new chat come first, and a query can start a
- * chat too.
+ * Sections for `query` over the workspace. `text` holds its matches in
+ * page text for the same query (missing until they arrive). In a new tab
+ * (`inTab`) a new page, a new database and a new chat come first, and a
+ * query can start a chat too.
  */
 export function searchSections(
-  spaces: SearchSpace[],
+  workspace: SearchWorkspace,
   query: string,
-  text: Record<string, TextMatch[]>,
+  text: TextMatch[] = [],
   inTab = false,
 ): SearchSection[] {
   const q = query.trim();
-  const several = spaces.length > 1;
-  const where = (space: SearchSpace, path?: string) =>
-    [several ? space.name : null, path || null].filter(Boolean).join(" · ") || undefined;
-  const pathOf = (space: SearchSpace, id: string) => ancestry(space.pages, id, space.agents).join(" / ");
+  const { path: space, pages } = workspace;
+  const pathOf = (id: string) => ancestry(pages, id, workspace.agents).join(" / ") || undefined;
   const sections: SearchSection[] = [];
-  const here = spaces[0];
   if (inTab && !q) {
     sections.push({
       label: "New",
       results: [
-        { key: "new-page", icon: "create", title: "New page", detail: several && here ? `in ${here.name}` : undefined, action: { kind: "createPage", title: "" } },
-        { key: "new-database", icon: "database", title: "New database", detail: several && here ? `in ${here.name}` : undefined, action: { kind: "createPage", title: "", database: true } },
+        { key: "new-page", icon: "create", title: "New page", action: { kind: "createPage", title: "" } },
+        { key: "new-database", icon: "database", title: "New database", action: { kind: "createPage", title: "", database: true } },
         { key: "new-chat", icon: "chat", title: "New chat", action: { kind: "newChat", draft: "" } },
       ],
     });
   }
 
-  // Best matches first, from any space; a tie keeps the spaces' order.
-  const titled = spaces
-    .flatMap((space) => searchTitles(space.pages, q).map((page) => ({ space, page })))
-    .sort((a, b) => (q ? titleRank(a.page.title, q) - titleRank(b.page.title, q) : 0))
+  // Best matches first; a tie keeps the pages' order.
+  const titled = searchTitles(pages, q)
+    .sort((a, b) => (q ? titleRank(a.title, q) - titleRank(b.title, q) : 0))
     .slice(0, MAX_TITLES);
   if (titled.length) {
     sections.push({
       label: q ? "Pages" : "All pages",
-      results: titled.map(({ space, page }) => ({
-        key: `page:${space.path}\n${page.id}`,
+      results: titled.map((page) => ({
+        key: `page:${page.id}`,
         icon: page.kind === "database" ? "database" : page.kind === "skill" ? "skill" : "page",
-        pageIcon: page.icon ? { space: space.path, page: page.id, icon: page.icon } : undefined,
+        pageIcon: page.icon ? { page: page.id, icon: page.icon } : undefined,
         title: page.title || "Untitled",
-        detail: where(space, pathOf(space, page.id)),
-        action: { kind: "openPage", space: space.path, id: page.id },
+        detail: pathOf(page.id),
+        action: { kind: "openPage", space, id: page.id },
       })),
     });
   }
 
+  const byId = new Map(pages.map((p) => [p.id, p]));
   const inText = q
-    ? spaces.flatMap((space) => {
-        const byId = new Map(space.pages.map((p) => [p.id, p]));
-        return (text[space.path] ?? []).flatMap((m) => {
-          const page = byId.get(m.page);
-          return page ? [{ space, page, m }] : [];
-        });
+    ? text.flatMap((m) => {
+        const page = byId.get(m.page);
+        return page ? [{ page, m }] : [];
       })
     : [];
   if (inText.length) {
     sections.push({
       label: "In pages",
-      results: inText.map(({ space, page, m }) => ({
-        key: `text:${space.path}\n${m.page}`,
+      results: inText.map(({ page, m }) => ({
+        key: `text:${m.page}`,
         icon: "text",
-        pageIcon: page.icon ? { space: space.path, page: page.id, icon: page.icon } : undefined,
+        pageIcon: page.icon ? { page: page.id, icon: page.icon } : undefined,
         title: page.title || "Untitled",
-        detail: where(space, m.count > 1 ? `${m.count} matches` : undefined),
+        detail: m.count > 1 ? `${m.count} matches` : undefined,
         snippet: { before: m.before, matched: m.matched, after: m.after },
-        action: { kind: "openPage", space: space.path, id: m.page, reveal: q },
+        action: { kind: "openPage", space, id: m.page, reveal: q },
       })),
     });
   }
 
   const create: SearchResult[] = [];
-  if (q && here && !here.pages.some((p) => p.title.toLowerCase() === q.toLowerCase())) {
-    create.push({
-      key: "create",
-      icon: "create",
-      title: `New page “${q}”`,
-      detail: several ? `in ${here.name}` : undefined,
-      action: { kind: "createPage", title: q },
-    });
+  if (q && !pages.some((p) => p.title.toLowerCase() === q.toLowerCase())) {
+    create.push({ key: "create", icon: "create", title: `New page “${q}”`, action: { kind: "createPage", title: q } });
   }
   if (q && inTab) create.push({ key: "new-chat", icon: "chat", title: `New chat “${q}”`, action: { kind: "newChat", draft: q } });
   if (create.length) sections.push({ label: "Create", results: create });

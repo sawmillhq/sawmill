@@ -33,9 +33,9 @@ export interface AgentActions {
 export interface PageRows {
   actions: PageActions;
   agentActions: AgentActions;
-  /** The open spaces. */
-  spaces: WorkspaceInfo[];
-  /** Each open space's pages, agents and folders of pages, by its folder. */
+  /** The workspace the window shows. */
+  workspace: WorkspaceInfo;
+  /** Each workspace's pages, agents and folders of pages, by its folder. */
   pages: Record<string, PageSummary[]>;
   agents: Record<string, AgentSummary[]>;
   folders: Record<string, FolderInfo[]>;
@@ -92,7 +92,7 @@ export function SpacePageMenu({
   "open" | "onOpenChange" | "at" | "triggerClass"
 >) {
   const shared = useContext(PageRowsContext);
-  const info = shared?.spaces.find((w) => w.path === space);
+  const info = shared?.workspace.path === space ? shared.workspace : undefined;
   if (!shared || !info) return null;
   const { actions } = shared;
   return (

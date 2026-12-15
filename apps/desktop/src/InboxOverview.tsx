@@ -2,18 +2,14 @@
 // shows where the work stands instead, as tasks: those at work, those
 // ready for their next step, and those done today (inboxTasks.ts).
 import { CircleCheck, Inbox, ListChecks } from "lucide-react";
-import type { WorkspaceInfo } from "./api.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import type { Overview, TaskLine } from "./inboxTasks.ts";
 
 export function InboxOverview({
   overview,
-  spaces,
   onOpenTask,
 }: {
   overview: Overview;
-  /** The open spaces: each task says which it's in when there are several. */
-  spaces: WorkspaceInfo[];
   onOpenTask: (space: string, task: string) => void;
 }) {
   const { working, next, done, moreNext } = overview;
@@ -28,7 +24,6 @@ export function InboxOverview({
       </div>
     );
   }
-  const spaceName = (path: string) => (spaces.length > 1 ? spaces.find((s) => s.path === path)?.name : undefined);
   const group = (title: string, lines: TaskLine[], sign: "working" | "next" | "done", more = 0) =>
     lines.length > 0 && (
       <section aria-label={title}>
@@ -47,7 +42,7 @@ export function InboxOverview({
                   <span className="chat-list-line muted small">
                     {sign === "working" && <SawSpinner size={12} />}
                     {sign === "done" && <CircleCheck className="activity-finished" size={13} aria-hidden />}
-                    {[line, spaceName(space)].filter(Boolean).join(" · ")}
+                    {line}
                   </span>
                 </span>
               </button>

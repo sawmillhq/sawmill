@@ -45,7 +45,7 @@ it("runs a skill from its row in the sidebar, not a page under it", () => {
   act(() =>
     root.render(
       createElement(AgentList, {
-        spaces: [{ path: SPACE, name: "Team" } as WorkspaceInfo],
+        workspace: { path: SPACE, name: "Team" } as WorkspaceInfo,
         agents: { [SPACE]: [agent] },
         pages: { [SPACE]: [triage, policy] },
         open: null,
@@ -111,8 +111,6 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           onOpenLink: noop,
           onOpenPage: noop,
           onOpenAgent: noop,
-          elsewhere: [],
-          onChatIn: noop,
           onConnect: noop,
           onClose: noop,
           startWith,

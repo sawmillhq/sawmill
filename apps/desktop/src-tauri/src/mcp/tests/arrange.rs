@@ -1,4 +1,4 @@
-//! How pages look and where they are, and the space's name
+//! How pages look and where they are, and the workspace's name
 //! (`update_page`'s icon and display options, `tools/arrange.rs`).
 
 use serde_json::{Value, json};
@@ -208,7 +208,7 @@ fn an_agent_renames_the_space_and_sets_its_icon() {
     assert_eq!(ws.name().as_deref(), Some("Studio"));
     assert_eq!(
         agent.history()[0],
-        "Claude Code <claude-code@agents.invalid> | Rename the space to “Studio”"
+        "Claude Code <claude-code@agents.invalid> | Rename the workspace to “Studio”"
     );
     agent.ask("update_space", json!({ "icon": "" }));
     assert_eq!(ws.icon(), None);

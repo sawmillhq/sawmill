@@ -1,18 +1,8 @@
-// The Trash of every open space as one list (TrashView.tsx). What's in it
-// is read from each space's history (src-tauri/src/trash.rs), and its
-// chats deleted on this device.
+// What the Trash shows of an item (TrashView.tsx). What's in it is read
+// from the workspace's history (src-tauri/src/trash.rs), and its chats
+// deleted on this device.
 import type { TrashItem } from "./api.ts";
 import { chatWhen } from "./chat.ts";
-
-/** An item and the space it's in, by folder. */
-export type SpaceTrashItem = TrashItem & { space: string };
-
-/** Every open space's items in one list, the last deleted first; spaces left out of `open` aren't there. */
-export function allDeleted(bySpace: Record<string, TrashItem[]>, open: string[]): SpaceTrashItem[] {
-  return open
-    .flatMap((space) => (bySpace[space] ?? []).map((item) => ({ ...item, space })))
-    .sort((a, b) => b.time - a.time);
-}
 
 /** Whether `query` is in an item's title or where it was, ignoring case. */
 export function matches(item: TrashItem, query: string): boolean {
@@ -38,11 +28,4 @@ export function trashLine(item: TrashItem, now = Date.now(), locale?: string): s
   const deleted = item.kind === "chat" ? when : `${when} by ${item.by || "someone"}`;
   const where = whereItWas(item);
   return where ? `${where} · ${deleted}` : deleted;
-}
-
-/** The keys of `items` by their space, to delete forever one call per space. */
-export function keysBySpace(items: SpaceTrashItem[]): Map<string, string[]> {
-  const keys = new Map<string, string[]>();
-  for (const item of items) keys.set(item.space, [...(keys.get(item.space) ?? []), item.key]);
-  return keys;
 }

@@ -19,12 +19,8 @@ describe("modeOf", () => {
 
 describe("pageGoes", () => {
   it("opens a page beside what Work holds, and in Library's main pane", () => {
-    expect(pageGoes("work", "/s", "/s")).toBe("beside");
-    expect(pageGoes("library", "/s", "/s")).toBe("main");
-  });
-
-  it("opens a page of another space in Library: the side pane shows the space at hand", () => {
-    expect(pageGoes("work", "/other", "/s")).toBe("main");
+    expect(pageGoes("work")).toBe("beside");
+    expect(pageGoes("library")).toBe("main");
   });
 });
 

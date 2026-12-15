@@ -11,7 +11,7 @@ import { useAddPage } from "./AddPageDialog.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type InboxItem, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
+import { type AgentSummary, type FolderInfo, type InboxItem, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
@@ -40,7 +40,7 @@ import { pageBeside, trail } from "./pageTree.ts";
 import { chatPlace } from "./preferences.ts";
 import { NewTabSearch, Search } from "./Search.tsx";
 import { Settings, type SettingsSection } from "./Settings.tsx";
-import { type SearchAction, spacesToSearch } from "./search.ts";
+import type { SearchAction, SearchWorkspace } from "./search.ts";
 import { inCodeBlock, useModHeldMark, useShortcuts } from "./shortcuts.ts";
 import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -69,6 +69,7 @@ import { useCloseGone, useCollapsedFolders, useKeepPlace, useStartPlace } from "
 // The same empty lists every time, so what depends on them isn't redone.
 const NO_PAGES: PageSummary[] = [];
 const NO_AGENTS: AgentSummary[] = [];
+const NO_FOLDERS: FolderInfo[] = [];
 
 /** What a chat starts with: who it's with, and an existing chat, a draft or a question to ask. */
 type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask };
@@ -406,7 +407,7 @@ export function WorkspaceView({
   // pane (modes.ts); an agent's skill, a page under one, or a task, in
   // Work's main pane. `list`: the space's pages, newer than what this render has.
   const openPage = (space: string, id: string, find: string | null = null, list = pages[space]) =>
-    !workOf(space, id, list) && pageGoes(mode, space, current.path) === "beside" ? side.open(id, find) : void select(space, id, find);
+    !workOf(space, id, list) && pageGoes(mode) === "beside" ? side.open(id, find) : void select(space, id, find);
   /**
    * Open a page in the main pane, from a row of the database there or from
    * the side pane; its title may be new, so the page list is read first.
@@ -534,8 +535,7 @@ export function WorkspaceView({
     if (next) void select(current.path, next);
   };
 
-  const searchSpaces = spacesToSearch(open, current, pages, agents);
-  const addPage = useAddPage({ spaces: open, pages, folders, create, onError: setError });
+  const addPage = useAddPage({ workspace: current.name, pages: shownPages, folders: folders[current.path] ?? NO_FOLDERS, create, onError: setError });
 
   // From ⌘K, or from a new tab (`inTab`), where what's chosen takes the tab's place, a page in the main pane.
   const runSearch = (action: SearchAction, inTab = false) => {
@@ -547,6 +547,7 @@ export function WorkspaceView({
 
   // What "[[" links to in the current space. One object, as the editors read it once per change.
   const shownAgents = currentAgents ?? NO_AGENTS;
+  const searched = useMemo<SearchWorkspace>(() => ({ path: current.path, pages: shownPages, agents: shownAgents }), [current.path, shownPages, shownAgents]);
   const linkable = useMemo<Linkable>(
     () => ({ pages: shownPages, agents: shownAgents, onPageCreated: reloadCurrent }),
     [shownPages, shownAgents, reloadCurrent],
@@ -668,7 +669,7 @@ export function WorkspaceView({
 
   return (
     <SpaceContext.Provider value={current.path}>
-      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, spaces: open, pages, agents, folders, openInNewTab }}>
+      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, workspace: current, pages, agents, folders, openInNewTab }}>
       <div
         inert={adding}
         className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
@@ -751,10 +752,10 @@ export function WorkspaceView({
             {notices}
             <div className="main-scroll">
               {main?.kind === "new" ? (
-                <NewTabSearch key={tabs.strip.at} spaces={searchSpaces} onAction={(action) => runSearch(action, true)} />
+                <NewTabSearch key={tabs.strip.at} workspace={searched} onAction={(action) => runSearch(action, true)} />
               ) : main?.kind === "schedules" ? (
                 <SchedulesView
-                  spaces={open}
+                  workspace={current}
                   agents={agents}
                   pages={pages}
                   onOpen={(space, id) => void select(space, id)}
@@ -763,19 +764,17 @@ export function WorkspaceView({
                   onError={setError}
                 />
               ) : main?.kind === "done" ? (
-                <DoneTasksView tasks={done} agents={agents} spaces={open} onOpen={(space, id) => void select(space, id)} />
+                <DoneTasksView tasks={done} agents={agents} onOpen={(space, id) => void select(space, id)} />
               ) : main?.kind === "activity" ? (
                 <ActivityView
                   rows={activityRows}
                   agents={agents}
-                  spaces={open}
                   onOpen={openActivity}
                   onDelete={(row) => void deleteChat(row)}
                 />
               ) : main?.kind === "inbox" ? (
                 <InboxView
                   items={shownInbox}
-                  spaces={open}
                   agents={agents}
                   pages={pages}
                   open={main.item}
@@ -892,8 +891,6 @@ export function WorkspaceView({
             onOpenLink={(href) => void openLink(href, chatMain)}
             onOpenPage={(id) => openPage(current.path, id)}
             onOpenAgent={(id) => void selectAgent(current.path, id, true)}
-            elsewhere={open.filter((w) => w.path !== current.path).map((w) => ({ space: w.path, name: w.name, agents: agents[w.path] ?? [] }))}
-            onChatIn={(space, agent, draft) => newChat({ space, agent }, draft)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatPlace.set("off")}
             startWith={chatWith}
@@ -916,15 +913,15 @@ export function WorkspaceView({
         )}
         {newTab.menu}
         {dialog === "search" && (
-          <Search spaces={searchSpaces} onAction={runSearch} onClose={() => setDialog(null)} />
+          <Search workspace={searched} onAction={runSearch} onClose={() => setDialog(null)} />
         )}
         {addPage.dialog}
         {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
         {dialog === "trash" && (
-          <TrashView spaces={open} onRestored={(space, item) => (item.kind === "chat" ? listChats(space) : void reload(space))} onError={setError} onClose={() => setDialog(null)} />
+          <TrashView workspace={current.path} onRestored={(item) => (item.kind === "chat" ? listChats(current.path) : void reload(current.path))} onError={setError} onClose={() => setDialog(null)} />
         )}
         {dialog === "schedule" && (
-          <NewSchedule spaces={open} agents={agents} pages={pages} onSaved={(space) => void reload(space)} onClose={() => setDialog(null)} />
+          <NewSchedule workspace={current} agents={shownAgents} pages={shownPages} onSaved={reloadCurrent} onClose={() => setDialog(null)} />
         )}
         {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
         {dialog === "settings" && (
