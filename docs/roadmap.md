@@ -268,7 +268,7 @@ repository with folders in place of spaces, and agents that belong to it.
 - [x] **Folders: the format** (#390, #391).
 - [x] **Folders in the window.** Folders in the sidebar (#392, #394); one
       workspace in a window, with a switch and "Open in new window" (#393, #395).
-- [x] **What only served several repositories goes** (#398, #400, PR #PRNUM).
+- [x] **What only served several repositories goes** (#398, #400, PR #403).
 
 ### Drafts, review and the rest
 
