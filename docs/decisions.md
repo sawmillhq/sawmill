@@ -10,6 +10,15 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-15: No step that brings a space into another workspace
+
+The plan of 2026-12-14 had a step that brings an existing space into
+another workspace as a folder, so today's spaces could become one
+repository. Nobody needs it: the only spaces are a few for testing, with
+one person using them, and they can be made again as folders. Dropped;
+the step that takes out what only served several repositories follows the
+window directly.
+
 ## 2026-12-14: One repository per workspace, with folders in place of spaces
 
 Each space being its own Git repository made it unclear where agents
