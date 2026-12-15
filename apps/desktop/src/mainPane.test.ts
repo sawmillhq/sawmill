@@ -183,7 +183,7 @@ const shows = () =>
       ? "new tab"
       : main()?.querySelector(".agent-page-home")
         ? "agent"
-        : main()?.textContent?.includes("Nothing in your Inbox")
+        : main()?.textContent?.includes("Nothing in your Inbox") || main()?.querySelector(".inbox-list")
           ? "inbox"
           : main()?.querySelector(".ProseMirror")
             ? "page"
@@ -325,8 +325,10 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
   await showing("chat", "Work");
   expect(activityRow("Seeds to buy")).toBeNull();
 
+  // Home opens in Work too, the mode the window was in: on its Inbox, as it has no tab of Work.
   await switchTo("Home, 1 in the Inbox");
   await vi.waitFor(() => expect(document.querySelector(".workspace-switch .space-name")?.textContent).toBe("Home"));
+  await showing("inbox", "Work");
   await vi.waitFor(() => expect(activityRow("Seeds to buy")).not.toBeNull());
   expect(activityRow("Plan the week")).toBeNull();
   expect(document.querySelector(".workspace-switch .sidebar-count")).toBeNull();
@@ -334,8 +336,10 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
   await vi.waitFor(() => expect(treeRow("Garden")).toBe(true));
   expect(treeRow("Notes")).toBe(false);
 
-  // Back in Team, its tab shows what it was left on.
+  // Back in Team, in Library, where the window was: on the page open last. Its conversation is in its tab in Work.
   await switchTo("Team");
+  await showing("page", "Library");
+  await click(button("Work"));
   await showing("chat", "Work");
   await vi.waitFor(() => expect(document.querySelector(".activity [aria-current='page']")?.getAttribute("aria-label")).toBe("Plan the week"));
   expect(windows).toEqual([{ label: "main", workspace: SPACE }]);

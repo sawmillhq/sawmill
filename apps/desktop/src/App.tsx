@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type WorkspaceEntry, type WorkspaceInfo, api, errorText, events } from "./api.ts";
 import { showUpdate } from "./appUpdates.ts";
 import { log } from "./devlog.ts";
+import type { Mode } from "./modes.ts";
 import { message } from "./Dialogs.tsx";
 import { UpdateDialog } from "./UpdateDialog.tsx";
 import { Welcome } from "./Welcome.tsx";
@@ -20,6 +21,9 @@ export function App() {
   const [chosen, setChosen] = useState<string | null>(null);
   const windows = useWindows();
 
+  // The mode the window shows (modes.ts), which another workspace opens in when switched to.
+  const modeNow = useRef<Mode | null>(null);
+  const [startMode, setStartMode] = useState<Mode | null>(null);
   // Saves the open page: before a restart into an update, or showing
   // another workspace. Set while one is open.
   const saveOpen = useRef(async () => {});
@@ -70,7 +74,9 @@ export function App() {
   // that another window shows brings that window forward instead.
   const switchTo = async (path: string) => {
     await saveOpen.current();
-    if (await api.windowShow(path).catch(() => false)) setChosen(path);
+    if (!(await api.windowShow(path).catch(() => false))) return;
+    setStartMode(modeNow.current);
+    setChosen(path);
   };
 
   if (!spaces) return <div className="splash" />;
@@ -88,6 +94,8 @@ export function App() {
           onSwitch={(path) => void switchTo(path)}
           scheduleAll={runsSchedules(windows)}
           saveOpen={saveOpen}
+          startMode={startMode}
+          modeNow={modeNow}
         />
       ) : (
         <Welcome onOpened={opened} />

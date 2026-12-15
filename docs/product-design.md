@@ -500,8 +500,10 @@ first starts the scheduled skills of all of them.
 - **"Open in new window"** beside a workspace in the list gives it a
   window of its own. A workspace shows in one window only: choosing one
   that another window shows brings that window forward.
-- **Each workspace keeps its own tabs,** so switching back finds it as it
-  was left.
+- **Each workspace keeps its own tabs,** and switching keeps the mode:
+  the workspace switched to opens in Work or Library as the window was,
+  on its tab of that mode used last (without one, the Inbox in Work, the
+  page open last in Library).
 - **"New folder"** is the last row of Library's list, below the folders.
 - **Not yet:** the windows open when the app was quit don't come back;
   the main window opens on the workspace last worked in.

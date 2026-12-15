@@ -5,6 +5,7 @@ import {
   type Tabs,
   closeTab,
   closeTabsShowing,
+  inMode,
   isPlace,
   lastTabIn,
   moveTab,
@@ -177,6 +178,27 @@ describe("stepTo", () => {
     const back = stepTo(selectTab(tabs, 0), 0);
     expect(shownIn(back)).toEqual(page("a"));
     expect(back.tabs[1].history.at).toBe(0);
+  });
+});
+
+describe("inMode", () => {
+  it("selects the tab of the mode that was selected last", () => {
+    let tabs = showIn(shown(page("a")), coach, true);
+    tabs = showIn(tabs, page("b"), true);
+    tabs = selectTab(tabs, 1);
+    expect(shownIn(inMode(tabs, "library"))).toEqual(page("b"));
+    expect(shownIn(inMode(selectTab(tabs, 0), "library"))).toEqual(page("a"));
+    expect(shownIn(inMode(tabs, "work"))).toEqual(coach);
+  });
+
+  it("opens the Inbox in a new tab for Work, and selects no tab for Library, when none is of that mode", () => {
+    const library = shown(page("a"));
+    const work = inMode(library, "work");
+    expect(placesOf(work)).toEqual([page("a"), inbox]);
+    expect(work.at).toBe(1);
+    const none = inMode(shown(coach), "library");
+    expect(none.at).toBe(-1);
+    expect(shownIn(none)).toBeNull();
   });
 });
 

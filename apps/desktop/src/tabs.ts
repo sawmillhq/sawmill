@@ -233,19 +233,35 @@ export function savedTabs(tabs: Tabs): string {
   return JSON.stringify({ at: tabs.at, tabs: tabs.tabs.map((t) => t.history) });
 }
 
-/** `workspace`'s tabs; the first time, its places among the tabs every workspace shared before. */
-function loadTabs(workspace: string): Tabs {
+/**
+ * The tabs to open a workspace with in `mode` (the mode the window was in,
+ * coming from another workspace): its tab of that mode selected last, or
+ * without one, the Inbox in a new tab for Work, and no tab selected for
+ * Library (its empty pane, or the page that was open last).
+ */
+export function inMode(tabs: Tabs, mode: Mode): Tabs {
+  const at = lastTabIn(tabs, mode, () => true);
+  if (at >= 0) return selectTab(tabs, at);
+  return mode === "work" ? showIn({ ...tabs, at: tabs.tabs.length - 1 }, { kind: "inbox", item: null }, true) : { ...tabs, at: -1 };
+}
+
+/**
+ * `workspace`'s tabs, in `mode` when it's given (`inMode`); the first
+ * time, its places among the tabs every workspace shared before.
+ */
+function loadTabs(workspace: string, mode: Mode | null): Tabs {
   try {
     const own = localStorage.getItem(KEY(workspace));
-    return own === null ? readTabs(localStorage.getItem(SHARED_KEY), workspace) : readTabs(own);
+    const tabs = own === null ? readTabs(localStorage.getItem(SHARED_KEY), workspace) : readTabs(own);
+    return mode ? inMode(tabs, mode) : tabs;
   } catch {
     return NO_TABS;
   }
 }
 
-/** What `workspace` was left showing, to open on: its selected tab. */
-export function startPlace(workspace: string): Place | null {
-  return shownIn(loadTabs(workspace));
+/** What `workspace` opens on: its selected tab as it was left, or in `mode` (`inMode`). */
+export function startPlace(workspace: string, mode: Mode | null = null): Place | null {
+  return shownIn(loadTabs(workspace, mode));
 }
 
 // ---- in the window ------------------------------------------------------------
@@ -264,8 +280,10 @@ export function useTabs(
   shown: Place | null,
   exists: (place: Place) => boolean,
   go: (place: Place | null, mode: Mode) => void,
+  /** The mode it opens in (`inMode`); null: as it was left. */
+  mode: Mode | null = null,
 ) {
-  const [tabs, setTabs] = useState(() => loadTabs(workspace));
+  const [tabs, setTabs] = useState(() => loadTabs(workspace, mode));
   const history = tabs.tabs[tabs.at]?.history ?? NO_HISTORY;
 
   // Asked for by `inNewTab`: the next place shown opens a tab. `asked`

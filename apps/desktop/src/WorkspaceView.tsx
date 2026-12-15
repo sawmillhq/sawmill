@@ -82,6 +82,8 @@ export function WorkspaceView({
   onSwitch,
   scheduleAll,
   saveOpen,
+  startMode,
+  modeNow,
 }: {
   /** The workspace the window shows. */
   current: WorkspaceInfo;
@@ -98,6 +100,10 @@ export function WorkspaceView({
   scheduleAll: boolean;
   /** Set to what saves the open page. */
   saveOpen: { current: () => Promise<void> };
+  /** The mode to open in, coming from another workspace; null: as the workspace was left. */
+  startMode: Mode | null;
+  /** Set to the mode the sidebar shows, for the next workspace switched to. */
+  modeNow: { current: Mode | null };
 }) {
   // Every open workspace keeps syncing, and its Inbox counts on the switch;
   // the window shows only `current` (product-design.md, "One workspace in a window").
@@ -109,7 +115,7 @@ export function WorkspaceView({
   const selected = main?.kind === "page" ? main : null;
   const openAgent = main?.kind === "agent" ? main : null;
   // What the selected tab showed when the workspace was left, which it opens on.
-  const [start] = useState(() => startPlace(current.path));
+  const [start] = useState(() => startPlace(current.path, startMode));
   // The folders whose pages are hidden in Library.
   const { collapsed, toggle: toggleFolder } = useCollapsedFolders();
   // "Add workspace…": the welcome screen over the window.
@@ -479,8 +485,12 @@ export function WorkspaceView({
               ? openBlank(place.mode)
             : openInbox(place.item);
   // The main pane's tabs, each with its own back and forward.
-  const tabs = useTabs(current.path, shownPlace, stillThere, (place, to) =>
-    void (place ? show(place) : to === "work" ? openInbox() : showNothing()),
+  const tabs = useTabs(
+    current.path,
+    shownPlace,
+    stillThere,
+    (place, to) => void (place ? show(place) : to === "work" ? openInbox() : showNothing()),
+    startMode,
   );
   // A tab whose page is gone from its space's list (to the Trash, here or
   // elsewhere, with a page above it too) closes, once the selected tab has
@@ -500,6 +510,7 @@ export function WorkspaceView({
   // showed. With no such tab only the sidebar changes: the tabs stay.
   const left = useLeft(mode, chatNow, showingChat);
   const sidebarMode = useSidebarMode(mode, tabs.strip.tabs[tabs.strip.at]?.id);
+  modeNow.current = sidebarMode.shown;
   const switchMode = (to: Mode) => {
     const at = tabs.lastIn(to);
     if (to === mode || at < 0) return sidebarMode.browse(to);
