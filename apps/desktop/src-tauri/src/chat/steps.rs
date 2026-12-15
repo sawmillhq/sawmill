@@ -9,7 +9,7 @@ use docsync::Workspace;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ai::device::{self, OnDevice};
+use crate::ai::device::{self, OnDevice, Workspaces};
 use crate::tree;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -82,8 +82,9 @@ fn on_device(tool: &str, input: &Value) -> Option<(&'static str, &'static str, O
 /// How much of a command a step shows; asking shows all of it.
 const STEP_WHAT: usize = 120;
 
-/// What asking to use `tool` with `input` says, in the space at `space`.
-pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>, space: &Path) -> Asking {
+/// What asking to use `tool` with `input` says. The folder it offers holds
+/// none of `workspaces` and is in none: pages change through the app.
+pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>, workspaces: &Workspaces) -> Asking {
     let (does, what) = match on_device(tool, input) {
         // A file or folder whole, but from the home folder ("~/…").
         Some((does, _, what)) if matches!(tool, "Read" | "Write" | "Edit" | "Glob") => (
@@ -102,11 +103,9 @@ pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>, space:
     };
     let why = why.filter(|why| !why.trim().is_empty() && !repeats(why));
     let reading = reading(tool, input);
-    // A space's pages change through the app, never as files.
-    let space = fs::canonicalize(space).unwrap_or_else(|_| space.to_path_buf());
     let folder = reading
         .and_then(|path| device::folder_to_give(Path::new(path), device::home_folder().as_deref()))
-        .filter(|folder| !folder.starts_with(&space) && !space.starts_with(folder));
+        .filter(|folder| !workspaces.meet(folder));
     Asking {
         id,
         does,
@@ -657,7 +656,7 @@ mod tests {
             "Glob",
             &input,
             Some("*/*".into()),
-            Path::new("/space"),
+            &Workspaces::default(),
         );
         assert_eq!(asked.does, "Look through the files in");
         assert_eq!(asked.what.as_deref(), Some("/elsewhere/email"));
@@ -666,26 +665,37 @@ mod tests {
     }
 
     #[test]
-    fn asking_to_read_offers_the_project_folder_but_never_a_space() {
+    fn asking_to_read_offers_the_project_folder_but_never_a_workspace() {
         let dir = tempfile::tempdir().unwrap();
         let project = fs::canonicalize(dir.path()).unwrap().join("email");
         fs::create_dir_all(project.join(".git")).unwrap();
         fs::create_dir_all(project.join("rules")).unwrap();
         fs::write(project.join("rules/auto.yaml"), "").unwrap();
-        let read = |path: &Path, space: &Path| {
-            asking("r1".into(), "Read", &json!({ "file_path": path }), None, space).folder
+        let read = |path: &Path, workspaces: &[&Path]| {
+            let workspaces = Workspaces::new(workspaces.iter().map(|w| w.to_path_buf()));
+            asking(
+                "r1".into(),
+                "Read",
+                &json!({ "file_path": path }),
+                None,
+                &workspaces,
+            )
+            .folder
         };
+        let space = dir.path().join("space");
+        fs::create_dir_all(&space).unwrap();
         assert_eq!(
-            read(&project.join("rules/auto.yaml"), Path::new("/space")),
+            read(&project.join("rules/auto.yaml"), &[&space]),
             Some(project.clone())
         );
-        assert_eq!(read(&project.join("rules/auto.yaml"), &project), None);
+        // A workspace on this device, whichever one the conversation is in.
+        assert_eq!(read(&project.join("rules/auto.yaml"), &[&space, &project]), None);
         let run = asking(
             "r2".into(),
             "Bash",
             &json!({ "command": "ls" }),
             None,
-            Path::new("/space"),
+            &Workspaces::default(),
         );
         assert_eq!(run.folder, None);
     }
@@ -699,7 +709,7 @@ mod tests {
                 "Bash",
                 &json!({ "command": command }),
                 Some("Tidy up".into()),
-                Path::new("/space")
+                &Workspaces::default()
             ),
             Asking {
                 id: "r1".into(),
@@ -710,7 +720,7 @@ mod tests {
             }
         );
         assert_eq!(
-            asking("r2".into(), "Odd", &json!({}), None, Path::new("/space")).does,
+            asking("r2".into(), "Odd", &json!({}), None, &Workspaces::default()).does,
             "Use Odd"
         );
     }

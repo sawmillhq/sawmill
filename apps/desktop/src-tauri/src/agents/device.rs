@@ -9,9 +9,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use docsync::Workspace;
-use tauri::State;
+use tauri::{AppHandle, State};
 
-use crate::ai::device::{Access, OnDevice};
+use crate::ai::device::{Access, OnDevice, Workspaces};
 use crate::commands::{self, AppState, CmdResult};
 use crate::devlog;
 
@@ -56,21 +56,25 @@ pub async fn agent_device(state: State<'_, AppState>, workspace: PathBuf, id: St
 /// Set what agent `id` may use on this device. Returns it as kept.
 #[tauri::command]
 pub async fn agent_set_device(
+    app: AppHandle,
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
     access: Access,
 ) -> CmdResult<Access> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_set_device", move || set(&root, &id, access)).await
+    let workspaces = Workspaces::on(&app);
+    commands::blocking("agent_set_device", move || set(&root, &id, access, &workspaces)).await
 }
 
-pub(crate) fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
+/// Keep what agent `id` of the workspace at `root` may use, as checked: no
+/// folder that holds one of `workspaces` (or `root`) or is inside one.
+pub(crate) fn set(root: &Path, id: &str, access: Access, workspaces: &Workspaces) -> CmdResult<Access> {
     let ws = Workspace::new(root);
     if !ws.agent_exists(id) {
         return Err("This agent isn't in the space any more.".into());
     }
-    let kept = access.checked(&[root.to_path_buf()])?;
+    let kept = access.checked(&workspaces.and(root))?;
     write(&ws, id, &kept).map_err(|e| format!("Couldn't keep what the agent may use: {e}"))?;
     devlog::info(
         "agents",
@@ -121,7 +125,7 @@ mod tests {
                 always: true,
             }],
         };
-        let kept = set(dir.path(), &id, access).unwrap();
+        let kept = set(dir.path(), &id, access, &Workspaces::default()).unwrap();
         let ws = Workspace::new(dir.path());
         assert_eq!(read(&ws, &id), kept);
         // Never synced: it's in the device's own folder.
@@ -130,21 +134,35 @@ mod tests {
     }
 
     #[test]
-    fn its_own_space_is_no_folder_to_give() {
+    fn no_workspace_is_a_folder_to_give() {
         let (dir, id) = space();
-        let access = Access {
-            folders: vec![Folder {
-                path: dir.path().join(".docsync"),
-                always: false,
-            }],
-            ..Access::default()
+        let (other, _) = space();
+        let give = |path: &Path, workspaces: &Workspaces| {
+            let access = Access {
+                folders: vec![Folder {
+                    path: path.to_path_buf(),
+                    always: false,
+                }],
+                ..Access::default()
+            };
+            set(dir.path(), &id, access, workspaces)
         };
+        // Its own, even when the app doesn't list it.
         std::fs::create_dir_all(dir.path().join(".docsync")).unwrap();
-        assert!(
-            set(dir.path(), &id, access)
-                .unwrap_err()
-                .contains("holds a space")
-        );
-        assert!(set(dir.path(), "gone", Access::default()).is_err());
+        let problem = give(&dir.path().join(".docsync"), &Workspaces::default()).unwrap_err();
+        assert!(problem.contains("holds a workspace"), "{problem}");
+        // Another on this device: neither it, nor what's in it, nor what holds it.
+        let on_device = Workspaces::new([dir.path().to_path_buf(), other.path().to_path_buf()]);
+        std::fs::create_dir_all(other.path().join("agents")).unwrap();
+        for path in [
+            other.path(),
+            &other.path().join("agents"),
+            other.path().parent().unwrap(),
+        ] {
+            let problem = give(path, &on_device).unwrap_err();
+            assert!(problem.contains("holds a workspace"), "{problem}");
+        }
+        assert!(read(&Workspace::new(dir.path()), &id).folders.is_empty());
+        assert!(set(dir.path(), "gone", Access::default(), &on_device).is_err());
     }
 }
