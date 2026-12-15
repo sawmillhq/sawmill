@@ -29,8 +29,8 @@ pub enum Allow {
     Always,
 }
 
-/// A folder outside the spaces the AI may work in. It reads there without
-/// asking; changing a file asks first, unless `always`.
+/// A folder outside every workspace, which the AI may work in. It reads
+/// there without asking; changing a file asks first, unless `always`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Folder {
     pub path: PathBuf,
@@ -88,19 +88,16 @@ impl Access {
     }
 
     /// As it's kept: each folder where it really is, and once. A folder
-    /// holding one of `spaces`, or inside one, isn't one to give: pages
-    /// change through the workspace's tools.
-    pub fn checked(self, spaces: &[PathBuf]) -> CmdResult<Access> {
-        let spaces: Vec<PathBuf> = spaces
-            .iter()
-            .filter_map(|space| fs::canonicalize(space).ok())
-            .collect();
+    /// holding one of `workspaces`, or inside one, isn't one to give: the
+    /// AI changes pages through the tools of the workspace it works in,
+    /// and never reaches another's.
+    pub fn checked(self, workspaces: &Workspaces) -> CmdResult<Access> {
         let mut kept = Access {
             folders: Vec::new(),
             ..self
         };
         for folder in self.folders {
-            let path = checked_folder(&folder.path, &spaces)?;
+            let path = checked_folder(&folder.path, workspaces)?;
             if !kept.folders.iter().any(|kept| kept.path == path) {
                 kept.folders.push(Folder { path, ..folder });
             }
@@ -109,18 +106,66 @@ impl Access {
     }
 }
 
-fn checked_folder(folder: &Path, spaces: &[PathBuf]) -> CmdResult<PathBuf> {
+impl OnDevice {
+    /// Without the folders that hold one of `workspaces` or are inside
+    /// one: given before that workspace came to this device.
+    pub fn outside(mut self, workspaces: &Workspaces) -> OnDevice {
+        self.access
+            .folders
+            .retain(|folder| !workspaces.meet(&folder.path));
+        self
+    }
+}
+
+/// The workspaces on this device, where they really are: what no folder
+/// given to the AI may hold or be inside ([`Access::checked`]).
+#[derive(Debug, Clone, Default)]
+pub struct Workspaces(Vec<PathBuf>);
+
+impl Workspaces {
+    /// Those of `paths` that are there.
+    pub fn new(paths: impl IntoIterator<Item = PathBuf>) -> Self {
+        Self(
+            paths
+                .into_iter()
+                .filter_map(|path| fs::canonicalize(path).ok())
+                .collect(),
+        )
+    }
+
+    /// Every workspace the app has on this device.
+    pub fn on(app: &AppHandle) -> Self {
+        Self::new(
+            commands::load_settings(app)
+                .workspaces
+                .into_iter()
+                .map(|workspace| workspace.path),
+        )
+    }
+
+    /// These and `root`, which may not be in the app's list yet.
+    pub fn and(&self, root: &Path) -> Self {
+        Self::new(self.0.iter().cloned().chain([root.to_path_buf()]))
+    }
+
+    /// Whether `folder` holds one of them or is inside one.
+    pub fn meet(&self, folder: &Path) -> bool {
+        let folder = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+        self.0
+            .iter()
+            .any(|workspace| folder.starts_with(workspace) || workspace.starts_with(&folder))
+    }
+}
+
+fn checked_folder(folder: &Path, workspaces: &Workspaces) -> CmdResult<PathBuf> {
     let folder =
         fs::canonicalize(folder).map_err(|_| format!("There's no folder “{}”.", folder.display()))?;
     if !folder.is_dir() {
         return Err(format!("“{}” isn't a folder.", folder.display()));
     }
-    if spaces
-        .iter()
-        .any(|space| folder.starts_with(space) || space.starts_with(&folder))
-    {
+    if workspaces.meet(&folder) {
         return Err(
-            "That folder holds a space. The AI changes pages through the app: give it another folder.".into(),
+            "That folder holds a workspace, or is in one. The AI changes pages through the app: give it another folder.".into(),
         );
     }
     Ok(folder)
@@ -205,8 +250,8 @@ pub fn instructions(device: &OnDevice) -> String {
     text
 }
 
-/// Sawyer's folder of its own: one for every space, as Sawyer belongs to
-/// none.
+/// Sawyer's folder of its own: one for every workspace, as Sawyer is a
+/// helper that belongs to none. What's in it is no workspace's pages.
 fn sawyer_home(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_data_dir().ok().map(|dir| dir.join("sawyer"))
 }
@@ -230,12 +275,7 @@ pub async fn sawyer_set_device(app: AppHandle, access: Access) -> CmdResult<Acce
 
 /// Keep what Sawyer may use on this device, as checked.
 pub fn set_sawyer(app: &AppHandle, access: Access) -> CmdResult<Access> {
-    let spaces: Vec<PathBuf> = commands::load_settings(app)
-        .workspaces
-        .into_iter()
-        .map(|space| space.path)
-        .collect();
-    let kept = access.checked(&spaces)?;
+    let kept = access.checked(&Workspaces::on(app))?;
     commands::update_settings(app, |settings| settings.sawyer = kept.clone());
     devlog::info(
         "ai",
@@ -286,7 +326,7 @@ mod tests {
             web: Allow::Ask,
             folders: vec![folder(videos.path(), true), folder(videos.path(), false)],
         };
-        let kept = access.checked(&[]).unwrap();
+        let kept = access.checked(&Workspaces::default()).unwrap();
         let path = fs::canonicalize(videos.path()).unwrap();
         assert_eq!(kept.folders, [folder(&path, true)]);
         assert_eq!((kept.commands, kept.web), (Allow::Always, Allow::Ask));
@@ -299,23 +339,57 @@ mod tests {
     }
 
     #[test]
-    fn a_space_is_no_folder_to_give() {
+    fn a_workspace_is_no_folder_to_give() {
         let space = tempfile::tempdir().unwrap();
         let inside = space.path().join("pages");
         fs::create_dir_all(&inside).unwrap();
+        let workspaces = Workspaces::new([space.path().to_path_buf()]);
         for given in [space.path(), inside.as_path(), space.path().parent().unwrap()] {
             let access = Access {
                 folders: vec![folder(given, false)],
                 ..Access::default()
             };
-            let problem = access.checked(&[space.path().to_path_buf()]).unwrap_err();
-            assert!(problem.contains("holds a space"), "{problem}");
+            let problem = access.checked(&workspaces).unwrap_err();
+            assert!(problem.contains("holds a workspace"), "{problem}");
         }
         let access = Access {
             folders: vec![folder(&space.path().join("no such folder"), false)],
             ..Access::default()
         };
-        assert!(access.checked(&[]).unwrap_err().contains("no folder"));
+        assert!(
+            access
+                .checked(&Workspaces::default())
+                .unwrap_err()
+                .contains("no folder")
+        );
+    }
+
+    #[test]
+    fn a_folder_given_before_a_workspace_came_is_left_out() {
+        let videos = tempfile::Builder::new().prefix("videos").tempdir().unwrap();
+        let space = videos.path().join("acme");
+        fs::create_dir_all(&space).unwrap();
+        let device = Access {
+            folders: vec![folder(videos.path(), true)],
+            ..Access::default()
+        }
+        .on_device("/home".into());
+        assert_eq!(
+            device
+                .clone()
+                .outside(&Workspaces::default())
+                .access
+                .folders
+                .len(),
+            1
+        );
+        assert!(
+            device
+                .outside(&Workspaces::new([space]))
+                .access
+                .folders
+                .is_empty()
+        );
     }
 
     #[test]

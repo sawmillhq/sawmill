@@ -33,7 +33,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
 use crate::agents;
-use crate::ai::device::{self, OnDevice};
+use crate::ai::device::{self, OnDevice, Workspaces};
 use crate::ai::models::{self, Asked, Choice};
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult};
@@ -330,6 +330,7 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 /// stays with the agent it started with; one that's gone from the space
 /// isn't asked. `sawyer` is what Sawyer may use on this device, for a chat
 /// with Sawyer or one making an agent; an agent's is beside it in the space.
+/// Neither reaches a folder that holds one of `workspaces` or is in one.
 /// `task`: the task and step a new chat works on; one that has started
 /// keeps its own, or the one its first report made.
 // Each is something else the question needs.
@@ -341,6 +342,7 @@ pub(crate) fn ask(
     agent: Option<&str>,
     task: Option<OnTask>,
     sawyer: Option<OnDevice>,
+    workspaces: Workspaces,
     question: String,
     with: With,
     model: Option<Choice>,
@@ -368,11 +370,15 @@ pub(crate) fn ask(
     {
         tasks::reopen(&ws, on);
     }
-    // Making an agent is Sawyer's work, with what Sawyer may use.
+    // Making an agent is Sawyer's work, with what Sawyer may use. Never a
+    // folder that holds a workspace: it reaches this one through its
+    // tools, and no other.
+    let workspaces = workspaces.and(root);
     let device = match agent.as_deref() {
         None | Some(NEW_AGENT) => sawyer,
         Some(agent) => Some(agents::device::on_device(&ws, agent)),
-    };
+    }
+    .map(|device| device.outside(&workspaces));
     // What the steps show files from.
     let places = device.clone();
     let with_device = |text: &str| match &device {
@@ -500,7 +506,7 @@ pub(crate) fn ask(
                 input,
                 description,
             } => on_progress(Progress::Asking {
-                asking: steps::asking(id, &tool, &input, description, root),
+                asking: steps::asking(id, &tool, &input, description, &workspaces),
             }),
             Event::Notice { text } => turn.notice = Some(text),
         }
@@ -521,7 +527,7 @@ pub(crate) fn ask(
                 .into_iter()
                 .map(|path| device::Folder { path, always: false }),
         );
-        give_what_it_read(root, made, folders, &read);
+        give_what_it_read(root, made, folders, &read, &workspaces);
     }
     // Read again: it may have been named meanwhile.
     let kept = Chat::change(root, chat_id, |chat| {
@@ -549,7 +555,13 @@ pub(crate) fn ask(
 /// Give the agent `made` the ones of Sawyer's `folders` it was made from:
 /// those it `read` in. It reads there from then on without asking, as
 /// Sawyer did.
-fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read: &[PathBuf]) {
+fn give_what_it_read(
+    root: &Path,
+    made: &str,
+    folders: Vec<device::Folder>,
+    read: &[PathBuf],
+    workspaces: &Workspaces,
+) {
     let read: Vec<PathBuf> = read
         .iter()
         .filter_map(|path| fs::canonicalize(path).ok())
@@ -563,7 +575,7 @@ fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read
             more = true;
         }
     }
-    if more && let Err(e) = agents::device::set(root, made, access) {
+    if more && let Err(e) = agents::device::set(root, made, access, workspaces) {
         crate::devlog::warn("agents", format!("Couldn't give the new agent its folders: {e}"));
     }
 }
@@ -698,6 +710,7 @@ pub async fn chat_ask(
             agent.as_deref(),
             task,
             device::sawyer(&app),
+            Workspaces::on(&app),
             question,
             With::Page(page.as_deref()),
             Some(model),
@@ -795,6 +808,7 @@ fn give_folder(app: &AppHandle, root: &Path, agent: Option<&str>, folder: PathBu
                 root,
                 agent,
                 agents::device::read(&ws, agent).with_folder(folder.clone()),
+                &Workspaces::on(app),
             )?
         }
     };

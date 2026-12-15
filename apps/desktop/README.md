@@ -394,8 +394,8 @@ folder), where it changes files without asking. "On this device"
 (`src/DeviceSettings.tsx`, `src-tauri/src/ai/device.rs`), on an agent's
 page and for Sawyer in Settings › AI (also "Sawyer settings" in the
 picker), adds commands (and so the programs installed, such as ffmpeg) and
-the web, each "Block", "Ask first" or "Allow", and folders outside the
-spaces, where it reads freely and changes files with "Ask first" or
+the web, each "Block", "Ask first" or "Allow", and folders outside every
+workspace on this device (none that holds one or is in one), where it reads freely and changes files with "Ask first" or
 "Allow". They
 become Claude Code's permission rules (`--allowedTools`). That's kept on
 this device only, an agent's in `.docsync/agents/<id>/device.json`

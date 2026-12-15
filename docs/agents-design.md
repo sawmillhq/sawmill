@@ -1264,7 +1264,7 @@ panel.
   protocol still needs checking.
 - **Tools on the device are the device's** (2026-12-04). Sawyer and
   every agent read and write files in a folder of their own. Which folders
-  outside the spaces they may work in too, and whether they may use
+  outside the workspaces they may work in too, and whether they may use
   commands and the web, is set on the agent's page (Sawyer's in Settings ›
   AI) and kept on the device, never synced: the folders are paths on one
   device, and trusting the AI with the shell there is that device's
@@ -1272,7 +1272,13 @@ panel.
   "Allow", and each folder asks before a file is changed or doesn't; "Allow"
   becomes a Claude Code permission rule (`Bash`, `WebFetch`,
   `Edit(//<folder>/**)`). It works in its own folder, not in a space, so
-  pages still change only through the MCP server, which commits them.
+  pages still change only through the MCP server, which commits them. No
+  folder it's given holds a workspace on the device or is inside one,
+  and one given before such a workspace came is left out of a run
+  (2026-12-15): an agent reaches its own workspace only through its
+  tools, and no other. Sawyer is a helper of no workspace, with one
+  folder of its own for all of them, and the tools of the workspace the
+  conversation is in.
   What isn't allowed always is asked in the conversation, one request at a
   time, and so is what Claude Code asks of its own accord (a file outside
   the folders), until [Asks first](#asks-first) covers actions with side
