@@ -8,7 +8,7 @@
 // put the folders in another order. "…" or a right-click opens the page's
 // menu (pageRows.tsx).
 import { useContext, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ChevronDown, ChevronRight, FileText, Files, Plus, Sheet, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, Files, FolderPlus, Plus, Sheet, Zap } from "lucide-react";
 import type { FolderInfo, PageSummary } from "./api.ts";
 import { type FolderActions, FolderHeader, FolderIcon, NewFolderInput } from "./FolderHeader.tsx";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
@@ -44,6 +44,7 @@ export function PageTree({
   onMove,
   onToggleFolder,
   onNamed,
+  onNewFolder,
   folderActions,
 }: {
   pages: PageSummary[];
@@ -63,6 +64,8 @@ export function PageTree({
   onToggleFolder: (folder: string) => void;
   /** The new folder's name, or null for none. */
   onNamed: (name: string | null) => void;
+  /** "New folder", below the folders: name one. */
+  onNewFolder: () => void;
   folderActions: FolderActions;
 }) {
   // Rows are pages too, but they're shown in their database, not here.
@@ -229,10 +232,17 @@ export function PageTree({
             </div>
           );
         })}
-        {naming && <NewFolderInput onDone={onNamed} />}
+        {naming ? (
+          <NewFolderInput onDone={onNamed} />
+        ) : (
+          <button className="tree-new folder-new" onClick={onNewFolder}>
+            <FolderPlus size={14} aria-hidden />
+            <span>New folder</span>
+          </button>
+        )}
         {order.drag && <div className="tree-drop" style={{ top: Math.max(1, order.drag.line - 1), left: 8 }} aria-hidden />}
         {order.drag && (
-          <div className="tree-ghost space-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
+          <div className="tree-ghost folder-ghost" style={{ left: order.drag.x + 12, top: order.drag.y + 8 }} aria-hidden>
             <FolderIcon icon={dragged?.icon ?? null} size={16} />
             <span>{dragged?.name}</span>
           </div>

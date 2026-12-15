@@ -44,7 +44,7 @@ function describe(
 }
 
 /** A space's changes aren't reaching other devices, or its folder is in danger: worth a mark on its row. */
-export function syncTrouble(workspace: WorkspaceInfo, status: SyncStatus | null): boolean {
+function syncTrouble(workspace: WorkspaceInfo, status: SyncStatus | null): boolean {
   return (
     !!workspace.insideCloud ||
     !!workspace.movedTo ||
@@ -79,7 +79,8 @@ function SyncIcon({
 }
 
 /**
- * Sync state at the bottom of the sidebar, one calm line for every space:
+ * Sync state at the bottom of the sidebar, a small icon beside the
+ * workspace for every space, its words in its tooltip:
  * the first space with trouble when there is one (named, when there are
  * several), else the open page's. Click it for a short popup: how things
  * stand, anything that needs doing, and Sync now. Everything else about
@@ -282,9 +283,8 @@ export function SyncStatusBar({
           onClose={() => setSigningIn(false)}
         />
       )}
-      <button className="sync-bar" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className={"icon-button sync-button " + tone} title={label} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>
         <SyncIcon status={status} workspace={workspace} tone={tone} />
-        <span>{label}</span>
       </button>
     </div>
   );

@@ -548,13 +548,14 @@ body.resizing {
   margin-left: 20px;
 }
 
-/* At the bottom of the sidebar, above its sync line, lined up with the rows (.sidebar-row). */
+/* In the sidebar's bottom row, the room its buttons leave. */
 .space-header.workspace-switch {
-  flex: none;
-  margin: 0 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }
 
-/* The name, which opens the list of workspaces, fills the row. */
+/* The name, which opens the list of workspaces, fills it. */
 .workspace-switch > .popover-root:first-child {
   flex: 1;
   min-width: 0;
@@ -580,6 +581,19 @@ body.resizing {
 
 .switch-menu {
   min-width: 240px;
+}
+
+/* A folder being dragged, by the pointer. */
+.folder-ghost {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.folder-ghost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A workspace in the list, with "Open in new window" beside it under the pointer. */
@@ -914,17 +928,13 @@ body.resizing {
   opacity: 1;
 }
 
-/* The workspace above its sync line, apart from the lists above them. */
-.sidebar-bottom {
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
-}
-
 .sidebar-footer {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 8px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
 }
 
 /* A newer version and "What's new": something to look at. */
@@ -1131,6 +1141,16 @@ body.dragging-page .tree-row .disclosure {
 .tree-new:hover {
   background: var(--hover);
   color: var(--text);
+}
+
+/* "New folder", below the folders: one level out, where their icons are. */
+.tree-new.folder-new {
+  gap: 6px;
+  padding-left: 8px;
+}
+
+.tree-new.folder-new > svg {
+  margin: 0 1px 0 3px;
 }
 
 /*

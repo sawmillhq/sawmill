@@ -22,6 +22,7 @@ const props = {
   onMove: noop,
   onToggleFolder: noop,
   onNamed: noop,
+  onNewFolder: noop,
   folderActions: { add: noop, changed: noop, reorder: noop, onError: noop },
 };
 

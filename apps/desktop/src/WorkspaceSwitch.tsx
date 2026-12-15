@@ -3,11 +3,8 @@ import {
   AppWindow,
   Check,
   ChevronsUpDown,
-  CloudAlert,
-  Ellipsis,
   FileText,
   FolderOpen,
-  FolderPlus,
   FolderSearch,
   Pencil,
   Plus,
@@ -43,25 +40,23 @@ async function pickMarkdown(folder: boolean): Promise<string[]> {
 }
 
 /**
- * The workspace the window shows, at the top of the sidebar, and the switch
- * to another (product-design.md, "One workspace in a window"). Its name
- * opens the list of every workspace on the device, each with its Inbox's
- * count and "Open in new window", and "Add workspace…"; the count on the
- * name is the other workspaces'. A workspace that isn't open says why there,
- * with "Locate…" for one whose folder has gone, "Try again" for one that
- * didn't open, and "Remove". "…" or a right-click has what's done to the
- * workspace itself (renaming, its icon, a new folder, importing, its folder in
- * the file manager or a terminal, its settings, deleting), headed
- * "Workspace" as a page's menu is by its kind.
+ * The workspace the window shows, at the bottom of the sidebar beside its
+ * sync, and the switch to another (product-design.md, "One workspace in a
+ * window"). Its name, or a right-click, opens one menu: every workspace on
+ * the device, each with its Inbox's count and "Open in new window", and
+ * "Add workspace…"; then what's done to this workspace (renaming, its
+ * icon, importing, its folder in the file manager or a terminal, its
+ * settings, deleting). The count on the name is the other workspaces'. A
+ * workspace that isn't open says why in the list, with "Locate…" for one
+ * whose folder has gone, "Try again" for one that didn't open, and
+ * "Remove".
  */
 export function WorkspaceSwitch({
   info,
   spaces,
   inboxCounts,
-  trouble,
   onSwitch,
   onAddWorkspace,
-  onNewFolder,
   onImport,
   onRenamed,
   onOpenSettings,
@@ -74,13 +69,9 @@ export function WorkspaceSwitch({
   spaces: WorkspaceEntry[];
   /** How many Inbox items each open workspace has for the person, by its folder. */
   inboxCounts: Record<string, number>;
-  /** How its sync stands, when its changes aren't reaching other devices. */
-  trouble: string | null;
   /** Show another workspace in this window. */
   onSwitch: (path: string) => void;
   onAddWorkspace: () => void;
-  /** Name a new folder of pages, below the others. */
-  onNewFolder: () => void;
   onImport: (sources: string[]) => void;
   onRenamed: (w: WorkspaceInfo) => void;
   onOpenSettings: () => void;
@@ -88,7 +79,6 @@ export function WorkspaceSwitch({
   onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
   onError: (message: string) => void;
 }) {
-  const [switching, setSwitching] = useState(false);
   // Open, and where: under "…", or at the pointer after a right-click.
   const [menu, setMenu] = useState<{ at: Point | null } | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -221,12 +211,13 @@ export function WorkspaceSwitch({
       <Popover
         label="Workspaces"
         className="switch-menu"
-        open={switching}
-        onOpenChange={setSwitching}
+        open={!!menu}
+        at={menu?.at}
+        onOpenChange={(open) => setMenu(open ? { at: null } : null)}
         trigger={(toggle, expanded) => (
           <button
             className="space-toggle"
-            title="Switch workspace"
+            title="Switch workspace, and more for this one"
             aria-label={elsewhere ? `${info.name}: switch workspace, ${elsewhere} in other workspaces' Inbox` : `${info.name}: switch workspace`}
             aria-haspopup="menu"
             aria-expanded={expanded}
@@ -234,7 +225,6 @@ export function WorkspaceSwitch({
           >
             <WorkspaceAvatar name={info.name} icon={info.icon} workspace={info.path} size={18} />
             <span className="space-name">{info.name}</span>
-            {trouble && <CloudAlert size={13} className="space-mark" aria-label={trouble} />}
             {elsewhere > 0 && <span className="sidebar-count" aria-hidden>{elsewhere}</span>}
             <ChevronsUpDown size={13} className="switch-chevron" aria-hidden />
           </button>
@@ -244,41 +234,15 @@ export function WorkspaceSwitch({
           <>
             <div className="db-menu-title">Workspaces</div>
             {spaces.map((entry) => row(entry, close))}
+            {item(<Plus size={14} />, "Add workspace…", onAddWorkspace)}
             <div className="menu-separator" role="separator" />
-            {item(<Plus size={14} />, "Add workspace…", () => (close(), onAddWorkspace()))}
-          </>
-        )}
-      </Popover>
-      <Popover
-        label={info.name}
-        open={!!menu}
-        at={menu?.at}
-        onOpenChange={(open) => setMenu(open ? { at: null } : null)}
-        trigger={(toggle, expanded) => (
-          <button
-            className="icon-button space-action"
-            title="More"
-            aria-label={`More for “${info.name}”`}
-            aria-haspopup="menu"
-            aria-expanded={expanded}
-            onClick={toggle}
-          >
-            <Ellipsis size={15} />
-          </button>
-        )}
-      >
-        {() => (
-          <>
-            <div className="db-menu-title">Workspace</div>
-            {item(<Pencil size={14} />, "Rename", () => setRenaming(true), { first: true })}
+            <div className="db-menu-title">{info.name}</div>
+            {item(<Pencil size={14} />, "Rename", () => setRenaming(true))}
             {item(<SmilePlus size={14} />, info.icon ? "Change icon…" : "Add icon…", () => setPickingIcon(true))}
-            {item(<FolderPlus size={14} />, "New folder", onNewFolder)}
             {item(<FileText size={14} />, "Import Markdown files…", () => void pickMarkdown(false).then((s) => s.length && onImport(s)))}
             {item(<FolderOpen size={14} />, "Import a folder…", () => void pickMarkdown(true).then((s) => s.length && onImport(s)))}
-            <div className="menu-separator" role="separator" />
             {item(<FolderOpen size={14} />, showInFolderLabel(), () => openFolder("show"))}
             {item(<SquareTerminal size={14} />, "Open in terminal", () => openFolder("terminal"))}
-            <div className="menu-separator" role="separator" />
             {item(<Settings size={14} />, "Settings…", onOpenSettings)}
             <div className="menu-separator" role="separator" />
             {item(<Trash2 size={14} />, "Delete workspace…", () => setDeleting(true), { danger: true })}

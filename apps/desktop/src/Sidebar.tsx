@@ -15,7 +15,7 @@ import { Resizer } from "./Resizer.tsx";
 import { SHORTCUTS, keysLabel, tip } from "./shortcuts.ts";
 import { SIDEBAR_WIDTH } from "./sidebarLayout.ts";
 import { SpaceContext } from "./space.ts";
-import { type SpaceSync, SyncStatusBar, syncTrouble } from "./SyncStatusBar.tsx";
+import { type SpaceSync, SyncStatusBar } from "./SyncStatusBar.tsx";
 import { SidebarTitleBar } from "./TitleBar.tsx";
 import { WorkspaceSwitch } from "./WorkspaceSwitch.tsx";
 
@@ -150,8 +150,8 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
  * (product-design.md, "Two modes"); then Work's list (the Inbox, Activity
  * with its new chat, and the agents) or Library's (the favorites and the
  * workspace's folders with their page trees); at the bottom the Trash, then
- * the workspace the window shows with the switch to another
- * (WorkspaceSwitch.tsx) above its sync line. Both lists stay in the page, so each keeps what is folded and
+ * one row: the workspace the window shows with the switch to another
+ * (WorkspaceSwitch.tsx), its sync as an icon, and the app's buttons. Both lists stay in the page, so each keeps what is folded and
  * how far it's scrolled while the other shows.
  */
 export function Sidebar(props: SidebarProps) {
@@ -290,6 +290,7 @@ export function Sidebar(props: SidebarProps) {
                   onMove={(id, move) => props.onMove(path, id, move)}
                   onToggleFolder={props.onToggleFolder}
                   onNamed={newFolder}
+                  onNewFolder={() => setNaming(true)}
                   folderActions={{
                     add: (folder) => {
                       if (props.collapsed.has(folder)) props.onToggleFolder(folder);
@@ -308,65 +309,56 @@ export function Sidebar(props: SidebarProps) {
             <Trash2 size={16} aria-hidden />
             <span>Trash</span>
           </button>
-          {/* The workspace and how its sync stands, together at the bottom. */}
-          <div className="sidebar-bottom">
+          {/* The workspace, how its sync stands and the app's own buttons, in one row at the bottom. */}
+          <div className="sidebar-footer">
             <WorkspaceSwitch
               info={current}
               spaces={spaces}
               inboxCounts={props.inboxCounts}
-              trouble={syncTrouble(current, status) ? "This workspace's changes aren't reaching your other devices" : null}
               onSwitch={props.onSwitch}
               onAddWorkspace={props.onAddWorkspace}
-              onNewFolder={() => {
-                props.onMode("library");
-                setNaming(true);
-              }}
               onImport={(sources) => props.onImport(path, sources)}
               onRenamed={props.onWorkspaceChange}
               onOpenSettings={() => props.onOpenSettings("workspace")}
               onSpacesChange={props.onSpacesChange}
               onError={props.onError}
             />
-            <div className="sidebar-footer">
-              {open.length > 0 && (
-                <SyncStatusBar
-                  spaces={open}
-                  current={path}
-                  onWorkspaceChange={props.onWorkspaceChange}
-                  onSpacesChange={props.onSpacesChange}
-                  onOpenSettings={() => props.onOpenSettings("workspace")}
-                />
-              )}
-              <UpdateButton />
-              {props.newNotes && (
-                <button
-                  className="icon-button notice"
-                  title={`What's new in version ${props.newNotes}`}
-                  aria-label="What's new"
-                  onClick={props.onShowWhatsNew}
-                >
-                  <Sparkles size={15} />
-                </button>
-              )}
+            <SyncStatusBar
+              spaces={open}
+              current={path}
+              onWorkspaceChange={props.onWorkspaceChange}
+              onSpacesChange={props.onSpacesChange}
+              onOpenSettings={() => props.onOpenSettings("workspace")}
+            />
+            <UpdateButton />
+            {props.newNotes && (
+              <button
+                className="icon-button notice"
+                title={`What's new in version ${props.newNotes}`}
+                aria-label="What's new"
+                onClick={props.onShowWhatsNew}
+              >
+                <Sparkles size={15} />
+              </button>
+            )}
+            <button
+              className="icon-button"
+              title={tip("Settings", "openSettings")}
+              aria-label="Settings"
+              onClick={() => props.onOpenSettings()}
+            >
+              <Settings size={15} />
+            </button>
+            {props.onOpenDevPanel && (
               <button
                 className="icon-button"
-                title={tip("Settings", "openSettings")}
-                aria-label="Settings"
-                onClick={() => props.onOpenSettings()}
+                title={tip("Developer panel", "toggleDevPanel")}
+                aria-label="Developer panel"
+                onClick={props.onOpenDevPanel}
               >
-                <Settings size={15} />
+                <SquareTerminal size={15} />
               </button>
-              {props.onOpenDevPanel && (
-                <button
-                  className="icon-button"
-                  title={tip("Developer panel", "toggleDevPanel")}
-                  aria-label="Developer panel"
-                  onClick={props.onOpenDevPanel}
-                >
-                  <SquareTerminal size={15} />
-                </button>
-              )}
-            </div>
+            )}
           </div>
         </div>
       </div>
