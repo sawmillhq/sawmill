@@ -426,8 +426,8 @@ For the `architecture` skill:
   in (`PageSummary::folder`), not its `meta.json`: a page that names a
   folder that's gone shows in the first. The window's `create_page`,
   `create_database_page` and `move_page` take a `folder` for the top
-  level. A space with one folder shows no folder rows (PageTree.tsx), so a
-  test of folder rows needs two.
+  level. A workspace always has a folder: the last can't be deleted, and
+  the upgrade that runs after every sync makes one if a merge left none.
 - A page can be read-only once it's locked from its "…" menu (`locked`
   among its display options in `meta.json`, so it syncs), and a task's
   notes always are (TaskView.tsx). That's `readOnly` on `PageView`,

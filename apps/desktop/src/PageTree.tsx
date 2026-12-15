@@ -1,6 +1,5 @@
-// A space's pages in the sidebar, as a tree. With more than one folder,
-// each folder is a section with its row (FolderHeader.tsx) and its pages;
-// with one, its pages show as they are. Clicking a page opens it and shows
+// A space's pages in the sidebar, as a tree. Each folder is a section with
+// its row (FolderHeader.tsx) and its pages. Clicking a page opens it and shows
 // the pages inside it; clicking the open page again shows or hides them.
 // Drag a page to move it: onto another page to put it inside, or between
 // two to put it there: at the end of a list, out of it; far to the right,
@@ -48,7 +47,7 @@ export function PageTree({
   folderActions,
 }: {
   pages: PageSummary[];
-  /** The space's folders, in order: sections of their own once there are two. */
+  /** The space's folders, in order, each a section. */
   folders: FolderInfo[];
   selected: string | null;
   /** The folders whose pages are hidden. */
@@ -58,7 +57,7 @@ export function PageTree({
   onSelect: (id: string) => void;
   /** "+" by a page: asks what to add inside it. */
   onCreate: (parent: string | null) => void;
-  /** "New page" in an empty folder (undefined: in the space's only one). */
+  /** "New page" in an empty folder (undefined: before the folders are listed). */
   onNewPage: (folder: string | undefined) => void;
   onMove: (id: string, move: PageMove) => void;
   onToggleFolder: (folder: string) => void;
@@ -72,10 +71,9 @@ export function PageTree({
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const tree = useRef<HTMLDivElement>(null);
   const rows = useRowMenus();
-  // One folder shows as no folder at all: its pages, as before there were
-  // folders. Also while a second is named: its row's buttons would only end
-  // the naming (the field's blur), and the row would go with it.
-  const sections: (FolderInfo | undefined)[] = folders.length > 1 ? folders : [undefined];
+  // A workspace always has a folder (the next sync makes one if it has
+  // none); until the folders are listed, the pages show without one.
+  const sections: (FolderInfo | undefined)[] = folders.length ? folders : [undefined];
   const order = useSpaceDrag(
     folders.map((f) => f.id),
     (next) => void folderActions.reorder(next),

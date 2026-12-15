@@ -1,7 +1,7 @@
 // A folder's row in a space's page tree, above its pages: clicking it shows
 // or hides them, "+" asks what to add at its top, and "…" or a right-click
-// has the rest (renaming, its icon, deleting it with its pages). Folders
-// show once a space has more than one (PageTree.tsx).
+// has the rest (renaming, its icon, deleting it with its pages; not the
+// last folder, as a workspace always has one).
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Ellipsis, Folder, Pencil, Plus, SmilePlus, Trash2 } from "lucide-react";
 import { type FolderInfo, failed, spaceApi } from "./api.ts";

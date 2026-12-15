@@ -541,9 +541,9 @@ In Library:
   what to add there, as Notion does: an empty page, an empty database, or
   a page showing a database the space already has (⌘N makes a page). A page an agent changed
   since the person last saw it has a mark.
-- **A space's folders** (2026-12-15): once a space has two, each shows
-  as a row with its icon and name, folding like a page, with its page
-  trees under it; a space with one shows its pages as before. "New
+- **A space's folders** (2026-12-15): each shows as a row with its icon
+  and name, folding like a page, with its page trees under it, even when
+  a space has only one: a workspace always has a folder. "New
   folder" is in the space's menu; a folder's own menu renames it, gives
   it an icon and moves it to the Trash with its pages (the last one
   stays). "+" on its row adds at its top. A page dragged onto a folder's

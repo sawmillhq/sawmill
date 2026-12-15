@@ -41,19 +41,18 @@ it("offers a chevron only on a page with pages under it, and folds them", () => 
   act(() => root.unmount());
 });
 
-it("shows a space's one folder as no folder, and two or more each with their own pages", () => {
+it("shows each folder with its row and its own pages, even a space's only one", () => {
   const host = document.createElement("div");
   const root = createRoot(host);
   const pages = [page("Plans", null, "a"), page("Trip", "Plans", "a"), page("Deals", null, "b")];
   const one = [{ id: "a", name: "Acme", icon: null }];
-  act(() => root.render(createElement(PageTree, { ...props, pages, folders: one })));
+  act(() => root.render(createElement(PageTree, { ...props, pages: pages.slice(0, 2), folders: one })));
+  expect(host.querySelectorAll(".folder-header").length).toBe(1);
+  expect(host.querySelectorAll('.folder[data-folder="a"] [data-page]').length).toBe(2);
+  // Before the folders are listed, the pages show without one.
+  act(() => root.render(createElement(PageTree, { ...props, pages, folders: [] })));
   expect(host.querySelector(".folder-header")).toBeNull();
   expect(host.querySelectorAll("[data-page]").length).toBe(3);
-  // Naming a second folder shows only its field, not the first's row, whose
-  // buttons would just end the naming.
-  act(() => root.render(createElement(PageTree, { ...props, pages, folders: one, naming: true })));
-  expect(host.querySelectorAll(".folder-header").length).toBe(1);
-  expect(host.querySelector(".folder-header input")).not.toBeNull();
 
   const toggled: string[] = [];
   const two = [...one, { id: "b", name: "Sales", icon: null }];

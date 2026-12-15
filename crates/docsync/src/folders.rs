@@ -19,7 +19,9 @@
 //!
 //! A workspace always has a folder: a new one starts with one, and one
 //! from before folders (workspace format 4) gets one, named after it, that
-//! takes every page ([`Workspace::give_pages_a_folder`]).
+//! takes every page ([`Workspace::give_pages_a_folder`]). The last folder
+//! can't be deleted, but two devices can each delete one of the last two;
+//! the upgrade after every sync then makes the first folder again.
 
 use serde_json::{Value, json};
 
@@ -286,6 +288,20 @@ mod tests {
                 std::fs::read(b_dir.path().join(file)).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn a_workspace_that_lost_every_folder_gets_one_again() {
+        let (dir, ws) = workspace();
+        ws.give_pages_a_folder().unwrap();
+        let sales = ws.create_folder("Sales").unwrap();
+        // Two devices each deleted one, and the merge took both.
+        std::fs::remove_dir_all(dir.path().join(FOLDERS_DIR)).unwrap();
+        assert!(ws.list_folders().unwrap().is_empty());
+        assert_eq!(ws.give_pages_a_folder().unwrap(), 1);
+        let folders = ws.list_folders().unwrap();
+        assert_eq!(folders.len(), 1);
+        assert_ne!(folders[0].id, sales);
     }
 
     #[test]

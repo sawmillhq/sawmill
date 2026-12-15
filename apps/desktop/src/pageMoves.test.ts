@@ -199,8 +199,8 @@ test("with folders, Library's places are each folder and its pages, and a page c
     ["folder y", 0],
     ["c", 1],
   ]);
-  // One folder: the top, as before.
-  expect(names(libraryPlaces(inFolders, folders.slice(0, 1)))[0]).toEqual(["top", 0]);
+  // One folder: it, too, then its pages.
+  expect(names(libraryPlaces(inFolders, folders.slice(0, 1)))[0]).toEqual(["folder x", 0]);
   expect(names(folderPlaces(inFolders[0], folders))).toEqual([["folder y", 0]]);
   // A page under another may go to the top of either.
   expect(names(folderPlaces(inFolders[1], folders))).toEqual([

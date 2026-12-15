@@ -102,7 +102,7 @@ export function planSkillMove(pages: PageSummary[], id: string, drop: SkillDrop)
 /**
  * A place the page menu's "Move to an agent…", "Move to Library…" and
  * "Move to folder…" offer (PageMenu.tsx), with how deep it is in its tree:
- * Library's top level (of a space with one folder), a folder's top, an
+ * Library's top level (before its folders are listed), a folder's top, an
  * agent (the page becomes its skill), or a page to go under, Library's or
  * an agent's.
  */
@@ -135,11 +135,11 @@ function treePlaces(pages: PageSummary[], parent: string | null, depth: number):
 
 /**
  * Where a page of an agent's can go in Library: its top level, then its
- * pages; with more than one folder, each folder, then the pages in it.
+ * pages; with folders, each folder, then the pages in it.
  */
 export function libraryPlaces(pages: PageSummary[], folders: FolderInfo[] = []): MovePlace[] {
   const library = pages.filter((p) => !p.agent);
-  if (folders.length < 2) return [{ kind: "top", depth: 0 }, ...treePlaces(library, null, 1)];
+  if (!folders.length) return [{ kind: "top", depth: 0 }, ...treePlaces(library, null, 1)];
   return folders.flatMap((folder): MovePlace[] => [
     { kind: "folder", folder, depth: 0 },
     ...treePlaces(
