@@ -505,8 +505,11 @@ first starts the scheduled skills of all of them.
   on its tab of that mode used last (without one, the Inbox in Work, the
   page open last in Library).
 - **"New folder"** is the last row of Library's list, below the folders.
-- **Not yet:** the windows open when the app was quit don't come back;
-  the main window opens on the workspace last worked in.
+- **The windows come back** after a restart (#397): those open when the
+  app quit, in the order they opened, each on its workspace and where it
+  was on the screen. One whose workspace is gone is left out; one whose
+  screen is unplugged is placed afresh. With none, the main window opens
+  on the workspace last worked in.
 
 ### The sidebar
 
