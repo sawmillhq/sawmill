@@ -1,17 +1,19 @@
 // Moving pages, kept apart from React so it can be tested: what a drop in
 // the sidebar does to a page's parent and position, in Library's tree and
 // among the agents' skills in Work, and what the page menu's "Move to an
-// agent…" and "Move to Library…" do.
-import type { AgentSummary, PageSummary } from "./api.ts";
+// agent…", "Move to Library…" and "Move to folder…" do.
+import type { AgentSummary, FolderInfo, PageSummary } from "./api.ts";
 import { childrenOf, pagesInside } from "./pageTree.ts";
 import { dropPositions } from "./positions.ts";
 
 /**
  * Where a dragged page would land: inside another page (last, among the
- * pages nobody arranged), or in a level (under `parent`, null for the top)
- * before the page at `index` of the pages there other than itself.
+ * pages nobody arranged), or in a level (under `parent`, null for the top
+ * of `folder`'s tree) before the page at `index` of the pages there other
+ * than itself, or onto a folder, last at its top among the pages nobody
+ * arranged.
  */
-export type PageDrop = { inside: string } | { parent: string | null; index: number };
+export type PageDrop = { inside: string } | { parent: string | null; index: number; folder?: string } | { folder: string };
 
 /**
  * Where a page dragged among the agents' skills would land: inside a skill
@@ -29,13 +31,16 @@ export type SkillDrop =
 /**
  * What a drop changes: the page's parent, and positions by page id (null
  * removes one). With `agent` it becomes that agent's skill; with `library`
- * it leaves Work for Library's tree and is no skill any more.
+ * it leaves Work for Library's tree and is no skill any more. At Library's
+ * top level, `folder` is the folder it goes in (without one, it stays in
+ * its own).
  */
 export interface PageMove {
   parent: string | null;
   positions: Record<string, number | null>;
   agent?: string;
   library?: true;
+  folder?: string;
 }
 
 const key = (p: PageSummary) => p.position ?? Infinity;
@@ -54,13 +59,20 @@ export function planMove(pages: PageSummary[], id: string, drop: PageDrop): Page
     if (drop.inside === page.parent || !canMoveInto(shown, id, drop.inside)) return null;
     return { parent: drop.inside, positions: { [id]: null } };
   }
-  if (!canMoveInto(shown, id, drop.parent)) return null;
-  const others = (childrenOf(shown).get(drop.parent) ?? []).filter((p) => p.id !== id);
-  if (page.parent === drop.parent) {
-    const at = (childrenOf(shown).get(drop.parent) ?? []).findIndex((p) => p.id === id);
-    if (at === drop.index) return null;
+  if (!("parent" in drop)) {
+    if (page.parent === null && page.folder === drop.folder) return null;
+    return { parent: null, folder: drop.folder, positions: { [id]: null } };
   }
-  return { parent: drop.parent, positions: dropPositions(others, drop.index, page, key) };
+  if (!canMoveInto(shown, id, drop.parent)) return null;
+  // At the top, the level is the folder's.
+  const folder = drop.parent === null ? drop.folder : undefined;
+  const level = (childrenOf(shown).get(drop.parent) ?? []).filter((p) => folder === undefined || p.folder === folder);
+  const others = level.filter((p) => p.id !== id);
+  if (page.parent === drop.parent && (folder === undefined || page.folder === folder)) {
+    if (level.findIndex((p) => p.id === id) === drop.index) return null;
+  }
+  const positions = dropPositions(others, drop.index, page, key);
+  return folder === undefined ? { parent: drop.parent, positions } : { parent: null, folder, positions };
 }
 
 /** An agent's skills, in sidebar order. */
@@ -88,19 +100,23 @@ export function planSkillMove(pages: PageSummary[], id: string, drop: SkillDrop)
 }
 
 /**
- * A place the page menu's "Move to an agent…" and "Move to Library…" offer
- * (PageMenu.tsx), with how deep it is in its tree: Library's top level, an
+ * A place the page menu's "Move to an agent…", "Move to Library…" and
+ * "Move to folder…" offer (PageMenu.tsx), with how deep it is in its tree:
+ * Library's top level (before its folders are listed), a folder's top, an
  * agent (the page becomes its skill), or a page to go under, Library's or
  * an agent's.
  */
 export type MovePlace =
   | { kind: "top"; depth: 0 }
+  | { kind: "folder"; folder: FolderInfo; depth: 0 }
   | { kind: "agent"; agent: AgentSummary; depth: 0 }
   | { kind: "page"; page: PageSummary; depth: number };
 
 /** A place's name, as listed and searched. */
 export function placeTitle(place: MovePlace, space: string): string {
-  return place.kind === "top" ? space : place.kind === "agent" ? place.agent.name : place.page.title || "Untitled";
+  if (place.kind === "top") return space;
+  if (place.kind === "folder") return place.folder.name || "Untitled";
+  return place.kind === "agent" ? place.agent.name : place.page.title || "Untitled";
 }
 
 /** Pages (no rows) top to bottom as in their tree with everything open, from those under `parent`, at `depth`. */
@@ -117,9 +133,28 @@ function treePlaces(pages: PageSummary[], parent: string | null, depth: number):
   return out;
 }
 
-/** Where a page of an agent's can go in Library: its top level, then its pages. */
-export function libraryPlaces(pages: PageSummary[]): MovePlace[] {
-  return [{ kind: "top", depth: 0 }, ...treePlaces(pages.filter((p) => !p.agent), null, 1)];
+/**
+ * Where a page of an agent's can go in Library: its top level, then its
+ * pages; with folders, each folder, then the pages in it.
+ */
+export function libraryPlaces(pages: PageSummary[], folders: FolderInfo[] = []): MovePlace[] {
+  const library = pages.filter((p) => !p.agent);
+  if (!folders.length) return [{ kind: "top", depth: 0 }, ...treePlaces(library, null, 1)];
+  return folders.flatMap((folder): MovePlace[] => [
+    { kind: "folder", folder, depth: 0 },
+    ...treePlaces(
+      library.filter((p) => p.folder === folder.id),
+      null,
+      1,
+    ),
+  ]);
+}
+
+/** The folders a page of Library's can go to the top of: all but the one whose top it's at. */
+export function folderPlaces(page: PageSummary, folders: FolderInfo[]): MovePlace[] {
+  return folders
+    .filter((folder) => page.parent !== null || page.folder !== folder.id)
+    .map((folder): MovePlace => ({ kind: "folder", folder, depth: 0 }));
 }
 
 /** Where a page of Library's can go in Work: each agent (`agents` in the sidebar's order), then its skills and the pages under them. */
@@ -146,5 +181,6 @@ export function moveTo(id: string, place: MovePlace): PageMove {
   const positions = { [id]: null };
   if (place.kind === "agent") return { parent: null, agent: place.agent.id, positions };
   if (place.kind === "top") return { parent: null, library: true, positions };
+  if (place.kind === "folder") return { parent: null, library: true, folder: place.folder.id, positions };
   return place.page.agent ? { parent: place.page.id, positions } : { parent: place.page.id, library: true, positions };
 }

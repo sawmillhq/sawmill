@@ -3,7 +3,7 @@
 // ⌘N skips it and makes a page.
 import { FileText, Search as SearchIcon, Sheet, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { type DatabaseSummary, type PageSummary, failed, spaceApi } from "./api.ts";
+import { type DatabaseSummary, type FolderInfo, type PageSummary, failed, spaceApi } from "./api.ts";
 
 export type AddChoice = { kind: "page" } | { kind: "database"; existing: DatabaseSummary | null };
 
@@ -17,19 +17,30 @@ export function matchingDatabases(list: DatabaseSummary[], query: string): Datab
 export function useAddPage({
   spaces,
   pages,
+  folders,
   create,
   onError,
 }: {
   spaces: { path: string; name: string }[];
   pages: Record<string, PageSummary[]>;
-  create: (space: string, parent: string | null, title?: string, kind?: "page" | "database", database?: string | null) => Promise<void>;
+  folders: Record<string, FolderInfo[]>;
+  create: (
+    space: string,
+    parent: string | null,
+    title?: string,
+    kind?: "page" | "database",
+    database?: string | null,
+    folder?: string | null,
+  ) => Promise<void>;
   onError: (message: string) => void;
-}): { ask: (space: string, parent: string | null) => void; dialog: ReactNode } {
-  const [at, setAt] = useState<{ space: string; parent: string | null } | null>(null);
+}): { ask: (space: string, parent: string | null, folder?: string) => void; dialog: ReactNode } {
+  const [at, setAt] = useState<{ space: string; parent: string | null; folder: string | null } | null>(null);
   const where = at
     ? at.parent
       ? (pages[at.space]?.find((p) => p.id === at.parent)?.title ?? "")
-      : (spaces.find((w) => w.path === at.space)?.name ?? "")
+      : at.folder
+        ? (folders[at.space]?.find((f) => f.id === at.folder)?.name ?? "")
+        : (spaces.find((w) => w.path === at.space)?.name ?? "")
     : "";
   const dialog = at && (
     <AddPageDialog
@@ -37,14 +48,14 @@ export function useAddPage({
       where={where}
       onChoose={(choice) =>
         void (choice.kind === "page"
-          ? create(at.space, at.parent)
-          : create(at.space, at.parent, choice.existing?.name ?? "", "database", choice.existing?.id ?? null))
+          ? create(at.space, at.parent, "", "page", null, at.folder)
+          : create(at.space, at.parent, choice.existing?.name ?? "", "database", choice.existing?.id ?? null, at.folder))
       }
       onClose={() => setAt(null)}
       onError={onError}
     />
   );
-  return { ask: (space, parent) => setAt({ space, parent }), dialog };
+  return { ask: (space, parent, folder) => setAt({ space, parent, folder: folder ?? null }), dialog };
 }
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -58,7 +69,7 @@ export function AddPageDialog({
 }: {
   /** The workspace's folder: its databases are offered. */
   space: string;
-  /** What the new page goes in: the workspace's name, or the parent page's title. */
+  /** What the new page goes in: the workspace's name, the folder's, or the parent page's title. */
   where: string;
   onChoose: (choice: AddChoice) => void;
   onClose: () => void;

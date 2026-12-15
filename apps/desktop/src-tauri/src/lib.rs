@@ -9,6 +9,7 @@ mod commands;
 mod database_pages;
 mod databases;
 mod devlog;
+mod folders;
 mod git;
 mod github;
 mod inbox;
@@ -18,6 +19,7 @@ mod menu;
 mod new_windows;
 mod page_assets;
 mod page_properties;
+mod pages;
 mod person;
 mod search;
 mod session;
@@ -186,23 +188,29 @@ pub fn run() {
             commands::sync_status,
             commands::sync_now,
             commands::workspace_shown,
-            commands::list_pages,
-            commands::read_page,
-            commands::import_markdown,
-            commands::search_text,
-            commands::backlinks,
-            commands::write_page,
-            commands::create_page,
-            commands::rename_page,
-            commands::duplicate_page,
-            commands::move_page,
-            commands::set_page_display,
-            commands::set_page_icon,
-            commands::delete_page,
+            pages::list_pages,
+            pages::read_page,
+            pages::import_markdown,
+            pages::search_text,
+            pages::backlinks,
+            pages::write_page,
+            pages::create_page,
+            pages::rename_page,
+            pages::duplicate_page,
+            pages::move_page,
+            pages::set_page_display,
+            pages::set_page_icon,
+            pages::delete_page,
+            folders::list_folders,
+            folders::create_folder,
+            folders::rename_folder,
+            folders::set_folder_icon,
+            folders::reorder_folders,
+            folders::delete_folder,
             trash::trash_list,
             trash::trash_restore,
             trash::trash_forget,
-            commands::resolve_conflict,
+            pages::resolve_conflict,
             page_assets::add_page_asset,
             page_assets::save_page_asset,
             page_assets::remove_unused_page_assets,

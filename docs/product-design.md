@@ -541,17 +541,27 @@ In Library:
   what to add there, as Notion does: an empty page, an empty database, or
   a page showing a database the space already has (⌘N makes a page). A page an agent changed
   since the person last saw it has a mark.
+- **A space's folders** (2026-12-15): each shows as a row with its icon
+  and name, folding like a page, with its page trees under it, even when
+  a space has only one: a workspace always has a folder. "New
+  folder" is in the space's menu; a folder's own menu renames it, gives
+  it an icon and moves it to the Trash with its pages (the last one
+  stays). "+" on its row adds at its top. A page dragged onto a folder's
+  row, or between the pages of another folder, goes there, and folders
+  are dragged into another order by their rows. When the window shows
+  one workspace at a time, its folders take the place of the spaces in
+  this list.
 - **A page's menu:** `...` on a page's or a skill's row, a right-click on
   it, or `...` in the title bar for the open page: rename, duplicate (with
   the pages inside it, and the databases only they show), add to or remove
-  from Favorites, move it between Library and an agent, and move it to the
-  Trash. Each menu says at its top what it's for (Page, Skill, Agent,
+  from Favorites, move it between Library and an agent, move it to
+  another folder, and move it to the Trash. Each menu says at its top what it's for (Page, Skill, Agent,
   Workspace); agents' and spaces' rows open theirs on a right-click too.
 - **The Trash** is the last row: one list of what was deleted in every
   space, by a person or an agent, to restore or delete forever, or "Empty
   Trash" for all of it ([sync-design.md](sync-design.md#the-trash)).
   Deleting a page or a skill doesn't ask first, as it can be restored; an
-  agent, with all it holds, does.
+  agent or a folder, with all it holds, does.
 
 Under both:
 

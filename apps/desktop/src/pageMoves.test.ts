@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { PageSummary } from "./api.ts";
-import { agentPlaces, canMoveInto, libraryPlaces, type MovePlace, moveTo, planMove, planSkillMove } from "./pageMoves.ts";
+import { agentPlaces, canMoveInto, folderPlaces, libraryPlaces, type MovePlace, moveTo, planMove, planSkillMove } from "./pageMoves.ts";
 
 const page = (id: string, parent: string | null = null, position: number | null = null): PageSummary => ({
   id,
@@ -118,7 +118,10 @@ const formal = { ...page("formal", "tone"), agent: "email" };
 const r1 = { ...page("r1", "a"), kind: "row" as const };
 const agentNamed = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
 const names = (places: MovePlace[]) =>
-  places.map((p) => [p.kind === "top" ? "top" : p.kind === "agent" ? `agent ${p.agent.id}` : p.page.id, p.depth]);
+  places.map((p) => [
+    p.kind === "top" ? "top" : p.kind === "folder" ? `folder ${p.folder.id}` : p.kind === "agent" ? `agent ${p.agent.id}` : p.page.id,
+    p.depth,
+  ]);
 
 test("Library's places are its top and its pages in tree order, without the agents' pages or rows", () => {
   expect(names(libraryPlaces([...pages, reply, tone, r1]))).toEqual([
@@ -149,4 +152,65 @@ test("a move to a place makes a skill, a page under one, or a page of Library", 
   // Into Library: a skill or a page under one stops being the agent's.
   expect(moveTo("tone", { kind: "page", page: pages[0], depth: 1 })).toEqual({ parent: "a", library: true, positions: { tone: null } });
   expect(moveTo("reply", { kind: "top", depth: 0 })).toEqual({ parent: null, library: true, positions: { reply: null } });
+});
+
+// Two folders: x holds a (with a1 inside) and b, y holds c.
+const inFolders = [
+  { ...page("a"), folder: "x" },
+  { ...page("a1", "a"), folder: "x" },
+  { ...page("b"), folder: "x" },
+  { ...page("c"), folder: "y" },
+];
+const folders = [
+  { id: "x", name: "Acme", icon: null },
+  { id: "y", name: "Sales", icon: null },
+];
+
+test("a page dropped onto a folder goes to its top, last among the pages nobody arranged", () => {
+  expect(planMove(inFolders, "a1", { folder: "y" })).toEqual({ parent: null, folder: "y", positions: { a1: null } });
+  expect(planMove(inFolders, "a", { folder: "y" })).toEqual({ parent: null, folder: "y", positions: { a: null } });
+  // At the top of that folder already: nothing to do.
+  expect(planMove(inFolders, "c", { folder: "y" })).toBeNull();
+});
+
+test("a page dropped between pages of another folder goes there, among that folder's pages only", () => {
+  // Before c, the first of y's: a's own place in x doesn't count.
+  expect(planMove(inFolders, "a", { parent: null, index: 0, folder: "y" })).toEqual({
+    parent: null,
+    folder: "y",
+    positions: { a: 0, c: 1 },
+  });
+  // Its own place in its own folder: nothing to do.
+  expect(planMove(inFolders, "b", { parent: null, index: 1, folder: "x" })).toBeNull();
+  // Moved up within its folder, it keeps the folder.
+  expect(planMove(inFolders, "b", { parent: null, index: 0, folder: "x" })).toEqual({
+    parent: null,
+    folder: "x",
+    positions: { b: 0, a: 1 },
+  });
+});
+
+test("with folders, Library's places are each folder and its pages, and a page can go to any folder but its own", () => {
+  expect(names(libraryPlaces(inFolders, folders))).toEqual([
+    ["folder x", 0],
+    ["a", 1],
+    ["a1", 2],
+    ["b", 1],
+    ["folder y", 0],
+    ["c", 1],
+  ]);
+  // One folder: it, too, then its pages.
+  expect(names(libraryPlaces(inFolders, folders.slice(0, 1)))[0]).toEqual(["folder x", 0]);
+  expect(names(folderPlaces(inFolders[0], folders))).toEqual([["folder y", 0]]);
+  // A page under another may go to the top of either.
+  expect(names(folderPlaces(inFolders[1], folders))).toEqual([
+    ["folder x", 0],
+    ["folder y", 0],
+  ]);
+  expect(moveTo("reply", { kind: "folder", folder: folders[1], depth: 0 })).toEqual({
+    parent: null,
+    library: true,
+    folder: "y",
+    positions: { reply: null },
+  });
 });

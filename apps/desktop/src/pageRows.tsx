@@ -7,7 +7,7 @@
 // menu acts on.
 import { type ComponentProps, createContext, type MouseEvent, useContext, useState } from "react";
 import { AgentMenu } from "./AgentMenu.tsx";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary, FolderInfo, PageSummary, WorkspaceInfo } from "./api.ts";
 import { PageMenu } from "./PageMenu.tsx";
 import type { PageMove } from "./pageMoves.ts";
 import type { Point } from "./Popover.tsx";
@@ -35,9 +35,10 @@ export interface PageRows {
   agentActions: AgentActions;
   /** The open spaces. */
   spaces: WorkspaceInfo[];
-  /** Each open space's pages and agents, by its folder. */
+  /** Each open space's pages, agents and folders of pages, by its folder. */
   pages: Record<string, PageSummary[]>;
   agents: Record<string, AgentSummary[]>;
+  folders: Record<string, FolderInfo[]>;
   /** A row's page or agent, opened in a new tab (tabs.ts). */
   openInNewTab: (space: string, open: { page: string } | { agent: string }) => void;
 }
@@ -99,6 +100,7 @@ export function SpacePageMenu({
       page={page}
       pages={shared.pages[space] ?? []}
       agents={shared.agents[space] ?? []}
+      folders={shared.folders[space] ?? []}
       space={info}
       favorite={info.favorites.includes(page.id)}
       locked={lock?.locked}

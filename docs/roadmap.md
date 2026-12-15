@@ -271,9 +271,9 @@ repository with folders in place of spaces, and agents that belong to it.
       every page, and agents list folders and put pages in them.
 - [ ] **Folders in the window.** The sidebar shows the workspace's
       folders, with making, renaming, ordering and deleting them and
-      moving pages between them. One window shows one workspace, with a
+      moving pages between them (#392). One window shows one workspace, with a
       switch and "open in new window"; a workspace that isn't shown keeps
-      syncing and running schedules, and its Inbox shows on the switch.
+      syncing and running schedules, and its Inbox shows on the switch (#393).
 - [ ] **A space becomes a folder.** Bring an existing space into another
       workspace as a folder, with its pages, databases and agents, so
       today's spaces can become one repository.

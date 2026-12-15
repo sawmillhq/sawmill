@@ -6,6 +6,7 @@ import {
   Ellipsis,
   FileText,
   FolderOpen,
+  FolderPlus,
   FolderSearch,
   Pencil,
   Plus,
@@ -43,7 +44,7 @@ async function pickMarkdown(folder: boolean): Promise<string[]> {
 /**
  * A space's row in the sidebar, above its page tree: clicking the name
  * shows or hides the tree, "+" asks what to add (AddPageDialog.tsx), and
- * "…" or a right-click has the rest (renaming, its icon, importing, its
+ * "…" or a right-click has the rest (renaming, its icon, a new folder, importing, its
  * folder in the file manager or a terminal, its settings, deleting), headed "Workspace" as a page's menu is by its kind.
  * A space that isn't open shows why, with "Locate…" for one whose folder
  * has gone, "Try again" for one that didn't open, and "Remove".
@@ -54,6 +55,7 @@ export function SpaceHeader({
   trouble,
   onToggle,
   onCreate,
+  onNewFolder,
   onImport,
   onRenamed,
   onOpenSettings,
@@ -67,6 +69,8 @@ export function SpaceHeader({
   trouble: string | null;
   onToggle: () => void;
   onCreate: () => void;
+  /** Name a new folder of pages, below the others. */
+  onNewFolder: () => void;
   onImport: (sources: string[]) => void;
   onRenamed: (w: WorkspaceInfo) => void;
   onOpenSettings: () => void;
@@ -213,6 +217,7 @@ export function SpaceHeader({
             <div className="db-menu-title">Workspace</div>
             {item(<Pencil size={14} />, "Rename", () => setRenaming(true), { first: true })}
             {item(<SmilePlus size={14} />, info.icon ? "Change icon…" : "Add icon…", () => setPickingIcon(true))}
+            {item(<FolderPlus size={14} />, "New folder", onNewFolder)}
             {item(<FileText size={14} />, "Import Markdown files…", () => void pickMarkdown(false).then((s) => s.length && onImport(s)))}
             {item(<FolderOpen size={14} />, "Import a folder…", () => void pickMarkdown(true).then((s) => s.length && onImport(s)))}
             <div className="menu-separator" role="separator" />

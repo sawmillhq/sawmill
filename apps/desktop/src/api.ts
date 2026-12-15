@@ -103,6 +103,8 @@ export interface PageSummary {
    * to: such pages are in Work, under their agent, not in Library's tree.
    */
   agent?: string;
+  /** The folder a page of Library's tree is in: its own at the top level, else that of the page it's under. */
+  folder?: string;
   /** The database a database page shows, once chosen. */
   database: string | null;
   /** Where it was put by hand among the pages next to it; pages without one come after, by name. */
@@ -111,12 +113,20 @@ export interface PageSummary {
   icon: string | null;
 }
 
+/** A folder of pages (src-tauri/src/folders.rs). */
+export interface FolderInfo {
+  id: string;
+  name: string;
+  /** An emoji or `fluent:<name>`. */
+  icon: string | null;
+}
+
 /** Something deleted, in a space's Trash (src-tauri/src/trash.rs). */
 export interface TrashItem {
   /** What names it, to restore it or delete it forever. */
   key: string;
   /** "database": a page that showed one; "table": a database deleted on its own, with its rows; "agent": with its skills and own databases; "chat": kept on this device only. */
-  kind: "page" | "database" | "row" | "table" | "skill" | "agent" | "chat";
+  kind: "page" | "database" | "row" | "table" | "skill" | "agent" | "folder" | "chat";
   id: string;
   title: string;
   /** An emoji or `fluent:<name>`. */
@@ -477,19 +487,41 @@ function makeSpaceApi(workspace: string) {
     removeUnusedPageAssets: (id: string) => call<void>("remove_unused_page_assets", { id }),
     /** Copy the file at `path` in the workspace (`pages/` + `assetPath`) to `dest`. */
     savePageAsset: (path: string, dest: string) => call<void>("save_page_asset", { path, dest }),
-    createPage: (title: string, parent: string | null) => call<string>("create_page", { title, parent }),
+    /** A new page under `parent`, or at the top of `folder` (without one, of the first folder). */
+    createPage: (title: string, parent: string | null, folder: string | null = null) =>
+      call<string>("create_page", { title, parent, folder }),
     /**
      * Put a page under `parent` (null: the top level) with these positions;
      * null removes one. With `agent`, it goes to the top level as that agent's skill;
-     * with `library`, out of Work into Library's tree, no longer a skill.
+     * with `library`, out of Work into Library's tree, no longer a skill. At
+     * Library's top level, `folder` is the folder it goes in; without one it stays in its own.
      */
-    movePage: (id: string, parent: string | null, positions: Record<string, number | null>, agent?: string, library = false) =>
-      call<void>("move_page", { id, parent, positions, agent: agent ?? null, library }),
+    movePage: (
+      id: string,
+      parent: string | null,
+      positions: Record<string, number | null>,
+      agent?: string,
+      library = false,
+      folder?: string,
+    ) => call<void>("move_page", { id, to: { parent, agent: agent ?? null, library, folder: folder ?? null }, positions }),
     importMarkdown: (sources: string[], parent: string | null) =>
       call<ImportResult>("import_markdown", { sources, parent }),
     /** A page that shows `database`, or a new database named after the page without one. */
-    createDatabasePage: (title: string, parent: string | null, database: string | null = null) =>
-      call<string>("create_database_page", { title, parent, database }),
+    createDatabasePage: (title: string, parent: string | null, database: string | null = null, folder: string | null = null) =>
+      call<string>("create_database_page", { title, parent, database, folder }),
+    /** The folders its pages are in, in the order they show. */
+    folders: {
+      list: () => call<FolderInfo[]>("list_folders"),
+      /** A new folder, after the others; returns its id. */
+      create: (name: string) => call<string>("create_folder", { name }),
+      rename: (id: string, name: string) => call<void>("rename_folder", { id, name }),
+      /** An emoji or `fluent:<name>`; null removes it. */
+      setIcon: (id: string, icon: string | null) => call<void>("set_folder_icon", { id, icon }),
+      /** Put them in this order, by id. */
+      reorder: (order: string[]) => call<void>("reorder_folders", { order }),
+      /** To the Trash, with the pages in it; the last folder can't go. */
+      remove: (id: string) => call<void>("delete_folder", { id }),
+    },
     setPageDatabase: (id: string, database: string) => call<void>("set_page_database", { id, database }),
     /** Add or change a database page's view, or remove it with null. */
     setPageView: (id: string, viewId: string, view: View | null) => call<void>("set_page_view", { id, viewId, view }),

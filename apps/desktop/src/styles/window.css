@@ -564,6 +564,76 @@ body.resizing {
   margin-left: 20px;
 }
 
+/* ---- a space's folders (FolderHeader.tsx, PageTree.tsx) ------------------- */
+
+/* Holds the line and the ghost of a folder being dragged. */
+.folders {
+  position: relative;
+}
+
+.folder.dragging {
+  opacity: 0.4;
+}
+
+/* As a page's row, one level out: its icon where the space's avatar is. */
+.folder-header {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 30px;
+  margin-bottom: 2px;
+  padding-right: 2px;
+  border-radius: 6px;
+}
+
+.folder-header:hover {
+  background: var(--hover);
+}
+
+.folder-toggle {
+  user-select: none;
+  -webkit-user-select: none;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-toggle .space-chevron {
+  margin-right: -18px;
+}
+
+.folder-header:is(:hover, :has(:focus-visible)) .space-chevron {
+  visibility: visible;
+}
+
+.folder-header:is(:hover, :has(:focus-visible)) .space-chevron + * {
+  visibility: hidden;
+}
+
+.folder-header:hover .space-action,
+.folder-header:focus-within .space-action {
+  opacity: 1;
+}
+
+/* Naming a folder, new or renamed. */
+.folder-name-input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+  margin-left: 30px;
+}
+
 .tree-new.space-add {
   padding-left: 8px;
 }
@@ -668,6 +738,7 @@ body.resizing {
 }
 
 .workspace-name.editing,
+.folder-name-input.editing,
 .tree-rename.editing {
   cursor: text;
   background: var(--bg);
@@ -885,7 +956,9 @@ body.dragging-page .tree-row {
 }
 
 .tree-row.drop-target,
-.tree-row.drop-target:hover {
+.tree-row.drop-target:hover,
+.folder-header.drop-target,
+.folder-header.drop-target:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
 }

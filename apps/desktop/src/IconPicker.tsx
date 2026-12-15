@@ -34,6 +34,11 @@ export function PageIcon({ icon, page, size }: { icon: string; page: string; siz
   return <Icon icon={icon} size={size} image={workspace && imageUrl(workspace, page, icon)} />;
 }
 
+/** An icon that is never an image of its own: an emoji or `fluent:<name>` (a folder's). */
+export function PlainIcon({ icon, size }: { icon: string; size: number }) {
+  return <Icon icon={icon} size={size} image={null} />;
+}
+
 /** The icon of the space in folder `workspace`, `size` pixels square. */
 export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspace: string; size: number }) {
   return <Icon icon={icon} size={size} image={fileUrl(workspace, icon)} />;

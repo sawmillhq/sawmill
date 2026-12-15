@@ -20,7 +20,7 @@ pub struct TrashItem {
     /// What names it, to restore or forget it.
     pub key: String,
     /// "page", "database" (a page that showed one), "row", "table" (a
-    /// database deleted on its own), "skill", "agent" or "chat".
+    /// database deleted on its own), "skill", "agent", "folder" or "chat".
     pub kind: &'static str,
     pub id: String,
     pub title: String,
@@ -61,6 +61,7 @@ fn kind(kind: DeletedKind) -> &'static str {
         DeletedKind::Database => "table",
         DeletedKind::Skill => "skill",
         DeletedKind::Agent => "agent",
+        DeletedKind::Folder => "folder",
     }
 }
 
@@ -73,7 +74,7 @@ pub fn item(ws: &Workspace, deleted: Deleted) -> TrashItem {
             .map(|meta| docsync::workspace::page_name(&meta).to_string()),
         DeletedKind::Row => ws.read_schema(parent).ok().map(|schema| schema.name),
         DeletedKind::Skill => ws.read_agent(parent).ok().map(|agent| agent.name),
-        DeletedKind::Database | DeletedKind::Agent => None,
+        DeletedKind::Database | DeletedKind::Agent | DeletedKind::Folder => None,
     });
     TrashItem {
         key: deleted.key,

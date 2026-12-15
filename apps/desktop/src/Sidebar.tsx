@@ -1,11 +1,11 @@
 import { CalendarClock, CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
-import { type DOMAttributes, type ReactNode, useMemo } from "react";
+import { type DOMAttributes, type ReactNode, useMemo, useState } from "react";
 import { ActivityList } from "./Activity.tsx";
 import { type ActivityRow, type Who, whoName } from "./activity.ts";
 import { AgentList } from "./AgentList.tsx";
 import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpdates.ts";
 import { ASSISTANT } from "./chat.ts";
-import type { AgentSummary, PageSummary, SyncStatus, WorkspaceEntry, WorkspaceInfo } from "./api.ts";
+import { type AgentSummary, type FolderInfo, type PageSummary, type SyncStatus, type WorkspaceEntry, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
 import type { Favorite } from "./favorites.ts";
 import type { Mode } from "./modes.ts";
@@ -30,6 +30,10 @@ interface SidebarProps {
   spaces: WorkspaceEntry[];
   /** Each open space's pages, by its folder; its agents' skills too. */
   pages: Record<string, PageSummary[]>;
+  /** Each open space's folders of pages, in order. */
+  folders: Record<string, FolderInfo[]>;
+  /** A space's folders changed: list them and its pages again. */
+  onFoldersChanged: (space: string) => void;
   /** Each open space's sync status, by its folder. */
   statuses: Record<string, SyncStatus | null>;
   /** The open page's space. */
@@ -73,15 +77,17 @@ interface SidebarProps {
   talkedToLast: Who | null;
   /** A new chat with `who`; null: with whoever was talked to last. */
   onNewChat: (who: Who | null) => void;
-  /** The spaces whose page tree is hidden. */
+  /** The spaces whose page tree is hidden, and the folders whose pages are, by id. */
   collapsed: Set<string>;
+  /** Hide or show a space's page tree, or a folder's pages. */
   onToggleSpace: (space: string) => void;
   /** Spaces dragged into a new order, by folder. */
   onReorder: (order: string[]) => void;
   onSelect: (space: string, id: string) => void;
-  onCreate: (space: string, parent: string | null) => void;
-  /** "+" by a space or a page: asks what to add there. */
-  onAdd: (space: string, parent: string | null) => void;
+  /** A new page, under `parent` or at the top of `folder` (without either, of the first folder). */
+  onCreate: (space: string, parent: string | null, folder?: string) => void;
+  /** "+" by a space, a folder or a page: asks what to add there. */
+  onAdd: (space: string, parent: string | null, folder?: string) => void;
   /** Move a page dragged in a space's tree. */
   onMove: (space: string, id: string, move: PageMove) => void;
   /** Import Markdown files and folders as pages. */
@@ -158,7 +164,22 @@ export function Sidebar(props: SidebarProps) {
     spaces.map((s) => s.path),
     props.onReorder,
   );
-  const dragged = spaces.find((s) => s.path === order.drag?.space);
+  const dragged = spaces.find((s) => s.path === order.drag?.key);
+  // The space whose new folder's name is being typed.
+  const [naming, setNaming] = useState<string | null>(null);
+  const newFolder = (space: string, name: string | null) => {
+    setNaming(null);
+    if (!name) return;
+    spaceApi(space)
+      .folders.create(name)
+      .catch((e) => props.onError(failed("make the folder", e)))
+      .finally(() => props.onFoldersChanged(space));
+  };
+  const reorderFolders = (space: string, order: string[]) =>
+    void spaceApi(space)
+      .folders.reorder(order)
+      .catch((e) => props.onError(failed("keep the folders in that order", e)))
+      .finally(() => props.onFoldersChanged(space));
   const open: SpaceSync[] = spaces.flatMap((s) => (s.info ? [{ workspace: s.info, status: statuses[s.info.path] ?? null }] : []));
   return (
     // Hidden, it stays in the page (so it can slide closed and open) but
@@ -271,7 +292,7 @@ export function Sidebar(props: SidebarProps) {
                 return (
                   <section
                     key={path}
-                    className={"space" + (order.drag?.space === path ? " dragging" : "")}
+                    className={"space" + (order.drag?.key === path ? " dragging" : "")}
                     data-space={path}
                     aria-label={entry.name}
                   >
@@ -281,6 +302,10 @@ export function Sidebar(props: SidebarProps) {
                       trouble={info && syncTrouble(info, status) ? "This workspace's changes aren't reaching your other devices" : null}
                       onToggle={() => !order.wasDrag() && props.onToggleSpace(path)}
                       onCreate={() => props.onAdd(path, null)}
+                      onNewFolder={() => {
+                        if (props.collapsed.has(path)) props.onToggleSpace(path);
+                        setNaming(path);
+                      }}
                       onImport={(sources) => props.onImport(path, sources)}
                       onRenamed={props.onWorkspaceChange}
                       onOpenSettings={() => props.onOpenSettings(path)}
@@ -288,23 +313,30 @@ export function Sidebar(props: SidebarProps) {
                       onError={props.onError}
                     />
                     {expanded && (
-                      <>
-                        <SpaceContext.Provider value={path}>
-                          <PageTree
-                            pages={library[path] ?? []}
-                            selected={selected?.space === path ? selected.page : null}
-                            onSelect={(id) => props.onSelect(path, id)}
-                            onCreate={(parent) => props.onAdd(path, parent)}
-                            onMove={(id, move) => props.onMove(path, id, move)}
-                          />
-                        </SpaceContext.Provider>
-                        {!library[path]?.some((p) => p.kind !== "row") && (
-                          <button className="tree-new" onClick={() => props.onCreate(path, null)}>
-                            <Plus size={14} aria-hidden />
-                            <span>New page</span>
-                          </button>
-                        )}
-                      </>
+                      <SpaceContext.Provider value={path}>
+                        <PageTree
+                          pages={library[path] ?? []}
+                          folders={props.folders[path] ?? []}
+                          selected={selected?.space === path ? selected.page : null}
+                          closedFolders={props.collapsed}
+                          naming={naming === path}
+                          onSelect={(id) => props.onSelect(path, id)}
+                          onCreate={(parent) => props.onAdd(path, parent)}
+                          onNewPage={(folder) => props.onCreate(path, null, folder)}
+                          onMove={(id, move) => props.onMove(path, id, move)}
+                          onToggleFolder={props.onToggleSpace}
+                          onNamed={(name) => newFolder(path, name)}
+                          folderActions={{
+                            add: (folder) => {
+                              if (props.collapsed.has(folder)) props.onToggleSpace(folder);
+                              props.onAdd(path, null, folder);
+                            },
+                            changed: () => props.onFoldersChanged(path),
+                            reorder: (order) => reorderFolders(path, order),
+                            onError: props.onError,
+                          }}
+                        />
+                      </SpaceContext.Provider>
                     )}
                   </section>
                 );

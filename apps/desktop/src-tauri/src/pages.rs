@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use docsync::conflicts::find_conflicts;
 use docsync::{PageWrite, VersionLabel, Workspace};
 use percent_encoding::percent_decode_str;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::database_pages::{self, DatabasePageInfo};
@@ -14,7 +14,7 @@ use crate::search::{self, Backlink, Place, TextMatch};
 use crate::tree::{self, PageSummary};
 use crate::{devlog, trash};
 
-use super::*;
+use crate::commands::{AppState, CmdResult, blocking, text};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -318,12 +318,14 @@ pub async fn create_page(
     workspace: PathBuf,
     title: String,
     parent: Option<String>,
+    folder: Option<String>,
 ) -> CmdResult<String> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("create_page", move || {
-        let id = Workspace::new(engine.root())
-            .create_page(&title, parent.as_deref())
-            .map_err(text)?;
+        let ws = Workspace::new(engine.root());
+        crate::folders::check_new_page(&ws, parent.as_deref(), folder.as_deref())?;
+        let id = ws.create_page(&title, parent.as_deref()).map_err(text)?;
+        crate::folders::put_new_page(&ws, &id, folder.as_deref())?;
         devlog::info("app", format!("Created page {id}"));
         edited();
         Ok(id)
@@ -331,23 +333,32 @@ pub async fn create_page(
     .await
 }
 
-/// Move a page in the sidebar: under `parent` (null: the top level), or
-/// with `agent` to be that agent's skill, or with `library` out of Work into
-/// Library's tree, with the positions that put it in its place (see
-/// `tree::move_page`).
+/// Where a page is moved to in the sidebar: under `parent` (null: the top
+/// level), or with `agent` to be that agent's skill, or with `library` out
+/// of Work into Library's tree. At Library's top level, `folder` is the
+/// folder it goes in; without one it stays in its own.
+#[derive(Debug, Deserialize)]
+pub struct MoveTo {
+    parent: Option<String>,
+    agent: Option<String>,
+    #[serde(default)]
+    library: bool,
+    folder: Option<String>,
+}
+
+/// Move a page in the sidebar `to` a place, with the positions that put it
+/// in its place there (see `tree::move_page`).
 #[tauri::command]
 pub async fn move_page(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
-    parent: Option<String>,
-    agent: Option<String>,
-    library: bool,
+    to: MoveTo,
     positions: std::collections::BTreeMap<String, Option<f64>>,
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
     blocking("move_page", move || {
-        let owner = match (&agent, library) {
+        let owner = match (&to.agent, to.library) {
             (Some(agent), false) => tree::Owner::Agent(agent),
             (None, true) => tree::Owner::Library,
             (None, false) => tree::Owner::Same,
@@ -356,8 +367,8 @@ pub async fn move_page(
         tree::move_page(
             &Workspace::new(engine.root()),
             &id,
-            parent.as_deref(),
-            None,
+            to.parent.as_deref(),
+            to.folder.as_deref(),
             owner,
             &positions,
         )?;
