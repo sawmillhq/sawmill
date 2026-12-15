@@ -12,7 +12,8 @@
 //! Also kept, in `windows.json` beside the settings: the same list with each
 //! window's place on the screen and its zoom (zoom.ts), written as it
 //! changes and as the app quits, so the windows open again as they were at
-//! the next start.
+//! the next start. A window closed is remembered by its workspace, so that
+//! opening the workspace in a new window again brings it back as it was.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -74,10 +75,23 @@ struct Saved {
     zoom: Option<f64>,
 }
 
+/// What `windows.json` holds.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+struct Kept {
+    /// The windows open, the first opened first.
+    #[serde(default)]
+    open: Vec<Saved>,
+    /// The windows closed, the last one of each workspace.
+    #[serde(default)]
+    closed: Vec<Saved>,
+}
+
 /// The windows open, the first opened first.
 #[derive(Default)]
 pub struct Windows {
     list: Mutex<Vec<Shown>>,
+    /// The last window closed on each workspace, to open it as it was.
+    closed: Mutex<Vec<Saved>>,
     /// How many windows were made after the main one, for the next's label.
     made: Mutex<u32>,
     /// Held while `windows.json` is written; true once the app quits, as
@@ -132,6 +146,40 @@ impl Windows {
 
     fn remove(&self, label: &str) {
         self.list.lock().unwrap().retain(|w| w.label != label);
+    }
+
+    /// `label` closed: it's remembered by the workspace it showed.
+    fn close(&self, label: &str) {
+        let mut list = self.list.lock().unwrap();
+        let Some(at) = list.iter().position(|w| w.label == label) else {
+            return;
+        };
+        let shown = list.remove(at);
+        let Some(workspace) = shown.workspace else { return };
+        let mut closed = self.closed.lock().unwrap();
+        closed.retain(|w| !workspaces::same(&w.workspace, &workspace));
+        closed.push(Saved {
+            workspace,
+            place: shown.place,
+            zoom: shown.zoom,
+        });
+    }
+
+    /// The last window closed on `workspace`, as it was.
+    fn closed_on(&self, workspace: &Path) -> Option<Saved> {
+        self.closed
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|w| workspaces::same(&w.workspace, workspace))
+            .cloned()
+    }
+
+    fn kept(&self) -> Kept {
+        Kept {
+            open: self.saved(),
+            closed: self.closed.lock().unwrap().clone(),
+        }
     }
 
     /// The window other than `except` that shows `workspace`.
@@ -190,8 +238,14 @@ pub fn open_at_start(app: &AppHandle) -> tauri::Result<()> {
         .into_iter()
         .map(|w| w.path)
         .collect();
-    let mut saved = to_reopen(read_saved(app), &known, &screens(app), workspaces::is_workspace).into_iter();
+    let kept = read_kept(app);
+    let mut saved = to_reopen(kept.open, &known, &screens(app), workspaces::is_workspace).into_iter();
     let windows = app.state::<Windows>();
+    *windows.closed.lock().unwrap() = kept
+        .closed
+        .into_iter()
+        .filter(|w| known.iter().any(|k| workspaces::same(k, &w.workspace)))
+        .collect();
     let first = saved.next();
     windows.add(
         MAIN,
@@ -256,25 +310,26 @@ fn saved_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("windows.json"))
 }
 
-fn read_saved(app: &AppHandle) -> Vec<Saved> {
+fn read_kept(app: &AppHandle) -> Kept {
     saved_path(app)
         .and_then(|p| fs::read(p).ok())
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
 }
 
-/// Writes the windows open to `windows.json`, for the next start. With none
-/// open the file keeps what it had: the last window, saved as it closed.
+/// Writes the windows open and closed to `windows.json`, for the next
+/// start. With none open the file keeps what it had: the last window, saved
+/// as it closed.
 fn save<R: Runtime>(app: &AppHandle<R>) {
     let windows = app.state::<Windows>();
     let quit = windows.saving.lock().unwrap();
-    let saved = windows.saved();
+    let kept = windows.kept();
     let Some(path) = saved_path(app) else { return };
-    if *quit || saved.is_empty() {
+    if *quit || kept.open.is_empty() {
         return;
     }
     let written = fs::create_dir_all(path.parent().expect("has a parent"))
-        .and_then(|()| fs::write(&path, serde_json::to_vec_pretty(&saved).expect("serializable")));
+        .and_then(|()| fs::write(&path, serde_json::to_vec_pretty(&kept).expect("serializable")));
     if let Err(e) = written {
         devlog::warn("app", format!("Couldn't save {}: {e}", path.display()));
     }
@@ -379,7 +434,7 @@ pub fn closed<R: Runtime>(app: &AppHandle<R>, label: &str) {
     if windows.list().iter().all(|w| w.label == label) {
         save(app);
     }
-    windows.remove(label);
+    windows.close(label);
     changed(app);
 }
 
@@ -416,8 +471,9 @@ pub fn window_zoom(app: AppHandle, window: WebviewWindow, windows: State<'_, Win
 }
 
 /// "Open in new window": a window of its own for `workspace`, or the one
-/// that shows it already, brought forward. It's zoomed as the window it's
-/// opened from.
+/// that shows it already, brought forward. A workspace that had a window
+/// before gets it back where it was, at its size and zoom; otherwise the
+/// window is zoomed as the one it's opened from.
 #[tauri::command]
 pub fn window_open(
     app: AppHandle,
@@ -433,8 +489,14 @@ pub fn window_open(
     }
     let label = windows.next_label();
     // Listed before it loads, so it finds what it shows.
-    windows.add(&label, Some(workspace.clone()), windows.zoom_of(window.label()));
-    if let Err(e) = build(&app, &label, None) {
+    let before = windows.closed_on(&workspace);
+    let zoom = before
+        .as_ref()
+        .and_then(|w| w.zoom)
+        .or_else(|| windows.zoom_of(window.label()));
+    let place = before.and_then(|w| w.place).filter(|p| p.on(&screens(&app)));
+    windows.add(&label, Some(workspace.clone()), zoom);
+    if let Err(e) = build(&app, &label, place) {
         windows.remove(&label);
         return Err(text(e));
     }
@@ -555,6 +617,32 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn a_closed_window_is_remembered_by_its_workspace() {
+        let windows = Windows::default();
+        windows.add(MAIN, Some("/a".into()), None);
+        let second = windows.next_label();
+        windows.add(&second, Some("/b".into()), Some(0.8));
+        windows.place(&second, place(300.0, 200.0));
+        windows.close(&second);
+        let closed = Saved {
+            workspace: "/b".into(),
+            place: Some(place(300.0, 200.0)),
+            zoom: Some(0.8),
+        };
+        assert_eq!(windows.closed_on(Path::new("/b")), Some(closed.clone()));
+        assert_eq!(windows.closed_on(Path::new("/a")), None);
+        // Closed again elsewhere: the last one counts.
+        let third = windows.next_label();
+        windows.add(&third, Some("/b".into()), Some(1.25));
+        windows.close(&third);
+        assert_eq!(windows.closed_on(Path::new("/b")).unwrap().zoom, Some(1.25));
+        let kept = windows.kept();
+        assert_eq!(kept.closed.len(), 1);
+        let json = serde_json::to_vec(&kept).unwrap();
+        assert_eq!(serde_json::from_slice::<Kept>(&json).unwrap(), kept);
     }
 
     #[test]
