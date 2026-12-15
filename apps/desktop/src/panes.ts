@@ -2,7 +2,7 @@
 // "Panes"). The main pane holds a page, the Inbox, an agent or the
 // conversation. The side pane holds a page opened beside what's in the
 // main one (a database's row in Library, a document in Work) or the
-// conversation. This is the logic, apart from how it's drawn (App.tsx);
+// conversation. This is the logic, apart from how it's drawn (WorkspaceView.tsx);
 // which mode the main pane's thing belongs to is in modes.ts.
 
 /** Where the conversation shows: filling the main pane, beside it, or put away. */

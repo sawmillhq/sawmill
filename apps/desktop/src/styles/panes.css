@@ -40,7 +40,7 @@
   border-left-color: transparent;
 }
 
-/* The column's width when it shows each (App.tsx), less the border. */
+/* The column's width when it shows each (WorkspaceView.tsx), less the border. */
 .chat.pane-side .pane-content {
   width: calc(var(--chat-width) - 1px);
 }
@@ -100,7 +100,7 @@
 /* ---- in a narrow window ---------------------------------------------------- */
 
 /*
- * Where two panes side by side would leave the main one no room (App.tsx),
+ * Where two panes side by side would leave the main one no room (WorkspaceView.tsx),
  * the side pane lies over it instead, and its column stays closed. It
  * slides in from the right edge and back out.
  */

@@ -1,4 +1,4 @@
-// What the window does on its own, apart from what it shows (App.tsx):
+// What the window does on its own, apart from what it shows (WorkspaceView.tsx):
 // saving the open page before the window goes away or loses focus, the
 // Inbox's count on the app's icon, and a page an agent asks to show.
 import { getCurrentWindow } from "@tauri-apps/api/window";

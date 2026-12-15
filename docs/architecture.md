@@ -168,8 +168,9 @@ flowchart LR
 
 - **The window** (`apps/desktop/src`): React, no router or state library.
   Each window shows one space; `windows.rs` keeps which, and makes the
-  windows after the main one ("Open in new window"). `App.tsx` holds the
-  space the window shows, the open page and the panes, with
+  windows after the main one ("Open in new window"). `App.tsx` picks the
+  space the window shows; `WorkspaceView.tsx` holds that space's open
+  page and the panes, with
   hooks beside it for what stands on its own (`spaceLists.ts`,
   `spaceActions.ts`, `inboxAnswers.ts`, …);
   `api.ts` wraps every command and event (the databases', agents' and

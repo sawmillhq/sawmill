@@ -1,7 +1,7 @@
 // An agent's skills are pages (docs/agents-design.md, "Skills"): what the
 // window does for them beyond what it does for any page. A new one is made
 // untitled and opened to be titled, and after one is left changed the AI
-// writes its agent's line again. They open in Work's main pane (App.tsx),
+// writes its agent's line again. They open in Work's main pane (WorkspaceView.tsx),
 // with "Run", their agent's line and their schedule under the title, and
 // start by themselves on this device when their schedule says so
 // (schedules.ts).
