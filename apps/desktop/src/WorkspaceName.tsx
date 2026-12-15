@@ -16,12 +16,15 @@ export function NameInput({
   name,
   label,
   className,
+  placeholder,
   onDone,
 }: {
   name: string;
   /** What the field is for: "Workspace name". */
   label: string;
   className: string;
+  /** What an empty field shows. */
+  placeholder?: string;
   /** The new name, or null when nothing should change. */
   onDone: (name: string | null) => void;
 }) {
@@ -39,6 +42,7 @@ export function NameInput({
       onFocus={(e) => e.currentTarget.select()}
       className={`${className} editing`}
       aria-label={label}
+      placeholder={placeholder}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => finish(true)}

@@ -165,7 +165,13 @@ export function FolderHeader({
 export function NewFolderInput({ onDone }: { onDone: (name: string | null) => void }) {
   return (
     <div className="folder-header">
-      <NameInput name="" label="New folder's name" className="folder-name-input" onDone={onDone} />
+      <NameInput
+        name=""
+        label="New folder's name"
+        placeholder="New folder"
+        className="folder-name-input"
+        onDone={onDone}
+      />
     </div>
   );
 }

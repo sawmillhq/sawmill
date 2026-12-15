@@ -49,6 +49,11 @@ it("shows a space's one folder as no folder, and two or more each with their own
   act(() => root.render(createElement(PageTree, { ...props, pages, folders: one })));
   expect(host.querySelector(".folder-header")).toBeNull();
   expect(host.querySelectorAll("[data-page]").length).toBe(3);
+  // Naming a second folder shows only its field, not the first's row, whose
+  // buttons would just end the naming.
+  act(() => root.render(createElement(PageTree, { ...props, pages, folders: one, naming: true })));
+  expect(host.querySelectorAll(".folder-header").length).toBe(1);
+  expect(host.querySelector(".folder-header input")).not.toBeNull();
 
   const toggled: string[] = [];
   const two = [...one, { id: "b", name: "Sales", icon: null }];

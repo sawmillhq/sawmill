@@ -72,8 +72,10 @@ export function PageTree({
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const tree = useRef<HTMLDivElement>(null);
   const rows = useRowMenus();
-  // One folder shows as no folder at all: its pages, as before there were folders.
-  const sections: (FolderInfo | undefined)[] = folders.length > 1 || naming ? folders : [undefined];
+  // One folder shows as no folder at all: its pages, as before there were
+  // folders. Also while a second is named: its row's buttons would only end
+  // the naming (the field's blur), and the row would go with it.
+  const sections: (FolderInfo | undefined)[] = folders.length > 1 ? folders : [undefined];
   const order = useSpaceDrag(
     folders.map((f) => f.id),
     (next) => void folderActions.reorder(next),
