@@ -72,7 +72,7 @@ pub fn run() {
         .manage(updater::UpdateState::default())
         .manage(windows::Windows::default())
         .setup(move |app| {
-            windows::open_main(app.handle())?;
+            windows::open_at_start(app.handle())?;
             if let Ok(dir) = app.path().app_log_dir()
                 && let Err(e) = devlog::set_file(&dir.join("sawmill.log"))
             {
@@ -116,6 +116,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let WindowEvent::Moved(_) | WindowEvent::Resized(_) = event {
+                windows::moved(window);
+            }
             if let WindowEvent::Destroyed = event {
                 windows::closed(window.app_handle(), window.label());
             }
@@ -182,6 +185,7 @@ pub fn run() {
             windows::window_list,
             windows::window_show,
             windows::window_open,
+            windows::window_zoom,
             pages::list_pages,
             pages::read_page,
             pages::import_markdown,
@@ -282,6 +286,12 @@ pub fn run() {
             updater::install_update,
             updater::restart_to_update,
         ])
-        .run(context)
-        .expect("error while running the app");
+        .build(context)
+        .expect("error while building the app")
+        .run(|app, event| {
+            // Quitting: the windows as they are now, for the next start.
+            if let tauri::RunEvent::Exit = event {
+                windows::quit(app);
+            }
+        });
 }

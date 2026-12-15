@@ -79,6 +79,8 @@ export interface CloudFolders {
 export interface ShownWindow {
   label: string;
   workspace: string | null;
+  /** How far its page is zoomed (zoom.ts); null until it's set. */
+  zoom: number | null;
 }
 
 export interface WorkspaceEntry {
@@ -418,6 +420,8 @@ export const api = {
   windowList: () => invoke<ShownWindow[]>("window_list"),
   /** This window shows `workspace` from now on; false when another does already, which comes forward instead. */
   windowShow: (workspace: string) => invoke<boolean>("window_show", { workspace }),
+  /** This window's page is zoomed to `level` now, kept for the next start. */
+  windowZoom: (level: number) => invoke<void>("window_zoom", { level }),
   /** "Open in new window": a window of its own for `workspace`, or the one showing it, brought forward. */
   windowOpen: (workspace: string) => invoke<void>("window_open", { workspace }),
   /** A video in a page started or stopped filling the screen: Escape then belongs to "Exit Video Full Screen" (macOS). */

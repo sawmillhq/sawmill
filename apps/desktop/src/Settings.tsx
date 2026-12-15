@@ -215,7 +215,7 @@ function Preferences(props: Pick<SettingsProps, "workspace" | "onWorkspaceChange
       >
         <FontChoices font={font} onChoose={pageFont.set} />
       </Row>
-      <Row label="Zoom" hint={`Makes everything bigger or smaller. Also ${keysLabel("mod+plus")} and ${keysLabel("mod+minus")}.`}>
+      <Row label="Zoom" hint={`Makes everything in this window bigger or smaller. Also ${keysLabel("mod+plus")} and ${keysLabel("mod+minus")}.`}>
         <div className="stepper">
           <button className="icon-button" aria-label="Zoom out" onClick={() => zoom("out")}>
             <Minus size={14} />
