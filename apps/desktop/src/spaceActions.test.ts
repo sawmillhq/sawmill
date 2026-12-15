@@ -16,17 +16,17 @@ vi.mock("./Dialogs.tsx", () => ({ message: vi.fn() }));
 
 const { spaceActions } = await import("./spaceActions.ts");
 
-/** The page actions, with the open page being "open" of space "/s". */
+/** The page actions of workspace "/s", with the open page being "open". */
 const actions = () =>
-  spaceActions({
+  spaceActions("/s", {
     flush: async () => void calls.push("flush"),
-    reload: async (space) => (calls.push(`reload ${space}`), []),
+    reload: async () => (calls.push("reload"), []),
     refresh: async () => [],
     updateInfo: () => {},
     setError: (message) => void (message && calls.push(message)),
-    show: (space, id) => void calls.push(`show ${space} ${id}`),
-    reread: (space) => void calls.push(`reread ${space}`),
-    removeOpen: (space, id) => space === "/s" && id === "open" && (calls.push("remove the open page"), true),
+    show: (id) => void calls.push(`show ${id}`),
+    reread: () => void calls.push("reread"),
+    removeOpen: (id) => id === "open" && (calls.push("remove the open page"), true),
   }).pageActions;
 
 beforeEach(() => {
@@ -34,30 +34,30 @@ beforeEach(() => {
 });
 
 test("the open page goes to the Trash through its view, another page straight away, after saving", async () => {
-  actions().remove("/s", "open");
+  actions().remove("open");
   expect(calls).toEqual(["remove the open page"]);
   calls.length = 0;
-  actions().remove("/s", "other");
-  await vi.waitFor(() => expect(calls).toEqual(["flush", "delete other", "reload /s"]));
+  actions().remove("other");
+  await vi.waitFor(() => expect(calls).toEqual(["flush", "delete other", "reload"]));
 });
 
 test("a copy is made of what was typed last, and opens", async () => {
-  actions().duplicate("/s", "plan");
-  await vi.waitFor(() => expect(calls).toEqual(["flush", "duplicate plan", "reload /s", "show /s copy"]));
+  actions().duplicate("plan");
+  await vi.waitFor(() => expect(calls).toEqual(["flush", "duplicate plan", "reload", "show copy"]));
 });
 
 test("a page renamed from its row shows the new title where it's open", async () => {
-  actions().rename("/s", "plan", "Plan B");
-  await vi.waitFor(() => expect(calls).toEqual(["flush", "rename plan Plan B", "reread /s", "reload /s"]));
+  actions().rename("plan", "Plan B");
+  await vi.waitFor(() => expect(calls).toEqual(["flush", "rename plan Plan B", "reread", "reload"]));
 });
 
 test("a page is saved before it moves", async () => {
-  actions().move("/s", "plan", { parent: null, positions: {} });
-  await vi.waitFor(() => expect(calls).toEqual(["flush", "move plan", "reload /s"]));
+  actions().move("plan", { parent: null, positions: {} });
+  await vi.waitFor(() => expect(calls).toEqual(["flush", "move plan", "reload"]));
 });
 
 test("what couldn't be done is said", async () => {
   page.duplicatePage.mockRejectedValueOnce(new Error("disk full"));
-  actions().duplicate("/s", "plan");
+  actions().duplicate("plan");
   await vi.waitFor(() => expect(calls).toEqual(["flush", "Couldn't duplicate the page"]));
 });

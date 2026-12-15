@@ -15,7 +15,7 @@ const ROWS = ".row-button, [data-page], [data-tab]";
  * the events for the sidebar, the menu, and `take`, which says whether the
  * opening under way is for a new tab (once: it clears the mark).
  */
-export function useNewTabMenu(openPage: (space: string, page: string) => void) {
+export function useNewTabMenu(openPage: (page: string) => void) {
   const marked = useRef(false);
   const [menu, setMenu] = useState<{ x: number; y: number; row: HTMLElement } | null>(null);
 
@@ -35,9 +35,8 @@ export function useNewTabMenu(openPage: (space: string, page: string) => void) {
   const open = (row: HTMLElement) =>
     inNewTab(() => {
       const button = row.matches("button") ? row : row.querySelector<HTMLElement>(".row-button");
-      const space = row.closest<HTMLElement>("[data-space]")?.dataset.space;
       if (button) button.click();
-      else if (row.dataset.page && space) openPage(space, row.dataset.page);
+      else if (row.dataset.page) openPage(row.dataset.page);
     });
 
   const events = {

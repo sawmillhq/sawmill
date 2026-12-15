@@ -7,23 +7,16 @@ import type { AgentFileEntry } from "./agentApi.ts";
 import { developerMode } from "./preferences.ts";
 import { useSlide } from "./slide.ts";
 
-/** An agent, by its space and id. */
-export interface AgentRef {
-  space: string;
-  agent: string;
-}
-
-const same = (a: AgentRef | null, b: AgentRef | null) => !!a && !!b && a.space === b.space && a.agent === b.agent;
 
 /**
  * The files pane beside an agent's page (`agent`: the one the main pane
  * shows, if any). It shows only beside the agent it was opened for, in
  * developer mode, and not while a page lies in the side pane (`covered`).
  */
-export function useFilesPane(agent: AgentRef | null, covered: boolean) {
+export function useFilesPane(agent: string | null, covered: boolean) {
   const developer = developerMode.use() === "on";
-  const [opened, setOpened] = useState<AgentRef | null>(null);
-  const shown = developer && !covered && same(opened, agent) ? opened : null;
+  const [opened, setOpened] = useState<string | null>(null);
+  const shown = developer && !covered && opened !== null && opened === agent ? opened : null;
   const slide = useSlide<HTMLElement>(!!shown);
   const last = useRef(shown);
   if (shown) last.current = shown;

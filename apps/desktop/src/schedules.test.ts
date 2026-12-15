@@ -147,18 +147,15 @@ describe("every schedule", () => {
   const agent = (id: string, schedules: Schedule[]): AgentSummary => ({ id, name: id, description: "", icon: null, schedules });
 
   it("lists the next to run first, leaving out skills that aren't their agent's any more", () => {
-    const agents = {
-      "/a": [agent("mail", [schedule({ skill: "triage" }), schedule({ skill: "moved" })])],
-      "/b": [agent("video", [schedule({ skill: "render", times: ["09:00"] })])],
-    };
-    const pages = {
-      "/a": [skill("triage", "Triage", "mail"), skill("moved", "Moved", "video")],
-      "/b": [skill("render", "Render", "video")],
-    };
-    const rows = allSchedules(["/a", "/b"], agents, pages, at(10, 8, 30));
-    expect(rows.map((r) => [r.space, r.skill.title, r.next])).toEqual([
-      ["/b", "Render", at(10, 9)],
-      ["/a", "Triage", at(10, 16)],
+    const agents = [
+      agent("mail", [schedule({ skill: "triage" }), schedule({ skill: "moved" })]),
+      agent("video", [schedule({ skill: "render", times: ["09:00"] })]),
+    ];
+    const pages = [skill("triage", "Triage", "mail"), skill("moved", "Moved", "video"), skill("render", "Render", "video")];
+    const rows = allSchedules(agents, pages, at(10, 8, 30));
+    expect(rows.map((r) => [r.agent.id, r.skill.title, r.next])).toEqual([
+      ["video", "Render", at(10, 9)],
+      ["mail", "Triage", at(10, 16)],
     ]);
   });
 });

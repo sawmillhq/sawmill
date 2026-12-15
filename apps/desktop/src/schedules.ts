@@ -98,29 +98,21 @@ export function nextLabel(at: number, now: number): string {
   return `${day} at ${timesLabel([`${pad(then.getHours())}:${pad(then.getMinutes())}`])}`;
 }
 
-/** A schedule in the list of every one: where it is, its skill and agent, and when it runs next. */
+/** A schedule in the list of every one: its skill and agent, and when it runs next. */
 export interface ScheduleRow {
-  space: string;
   agent: AgentSummary;
   skill: PageSummary;
   schedule: Schedule;
   next: number | null;
 }
 
-/** Every schedule in the open spaces whose skill is still its agent's, the next to run first. */
-export function allSchedules(
-  spaces: string[],
-  agents: Record<string, AgentSummary[]>,
-  pages: Record<string, PageSummary[]>,
-  now: number,
-): ScheduleRow[] {
+/** Every schedule of a workspace's `agents` whose skill is still its agent's, the next to run first. */
+export function allSchedules(agents: AgentSummary[], pages: PageSummary[], now: number): ScheduleRow[] {
   const rows: ScheduleRow[] = [];
-  for (const space of spaces) {
-    for (const agent of agents[space] ?? []) {
-      for (const schedule of agent.schedules) {
-        const skill = pages[space]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
-        if (skill) rows.push({ space, agent, skill, schedule, next: nextDue(schedule, now) });
-      }
+  for (const agent of agents) {
+    for (const schedule of agent.schedules) {
+      const skill = pages.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
+      if (skill) rows.push({ agent, skill, schedule, next: nextDue(schedule, now) });
     }
   }
   return rows.sort((a, b) => (a.next ?? Infinity) - (b.next ?? Infinity) || a.skill.title.localeCompare(b.skill.title));

@@ -21,12 +21,11 @@ export function useAddPage({
   create,
   onError,
 }: {
-  /** The workspace's name, for a page at the top. */
-  workspace: string;
+  /** The workspace: its folder, and its name for a page at the top. */
+  workspace: { path: string; name: string };
   pages: PageSummary[];
   folders: FolderInfo[];
   create: (
-    space: string,
     parent: string | null,
     title?: string,
     kind?: "page" | "database",
@@ -34,29 +33,29 @@ export function useAddPage({
     folder?: string | null,
   ) => Promise<void>;
   onError: (message: string) => void;
-}): { ask: (space: string, parent: string | null, folder?: string) => void; dialog: ReactNode } {
-  const [at, setAt] = useState<{ space: string; parent: string | null; folder: string | null } | null>(null);
+}): { ask: (parent: string | null, folder?: string) => void; dialog: ReactNode } {
+  const [at, setAt] = useState<{ parent: string | null; folder: string | null } | null>(null);
   const where = at
     ? at.parent
       ? (pages.find((p) => p.id === at.parent)?.title ?? "")
       : at.folder
         ? (folders.find((f) => f.id === at.folder)?.name ?? "")
-        : workspace
+        : workspace.name
     : "";
   const dialog = at && (
     <AddPageDialog
-      space={at.space}
+      space={workspace.path}
       where={where}
       onChoose={(choice) =>
         void (choice.kind === "page"
-          ? create(at.space, at.parent, "", "page", null, at.folder)
-          : create(at.space, at.parent, choice.existing?.name ?? "", "database", choice.existing?.id ?? null, at.folder))
+          ? create(at.parent, "", "page", null, at.folder)
+          : create(at.parent, choice.existing?.name ?? "", "database", choice.existing?.id ?? null, at.folder))
       }
       onClose={() => setAt(null)}
       onError={onError}
     />
   );
-  return { ask: (space, parent, folder) => setAt({ space, parent, folder: folder ?? null }), dialog };
+  return { ask: (parent, folder) => setAt({ parent, folder: folder ?? null }), dialog };
 }
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

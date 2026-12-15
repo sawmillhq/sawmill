@@ -20,32 +20,34 @@ import { WINDOW_DRAG } from "./windowChrome.ts";
 
 const ICON = 14;
 
+/** The workspace's lists, and its folder. */
 interface Lists {
-  pages: Record<string, PageSummary[]>;
-  agents: Record<string, AgentSummary[]>;
-  chats: Record<string, ChatSummary[]>;
+  workspace: string;
+  pages: PageSummary[];
+  agents: AgentSummary[];
+  chats: ChatSummary[] | undefined;
 }
 
 /** A tab's title and icon, from what it shows. */
-function label(place: Place | null, { pages, agents, chats }: Lists): { title: string; icon: ReactNode } {
+function label(place: Place | null, { workspace, pages, agents, chats }: Lists): { title: string; icon: ReactNode } {
   switch (place?.kind) {
     case "page": {
-      const page = pages[place.space]?.find((p) => p.id === place.page);
+      const page = pages.find((p) => p.id === place.page);
       return {
         title: page?.title || "Untitled",
-        // The page's own picture is a file in its space.
+        // The page's own picture is a file in the workspace.
         icon: page && (
-          <SpaceContext.Provider value={place.space}>
+          <SpaceContext.Provider value={workspace}>
             <PageSummaryIcon page={page} size={ICON} />
           </SpaceContext.Provider>
         ),
       };
     }
     case "agent": {
-      const agent = agents[place.space]?.find((a) => a.id === place.agent);
+      const agent = agents.find((a) => a.id === place.agent);
       return {
         title: agent?.name ?? "Agent",
-        icon: agent && <AgentIcon icon={agent.icon} agent={agent.id} workspace={place.space} size={ICON} />,
+        icon: agent && <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={ICON} />,
       };
     }
     case "inbox":
@@ -57,8 +59,8 @@ function label(place: Place | null, { pages, agents, chats }: Lists): { title: s
     case "schedules":
       return { title: "Scheduled", icon: <CalendarClock size={ICON} /> };
     case "chat": {
-      const chat = place.space && chats[place.space]?.find((c) => c.id === place.chat);
-      const who = { space: place.space ?? "", agent: chat ? chat.agent : (place.agent ?? null) };
+      const chat = place.chat ? chats?.find((c) => c.id === place.chat) : undefined;
+      const who = { agent: chat ? chat.agent : (place.agent ?? null) };
       return { title: (chat && chat.title) || "New chat", icon: <WhoIcon agents={agents} who={who} size={ICON} /> };
     }
     case "new":

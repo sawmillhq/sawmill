@@ -10,7 +10,7 @@ export function InboxOverview({
   onOpenTask,
 }: {
   overview: Overview;
-  onOpenTask: (space: string, task: string) => void;
+  onOpenTask: (task: string) => void;
 }) {
   const { working, next, done, moreNext } = overview;
   if (!working.length && !next.length && !done.length) {
@@ -31,9 +31,9 @@ export function InboxOverview({
           {title} <span className="muted">{lines.length + more}</span>
         </h2>
         <ul className="chat-list">
-          {lines.map(({ space, task, line }) => (
-            <li key={`${space}\n${task.id}`} className="chat-list-item">
-              <button className="chat-list-open" onClick={() => onOpenTask(space, task.id)}>
+          {lines.map(({ task, line }) => (
+            <li key={task.id} className="chat-list-item">
+              <button className="chat-list-open" onClick={() => onOpenTask(task.id)}>
                 <span className="chat-list-icon" aria-hidden>
                   <ListChecks size={16} />
                 </span>

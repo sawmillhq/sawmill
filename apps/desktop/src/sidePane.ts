@@ -7,21 +7,18 @@ import type { Mode } from "./modes.ts";
 import { type Beside, WORK_HOST, pageHost, sidePageShown } from "./panes.ts";
 import { useSlide } from "./slide.ts";
 
-/**
- * `mode`: the main pane's. `space`: the one at hand. `mainPage`: the page
- * in the main pane, in that space.
- */
-export function useSidePage(mode: Mode, space: string, mainPage: string | null) {
+/** `mode`: the main pane's. `mainPage`: the page in the main pane. */
+export function useSidePage(mode: Mode, mainPage: string | null) {
   const [pages, setPages] = useState<Record<Mode, Beside | null>>({ work: null, library: null });
   const put = useCallback((of: Mode, page: Beside | null) => setPages((now) => ({ ...now, [of]: page })), []);
   const host = mode === "work" ? WORK_HOST : mainPage ? pageHost(mainPage) : null;
-  const shown = sidePageShown(pages[mode], space, host);
+  const shown = sidePageShown(pages[mode], host);
   // Put away, it slides out. Opening it in the main pane ("Fill the
   // window") takes it away at once.
   const slide = useSlide<HTMLElement>(!!shown);
   const last = useRef(pages[mode]);
   if (shown) last.current = pages[mode];
-  const leaving = slide.closing ? sidePageShown(last.current, space, host) : null;
+  const leaving = slide.closing ? sidePageShown(last.current, host) : null;
   return {
     /** The page that shows, and the one in the pane: that one too while it slides out. */
     shown,
@@ -31,7 +28,7 @@ export function useSidePage(mode: Mode, space: string, mainPage: string | null) 
     slide,
     /** Open a page beside what the main pane holds, in place of one that's there. */
     open: (page: string, find: string | null = null) => {
-      if (host) put(mode, { space, host, page, find });
+      if (host) put(mode, { host, page, find });
     },
     /** Put this mode's away. */
     close: useCallback(() => put(mode, null), [put, mode]),

@@ -1,5 +1,5 @@
-// The Inbox, in the middle of the window: what the agents of every open
-// space need from you, as a list of cards, and one item opened from it. An
+// The Inbox, in the middle of the window: what the workspace's agents
+// need from you, as a list of cards, and one item opened from it. An
 // item is a report its agent wrote and keeps up to date: a title, its
 // context (who, about what, why it needs you, what changed), blocks drawn
 // here and at most one decision, answered by choosing from its options,
@@ -14,7 +14,7 @@
 // a way to the one before and after it. Items of one task stand together
 // under a line for it, unless the person chose one list (`inboxByTask`); an empty Inbox shows where the tasks stand instead
 // (InboxOverview.tsx).
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownNarrowWide,
   ArrowUpNarrowWide,
@@ -29,7 +29,7 @@ import {
   Send,
 } from "lucide-react";
 import type { ActivityRow } from "./activity.ts";
-import type { AgentSummary, PageSummary, TaskSummary } from "./api.ts";
+import type { AgentSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { BlockView, Card, DecisionView, type From } from "./InboxCard.tsx";
@@ -39,7 +39,6 @@ import {
   type ItemAnswer,
   type ItemRef,
   type Picks,
-  type SpaceItem,
   answersFor,
   chosenIn,
   decisionOf,
@@ -63,10 +62,10 @@ import { keysLabel, modHeld } from "./shortcuts.ts";
 import { SpaceContext } from "./space.ts";
 
 interface InboxViewProps {
-  /** Every open space's items, the last updated first. */
-  items: SpaceItem[];
-  agents: Record<string, AgentSummary[]>;
-  pages: Record<string, PageSummary[]>;
+  /** The workspace's items, the last updated first. */
+  items: InboxItem[];
+  agents: AgentSummary[];
+  pages: PageSummary[];
   /** The item that's open; the list without one. */
   open: ItemRef | null;
   onOpen: (item: ItemRef | null) => void;
@@ -76,15 +75,15 @@ interface InboxViewProps {
   /** Take back the answers just sent, while they can be; undefined when there are none. */
   onUndo?: () => void;
   /** Start a chat with an item's agent, about the item. */
-  onChat: (item: SpaceItem) => void;
-  /** Open a page of the open item's space. */
+  onChat: (item: InboxItem) => void;
+  /** Open a page the open item is about. */
   onOpenPage: (id: string) => void;
   onOpenLink: (href: string) => void;
-  /** Every open space's tasks, by folder, and Activity's rows, which say which are at work. */
-  tasks: Record<string, TaskSummary[]>;
+  /** The workspace's tasks, and Activity's rows, which say which are at work. */
+  tasks: TaskSummary[];
   rows: ActivityRow[];
   /** Open a task, in Work's main pane. */
-  onOpenTask: (space: string, task: string) => void;
+  onOpenTask: (task: string) => void;
 }
 
 /** Keys that a button, a link or a choice with the keyboard's focus keeps for itself. */
@@ -110,7 +109,7 @@ export function InboxView(props: InboxViewProps) {
   }, [itemAt]);
   // What's chosen in the decisions the person touched, in the list and in an item opened from it.
   const [picks, setPicks] = useState<Picks>({});
-  const onPick = (item: SpaceItem, options: string[]) => setPicks((now) => ({ ...now, [pickKey(item)]: options }));
+  const onPick = (item: InboxItem, options: string[]) => setPicks((now) => ({ ...now, [pickKey(item)]: options }));
   // Done on another device, or withdrawn by its agent: back to the list, or
   // one at a time to the item that took its place.
   const openGone = !!open && !items.some((item) => sameItem(item, open));
@@ -189,25 +188,22 @@ export function InboxView(props: InboxViewProps) {
   }, []);
 
   // Who an item is from: its agent.
-  const from = (item: SpaceItem): From => {
-    const agent = props.agents[item.space]?.find((agent) => agent.id === item.agent);
+  const from = (item: InboxItem): From => {
+    const agent = props.agents.find((agent) => agent.id === item.agent);
     return { agent, name: agent?.name ?? "An agent" };
   };
 
   if (item) {
     return (
-      // Its pages' icons are the item's space's.
-      <SpaceContext.Provider value={item.space}>
-        <ItemView
-          {...props}
-          item={item}
-          from={from(item)}
-          task={taskOf(item, props.tasks)}
-          picks={picks}
-          onPick={onPick}
-          one={layout === "one" ? { at: itemAt, of: listed.length, step: (step) => stepFrom(listed, item, step) } : undefined}
-        />
-      </SpaceContext.Provider>
+      <ItemView
+        {...props}
+        item={item}
+        from={from(item)}
+        task={taskOf(item, props.tasks)}
+        picks={picks}
+        onPick={onPick}
+        one={layout === "one" ? { at: itemAt, of: listed.length, step: (step) => stepFrom(listed, item, step) } : undefined}
+      />
     );
   }
 
@@ -216,7 +212,7 @@ export function InboxView(props: InboxViewProps) {
   if (items.length === 0) {
     return <InboxOverview overview={overview(props.tasks, props.rows)} onOpenTask={props.onOpenTask} />;
   }
-  const card = (item: SpaceItem) => {
+  const card = (item: InboxItem) => {
     const ref = refOf(item);
     const decision = decisionOf(item.decision);
     return (
@@ -266,8 +262,7 @@ export function InboxView(props: InboxViewProps) {
           {groups.map((group) =>
             group.task ? (
               <TaskGroup
-                key={`${group.space}\n${group.task.id}`}
-                space={group.space}
+                key={group.task.id}
                 task={group.task}
                 items={group.items}
                 picks={picks}
@@ -314,7 +309,6 @@ export function InboxView(props: InboxViewProps) {
  * chosen in its cards alone.
  */
 function TaskGroup({
-  space,
   task,
   items,
   picks,
@@ -323,12 +317,11 @@ function TaskGroup({
   onAnswer,
   children,
 }: {
-  space: string;
   task: TaskSummary;
-  items: SpaceItem[];
+  items: InboxItem[];
   picks: Picks;
   sendable: boolean;
-  onOpenTask: (space: string, task: string) => void;
+  onOpenTask: (task: string) => void;
   onAnswer: (answers: ItemAnswer[]) => void;
   children: ReactNode;
 }) {
@@ -337,7 +330,7 @@ function TaskGroup({
   return (
     <section className="inbox-task" aria-label={title}>
       <div className="inbox-task-line">
-        <button className="link inbox-task-title" title="Open the task" onClick={() => onOpenTask(space, task.id)}>
+        <button className="link inbox-task-title" title="Open the task" onClick={() => onOpenTask(task.id)}>
           <ListChecks size={14} aria-hidden />
           <span>{title}</span>
         </button>
@@ -374,18 +367,19 @@ function ItemView({
   onPick,
   one,
 }: InboxViewProps & {
-  item: SpaceItem;
+  item: InboxItem;
   from: From;
   /** The task it came from, if it's still there. */
   task: TaskSummary | null;
   picks: Picks;
-  onPick: (item: SpaceItem, options: string[]) => void;
+  onPick: (item: InboxItem, options: string[]) => void;
   /** One at a time: where the item is among them, and the one a step away, if any. */
-  one?: { at: number; of: number; step: (step: -1 | 1) => SpaceItem | null };
+  one?: { at: number; of: number; step: (step: -1 | 1) => InboxItem | null };
 }) {
+  const workspace = useContext(SpaceContext)!;
   const ref = refOf(item);
   // A page that's gone since has nothing to open.
-  const about = item.about.flatMap((id) => pages[item.space]?.find((page) => page.id === id) ?? []);
+  const about = item.about.flatMap((id) => pages.find((page) => page.id === id) ?? []);
   const when = itemWhen(item);
   const decision = useMemo(() => decisionOf(item.decision), [item.decision]);
   return (
@@ -418,7 +412,7 @@ function ItemView({
         {one && <LayoutSwitch layout="one" onList={() => onOpen(null)} />}
       </div>
       <p className="inbox-item-from">
-        <AgentIcon icon={from.agent?.icon ?? null} agent={item.agent} workspace={item.space} size={16} />
+        <AgentIcon icon={from.agent?.icon ?? null} agent={item.agent} workspace={workspace} size={16} />
         <span>{from.name}</span>
       </p>
       <header className="page-header">
@@ -430,7 +424,7 @@ function ItemView({
           <>
             <dt>Task</dt>
             <dd className="inbox-about">
-              <button className="chat-page" title="Open the task" onClick={() => onOpenTask(item.space, task.id)}>
+              <button className="chat-page" title="Open the task" onClick={() => onOpenTask(task.id)}>
                 <ListChecks size={14} aria-hidden />
                 <span>{task.title || "Untitled"}</span>
               </button>
@@ -476,7 +470,7 @@ function ItemView({
   );
 }
 
-const refOf = (item: ItemRef): ItemRef => ({ space: item.space, agent: item.agent, id: item.id });
+const refOf = (item: ItemRef): ItemRef => ({ agent: item.agent, id: item.id });
 
 /** Whether the Inbox shows a list or one item at a time. `onList` leaves the item open, so the list shows. */
 function LayoutSwitch({ layout, onList }: { layout: InboxLayout; onList: () => void }) {
@@ -514,7 +508,7 @@ function StepButton({
   icon,
   onOpen,
 }: {
-  to: SpaceItem | null;
+  to: InboxItem | null;
   label: string;
   icon: ReactNode;
   onOpen: (item: ItemRef) => void;

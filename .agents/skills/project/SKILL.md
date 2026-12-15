@@ -420,7 +420,9 @@ For the `architecture` skill:
   URLs as `?workspace=`.
 - A window shows one space (`windows.rs`), though every window lists all
   of them (`useSpaceLists`, for the switch's counts and the schedules):
-  what it shows takes `current`, not every open space. There can be
+  what it shows takes `current`, and the views below `WorkspaceView` take
+  that workspace's lists, not records keyed by path. Places and tabs
+  carry no space; `readTabs` drops the one older saved tabs have. There can be
   several windows: an event for one window only goes out with `emit_to`
   and is heard with `listenHere` (api.ts), as `listen` alone hears what's
   sent to any window. A new window's label starts `space-`, which the

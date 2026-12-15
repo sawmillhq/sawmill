@@ -5,26 +5,24 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { type InboxItem, type PageSummary, failed, spaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 import { newChatId } from "./chat.ts";
-import { type ItemAnswer, type ItemRef, Held, byAgent } from "./inbox.ts";
+import { type ItemAnswer, type ItemRef, Held, byAgent, sameItem } from "./inbox.ts";
 
+/** The Inbox's items of workspace `space` (its folder), as they're done and answered. */
 export function useInboxAnswers(
-  setInboxItems: (update: (now: Record<string, InboxItem[]>) => Record<string, InboxItem[]>) => void,
-  reload: (space: string) => Promise<PageSummary[]>,
+  space: string,
+  setInboxItems: (update: (now: InboxItem[]) => InboxItem[]) => void,
+  reload: () => Promise<PageSummary[]>,
   setError: (message: string | null) => void,
 ) {
   // Done or answered: gone from the list right away, and from the file a moment later.
-  const dropItem = (item: ItemRef) =>
-    setInboxItems((now) => ({
-      ...now,
-      [item.space]: (now[item.space] ?? []).filter((i) => i.agent !== item.agent || i.id !== item.id),
-    }));
+  const dropItem = (item: ItemRef) => setInboxItems((now) => now.filter((i) => !sameItem(i, item)));
   const doneItem = async (item: ItemRef) => {
     dropItem(item);
     try {
-      await spaceApi(item.space).inbox.done(item.agent, item.id);
+      await spaceApi(space).inbox.done(item.agent, item.id);
     } catch (e) {
       setError(failed("take it out of the Inbox", e));
-      void reload(item.space);
+      void reload();
     }
   };
 
@@ -34,7 +32,7 @@ export function useInboxAnswers(
   const relays = useRef(new Set<string>());
   const sendAnswers = (given: ItemAnswer[]) => {
     for (const group of byAgent(given)) {
-      const { space, agent } = group[0];
+      const { agent } = group[0];
       group.forEach(dropItem);
       const chat = newChatId();
       relays.current.add(`${space}\n${chat}`);
@@ -70,7 +68,7 @@ export function useInboxAnswers(
         const problem = "turn" in answered ? answered.turn.problem : answered.problem;
         if (problem) setError(`Your answer didn't get through. ${problem}`);
         // The item is back then; or the agent left something new.
-        void reload(answered.workspace);
+        void reload();
       }),
     [reload, setError],
   );

@@ -19,7 +19,7 @@ function mount<P extends object, R>(hook: (props: P) => R) {
 }
 
 it("keeps a page beside for each mode, Work's whatever its main pane holds", () => {
-  const { got, show, unmount } = mount(({ mode, page }: { mode: Mode; page: string | null }) => useSidePage(mode, "/s", page));
+  const { got, show, unmount } = mount(({ mode, page }: { mode: Mode; page: string | null }) => useSidePage(mode, page));
 
   // Work: a document opens beside the Inbox, and stays beside a conversation.
   show({ mode: "work", page: null });
@@ -49,7 +49,7 @@ it("keeps a page beside for each mode, Work's whatever its main pane holds", () 
 });
 
 it("opens nothing beside an empty main pane in Library", () => {
-  const { got, show, unmount } = mount(({ mode }: { mode: Mode }) => useSidePage(mode, "/s", null));
+  const { got, show, unmount } = mount(({ mode }: { mode: Mode }) => useSidePage(mode, null));
   show({ mode: "library" });
   act(() => got.now.open("ep42"));
   expect(got.now.shown).toBeNull();
@@ -59,8 +59,8 @@ it("opens nothing beside an empty main pane in Library", () => {
 it("notes what a mode had beside as the window leaves it", () => {
   type Props = { mode: Mode; chat: ChatPlace; showing: Left["showing"] };
   const { got, show, unmount } = mount(({ mode, chat, showing }: Props) => useLeft(mode, chat, showing));
-  const c1 = { space: "/s", chat: "c1" };
-  const c2 = { space: "/s", chat: "c2" };
+  const c1 = "c1";
+  const c2 = "c2";
 
   show({ mode: "library", chat: "side", showing: c1 });
   show({ mode: "work", chat: "off", showing: c1 });

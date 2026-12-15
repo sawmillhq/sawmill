@@ -1,7 +1,8 @@
-// What the sidebar, the page menus and the keyboard do to the spaces and
-// their pages: making, renaming, duplicating, moving, deleting and
-// importing pages, favourites, and changing spaces. Each saves the open page first where that matters,
-// and says in the window's banner what couldn't be done.
+// What the sidebar, the page menus and the keyboard do to the workspace and
+// its pages: making, renaming, duplicating, moving, deleting and importing
+// pages, favourites, and changing workspaces. Each saves the open page
+// first where that matters, and says in the window's banner what couldn't
+// be done.
 
 import { type WorkspaceEntry, type WorkspaceInfo, type PageSummary, api, failed, spaceApi } from "./api.ts";
 import { message } from "./Dialogs.tsx";
@@ -12,25 +13,26 @@ import type { PageActions } from "./pageRows.tsx";
 export interface SpaceActionsDeps {
   /** Save the open page. */
   flush: () => Promise<void> | undefined;
-  /** Read a space's lists again. */
-  reload: (space: string) => Promise<PageSummary[]>;
-  /** List the spaces again. */
+  /** Read the workspace's lists again. */
+  reload: () => Promise<PageSummary[]>;
+  /** List the workspaces again. */
   refresh: () => Promise<WorkspaceEntry[]>;
   updateInfo: (w: WorkspaceInfo) => void;
   setError: (message: string | null) => void;
   /** Open a page that was just made or imported, in the main pane. */
-  show: (space: string, id: string) => void;
-  /** A page of the space changed here: the open one reads it again. */
-  reread: (space: string) => void;
+  show: (id: string) => void;
+  /** A page changed here: the open one reads it again. */
+  reread: () => void;
   /** Move page `id` to the Trash if it's the open one, and say whether it was. */
-  removeOpen: (space: string, id: string) => boolean;
+  removeOpen: (id: string) => boolean;
 }
 
-export function spaceActions(deps: SpaceActionsDeps) {
+/** What's done in workspace `space` (its folder). */
+export function spaceActions(space: string, deps: SpaceActionsDeps) {
   const { flush, reload, refresh, updateInfo, setError, show, reread, removeOpen } = deps;
+  const at = spaceApi(space);
   /** A page, or a page showing a database: a new one, or `database` when given; at the top of `folder` when given. */
   const create = async (
-    space: string,
     parent: string | null,
     title = "",
     kind: "page" | "database" = "page",
@@ -39,68 +41,67 @@ export function spaceActions(deps: SpaceActionsDeps) {
   ) => {
     try {
       await flush();
-      const at = spaceApi(space);
       const id =
         kind === "database"
           ? await at.createDatabasePage(title, parent, database, folder)
           : await at.createPage(title, parent, folder);
-      await reload(space);
-      show(space, id);
+      await reload();
+      show(id);
     } catch (e) {
       setError(failed(kind === "database" ? "make the database" : "make the page", e));
     }
   };
 
-  const movePage = async (space: string, id: string, move: PageMove) => {
+  const movePage = async (id: string, move: PageMove) => {
     try {
-      await spaceApi(space).movePage(id, move.parent, move.positions, move.agent, move.library, move.folder);
+      await at.movePage(id, move.parent, move.positions, move.agent, move.library, move.folder);
     } catch (e) {
       setError(failed("move the page", e));
     }
-    await reload(space);
+    await reload();
   };
 
   // From a row's menu: the open page, if it's that one, shows the new title too.
-  const renamePage = async (space: string, id: string, title: string) => {
+  const renamePage = async (id: string, title: string) => {
     try {
       await flush();
-      await spaceApi(space).renamePage(id, title);
-      reread(space);
+      await at.renamePage(id, title);
+      reread();
     } catch (e) {
       setError(failed("rename the page", e));
     }
-    await reload(space);
+    await reload();
   };
 
   // With what was typed last; the copy opens.
-  const duplicatePage = async (space: string, id: string) => {
+  const duplicatePage = async (id: string) => {
     try {
       await flush();
-      const copy = await spaceApi(space).duplicatePage(id);
-      await reload(space);
-      show(space, copy);
+      const copy = await at.duplicatePage(id);
+      await reload();
+      show(copy);
     } catch (e) {
       setError(failed("duplicate the page", e));
     }
   };
 
   // Saved first: the open page may be inside it.
-  const removePage = async (space: string, id: string) => {
+  const removePage = async (id: string) => {
     try {
       await flush();
-      await spaceApi(space).deletePage(id);
+      await at.deletePage(id);
     } catch (e) {
       setError(failed("move the page to the Trash", e));
     }
-    await reload(space);
+    await reload();
   };
 
-  const importPages = async (space: string, sources: string[]) => {
+  const importPages = async (sources: string[]) => {
     try {
       await flush();
-      const result = await spaceApi(space).importMarkdown(sources, null);
-      await reload(space);
-      if (result.pages.length) show(space, result.pages[0]);
+      const result = await at.importMarkdown(sources, null);
+      await reload();
+      if (result.pages.length) show(result.pages[0]);
       const notice = importNotice(result);
       if (notice) await message(notice, { title: "Import" });
     } catch (e) {
@@ -108,9 +109,9 @@ export function spaceActions(deps: SpaceActionsDeps) {
     }
   };
 
-  // Closing, moving, deleting or locating a space: save the open page
-  // first, so its last edits land where they belong, then list the spaces
-  // again (with none open, the welcome screen shows).
+  // Closing, moving, deleting or locating a workspace: save the open page
+  // first, so its last edits land where they belong, then list the
+  // workspaces again (with none open, the welcome screen shows).
   const changeSpaces = async (change: () => Promise<unknown>) => {
     try {
       await flush();
@@ -121,22 +122,19 @@ export function spaceActions(deps: SpaceActionsDeps) {
     await refresh().catch((e) => setError(failed("read the workspaces", e)));
   };
 
-  // Shown in the new order at once, then saved.
-
-
-  const setFavorite = (space: string, id: string, favorite: boolean) =>
+  const setFavorite = (id: string, favorite: boolean) =>
     void api
       .setFavorite(space, id, favorite)
       .then(updateInfo, (e) => setError(failed(favorite ? "add it to Favorites" : "take it out of Favorites", e)));
 
   // What a page's menu does, in the title bar and on its row (PageMenu.tsx).
   const pageActions: PageActions = {
-    rename: (space, id, title) => void renamePage(space, id, title),
-    duplicate: (space, id) => void duplicatePage(space, id),
+    rename: (id, title) => void renamePage(id, title),
+    duplicate: (id) => void duplicatePage(id),
     setFavorite,
     // Saved first: the open page may be the one that moves to the other mode.
-    move: (space, id, move) => void Promise.resolve(flush()).then(() => movePage(space, id, move)),
-    remove: (space, id) => void (removeOpen(space, id) || removePage(space, id)),
+    move: (id, move) => void Promise.resolve(flush()).then(() => movePage(id, move)),
+    remove: (id) => void (removeOpen(id) || removePage(id)),
   };
 
   return { create, movePage, importPages, changeSpaces, setFavorite, pageActions };

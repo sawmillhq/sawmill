@@ -10,47 +10,47 @@ import type { AgentActions } from "./pageRows.tsx";
 import { agentInstead } from "./navigation.ts";
 
 export interface AgentRemovalDeps {
-  agents: Record<string, AgentSummary[]>;
-  /** Every open space's path. */
-  spaces: string[];
-  selectAgent: (space: string, id: string) => Promise<void>;
+  /** The workspace's folder, and its agents. */
+  space: string;
+  agents: AgentSummary[];
+  selectAgent: (id: string) => Promise<void>;
   openInbox: () => Promise<void>;
-  reload: (space: string) => Promise<unknown>;
+  /** Read the workspace's lists again. */
+  reload: () => Promise<unknown>;
   setError: (message: string | null) => void;
 }
 
 /**
- * What moves `shown` to the Trash; undefined with none. `open`: it's the
- * agent whose page is open in the main pane (in the current space).
+ * What moves agent `shown` to the Trash; undefined with none. `open`: it's
+ * the agent whose page is open in the main pane.
  */
 export function agentRemoval(
-  shown: { space: string; agent: string } | null,
-  { agents, spaces, selectAgent, openInbox, reload, setError }: AgentRemovalDeps,
+  shown: string | null,
+  { space, agents, selectAgent, openInbox, reload, setError }: AgentRemovalDeps,
   open = true,
 ): (() => void) | undefined {
   if (!shown) return undefined;
-  const { space, agent } = shown;
+  const agent = shown;
   // The agent, with its skills and its own databases: asked first. Another
   // agent shows in its place (the Inbox when there's none).
   return () =>
     void (async () => {
-      const name = agents[space]?.find((a) => a.id === agent)?.name || "Untitled agent";
+      const name = agents.find((a) => a.id === agent)?.name || "Untitled agent";
       const confirmed = await ask(
         `Move “${name}” to the Trash, with its skills, notes and its own databases? It can be restored from there.`,
         { title: "Delete agent", okLabel: "Move to Trash", danger: true },
       );
       if (!confirmed) return;
       if (open) {
-        const instead = agentInstead(agents, [space, ...spaces], space, agent);
-        if (instead) await selectAgent(instead.space, instead.agent);
+        const instead = agentInstead(agents, agent);
+        if (instead) await selectAgent(instead);
         else await openInbox();
       }
       try {
         await spaceApi(space).agents.remove(agent);
-        // Its space may not be the one shown now.
-        void reload(space);
+        void reload();
       } catch (e) {
-        if (open) void selectAgent(space, agent);
+        if (open) void selectAgent(agent);
         setError(failed("move the agent to the Trash", e));
       }
     })();
@@ -59,23 +59,23 @@ export function agentRemoval(
 /** What the agent menus do; `open` is the agent whose page is open in the main pane. */
 export function agentActions(
   deps: AgentRemovalDeps & {
-    open: { space: string; agent: string } | null;
-    chat: (space: string, agent: string) => void;
-    newSkill: (space: string, agent: string) => Promise<unknown>;
-    /** An agent of the current space changed: the lists, and its page if it's open, read it again. */
+    open: string | null;
+    chat: (agent: string) => void;
+    newSkill: (agent: string) => Promise<unknown>;
+    /** An agent changed: the lists, and its page if it's open, read it again. */
     agentChanged: () => void;
   },
 ): AgentActions {
-  const { open, chat, newSkill, agentChanged, reload, setError } = deps;
+  const { space, open, chat, newSkill, agentChanged, reload, setError } = deps;
   return {
-    rename: (space, id, name) =>
+    rename: (id, name) =>
       void spaceApi(space)
         .agents.set(id, "name", name)
         .catch((e) => setError(failed("rename the agent", e)))
-        // Its page, if it's open, shows the new name too.
-        .then(() => (open?.space === space ? agentChanged() : void reload(space))),
+        // An agent's page, if one is open, shows the new name too.
+        .then(() => (open ? agentChanged() : void reload())),
     chat,
-    newSkill: (space, id) => void newSkill(space, id),
-    remove: (space, id) => agentRemoval({ space, agent: id }, deps, open?.space === space && open.agent === id)?.(),
+    newSkill: (id) => void newSkill(id),
+    remove: (id) => agentRemoval(id, deps, open === id)?.(),
   };
 }

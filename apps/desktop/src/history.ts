@@ -8,8 +8,8 @@ import type { Mode } from "./modes.ts";
 
 export type Place =
   /** With `agent`: the agent's skill, or a page under one; with `task`: a task. Both are Work's. */
-  | { kind: "page"; space: string; page: string; agent?: string; task?: true }
-  | { kind: "agent"; space: string; agent: string }
+  | { kind: "page"; page: string; agent?: string; task?: true }
+  | { kind: "agent"; agent: string }
   | { kind: "inbox"; item: ItemRef | null }
   /** Every conversation, from the sidebar's "Activity". */
   | { kind: "activity" }
@@ -22,7 +22,7 @@ export type Place =
    * that's known (none: a new one, or one not known yet). Each chat is a
    * place of its own.
    */
-  | { kind: "chat"; space?: string; chat?: string; agent?: string | null }
+  | { kind: "chat"; chat?: string; agent?: string | null }
   /** A new tab, before anything is chosen in it: search, a new page, a new chat (tabs.ts). */
   | { kind: "new"; mode: Mode };
 
@@ -54,8 +54,8 @@ function samePlace(a: Place | null, b: Place | null): boolean {
  * not known yet (`a`) is the one it turns out to be.
  */
 function sameSpot(a: Place | null | undefined, b: Place | null): boolean {
-  if (a?.kind === "chat" && b?.kind === "chat") return !a.chat || (a.space === b.space && a.chat === b.chat);
-  return a?.kind === "page" && b?.kind === "page" ? a.space === b.space && a.page === b.page : samePlace(a ?? null, b);
+  if (a?.kind === "chat" && b?.kind === "chat") return !a.chat || a.chat === b.chat;
+  return a?.kind === "page" && b?.kind === "page" ? a.page === b.page : samePlace(a ?? null, b);
 }
 
 /**

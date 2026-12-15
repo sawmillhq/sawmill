@@ -6,13 +6,12 @@ import type { Favorite } from "./favorites.ts";
 import { RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { TreeIcon } from "./PageTree.tsx";
 import { favoritesOpen } from "./preferences.ts";
-import { SpaceContext } from "./space.ts";
 
 interface FavoritesProps {
   favorites: Favorite[];
   /** The open page. */
-  selected: { space: string; page: string } | null;
-  onSelect: (space: string, page: string) => void;
+  selected: string | null;
+  onSelect: (page: string) => void;
 }
 
 export function Favorites({ favorites, selected, onSelect }: FavoritesProps) {
@@ -36,28 +35,23 @@ export function Favorites({ favorites, selected, onSelect }: FavoritesProps) {
       </div>
       {expanded && (
         <ul className="tree-level">
-          {favorites.map(({ space, page, hasPages, agent }) => {
-            const on = selected?.space === space.path && selected.page === page.id;
-            const key = `${space.path}\n${page.id}`;
-            // The page's own picture is a file in its space.
-            const icon = (
-              <SpaceContext.Provider value={space.path}>
-                <TreeIcon page={page} hasPages={hasPages} />
-              </SpaceContext.Provider>
-            );
+          {favorites.map(({ page, hasPages, agent }) => {
+            const on = selected === page.id;
+            const key = page.id;
+            const icon = <TreeIcon page={page} hasPages={hasPages} />;
             return (
               <li key={key}>
                 <div className={"tree-row" + (on ? " selected" : "")} onContextMenu={rows.onContextMenu(key)}>
                   {rows.renaming === key ? (
                     <>
                       {icon}
-                      <RowTitleInput rows={rows} space={space.path} page={page} />
+                      <RowTitleInput rows={rows} page={page} />
                     </>
                   ) : (
                     <button
                       className="row-button"
                       aria-current={on ? "page" : undefined}
-                      onClick={() => onSelect(space.path, page.id)}
+                      onClick={() => onSelect(page.id)}
                     >
                       {icon}
                       <span className={"tree-title" + (page.title ? "" : " untitled")}>
@@ -66,7 +60,7 @@ export function Favorites({ favorites, selected, onSelect }: FavoritesProps) {
                       </span>
                     </button>
                   )}
-                  <RowPageMenu rows={rows} rowKey={key} space={space.path} page={page} />
+                  <RowPageMenu rows={rows} rowKey={key} page={page} />
                 </div>
               </li>
             );

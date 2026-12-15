@@ -20,9 +20,9 @@ import {
   tabFor,
 } from "./tabs.ts";
 
-const page = (id: string): Place => ({ kind: "page", space: "/s", page: id });
+const page = (id: string): Place => ({ kind: "page", page: id });
 const inbox: Place = { kind: "inbox", item: null };
-const coach: Place = { kind: "agent", space: "/s", agent: "coach" };
+const coach: Place = { kind: "agent", agent: "coach" };
 const all = () => true;
 
 const shown = (...places: Place[]) => places.reduce((tabs: Tabs, place) => showIn(tabs, place), NO_TABS);
@@ -49,8 +49,8 @@ describe("showIn", () => {
 
   it("keeps the conversation's place as it learns which chat it shows", () => {
     let tabs = shown(inbox, { kind: "chat" });
-    tabs = showIn(tabs, { kind: "chat", space: "/s", chat: "c1", agent: null });
-    expect(tabs.tabs[0].history.places).toEqual([inbox, { kind: "chat", space: "/s", chat: "c1", agent: null }]);
+    tabs = showIn(tabs, { kind: "chat", chat: "c1", agent: null });
+    expect(tabs.tabs[0].history.places).toEqual([inbox, { kind: "chat", chat: "c1", agent: null }]);
   });
 
   it("puts what's chosen in a new tab in its place, of either mode", () => {
@@ -80,17 +80,20 @@ describe("lastTabIn", () => {
 });
 
 describe("placeExists", () => {
-  const open = { pages: { "/s": [{ id: "a" }] }, agents: { "/s": [] }, chats: {}, inbox: [] } as unknown as Parameters<typeof placeExists>[1];
+  const open = { pages: [{ id: "a" }], agents: [], chats: undefined, inbox: [] } as unknown as Parameters<typeof placeExists>[1];
 
-  it("knows a place is gone by the lists of what's open", () => {
+  it("knows a place is gone by the workspace's lists", () => {
     expect(placeExists(page("a"), open)).toBe(true);
     expect(placeExists(page("gone"), open)).toBe(false);
     expect(placeExists(coach, open)).toBe(false);
-    expect(placeExists({ kind: "inbox", item: { space: "/s", agent: "coach", id: "i1" } }, open)).toBe(false);
+    expect(placeExists({ kind: "inbox", item: { agent: "coach", id: "i1" } }, open)).toBe(false);
+    // Not listed yet: not there either.
+    expect(placeExists(page("a"), { ...open, pages: undefined })).toBe(false);
   });
 
-  it("keeps a chat until its space's chats are known, and a new tab always", () => {
-    expect(placeExists({ kind: "chat", space: "/s", chat: "c1" }, open)).toBe(true);
+  it("keeps a chat until the chats are known, and a new tab always", () => {
+    expect(placeExists({ kind: "chat", chat: "c1" }, open)).toBe(true);
+    expect(placeExists({ kind: "chat", chat: "c1" }, { ...open, chats: [] })).toBe(false);
     expect(placeExists({ kind: "new", mode: "work" }, open)).toBe(true);
     expect(placeExists(inbox, open)).toBe(true);
   });
@@ -225,19 +228,35 @@ describe("kept on the device", () => {
     expect(read.tabs[0].history).toEqual({ places: [inbox, coach], at: 1 });
   });
 
+  // Places kept before they left out their workspace said which it was.
+  const kept = {
+    page: (space: string, id: string) => ({ kind: "page", space, page: id }),
+    agent: { kind: "agent", space: "/s", agent: "coach" },
+    item: (space: string) => ({ kind: "inbox", item: { space, agent: "mail", id: "1" } }),
+    chat: { kind: "chat", space: "/s", chat: "c1", agent: null },
+  };
+
+  it("reads back tabs kept when each place said its workspace, without it", () => {
+    const saved = JSON.stringify({ at: 0, tabs: [{ places: [kept.page("/s", "a"), kept.agent, kept.item("/s"), kept.chat], at: 3 }] });
+    expect(readTabs(saved).tabs[0].history).toEqual({
+      places: [page("a"), coach, { kind: "inbox", item: { agent: "mail", id: "1" } }, { kind: "chat", chat: "c1", agent: null }],
+      at: 3,
+    });
+  });
+
   it("takes only a workspace's places from the tabs every workspace shared", () => {
-    const elsewhere: Place = { kind: "page", space: "/other", page: "x" };
-    const itsItem: Place = { kind: "inbox", item: { space: "/other", agent: "mail", id: "1" } };
-    const saved = JSON.stringify({ at: 1, tabs: [{ places: [elsewhere], at: 0 }, { places: [page("a"), itsItem, inbox, coach], at: 3 }] });
+    const elsewhere = kept.page("/other", "x");
+    const saved = JSON.stringify({ at: 1, tabs: [{ places: [elsewhere], at: 0 }, { places: [kept.page("/s", "a"), kept.item("/other"), inbox, kept.agent], at: 3 }] });
     const read = readTabs(saved, "/s");
     expect(read.tabs).toHaveLength(1);
     expect(read.tabs[0].history.places).toEqual([page("a"), inbox, coach]);
-    expect(placesOf(readTabs(saved, "/other"))).toEqual([elsewhere, inbox]);
+    expect(placesOf(readTabs(saved, "/other"))).toEqual([page("x"), inbox]);
   });
 
   it("knows a place by its fields", () => {
     expect(isPlace(page("a"))).toBe(true);
-    expect(isPlace({ kind: "inbox", item: { space: "/s", agent: "mail", id: "1" } })).toBe(true);
+    expect(isPlace({ kind: "inbox", item: { agent: "mail", id: "1" } })).toBe(true);
+    expect(isPlace(kept.item("/s"))).toBe(true);
     expect(isPlace({ kind: "chat" })).toBe(true);
     expect(isPlace({ kind: "new", mode: "work" })).toBe(true);
     expect(isPlace({ kind: "new", mode: "elsewhere" })).toBe(false);

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { type History, type Place, NO_HISTORY, step, visit } from "./history.ts";
 
-const page = (id: string): Place => ({ kind: "page", space: "/s", page: id });
-const agent: Place = { kind: "agent", space: "/s", agent: "mail" };
-const skill: Place = { kind: "page", space: "/s", page: "reply", agent: "mail" };
+const page = (id: string): Place => ({ kind: "page", page: id });
+const agent: Place = { kind: "agent", agent: "mail" };
+const skill: Place = { kind: "page", page: "reply", agent: "mail" };
 const inbox: Place = { kind: "inbox", item: null };
 const all = () => true;
 
@@ -30,7 +30,7 @@ describe("visit", () => {
   });
 
   it("keeps each chat in a place of its own, once it's known which it is", () => {
-    const chat = (id?: string, agent?: string): Place => ({ kind: "chat", ...(id && { space: "/s", chat: id, agent }) });
+    const chat = (id?: string, agent?: string): Place => ({ kind: "chat", ...(id && { chat: id, agent }) });
     // A new chat learns its id, and who it's with: still the one place.
     expect(visited(inbox, chat(), chat("c1"), chat("c1", "mail")).places).toEqual([inbox, chat("c1", "mail")]);
     // Another chat, with a moment between where it isn't known yet.

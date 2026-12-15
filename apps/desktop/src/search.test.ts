@@ -28,7 +28,7 @@ test("titles first, then text matches, then creating a page", () => {
     ["Create", ["create"]],
   ]);
   const text = sections[1].results[0];
-  expect(text.action).toEqual({ kind: "openPage", space: "/work", id: "a", reveal: "plan" });
+  expect(text.action).toEqual({ kind: "openPage", id: "a", reveal: "plan" });
   expect(text.detail).toBe("2 matches");
   expect(sections[0].results[0].detail).toBe("Alpha");
   expect(sections[0].results[1].detail).toBeUndefined();

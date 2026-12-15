@@ -24,7 +24,6 @@ export const MAIN_ROOM = 420;
  * when it was opened from a search.
  */
 export interface Beside {
-  space: string;
   host: string;
   page: string;
   find?: string | null;
@@ -40,12 +39,12 @@ export const WORK_HOST = "work";
 export const pageHost = (page: string) => `page:${page}`;
 
 /**
- * The page the side pane shows, given what the main pane holds in `space`
- * (`host`; null: nothing a page opens beside). None when its host is gone,
+ * The page the side pane shows, given what the main pane holds (`host`;
+ * null: nothing a page opens beside). None when its host is gone,
  * or when it is the main pane's own page: one page never shows twice.
  */
-export function sidePageShown(side: Beside | null, space: string, host: string | null): string | null {
-  if (!side || !host || side.space !== space || side.host !== host) return null;
+export function sidePageShown(side: Beside | null, host: string | null): string | null {
+  if (!side || !host || side.host !== host) return null;
   return pageHost(side.page) === host ? null : side.page;
 }
 
