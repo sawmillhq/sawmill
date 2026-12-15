@@ -489,7 +489,9 @@ Activity and agents. Every workspace on the device stays open behind the
 window, so one that isn't shown keeps syncing, and the window opened
 first starts the scheduled skills of all of them.
 
-- **The switch** at the top of the sidebar shows the workspace's name.
+- **The switch** at the bottom of the sidebar, above the workspace's
+  sync line, shows its name (2026-12-15: first at the top, but what the
+  workspace is and how it syncs belong together).
   It opens the list of every workspace on the device, each with its
   Inbox's count, and "Add workspace…". The name carries the count of the
   other workspaces' Inbox items; the app's icon counts them all.
@@ -507,8 +509,6 @@ first starts the scheduled skills of all of them.
 
 Above both modes:
 
-- **The workspace** and the switch to another
-  ([One workspace in a window](#one-workspace-in-a-window)).
 - **Search,** which finds pages, conversations and agents in either mode.
 - **The switch:** Work and Library. While Library shows, Work has the
   Inbox's count.

@@ -548,10 +548,10 @@ body.resizing {
   margin-left: 20px;
 }
 
-/* At the top of the sidebar, lined up with the rows under it (.sidebar-row). */
+/* At the bottom of the sidebar, above its sync line, lined up with the rows (.sidebar-row). */
 .space-header.workspace-switch {
   flex: none;
-  margin: 0 8px 4px;
+  margin: 0 8px;
 }
 
 /* The name, which opens the list of workspaces, fills the row. */
@@ -914,12 +914,17 @@ body.resizing {
   opacity: 1;
 }
 
+/* The workspace above its sync line, apart from the lists above them. */
+.sidebar-bottom {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
 .sidebar-footer {
   display: flex;
   align-items: center;
   gap: 2px;
   padding-right: 8px;
-  border-top: 1px solid var(--border);
 }
 
 /* A newer version and "What's new": something to look at. */
