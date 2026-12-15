@@ -3,7 +3,7 @@ name: making-agents
 description: How to make a new agent with the person — find out what it should do, then make it with its first skills and notes. Use in the chat that makes a new agent.
 ---
 
-The person wants a new agent: a teammate that lives in this space and does a kind of work for them, again and again, when they ask. You make it with them.
+The person wants a new agent: a teammate that belongs to this workspace and does a kind of work for them, again and again, when they ask. You make it with them.
 
 Find out what it should do. Ask only what you need, a question or two at a time, in plain words; when they've said enough, don't ask. Then make it with create_agent: a short name for what it is (“Script coach”, “Email”) and one line on what it does. Then write its first skills with make_skill: each one job the person will ask for by name, such as “Check the hook”, with instructions written to the agent, step by step: what to read, what to do and what to give back. A long reference or examples a skill needs go in a page under it (create_page with the skill as its parent), linked from its steps. Start with the few skills they need, not every one they might. What it should know about how the person likes things done goes in its notes, with update_notes.
 

@@ -276,8 +276,10 @@ For the `architecture` skill:
 - The dependencies that shape the design: Tauri, Milkdown/ProseMirror,
   libgit2 (`git2`). Build and release also read `tauri.conf.json`.
 - The ideas everything rests on: plain files in git, one repository per
-  workspace with folders in it, the app owns sync, agents through Claude Code or Codex over MCP.
-- The concepts, in the product's words: workspace, folder, page, database, row, view, agent, run, inbox item, chat, person, device,
+  workspace with folders in it, the app owns sync, agents through Claude
+  Code or Codex over MCP.
+- The concepts, in the product's words: workspace, folder, page,
+  database, row, view, agent, run, inbox item, chat, person, device,
   remote. Show which are files and which live only on the device.
 - The parts for the component diagram: the window, the editor package,
   the Tauri backend, `docsync`, the MCP server, the AI providers, git,

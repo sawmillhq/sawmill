@@ -131,7 +131,7 @@ fn check_file(path: &Path) -> CmdResult<bool> {
     }
     if size.len() > MAX_BYTES {
         return Err(format!(
-            "The file is {} MB, and a page takes up to {} MB: larger files can't be kept in a space yet.",
+            "The file is {} MB, and a page takes up to {} MB: larger files can't be kept in a workspace yet.",
             size.len() / (1024 * 1024),
             MAX_BYTES / (1024 * 1024)
         ));

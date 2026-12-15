@@ -1,6 +1,6 @@
 ---
 name: sawmill
-description: What a Sawmill space is and the rules for a page's text. Use for any work on the space's pages and databases.
+description: What a Sawmill workspace is and the rules for a page's text. Use for any work on the workspace's pages and databases.
 ---
 
 It holds pages of Markdown in a tree, and databases whose rows are pages too. The pages are grouped in folders (list_folders): a page at the top level is in one, and the pages under it are there with it. Find pages with search or list_pages, and read a page before changing it. Changes show in the app right away, with yours recorded as yours. delete_page moves a page to the Trash, and restore_from_trash brings it back: only delete or restore what the user asks you to.

@@ -128,7 +128,7 @@ pub fn reopen(ws: &Workspace, on: &OnTask) {
 /// conversation at work on it is the window's, which knows of them.
 pub fn finish(ws: &Workspace, task: &str, by: Option<By>) -> CmdResult<()> {
     ws.read_task(task)
-        .map_err(|_| "This task isn't in the space any more.")?;
+        .map_err(|_| "This task isn't in the workspace any more.")?;
     let now = now_secs();
     for item in inbox::list(ws)
         .into_iter()
@@ -235,7 +235,7 @@ pub async fn task_done(
         };
         Workspace::new(engine.root())
             .finish_step(&task, &step, &done)
-            .map_err(|_| "This task isn't in the space any more.")?;
+            .map_err(|_| "This task isn't in the workspace any more.")?;
         edited();
         Ok(())
     })
@@ -264,7 +264,7 @@ pub async fn task_reopen(state: State<'_, AppState>, workspace: PathBuf, task: S
     commands::blocking("task_reopen", move || {
         Workspace::new(engine.root())
             .reopen_task(&task)
-            .map_err(|_| "This task isn't in the space any more.")?;
+            .map_err(|_| "This task isn't in the workspace any more.")?;
         devlog::debug("tasks", format!("Opened task {task} again"));
         edited();
         Ok(())
