@@ -292,13 +292,6 @@ pub async fn list_workspaces(app: AppHandle, state: State<'_, AppState>) -> CmdR
     Ok(entries(&app, &state))
 }
 
-/// Put the sidebar's spaces in this order, by folder.
-#[tauri::command]
-pub async fn reorder_workspaces(app: AppHandle, order: Vec<PathBuf>) -> CmdResult<()> {
-    update_settings(&app, |s| s.reorder(&order));
-    Ok(())
-}
-
 /// Add a page to this person's favorites in a space, or take it off them.
 /// The space's info lists them.
 #[tauri::command]

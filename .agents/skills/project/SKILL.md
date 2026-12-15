@@ -417,6 +417,13 @@ For the `architecture` skill:
   shows the open page's space: `SpaceContext` says which. A command with
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
+- A window shows one space (`windows.rs`), though every window lists all
+  of them (`useSpaceLists`, for the switch's counts and the schedules):
+  what it shows takes `current`, not every open space. There can be
+  several windows: an event for one window only goes out with `emit_to`
+  and is heard with `listenHere` (api.ts), as `listen` alone hears what's
+  sent to any window. A new window's label starts `space-`, which the
+  capability names; the window opened first runs every space's schedules.
 - Only a top-level page of Library's tree names a folder (`folder` in
   its `meta.json`, `docsync::folders`): a page under another, a row, a
   task and a skill name none. `Workspace::create_page` and
@@ -447,7 +454,7 @@ For the `architecture` skill:
   them too, marked with `agent`, and the tasks (`kind: "task"`). What is
   Library's (its tree, previous/next page, the last page the switch leads
   to) leaves those out; they open in Work's main pane (`workOf` in
-  App.tsx), and their place says so (`agent`, `task`), which `modeOf` reads.
+  WorkspaceView.tsx), and their place says so (`agent`, `task`), which `modeOf` reads.
 - Page views (`PageView`, `DatabasePageView`) have effects on their props
   (`initial`, `onDisplay`, `reread`) that set state in `App`. Pass them
   stable values (`useMemo`, `useCallback`), never `{ ...page }` or an
@@ -650,7 +657,7 @@ For the `architecture` skill:
   `open_workspaces`, `list_pages`, `list_folders`, `read_page`, `agent_list`,
   `agent_read`, `inbox_list`, `chat_list`, `chat_read` and
   `ai_providers`, with null for the rest.
-- What the main pane holds is one `Place` (`main`, App.tsx), and the
+- What the main pane holds is one `Place` (`main`, WorkspaceView.tsx), and the
   conversation filling it is where the conversation is (`chatPlace`); the
   mode follows from the two. An opener changes them, and what the switch
   between the modes asks for (`withNext`), in one step (`afterSave`):

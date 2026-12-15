@@ -1,7 +1,7 @@
 // An agent's skills are pages (docs/agents-design.md, "Skills"): what the
 // window does for them beyond what it does for any page. A new one is made
 // untitled and opened to be titled, and after one is left changed the AI
-// writes its agent's line again. They open in Work's main pane (App.tsx),
+// writes its agent's line again. They open in Work's main pane (WorkspaceView.tsx),
 // with "Run", their agent's line and their schedule under the title, and
 // start by themselves on this device when their schedule says so
 // (schedules.ts).
@@ -16,6 +16,8 @@ import { SkillSchedule } from "./SkillSchedule.tsx";
 interface SkillPagesDeps {
   /** The open spaces. */
   open: WorkspaceInfo[];
+  /** The spaces whose scheduled skills this window starts (windows.ts). */
+  scheduled: WorkspaceInfo[];
   /** Each open space's pages and agents, by its folder. */
   pages: Record<string, PageSummary[]>;
   agents: Record<string, AgentSummary[]>;
@@ -32,8 +34,8 @@ interface SkillPagesDeps {
   run: (space: string, agent: string, skill: PageSummary) => void;
 }
 
-export function useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError, run }: SkillPagesDeps) {
-  useSchedules(open, agents, pages, setError);
+export function useSkillPages({ open, scheduled, pages, agents, selected, reload, select, agentChanged, setError, run }: SkillPagesDeps) {
+  useSchedules(scheduled, agents, pages, setError);
   // The skill the open page is or is under, which has its agent.
   const openSkill = selected ? skillOf(pages[selected.space] ?? [], selected.page) : undefined;
   const space = selected?.space;

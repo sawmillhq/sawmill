@@ -122,7 +122,11 @@ pub fn check_now<R: Runtime>(app: &AppHandle<R>) {
     std::thread::spawn(move || {
         let name = &crate::menu::display_name(&app);
         let report = |title, text, available| {
-            let _ = app.emit(
+            let Some(window) = crate::windows::focused(&app) else {
+                return;
+            };
+            let _ = app.emit_to(
+                window.label(),
                 "update-checked",
                 CheckReport {
                     title,

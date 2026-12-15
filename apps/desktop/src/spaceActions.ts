@@ -1,6 +1,6 @@
 // What the sidebar, the page menus and the keyboard do to the spaces and
 // their pages: making, renaming, duplicating, moving, deleting and
-// importing pages, favourites, and changing and reordering spaces. Each saves the open page first where that matters,
+// importing pages, favourites, and changing spaces. Each saves the open page first where that matters,
 // and says in the window's banner what couldn't be done.
 
 import { type WorkspaceEntry, type WorkspaceInfo, type PageSummary, api, failed, spaceApi } from "./api.ts";
@@ -16,13 +16,10 @@ export interface SpaceActionsDeps {
   reload: (space: string) => Promise<PageSummary[]>;
   /** List the spaces again. */
   refresh: () => Promise<WorkspaceEntry[]>;
-  setSpaces: (update: (now: WorkspaceEntry[] | null) => WorkspaceEntry[] | null) => void;
   updateInfo: (w: WorkspaceInfo) => void;
   setError: (message: string | null) => void;
   /** Open a page that was just made or imported, in the main pane. */
   show: (space: string, id: string) => void;
-  /** Show a space's page tree. */
-  expand: (space: string) => void;
   /** A page of the space changed here: the open one reads it again. */
   reread: (space: string) => void;
   /** Move page `id` to the Trash if it's the open one, and say whether it was. */
@@ -30,7 +27,7 @@ export interface SpaceActionsDeps {
 }
 
 export function spaceActions(deps: SpaceActionsDeps) {
-  const { flush, reload, refresh, setSpaces, updateInfo, setError, show, expand, reread, removeOpen } = deps;
+  const { flush, reload, refresh, updateInfo, setError, show, reread, removeOpen } = deps;
   /** A page, or a page showing a database: a new one, or `database` when given; at the top of `folder` when given. */
   const create = async (
     space: string,
@@ -49,7 +46,6 @@ export function spaceActions(deps: SpaceActionsDeps) {
           : await at.createPage(title, parent, folder);
       await reload(space);
       show(space, id);
-      expand(space);
     } catch (e) {
       setError(failed(kind === "database" ? "make the database" : "make the page", e));
     }
@@ -126,10 +122,7 @@ export function spaceActions(deps: SpaceActionsDeps) {
   };
 
   // Shown in the new order at once, then saved.
-  const reorderSpaces = (order: string[]) => {
-    setSpaces((now) => now && order.flatMap((p) => now.filter((s) => s.path === p)));
-    api.reorderWorkspaces(order).catch((e) => setError(failed("keep the workspaces in that order", e)));
-  };
+
 
   const setFavorite = (space: string, id: string, favorite: boolean) =>
     void api
@@ -146,5 +139,5 @@ export function spaceActions(deps: SpaceActionsDeps) {
     remove: (space, id) => void (removeOpen(space, id) || removePage(space, id)),
   };
 
-  return { create, movePage, importPages, changeSpaces, reorderSpaces, setFavorite, pageActions };
+  return { create, movePage, importPages, changeSpaces, setFavorite, pageActions };
 }

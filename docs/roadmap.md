@@ -269,11 +269,8 @@ repository with folders in place of spaces, and agents that belong to it.
 - [ ] **Folders: the format.** (#390) `folders/<id>/`, a top-level page
       names its folder, an existing workspace gets one folder holding
       every page, and agents list folders and put pages in them.
-- [ ] **Folders in the window.** The sidebar shows the workspace's
-      folders, with making, renaming, ordering and deleting them and
-      moving pages between them (#392). One window shows one workspace, with a
-      switch and "open in new window"; a workspace that isn't shown keeps
-      syncing and running schedules, and its Inbox shows on the switch (#393).
+- [x] **Folders in the window.** Folders in the sidebar (#392, #394); one
+      workspace in a window, with a switch and "Open in new window" (#393, #395).
 - [ ] **A space becomes a folder.** Bring an existing space into another
       workspace as a folder, with its pages, databases and agents, so
       today's spaces can become one repository.

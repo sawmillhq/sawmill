@@ -11,11 +11,13 @@
 //! "Close Window" moves to ⇧⌘W, as in a browser.
 
 #[cfg(target_os = "macos")]
+use tauri::Manager;
+#[cfg(target_os = "macos")]
 use tauri::menu::{AboutMetadata, PredefinedMenuItem, Submenu};
 use tauri::menu::{Menu, MenuEvent, MenuItem, MenuItemKind};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Runtime};
 
-use crate::updater;
+use crate::{updater, windows};
 
 const WHATS_NEW: &str = "whats-new";
 const CHECK_FOR_UPDATES: &str = "check-for-updates";
@@ -137,34 +139,40 @@ pub fn video_fullscreen<R: Runtime>(app: AppHandle<R>, on: bool) {
     let _ = (app, on);
 }
 
+/// What the menu bar asks goes to the window in front only: each window
+/// shows a workspace of its own (windows.rs).
+fn to_front<R: Runtime>(app: &AppHandle<R>, event: &str) {
+    if let Some(window) = windows::focused(app) {
+        let _ = app.emit_to(window.label(), event, ());
+    }
+}
+
 /// The window opens Settings on "open-settings" (the menu's ⌘, takes the
 /// key before the window sees it) and the release notes on "open-whats-new".
 pub fn handle<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     match event.id().as_ref() {
         WHATS_NEW => {
-            let _ = app.emit("open-whats-new", ());
+            to_front(app, "open-whats-new");
         }
         CHECK_FOR_UPDATES => updater::check_now(app),
         SETTINGS => {
-            let _ = app.emit("open-settings", ());
+            to_front(app, "open-settings");
         }
         // The window opens a new tab in its mode.
         NEW_TAB => {
-            let _ = app.emit("new-tab", ());
+            to_front(app, "new-tab");
         }
         // The window closes the tab it shows, if it has more than one.
         CLOSE_TAB => {
-            let _ = app.emit("close-tab", ());
+            to_front(app, "close-tab");
         }
         CLOSE_WINDOW => {
-            let windows = app.webview_windows();
-            let focused = windows.values().find(|w| w.is_focused().unwrap_or(false));
-            if let Some(window) = focused.or_else(|| windows.get("main")) {
+            if let Some(window) = windows::focused(app) {
                 let _ = window.close();
             }
         }
         EXIT_VIDEO_FULLSCREEN => {
-            let _ = app.emit("exit-video-fullscreen", ());
+            to_front(app, "exit-video-fullscreen");
         }
         _ => {}
     }

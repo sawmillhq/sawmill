@@ -30,6 +30,7 @@ mod trash;
 mod tree;
 mod updater;
 mod util;
+mod windows;
 mod worker;
 mod workspaces;
 
@@ -69,21 +70,9 @@ pub fn run() {
         .manage(commands::AppState::default())
         .manage(ai::AiState::default())
         .manage(updater::UpdateState::default())
+        .manage(windows::Windows::default())
         .setup(move |app| {
-            // The main window is made here, not by the config, to answer the
-            // windows its pages ask for (new_windows.rs).
-            let main = app
-                .config()
-                .app
-                .windows
-                .iter()
-                .find(|w| w.label == "main")
-                .expect("the config has the main window")
-                .clone();
-            let handle = app.handle().clone();
-            tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?
-                .on_new_window(move |url, _| new_windows::handle(&handle, url))
-                .build()?;
+            windows::open_main(app.handle())?;
             if let Ok(dir) = app.path().app_log_dir()
                 && let Err(e) = devlog::set_file(&dir.join("sawmill.log"))
             {
@@ -127,6 +116,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let WindowEvent::Destroyed = event {
+                windows::closed(window.app_handle(), window.label());
+            }
             if let WindowEvent::Focused(focused) = event {
                 devlog::debug(
                     "app",
@@ -159,7 +151,6 @@ pub fn run() {
             commands::close_workspace,
             commands::list_workspaces,
             commands::forget_workspace,
-            commands::reorder_workspaces,
             commands::set_favorite,
             commands::locate_workspace,
             commands::move_workspace,
@@ -188,6 +179,9 @@ pub fn run() {
             commands::sync_status,
             commands::sync_now,
             commands::workspace_shown,
+            windows::window_list,
+            windows::window_show,
+            windows::window_open,
             pages::list_pages,
             pages::read_page,
             pages::import_markdown,

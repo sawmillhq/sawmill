@@ -2,6 +2,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSummary, ChatTurn } from "./chatTypes.ts";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { Place } from "./links.ts";
 import { agentApi, inboxApi } from "./agentApi.ts";
 import { type OnTask, taskApi } from "./taskApi.ts";
@@ -74,6 +75,12 @@ export interface CloudFolders {
 }
 
 /** A workspace this device knows: a space in the sidebar. */
+/** A window and the workspace it shows: none yet while it starts. */
+export interface ShownWindow {
+  label: string;
+  workspace: string | null;
+}
+
 export interface WorkspaceEntry {
   /** As the app opened it, when it's open: what names the space in every call. */
   path: string;
@@ -369,8 +376,6 @@ export const api = {
   setPersonName: (name: string) => invoke<void>("set_person_name", { name }),
   /** Known workspaces, in the sidebar's order, with what's open. */
   listWorkspaces: () => invoke<WorkspaceEntry[]>("list_workspaces"),
-  /** Put the sidebar's spaces in this order, by folder. */
-  reorderWorkspaces: (order: string[]) => invoke<void>("reorder_workspaces", { order }),
   /** Add a page to this person's favorites in a space, on all their devices, or take it off them. */
   setFavorite: (workspace: string, page: string, favorite: boolean) =>
     invoke<WorkspaceInfo>("set_favorite", { workspace, page, favorite }),
@@ -409,6 +414,12 @@ export const api = {
   githubAccess: () => invoke<GitHubAccess>("github_access"),
   /** The first page is on screen: the first syncs may start. */
   workspaceShown: () => invoke<void>("workspace_shown"),
+  /** The windows open and the workspace each shows, the first opened first (windows.rs). */
+  windowList: () => invoke<ShownWindow[]>("window_list"),
+  /** This window shows `workspace` from now on; false when another does already, which comes forward instead. */
+  windowShow: (workspace: string) => invoke<boolean>("window_show", { workspace }),
+  /** "Open in new window": a window of its own for `workspace`, or the one showing it, brought forward. */
+  windowOpen: (workspace: string) => invoke<void>("window_open", { workspace }),
   /** A video in a page started or stopped filling the screen: Escape then belongs to "Exit Video Full Screen" (macOS). */
   videoFullscreen: (on: boolean) => invoke<void>("video_fullscreen", { on }),
 };
@@ -705,6 +716,9 @@ export const updates = {
   restart: () => invoke<void>("restart_to_update"),
 };
 
+/** Events sent to this window, or to every window; `listen` alone also hears those sent to another. */
+const listenHere: typeof listen = (event, handler) => getCurrentWebviewWindow().listen(event, handler);
+
 export const events = {
   /** A space's sync status changed. */
   onSyncStatus: (handler: (workspace: string, status: SyncStatus) => void): Promise<UnlistenFn> =>
@@ -726,19 +740,23 @@ export const events = {
   /** A newer version was found, or got further on its way. */
   onUpdateStatus: (handler: (update: AppUpdate | null) => void): Promise<UnlistenFn> =>
     listen<AppUpdate | null>("update-status", (e) => handler(e.payload)),
+  /** A window opened or closed, or shows another workspace. */
+  onWindowsChanged: (handler: (windows: ShownWindow[]) => void): Promise<UnlistenFn> =>
+    listen<ShownWindow[]>("windows-changed", (e) => handler(e.payload)),
+  // What the menu bar asks is for the window in front only (menu.rs), so these listen to this window.
   /** "Exit Video Full Screen" in the View menu (macOS), or Escape while a video fills the screen. */
-  onExitVideoFullscreen: (handler: () => void): Promise<UnlistenFn> => listen("exit-video-fullscreen", () => handler()),
+  onExitVideoFullscreen: (handler: () => void): Promise<UnlistenFn> => listenHere("exit-video-fullscreen", () => handler()),
   /** "Settings…" in the app menu (macOS), which also takes ⌘,. */
-  onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listen("open-settings", () => handler()),
+  onOpenSettings: (handler: () => void): Promise<UnlistenFn> => listenHere("open-settings", () => handler()),
   /** "New Tab" in the File menu (⌘T). */
-  onNewTab: (handler: () => void): Promise<UnlistenFn> => listen("new-tab", () => handler()),
+  onNewTab: (handler: () => void): Promise<UnlistenFn> => listenHere("new-tab", () => handler()),
   /** "Close Tab" in the File menu, which takes ⌘W before the window sees it. */
-  onCloseTab: (handler: () => void): Promise<UnlistenFn> => listen("close-tab", () => handler()),
+  onCloseTab: (handler: () => void): Promise<UnlistenFn> => listenHere("close-tab", () => handler()),
   /** "What's New…" in the app menu (macOS). */
-  onOpenWhatsNew: (handler: () => void): Promise<UnlistenFn> => listen("open-whats-new", () => handler()),
+  onOpenWhatsNew: (handler: () => void): Promise<UnlistenFn> => listenHere("open-whats-new", () => handler()),
   /** How "Check for Updates…" in the app menu went, for the window to say. */
   onUpdateChecked: (handler: (report: UpdateCheck) => void): Promise<UnlistenFn> =>
-    listen<UpdateCheck>("update-checked", (e) => handler(e.payload)),
+    listenHere<UpdateCheck>("update-checked", (e) => handler(e.payload)),
   onDevLog: (handler: (entry: LogEntry) => void): Promise<UnlistenFn> =>
     listen<LogEntry>("dev-log", (e) => handler(e.payload)),
 };

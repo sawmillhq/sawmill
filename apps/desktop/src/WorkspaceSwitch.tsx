@@ -1,12 +1,10 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronRight,
-  CloudAlert,
-  Ellipsis,
+  AppWindow,
+  Check,
+  ChevronsUpDown,
   FileText,
   FolderOpen,
-  FolderPlus,
   FolderSearch,
   Pencil,
   Plus,
@@ -42,35 +40,38 @@ async function pickMarkdown(folder: boolean): Promise<string[]> {
 }
 
 /**
- * A space's row in the sidebar, above its page tree: clicking the name
- * shows or hides the tree, "+" asks what to add (AddPageDialog.tsx), and
- * "…" or a right-click has the rest (renaming, its icon, a new folder, importing, its
- * folder in the file manager or a terminal, its settings, deleting), headed "Workspace" as a page's menu is by its kind.
- * A space that isn't open shows why, with "Locate…" for one whose folder
- * has gone, "Try again" for one that didn't open, and "Remove".
+ * The workspace the window shows, at the bottom of the sidebar beside its
+ * sync, and the switch to another (product-design.md, "One workspace in a
+ * window"). Its name, or a right-click, opens one menu: every workspace on
+ * the device, each with its Inbox's count and "Open in new window", and
+ * "Add workspace…"; then what's done to this workspace (renaming, its
+ * icon, importing, its folder in the file manager or a terminal, its
+ * settings, deleting). The count on the name is the other workspaces'. A
+ * workspace that isn't open says why in the list, with "Locate…" for one
+ * whose folder has gone, "Try again" for one that didn't open, and
+ * "Remove".
  */
-export function SpaceHeader({
-  entry,
-  expanded,
-  trouble,
-  onToggle,
-  onCreate,
-  onNewFolder,
+export function WorkspaceSwitch({
+  info,
+  spaces,
+  inboxCounts,
+  onSwitch,
+  onAddWorkspace,
   onImport,
   onRenamed,
   onOpenSettings,
   onSpacesChange,
   onError,
 }: {
-  entry: WorkspaceEntry;
-  /** Its page tree shows. */
-  expanded: boolean;
-  /** How its sync stands, when its changes aren't reaching other devices. */
-  trouble: string | null;
-  onToggle: () => void;
-  onCreate: () => void;
-  /** Name a new folder of pages, below the others. */
-  onNewFolder: () => void;
+  /** The workspace the window shows. */
+  info: WorkspaceInfo;
+  /** Every workspace on this device, in order; open ones have `info`. */
+  spaces: WorkspaceEntry[];
+  /** How many Inbox items each open workspace has for the person, by its folder. */
+  inboxCounts: Record<string, number>;
+  /** Show another workspace in this window. */
+  onSwitch: (path: string) => void;
+  onAddWorkspace: () => void;
   onImport: (sources: string[]) => void;
   onRenamed: (w: WorkspaceInfo) => void;
   onOpenSettings: () => void;
@@ -84,14 +85,15 @@ export function SpaceHeader({
   const [pickingIcon, setPickingIcon] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const info = entry.info;
+  // The other workspaces' Inbox items, which this window doesn't list.
+  const elsewhere = Object.entries(inboxCounts).reduce((sum, [path, n]) => (path === info.path ? sum : sum + n), 0);
 
   const closePicker = useCallback(() => setPickingIcon(false), []);
   useDismiss(root, pickingIcon, closePicker);
 
   const rename = async (name: string | null) => {
     setRenaming(false);
-    if (!name || !info) return;
+    if (!name) return;
     try {
       onRenamed(await spaceApi(info.path).renameWorkspace(name));
     } catch (e) {
@@ -101,7 +103,6 @@ export function SpaceHeader({
 
   const setIcon = async (icon: string | null) => {
     setPickingIcon(false);
-    if (!info) return;
     try {
       onRenamed(await spaceApi(info.path).setWorkspaceIcon(icon));
     } catch (e) {
@@ -109,13 +110,14 @@ export function SpaceHeader({
     }
   };
 
-  const locate = async () => {
+  const locate = async (entry: WorkspaceEntry) => {
     const path = await pickFolder(`Where is “${entry.name}” now?`);
     if (path) await onSpacesChange(() => locateFolder(entry.path, path));
   };
 
+  const openWindow = (path: string) => void api.windowOpen(path).catch((e) => onError(failed("open the workspace in a new window", e)));
+
   const openFolder = (how: "show" | "terminal") => {
-    if (!info) return;
     const at = spaceApi(info.path);
     (how === "show" ? at.showWorkspaceFolder() : at.openWorkspaceTerminal()).catch((e) =>
       onError(failed(how === "show" ? "show the workspace's folder" : "open a terminal in the workspace's folder", e)),
@@ -126,46 +128,71 @@ export function SpaceHeader({
     <MenuItem icon={icon} label={label} {...options} onClick={() => (setMenu(null), act())} />
   );
 
-  if (!info) {
-    return (
-      <div className="space-header closed" title={entry.missing ? `Not found at ${entry.path}` : entry.path}>
-        <WorkspaceAvatar name={entry.name} size={18} />
-        <span className="space-name">{entry.name}</span>
-        <span className="space-note">{entry.missing ? "Not found" : "Didn't open"}</span>
-        {entry.missing ? (
+  /** A workspace in the switch's list: open ones switch, closed ones say why. */
+  const row = (entry: WorkspaceEntry, close: () => void) => {
+    const shown = entry.path === info.path;
+    const count = inboxCounts[entry.path] ?? 0;
+    if (!entry.info) {
+      return (
+        <div key={entry.path} className="switch-row closed" title={entry.missing ? `Not found at ${entry.path}` : entry.path}>
           <button
-            className="icon-button"
-            title={`Locate “${entry.name}”…`}
-            aria-label={`Locate “${entry.name}”`}
-            onClick={() => void locate()}
+            role="menuitem"
+            className="menu-item"
+            aria-label={entry.missing ? `Locate “${entry.name}”` : `Open “${entry.name}” again`}
+            onClick={() => (close(), entry.missing ? void locate(entry) : void onSpacesChange(() => api.openWorkspace(entry.path)))}
           >
-            <FolderSearch size={14} />
+            <WorkspaceAvatar name={entry.name} size={18} />
+            <span className="menu-label">{entry.name}</span>
+            <span className="space-note">{entry.missing ? "Not found" : "Didn't open"}</span>
+            {entry.missing ? <FolderSearch size={14} aria-hidden /> : <RotateCw size={14} aria-hidden />}
           </button>
-        ) : (
           <button
+            role="menuitem"
             className="icon-button"
-            title="Try again"
-            aria-label={`Open “${entry.name}” again`}
-            onClick={() => void onSpacesChange(() => api.openWorkspace(entry.path))}
+            title="Remove from this device's list (doesn't delete anything)"
+            aria-label={`Remove “${entry.name}”`}
+            onClick={() => (close(), void onSpacesChange(() => api.forgetWorkspace(entry.path)))}
           >
-            <RotateCw size={14} />
+            <X size={14} />
+          </button>
+        </div>
+      );
+    }
+    const w = entry.info;
+    return (
+      <div key={entry.path} className="switch-row">
+        <button
+          role="menuitem"
+          className="menu-item"
+          aria-current={shown || undefined}
+          aria-label={count ? `${w.name}, ${count} in the Inbox` : w.name}
+          onClick={() => (close(), shown || onSwitch(w.path))}
+        >
+          <WorkspaceAvatar name={w.name} icon={w.icon} workspace={w.path} size={18} />
+          <span className="menu-label">{w.name}</span>
+          {count > 0 && <span className="sidebar-count">{count}</span>}
+          <span className="switch-check" aria-hidden>
+            {shown && <Check size={14} />}
+          </span>
+        </button>
+        {!shown && (
+          <button
+            role="menuitem"
+            className="icon-button"
+            title="Open in new window"
+            aria-label={`Open “${w.name}” in a new window`}
+            onClick={() => (close(), openWindow(w.path))}
+          >
+            <AppWindow size={14} />
           </button>
         )}
-        <button
-          className="icon-button"
-          title="Remove from the sidebar (doesn't delete anything)"
-          aria-label={`Remove “${entry.name}” from the sidebar`}
-          onClick={() => void onSpacesChange(() => api.forgetWorkspace(entry.path))}
-        >
-          <X size={14} />
-        </button>
       </div>
     );
-  }
+  };
 
   if (renaming) {
     return (
-      <div className="space-header">
+      <div className="space-header workspace-switch">
         <NameInput name={info.name} label="Workspace name" className="workspace-name" onDone={(name) => void rename(name)} />
       </div>
     );
@@ -173,7 +200,7 @@ export function SpaceHeader({
 
   return (
     <div
-      className="space-header"
+      className="space-header workspace-switch"
       ref={root}
       onContextMenu={(e) => {
         if ((e.target as HTMLElement).closest(".menu")) return;
@@ -181,63 +208,47 @@ export function SpaceHeader({
         setMenu({ at: { left: e.clientX, top: e.clientY } });
       }}
     >
-      <button
-        className="space-toggle"
-        aria-expanded={expanded}
-        title={info.name}
-        onClick={onToggle}
-      >
-        <span className="space-chevron" aria-hidden>
-          {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        </span>
-        <WorkspaceAvatar name={info.name} icon={info.icon} workspace={info.path} size={18} />
-        <span className="space-name">{info.name}</span>
-        {trouble && <CloudAlert size={13} className="space-mark" aria-label={trouble} />}
-      </button>
       <Popover
-        label={info.name}
+        label="Workspaces"
+        className="switch-menu"
         open={!!menu}
         at={menu?.at}
         onOpenChange={(open) => setMenu(open ? { at: null } : null)}
         trigger={(toggle, expanded) => (
           <button
-            className="icon-button space-action"
-            title="More"
-            aria-label={`More for “${info.name}”`}
+            className="space-toggle"
+            title="Switch workspace, and more for this one"
+            aria-label={elsewhere ? `${info.name}: switch workspace, ${elsewhere} in other workspaces' Inbox` : `${info.name}: switch workspace`}
             aria-haspopup="menu"
             aria-expanded={expanded}
             onClick={toggle}
           >
-            <Ellipsis size={15} />
+            <WorkspaceAvatar name={info.name} icon={info.icon} workspace={info.path} size={18} />
+            <span className="space-name">{info.name}</span>
+            {elsewhere > 0 && <span className="sidebar-count" aria-hidden>{elsewhere}</span>}
+            <ChevronsUpDown size={13} className="switch-chevron" aria-hidden />
           </button>
         )}
       >
-        {() => (
+        {(close) => (
           <>
-            <div className="db-menu-title">Workspace</div>
-            {item(<Pencil size={14} />, "Rename", () => setRenaming(true), { first: true })}
+            <div className="db-menu-title">Workspaces</div>
+            {spaces.map((entry) => row(entry, close))}
+            {item(<Plus size={14} />, "Add workspace…", onAddWorkspace)}
+            <div className="menu-separator" role="separator" />
+            <div className="db-menu-title">{info.name}</div>
+            {item(<Pencil size={14} />, "Rename", () => setRenaming(true))}
             {item(<SmilePlus size={14} />, info.icon ? "Change icon…" : "Add icon…", () => setPickingIcon(true))}
-            {item(<FolderPlus size={14} />, "New folder", onNewFolder)}
             {item(<FileText size={14} />, "Import Markdown files…", () => void pickMarkdown(false).then((s) => s.length && onImport(s)))}
             {item(<FolderOpen size={14} />, "Import a folder…", () => void pickMarkdown(true).then((s) => s.length && onImport(s)))}
-            <div className="menu-separator" role="separator" />
             {item(<FolderOpen size={14} />, showInFolderLabel(), () => openFolder("show"))}
             {item(<SquareTerminal size={14} />, "Open in terminal", () => openFolder("terminal"))}
-            <div className="menu-separator" role="separator" />
             {item(<Settings size={14} />, "Settings…", onOpenSettings)}
             <div className="menu-separator" role="separator" />
             {item(<Trash2 size={14} />, "Delete workspace…", () => setDeleting(true), { danger: true })}
           </>
         )}
       </Popover>
-      <button
-        className="icon-button space-action"
-        title="Add a page or database"
-        aria-label={`Add to “${info.name}”`}
-        onClick={onCreate}
-      >
-        <Plus size={15} />
-      </button>
       {pickingIcon && (
         <IconPicker
           anchor={root}

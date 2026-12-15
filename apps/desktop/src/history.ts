@@ -27,7 +27,7 @@ export type Place =
   | { kind: "new"; mode: Mode };
 
 /**
- * What the main pane holds of its own (App.tsx). The conversation filling
+ * What the main pane holds of its own (WorkspaceView.tsx). The conversation filling
  * it is where the conversation is (`chatPlace`, conversationPlace.ts), as
  * that's also beside or put away.
  */

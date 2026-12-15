@@ -175,13 +175,6 @@ impl AppSettings {
         }
     }
 
-    /// Put the list in the order of `order` (dragged in the sidebar). Ones
-    /// it doesn't name keep their order, after the others.
-    pub fn reorder(&mut self, order: &[PathBuf]) {
-        let rank = |w: &KnownWorkspace| order.iter().position(|p| same(p, &w.path)).unwrap_or(order.len());
-        self.workspaces.sort_by_key(rank);
-    }
-
     /// Take `path` off the list. Its files stay where they are.
     pub fn forget(&mut self, path: &Path) {
         self.workspaces.retain(|w| !same(&w.path, path));
@@ -387,19 +380,6 @@ mod tests {
         assert_eq!(names, ["A", "B"]);
         assert_eq!(s.workspaces.len(), 2, "reopening doesn't add a second entry");
         assert_eq!(s.workspaces[0].last_opened, 3);
-    }
-
-    #[test]
-    fn reordering_follows_the_order_given() {
-        let dir = tempfile::tempdir().unwrap();
-        let [a, b, c] = ["A", "B", "C"].map(|n| workspace_in(dir.path(), n));
-        let mut s = AppSettings::default();
-        for (i, w) in [&a, &b, &c].into_iter().enumerate() {
-            s.opened(w, "", i as u64);
-        }
-        s.reorder(&[c.clone(), a.clone()]);
-        let names: Vec<_> = s.entries().into_iter().map(|e| e.name).collect();
-        assert_eq!(names, ["C", "A", "B"], "one it doesn't name goes after");
     }
 
     #[test]

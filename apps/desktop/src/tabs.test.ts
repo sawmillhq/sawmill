@@ -5,6 +5,7 @@ import {
   type Tabs,
   closeTab,
   closeTabsShowing,
+  inMode,
   isPlace,
   lastTabIn,
   moveTab,
@@ -180,6 +181,27 @@ describe("stepTo", () => {
   });
 });
 
+describe("inMode", () => {
+  it("selects the tab of the mode that was selected last", () => {
+    let tabs = showIn(shown(page("a")), coach, true);
+    tabs = showIn(tabs, page("b"), true);
+    tabs = selectTab(tabs, 1);
+    expect(shownIn(inMode(tabs, "library"))).toEqual(page("b"));
+    expect(shownIn(inMode(selectTab(tabs, 0), "library"))).toEqual(page("a"));
+    expect(shownIn(inMode(tabs, "work"))).toEqual(coach);
+  });
+
+  it("opens the Inbox in a new tab for Work, and selects no tab for Library, when none is of that mode", () => {
+    const library = shown(page("a"));
+    const work = inMode(library, "work");
+    expect(placesOf(work)).toEqual([page("a"), inbox]);
+    expect(work.at).toBe(1);
+    const none = inMode(shown(coach), "library");
+    expect(none.at).toBe(-1);
+    expect(shownIn(none)).toBeNull();
+  });
+});
+
 describe("kept on the device", () => {
   it("reads back what was kept, as it was", () => {
     const tabs = selectTab(showIn(shown(page("a"), inbox), page("c"), true), 0);
@@ -201,6 +223,16 @@ describe("kept on the device", () => {
     const read = readTabs(JSON.stringify({ at: 5, tabs: [{ places: [inbox, { kind: "?" }, coach], at: 9 }] }));
     expect(read.at).toBe(0);
     expect(read.tabs[0].history).toEqual({ places: [inbox, coach], at: 1 });
+  });
+
+  it("takes only a workspace's places from the tabs every workspace shared", () => {
+    const elsewhere: Place = { kind: "page", space: "/other", page: "x" };
+    const itsItem: Place = { kind: "inbox", item: { space: "/other", agent: "mail", id: "1" } };
+    const saved = JSON.stringify({ at: 1, tabs: [{ places: [elsewhere], at: 0 }, { places: [page("a"), itsItem, inbox, coach], at: 3 }] });
+    const read = readTabs(saved, "/s");
+    expect(read.tabs).toHaveLength(1);
+    expect(read.tabs[0].history.places).toEqual([page("a"), inbox, coach]);
+    expect(placesOf(readTabs(saved, "/other"))).toEqual([elsewhere, inbox]);
   });
 
   it("knows a place by its fields", () => {
