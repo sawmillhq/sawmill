@@ -167,7 +167,9 @@ flowchart LR
 ```
 
 - **The window** (`apps/desktop/src`): React, no router or state library.
-  `App.tsx` holds the open spaces, the open page and the panes, with
+  Each window shows one space; `windows.rs` keeps which, and makes the
+  windows after the main one ("Open in new window"). `App.tsx` holds the
+  space the window shows, the open page and the panes, with
   hooks beside it for what stands on its own (`spaceLists.ts`,
   `spaceActions.ts`, `inboxAnswers.ts`, …);
   `api.ts` wraps every command and event (the databases', agents' and
@@ -334,8 +336,9 @@ then asks its agent through the same `chat::ask`.
 
 ## Security boundaries
 
-- **The window** may call the app's commands, open web and mail links and
-  the file pickers, nothing more (`src-tauri/capabilities/default.json`,
+- **The windows** (`main`, and `space-*` for those opened after it) may
+  call the app's commands, open web and mail links and the file pickers,
+  nothing more (`src-tauri/capabilities/default.json`,
   the CSP in `tauri.conf.json`).
 - **An agent** reaches the space only through the MCP tools, and changes
   only itself among agents. On the device it gets what the person allowed

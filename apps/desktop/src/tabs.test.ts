@@ -203,6 +203,16 @@ describe("kept on the device", () => {
     expect(read.tabs[0].history).toEqual({ places: [inbox, coach], at: 1 });
   });
 
+  it("takes only a workspace's places from the tabs every workspace shared", () => {
+    const elsewhere: Place = { kind: "page", space: "/other", page: "x" };
+    const itsItem: Place = { kind: "inbox", item: { space: "/other", agent: "mail", id: "1" } };
+    const saved = JSON.stringify({ at: 1, tabs: [{ places: [elsewhere], at: 0 }, { places: [page("a"), itsItem, inbox, coach], at: 3 }] });
+    const read = readTabs(saved, "/s");
+    expect(read.tabs).toHaveLength(1);
+    expect(read.tabs[0].history.places).toEqual([page("a"), inbox, coach]);
+    expect(placesOf(readTabs(saved, "/other"))).toEqual([elsewhere, inbox]);
+  });
+
   it("knows a place by its fields", () => {
     expect(isPlace(page("a"))).toBe(true);
     expect(isPlace({ kind: "inbox", item: { space: "/s", agent: "mail", id: "1" } })).toBe(true);

@@ -16,7 +16,7 @@ import { childrenOf } from "./pageTree.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { inRowControl, type RowMenus, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { SpaceContext } from "./space.ts";
-import { useSpaceDrag } from "./spaceOrder.ts";
+import { useFolderDrag } from "./folderOrder.ts";
 import { useTreeDrag, type DropLine, type TreeDrag } from "./treeDrag.tsx";
 import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
 
@@ -74,10 +74,9 @@ export function PageTree({
   // A workspace always has a folder (the next sync makes one if it has
   // none); until the folders are listed, the pages show without one.
   const sections: (FolderInfo | undefined)[] = folders.length ? folders : [undefined];
-  const order = useSpaceDrag(
+  const order = useFolderDrag(
     folders.map((f) => f.id),
     (next) => void folderActions.reorder(next),
-    "folder",
   );
 
   const toggle = (id: string) =>

@@ -481,10 +481,34 @@ side pane. One way of showing a second thing does what took three:
   main pane has no "New chat" of its own in its bar (2026-12-11): the
   sidebar's is beside it. In the side pane it keeps one.
 
+### One workspace in a window
+
+A window shows one workspace (2026-12-14, #393): its folders take the
+place of the spaces in Library's list, and Work lists its own Inbox,
+Activity and agents. Every workspace on the device stays open behind the
+window, so one that isn't shown keeps syncing, and the window opened
+first starts the scheduled skills of all of them.
+
+- **The switch** at the top of the sidebar shows the workspace's name.
+  It opens the list of every workspace on the device, each with its
+  Inbox's count, and "Add workspace…". The name carries the count of the
+  other workspaces' Inbox items; the app's icon counts them all.
+- **"Open in new window"** beside a workspace in the list gives it a
+  window of its own. A workspace shows in one window only: choosing one
+  that another window shows brings that window forward.
+- **Each workspace keeps its own tabs,** so switching back finds it as it
+  was left. The workspace's own menu ("…" on the switch's row) has what
+  the space's row had: renaming, its icon, a new folder, importing, its
+  folder, its settings, deleting.
+- **Not yet:** the windows open when the app was quit don't come back;
+  the main window opens on the workspace last worked in.
+
 ### The sidebar
 
 Above both modes:
 
+- **The workspace** and the switch to another
+  ([One workspace in a window](#one-workspace-in-a-window)).
 - **Search,** which finds pages, conversations and agents in either mode.
 - **The switch:** Work and Library. While Library shows, Work has the
   Inbox's count.

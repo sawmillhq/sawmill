@@ -22,11 +22,9 @@ const actions = () =>
     flush: async () => void calls.push("flush"),
     reload: async (space) => (calls.push(`reload ${space}`), []),
     refresh: async () => [],
-    setSpaces: () => {},
     updateInfo: () => {},
     setError: (message) => void (message && calls.push(message)),
     show: (space, id) => void calls.push(`show ${space} ${id}`),
-    expand: () => {},
     reread: (space) => void calls.push(`reread ${space}`),
     removeOpen: (space, id) => space === "/s" && id === "open" && (calls.push("remove the open page"), true),
   }).pageActions;

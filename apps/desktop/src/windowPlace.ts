@@ -1,6 +1,6 @@
 // Where this person left the window, kept on this device in the window's
 // local storage: the page (or agent's page) that was open last in each workspace, which
-// workspace that was in, and which page trees were hidden. Not part of any
+// workspace that was in, and which folders' pages were hidden. Not part of any
 // workspace: it never syncs.
 
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
@@ -67,9 +67,10 @@ export function keepLastSpace(workspace: string) {
   }
 }
 
+// Named from when it held whole workspaces, each one below the other in the sidebar.
 const COLLAPSED_KEY = "sawmill.collapsedSpaces";
 
-/** The workspaces whose page tree is hidden in the sidebar. */
+/** The folders whose pages are hidden in the sidebar, by id. */
 export function readCollapsed(): Set<string> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
@@ -79,30 +80,25 @@ export function readCollapsed(): Set<string> {
   }
 }
 
-export function keepCollapsed(spaces: Set<string>) {
+export function keepCollapsed(folders: Set<string>) {
   try {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...spaces]));
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...folders]));
   } catch {
     // Not kept: every tree shows next time.
   }
 }
 
-/**
- * The workspaces whose page tree is hidden: `toggle` hides or shows one's
- * and keeps that; `expand` shows one's for now (it's being worked in).
- */
-export function useCollapsedSpaces() {
+/** The folders whose pages are hidden: `toggle` hides or shows one's and keeps that. */
+export function useCollapsedFolders() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = (space: string) =>
+  const toggle = (folder: string) =>
     setCollapsed((now) => {
       const next = new Set(now);
-      if (!next.delete(space)) next.add(space);
+      if (!next.delete(folder)) next.add(folder);
       keepCollapsed(next);
       return next;
     });
-  const expand = (space: string) =>
-    setCollapsed((now) => (now.has(space) ? new Set([...now].filter((s) => s !== space)) : now));
-  return { collapsed, toggle, expand };
+  return { collapsed, toggle };
 }
 
 /**

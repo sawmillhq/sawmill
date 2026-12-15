@@ -447,18 +447,13 @@ body.resizing {
   user-select: none;
 }
 
-/* ---- workspaces in the sidebar (SpaceHeader.tsx) -------------------------- */
+/* ---- the workspace the window shows, and its row's look (WorkspaceSwitch.tsx) - */
 
 /* The icon of a section that isn't a space, where a space has its avatar. */
 .section-icon {
   flex: none;
   margin: 0 1px;
   color: var(--muted);
-}
-
-/* A space being dragged to another place in the list. */
-.space.dragging {
-  opacity: 0.4;
 }
 
 .space-header {
@@ -536,17 +531,6 @@ body.resizing {
   opacity: 1;
 }
 
-.space-header.closed .space-name {
-  flex: 1;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.space-header.closed .workspace-avatar {
-  margin: 0 7px 0 8px;
-  opacity: 0.6;
-}
-
 .space-note {
   flex: none;
   margin-right: 2px;
@@ -562,6 +546,70 @@ body.resizing {
   border-radius: 6px;
   padding: 2px 6px;
   margin-left: 20px;
+}
+
+/* At the top of the sidebar, lined up with the rows under it (.sidebar-row). */
+.space-header.workspace-switch {
+  flex: none;
+  margin: 0 8px 4px;
+}
+
+/* The name, which opens the list of workspaces, fills the row. */
+.workspace-switch > .popover-root:first-child {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.workspace-switch .space-toggle {
+  width: 100%;
+}
+
+.workspace-switch .space-name {
+  flex: 1;
+}
+
+.switch-chevron {
+  flex: none;
+  color: var(--muted);
+}
+
+.workspace-switch .workspace-name {
+  margin-left: 0;
+}
+
+.switch-menu {
+  min-width: 240px;
+}
+
+/* A workspace in the list, with "Open in new window" beside it under the pointer. */
+.switch-row {
+  display: flex;
+  align-items: center;
+}
+
+.switch-row > .icon-button {
+  flex: none;
+  opacity: 0;
+}
+
+.switch-row:is(:hover, :focus-within) > .icon-button {
+  opacity: 1;
+}
+
+.switch-check {
+  flex: none;
+  display: inline-flex;
+  width: 14px;
+  color: var(--accent);
+}
+
+.switch-row.closed .menu-label {
+  color: var(--muted);
+}
+
+.switch-row.closed .workspace-avatar {
+  opacity: 0.6;
 }
 
 /* ---- a space's folders (FolderHeader.tsx, PageTree.tsx) ------------------- */
@@ -632,10 +680,6 @@ body.resizing {
   border-radius: 6px;
   padding: 2px 6px;
   margin-left: 30px;
-}
-
-.tree-new.space-add {
-  padding-left: 8px;
 }
 
 .workspace-avatar {
@@ -1037,18 +1081,6 @@ body.dragging-page .tree-row .disclosure {
   .tree-ghost {
     animation: none;
   }
-}
-
-.space-ghost {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.space-ghost span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .tree-row.selected {

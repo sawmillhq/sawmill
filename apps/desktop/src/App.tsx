@@ -63,7 +63,8 @@ import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { UpdateDialog } from "./UpdateDialog.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
-import { readLastSpace, useCloseGone, useCollapsedSpaces, useKeepPlace, useStartPlace } from "./windowPlace.ts";
+import { readLastSpace, useCloseGone, useCollapsedFolders, useKeepPlace, useStartPlace } from "./windowPlace.ts";
+import { openedFor, runsSchedules, useWindows } from "./windows.ts";
 
 // The same empty lists every time, so what depends on them isn't redone.
 const NO_PAGES: PageSummary[] = [];
@@ -75,11 +76,14 @@ type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: str
 export function App() {
   // Every space on this device, opened at start; null until then.
   const [spaces, setSpaces] = useState<WorkspaceEntry[] | null>(null);
-  // A space just added on the welcome screen, to show (a new object each time).
-  const [added, setAdded] = useState<{ path: string } | null>(null);
+  // The workspace this window shows: the one it was opened for, or the one
+  // last worked in (one that isn't open: the first that is).
+  const [chosen, setChosen] = useState<string | null>(null);
+  const windows = useWindows();
 
-  // Saves the open page before a restart into an update; set while one is open.
-  const beforeRestart = useRef(async () => {});
+  // Saves the open page: before a restart into an update, or showing
+  // another workspace. Set while one is open.
+  const saveOpen = useRef(async () => {});
   // "Check for Updates…" in the app menu, also over the welcome screen.
   useEffect(() => {
     const unlisten = events.onUpdateChecked((report) =>
@@ -89,10 +93,17 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    api.openWorkspaces().then(setSpaces, (e) => {
-      log("error", "ui", `Couldn't open the workspaces: ${errorText(e)}`);
-      setSpaces([]);
-    });
+    const shown = api.windowList().then(openedFor, () => null);
+    api.openWorkspaces().then(
+      async (list) => {
+        setChosen((await shown) ?? readLastSpace());
+        setSpaces(list);
+      },
+      (e) => {
+        log("error", "ui", `Couldn't open the workspaces: ${errorText(e)}`);
+        setSpaces([]);
+      },
+    );
   }, []);
 
   const refresh = useCallback(async () => {
@@ -101,66 +112,91 @@ export function App() {
     return list;
   }, []);
 
+  // A workspace just added shows in this window.
   const opened = useCallback(
     (w: WorkspaceInfo) => {
-      setAdded({ path: w.path });
+      setChosen(w.path);
       void refresh();
     },
     [refresh],
   );
 
+  const open = spaces?.flatMap((s) => (s.info ? [s.info] : [])) ?? [];
+  const current = open.find((w) => w.path === chosen) ?? open[0];
+  // Noted, so that another window asked for it comes forward rather than show it too.
+  useEffect(() => {
+    if (current) void api.windowShow(current.path).catch(() => {});
+  }, [current?.path]);
+  // Another workspace in this window, after the open page is saved; one
+  // that another window shows brings that window forward instead.
+  const switchTo = async (path: string) => {
+    await saveOpen.current();
+    if (await api.windowShow(path).catch(() => false)) setChosen(path);
+  };
+
   if (!spaces) return <div className="splash" />;
   return (
     <>
-      {spaces.some((s) => s.info) ? (
+      {current ? (
         <WorkspaceView
+          // Each workspace starts afresh in the window, with its own tabs and lists.
+          key={current.path}
+          current={current}
           spaces={spaces}
           setSpaces={setSpaces}
           refresh={refresh}
-          added={added}
           onAdded={opened}
-          beforeRestart={beforeRestart}
+          onSwitch={(path) => void switchTo(path)}
+          scheduleAll={runsSchedules(windows)}
+          saveOpen={saveOpen}
         />
       ) : (
         <Welcome onOpened={opened} />
       )}
-      <UpdateDialog beforeRestart={beforeRestart} />
+      <UpdateDialog beforeRestart={saveOpen} />
     </>
   );
 }
 
 function WorkspaceView({
+  current,
   spaces,
   setSpaces,
   refresh,
-  added,
   onAdded,
-  beforeRestart,
+  onSwitch,
+  scheduleAll,
+  saveOpen,
 }: {
-  /** Every space on this device, in the sidebar's order; at least one is open. */
+  /** The workspace the window shows. */
+  current: WorkspaceInfo;
+  /** Every space on this device, in order, for the switch; at least one is open. */
   spaces: WorkspaceEntry[];
   setSpaces: (update: (now: WorkspaceEntry[] | null) => WorkspaceEntry[] | null) => void;
   /** List the spaces again. */
   refresh: () => Promise<WorkspaceEntry[]>;
-  /** A space just added, to show. */
-  added: { path: string } | null;
   /** A space was added (on the welcome screen over this one). */
   onAdded: (w: WorkspaceInfo) => void;
-  /** Set to what a restart into an update waits for. */
-  beforeRestart: { current: () => Promise<void> };
+  /** Show another workspace in the window. */
+  onSwitch: (path: string) => void;
+  /** This window starts the scheduled skills of every open workspace (windows.ts). */
+  scheduleAll: boolean;
+  /** Set to what saves the open page. */
+  saveOpen: { current: () => Promise<void> };
 }) {
-  const open = spaces.flatMap((s) => (s.info ? [s.info] : []));
+  // Every open workspace keeps syncing, and its Inbox counts on the switch;
+  // the window shows only `current` (product-design.md, "One workspace in a window").
+  const all = spaces.flatMap((s) => (s.info ? [s.info] : []));
+  const open = [current];
   // What the main pane holds, unless the conversation fills it: a page (an
   // agent's skill too), an agent's page, the Inbox, a list, a new tab.
   const [main, setMain] = useState<MainPlace | null>(null);
   const selected = main?.kind === "page" ? main : null;
   const openAgent = main?.kind === "agent" ? main : null;
-  // What the selected tab showed when the app was left, which it opens on.
-  const [start] = useState(startPlace);
-  // The open page's space, or with none open the space last worked in.
-  const [chosenSpace, setChosenSpace] = useState(() => spaceOf(start) ?? readLastSpace());
-  const current = open.find((w) => w.path === chosenSpace) ?? open[0]!;
-  const { collapsed, toggle: toggleSpace, expand } = useCollapsedSpaces();
+  // What the selected tab showed when the workspace was left, which it opens on.
+  const [start] = useState(() => startPlace(current.path));
+  // The folders whose pages are hidden in Library.
+  const { collapsed, toggle: toggleFolder } = useCollapsedFolders();
   // "Add workspace…": the welcome screen over the window.
   const [adding, setAdding] = useState(false);
   // The open page's title while it's typed, for the title bar.
@@ -171,14 +207,10 @@ function WorkspaceView({
   const [error, setErrorState] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | "trash" | "schedule" | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
-  // The space Settings shows: the current one unless it was opened from another's menu.
-  const [settingsSpace, setSettingsSpace] = useState<string | null>(null);
-  const openSettings = (section?: SettingsSection, space?: string) => {
+  const openSettings = (section?: SettingsSection) => {
     setSettingsSection(section);
-    setSettingsSpace(space ?? null);
     setDialog("settings");
   };
-  const settingsWorkspace = open.find((w) => w.path === settingsSpace) ?? current;
   const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!main);
   const chatWidth = useChatWidth();
   const sidePageWidth = useSidePageWidth();
@@ -196,8 +228,7 @@ function WorkspaceView({
   const [chatWith, setChatWith] = useState<ChatWith | null>(null);
   const clearChatWith = useCallback(() => setChatWith(null), []);
   // The conversation beside what's open, starting with `start`, in `space`, where its agent and chats are.
-  const chatBeside = (space: string, start: ChatWith) => {
-    setChosenSpace(space);
+  const chatBeside = (start: ChatWith) => {
     setChatWith(start);
     showChat();
   };
@@ -212,8 +243,9 @@ function WorkspaceView({
     if (message) log("error", "ui", `Shown to the user: ${message}`);
     setErrorState(message);
   }, []);
-  const openPaths = open.map((w) => w.path).join("\n");
-  const { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useSpaceLists(openPaths, setError);
+  // Every open workspace's lists, for the switch's Inbox counts and the schedules.
+  const allPaths = all.map((w) => w.path).join("\n");
+  const { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useSpaceLists(allPaths, setError);
   // What makes a page Work's, so it opens in Work's main pane: the agent
   // it belongs to, as its skill or under one, or that it's a task. `list`: a newer page list.
   const workOf = (space: string, id: string, list = pages[space]) => {
@@ -296,25 +328,15 @@ function WorkspaceView({
   const flush = async () => {
     await Promise.all([page.current?.flush(), sidePageRef.current?.flush()]);
   };
-  beforeRestart.current = flush;
-  useEffect(() => () => void (beforeRestart.current = async () => {}), [beforeRestart]);
+  saveOpen.current = flush;
+  useEffect(() => () => void (saveOpen.current = async () => {}), [saveOpen]);
 
-  // An AI agent shows a page: it may have just made it, so the list first.
-  useShownPages((space, id) => void reload(space).then((list) => openPage(space, id, null, list)));
+  // An AI agent shows a page of this window's workspace: it may have just made it, so the list first.
+  useShownPages((space, id) => space === current.path && void reload(space).then((list) => openPage(space, id, null, list)));
   useSaveOnLeave(useCallback(() => void page.current?.flush(), []));
 
-  useCloseGone(selected, openAgent, { pages, agents, open: open.map((w) => w.path) }, () => setMain(null));
+  useCloseGone(selected, openAgent, { pages, agents, open: [current.path] }, () => setMain(null));
   useKeepPlace(selected, openAgent, current.path);
-
-  // A space just added shows, open, with nothing selected yet.
-  useEffect(() => {
-    const space = added?.path;
-    if (!space || !open.some((w) => w.path === space)) return;
-    void page.current?.flush();
-    setMain(null);
-    setChosenSpace(space);
-    expand(space);
-  }, [added, openPaths]);
 
   // Before the main pane shows something else: the open page is saved, and
   // what the switch between the modes asked for happens with the change.
@@ -354,7 +376,6 @@ function WorkspaceView({
       if (keepChat && id) keepChatBeside();
       side.put("library", null);
       setReveal(find);
-      setChosenSpace(space);
       setMain(id ? { kind: "page", space, page: id } : null);
     });
   };
@@ -363,7 +384,6 @@ function WorkspaceView({
   const selectAgent = (space: string, id: string, keepChat = false) =>
     afterSave(() => {
       if (keepChat) keepChatBeside();
-      setChosenSpace(space);
       setMain({ kind: "agent", space, agent: id });
     });
 
@@ -376,7 +396,6 @@ function WorkspaceView({
     afterSave(() => {
       if (start) {
         const space = start.space ?? currentRef.current;
-        setChosenSpace(space);
         setChatWith(start.with);
         // Which chat it is, known now: the history takes it in this step.
         setShowingChat(start.with.chat ? { space, chat: start.with.chat } : null);
@@ -391,7 +410,6 @@ function WorkspaceView({
   // its space, so its links and the chat beside it are that space's.
   const openInbox = (item: ItemRef | null = null) =>
     afterSave(() => {
-      if (item) setChosenSpace(item.space);
       // Only what says which item it is: the history compares places.
       setMain({ kind: "inbox", item: item && { space: item.space, agent: item.agent, id: item.id } });
     });
@@ -418,15 +436,13 @@ function WorkspaceView({
   // The chat that makes an agent, filling the window as a new chat does. It is the space's own: chats belong to a space.
   const newAgent = (space: string) => void fillChat(false, { space, with: { agent: NEW_AGENT } });
 
-  const { create, movePage, importPages, changeSpaces, reorderSpaces, pageActions } = spaceActions({
+  const { create, movePage, importPages, changeSpaces, pageActions } = spaceActions({
     flush: async () => page.current?.flush(),
     reload,
     refresh,
-    setSpaces,
     updateInfo,
     setError,
     show: (space, id) => openPage(space, id),
-    expand,
     reread: (space) => space === currentRef.current && setDiskVersion((n) => n + 1),
     // The open page goes through its view, which knows what shows in its place.
     removeOpen: (space, id) => space === current.path && id === selectedPage && (removeShown?.(), true),
@@ -449,7 +465,18 @@ function WorkspaceView({
   // step, in its space, asked to do it, filling the window.
   const runSkill = (space: string, agent: string, skill: PageSummary) =>
     startSkill(space, agent, skill, (task) => void fillChat(false, { space, with: { agent, ask: runQuestion(skill.title), task } }), setError);
-  const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError, run: runSkill });
+  const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({
+    open,
+    scheduled: scheduleAll ? all : [],
+    pages,
+    agents,
+    selected,
+    reload,
+    select,
+    agentChanged,
+    setError,
+    run: runSkill,
+  });
   // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or agent.
   const agentDeps = { agents, spaces: open.map((w) => w.path), selectAgent, openInbox, reload, setError };
   const removeShown = selectedPage ? () => void page.current?.remove() : agentRemoval(shownAgent, agentDeps);
@@ -478,21 +505,25 @@ function WorkspaceView({
     if (listed && !selected) onShown();
   }, [listed, selected, onShown]);
   const shownPages = currentPages ?? NO_PAGES;
-  // Every open space's Inbox items that need the person in one list, without those whose answer is on its way.
-  const shownInbox = allItems(inboxItems, open.map((w) => w.path)).filter(
+  // The workspace's Inbox items that need the person, without those whose answer is on its way.
+  const shownInbox = allItems(inboxItems, [current.path]).filter(
     (item) => needsYou(item) && !heldAnswers.some((answer) => sameItem(answer, item)),
   );
-  useBadge(shownInbox.length);
+  // Each open workspace's, for the switch; the app's icon counts them all.
+  const inboxCounts = Object.fromEntries(
+    all.map((w) => [w.path, w.path === current.path ? shownInbox.length : allItems(inboxItems, [w.path]).filter(needsYou).length]),
+  );
+  useBadge(Object.values(inboxCounts).reduce((sum, n) => sum + n, 0));
 
-  // Every open space's conversations, and who a new one is with.
+  // The workspace's conversations, and who a new one is with.
   const writing = useAnswers();
   const seen = useSyncExternalStore(seenChats.subscribe, seenChats.get);
   const activityRows = useMemo(
-    () => activity(chats, writing, openPaths.split("\n"), seen, { tasks, items: inboxItems }),
-    [chats, writing, openPaths, seen, tasks, inboxItems],
+    () => activity(chats, writing, [current.path], seen, { tasks, items: inboxItems }),
+    [chats, writing, current.path, seen, tasks, inboxItems],
   );
   // The tasks that are done, which have left Activity.
-  const done = useMemo(() => doneTasks(tasks, openPaths.split("\n"), activityRows), [tasks, openPaths, activityRows]);
+  const done = useMemo(() => doneTasks(tasks, [current.path], activityRows), [tasks, current.path, activityRows]);
   // The task open in the main pane.
   const openTask = selected?.space === current.path ? tasks[current.path]?.find((t) => t.id === selected.page) : undefined;
   const stillAround = (who: Who) => !who.agent || !!agents[who.space]?.some((a) => a.id === who.agent);
@@ -533,7 +564,7 @@ function WorkspaceView({
               ? openBlank(place.mode)
             : openInbox(place.item);
   // The main pane's tabs, each with its own back and forward.
-  const tabs = useTabs(shownPlace, stillThere, (place, to) =>
+  const tabs = useTabs(current.path, shownPlace, stillThere, (place, to) =>
     void (place ? show(place) : to === "work" ? openInbox() : showNothing()),
   );
   // A tab whose page is gone from its space's list (to the Trash, here or
@@ -640,7 +671,7 @@ function WorkspaceView({
     deletePage: removeShown,
     syncNow: () => {
       log("info", "ui", "Save and sync requested from the keyboard");
-      void page.current?.flush().then(() => open.forEach((w) => void spaceApi(w.path).syncNow()));
+      void page.current?.flush().then(() => all.forEach((w) => void spaceApi(w.path).syncNow()));
     },
     // The side pane's page fills the window; a row that does goes back
     // beside its database; or the conversation beside fills the window.
@@ -682,7 +713,7 @@ function WorkspaceView({
   // A task (TaskView.tsx), whose conversations open beside it.
   const taskView = (task: TaskSummary) => (
     <TaskView key={`${current.path}\n${task.id}`} {...taskOf(task.id)} task={task} agents={agents} showing={sideKind === "chat" ? showingChat : null}
-      diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={(start) => chatBeside(current.path, start)} onOpenLink={openLink} onLoaded={onShown} />
+      diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={chatBeside} onOpenLink={openLink} onLoaded={onShown} />
   );
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
@@ -721,9 +752,11 @@ function WorkspaceView({
           mode={sidebarMode.shown}
           onMode={switchMode}
           spaces={spaces}
+          current={current}
+          inboxCounts={inboxCounts}
+          onSwitch={onSwitch}
           pages={pages}
           statuses={statuses}
-          current={current.path}
           selected={selected}
           favorites={favoritePages(open, pages, agents)}
           agents={agents}
@@ -746,8 +779,7 @@ function WorkspaceView({
           talkedToLast={lastTalkedTo}
           onNewChat={newChat}
           collapsed={collapsed}
-          onToggleSpace={toggleSpace}
-          onReorder={reorderSpaces}
+          onToggleFolder={toggleFolder}
           onSelect={(space, id) => void select(space, id)}
           folders={folders}
           onFoldersChanged={(space) => void reload(space)}
@@ -759,7 +791,7 @@ function WorkspaceView({
           onSpacesChange={changeSpaces}
           onAddWorkspace={() => void Promise.resolve(page.current?.flush()).then(() => setAdding(true))}
           onError={setError}
-          onOpenSettings={(space) => openSettings(space ? "workspace" : undefined, space)}
+          onOpenSettings={openSettings}
           onSearch={() => setDialog("search")}
           rowEvents={newTab.events}
           onOpenTrash={() => void Promise.resolve(page.current?.flush()).then(() => setDialog("trash"))}
@@ -825,7 +857,7 @@ function WorkspaceView({
                   onDone={(item) => void doneItem(item)}
                   onAnswer={(given) => held.hold(given)}
                   onUndo={heldAnswers.length ? () => held.undo() : undefined}
-                  onChat={(item) => chatBeside(item.space, { agent: item.agent, draft: chatAbout(item) })}
+                  onChat={(item) => chatBeside({ agent: item.agent, draft: chatAbout(item) })}
                   onOpenPage={(id) => openPage(current.path, id)}
                   onOpenLink={openLink}
                   tasks={tasks}
@@ -839,7 +871,7 @@ function WorkspaceView({
                   id={shownAgent.agent}
                   space={current}
                   diskVersion={diskVersion}
-                  onChat={() => chatBeside(current.path, { agent: shownAgent.agent })}
+                  onChat={() => chatBeside({ agent: shownAgent.agent })}
                   files={{ open: !!files.shown, toggle: files.toggle }}
                   onChanged={agentChanged}
                   onOpenLink={openLink}
@@ -970,10 +1002,10 @@ function WorkspaceView({
         )}
         {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
         {dialog === "settings" && (
-          <SpaceContext.Provider value={settingsWorkspace.path}>
+          <SpaceContext.Provider value={current.path}>
             <Settings
               section={settingsSection}
-              workspace={settingsWorkspace}
+              workspace={current}
               onWorkspaceChange={updateInfo}
               onSpacesChange={changeSpaces}
               onShowShortcuts={() => setDialog("shortcuts")}

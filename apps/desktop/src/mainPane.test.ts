@@ -53,6 +53,10 @@ let missing: string[] = [];
 let fileCalls: unknown[] = [];
 /** The display options set, as [page, key, value]. */
 let displays: unknown[][] = [];
+/** Each space's Inbox items. */
+let inbox: Record<string, unknown[]> = {};
+/** The windows open, and what each shows. */
+let windows: { label: string; workspace: string | null }[] = [];
 
 let root: Root;
 beforeEach(() => {
@@ -63,6 +67,8 @@ beforeEach(() => {
   missing = [];
   fileCalls = [];
   displays = [];
+  windows = [{ label: "main", workspace: null }];
+  inbox = {};
   SPACES[SPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
   SPACES[HOME].pages = [page("garden", "Garden")];
   SPACES[SPACE].chats = [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)];
@@ -134,9 +140,16 @@ beforeEach(() => {
         case "chat_read":
           return [{ question: "Where are my notes?", asked: 1, answer: "In [Notes](../notes/page.md).", steps: [] }];
         case "inbox_list":
+          return inbox[workspace] ?? [];
         case "backlinks":
         case "ai_providers":
           return [];
+        // One window, which shows what it's asked to.
+        case "window_list":
+          return windows;
+        case "window_show":
+          windows = [{ label: "main", workspace: (args as { workspace: string }).workspace }];
+          return true;
         default:
           return null;
       }
@@ -271,27 +284,61 @@ it("fills the window with a page opened beside the conversation, without the con
   await vi.waitFor(() => expect(document.querySelector(".side-page")).toBeNull());
 });
 
-it("opens chats of either space from Activity, each a place to go back to", async () => {
+it("opens chats from Activity, each a place to go back to", async () => {
   /** The chat Activity marks as the one filling the window. */
   const openChat = () => document.querySelector(".activity [aria-current='page']")?.getAttribute("aria-label");
   const activityRow = (title: string) => document.querySelector<HTMLButtonElement>(`.activity button[aria-label^='${title}']`);
   await start();
   await click(button("Work"));
-  for (const title of ["Seeds to buy", "Plan the week", "Sort the mail"]) {
+  for (const title of ["Plan the week", "Sort the mail"]) {
     await click(activityRow(title));
     await showing("chat", "Work");
     await vi.waitFor(() => expect(openChat()).toBe(title));
   }
-  for (const title of ["Plan the week", "Seeds to buy"]) {
-    await click(button("Back"));
-    await showing("chat", "Work");
-    await vi.waitFor(() => expect(openChat()).toBe(title));
-  }
+  await click(button("Back"));
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect(openChat()).toBe("Plan the week"));
   await click(button("Back"));
   await showing("page", "Library");
   await click(button("Forward"));
-  await vi.waitFor(() => expect(openChat()).toBe("Seeds to buy"));
+  await vi.waitFor(() => expect(openChat()).toBe("Plan the week"));
   // No page was read in a space it isn't in, and nothing went wrong.
+  expect(missing).toEqual([]);
+  expect(document.querySelector(".banner-error")).toBeNull();
+});
+
+it("shows one workspace, switches to another with its own tabs, and counts the other's Inbox on the switch", async () => {
+  const activityRow = (title: string) => document.querySelector<HTMLButtonElement>(`.activity button[aria-label^='${title}']`);
+  const treeRow = (title: string) => [...document.querySelectorAll(".tree-row")].some((row) => row.textContent?.includes(title));
+  const switchTo = async (name: string) => {
+    await click(document.querySelector<HTMLButtonElement>(".workspace-switch .space-toggle"));
+    await click(button(name));
+  };
+  inbox[HOME] = [{ id: "1", agent: "mail", title: "Buy seeds?", summary: "", needs: "A yes or no", about: [], blocks: [], decision: null, changed: null, made: 1, updated: 1 }];
+  await start();
+  // Only Team's pages and conversations; Home's Inbox item counts on the switch.
+  expect(treeRow("Notes")).toBe(true);
+  expect(treeRow("Garden")).toBe(false);
+  await vi.waitFor(() => expect(document.querySelector(".workspace-switch .sidebar-count")?.textContent).toBe("1"));
+  await click(button("Work"));
+  await click(activityRow("Plan the week"));
+  await showing("chat", "Work");
+  expect(activityRow("Seeds to buy")).toBeNull();
+
+  await switchTo("Home, 1 in the Inbox");
+  await vi.waitFor(() => expect(document.querySelector(".workspace-switch .space-name")?.textContent).toBe("Home"));
+  await vi.waitFor(() => expect(activityRow("Seeds to buy")).not.toBeNull());
+  expect(activityRow("Plan the week")).toBeNull();
+  expect(document.querySelector(".workspace-switch .sidebar-count")).toBeNull();
+  await click(button("Library"));
+  await vi.waitFor(() => expect(treeRow("Garden")).toBe(true));
+  expect(treeRow("Notes")).toBe(false);
+
+  // Back in Team, its tab shows what it was left on.
+  await switchTo("Team");
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect(document.querySelector(".activity [aria-current='page']")?.getAttribute("aria-label")).toBe("Plan the week"));
+  expect(windows).toEqual([{ label: "main", workspace: SPACE }]);
   expect(missing).toEqual([]);
   expect(document.querySelector(".banner-error")).toBeNull();
 });

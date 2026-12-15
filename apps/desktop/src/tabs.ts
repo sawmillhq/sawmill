@@ -3,7 +3,8 @@
 // of tabs, whatever they hold: selecting one shows it, and the sidebar
 // shows its mode (modes.ts). What shows goes in the selected tab. They're
 // kept on this device, in the window's local storage, so they're there
-// after a restart; they never sync.
+// after a restart; they never sync. Each workspace has tabs of its own,
+// like a window of its own: switching workspaces switches tabs.
 
 import { useEffect, useRef, useState } from "react";
 import type { AgentSummary, ChatSummary, PageSummary } from "./api.ts";
@@ -156,7 +157,9 @@ export function placeExists(place: Place, { pages, agents, chats, inbox }: Open)
 
 // ---- kept on this device ----------------------------------------------------
 
-const KEY = "sawmill.tabs";
+const KEY = (workspace: string) => `sawmill.tabs.${workspace}`;
+/** Where the tabs of every workspace were kept, before each had its own. */
+const SHARED_KEY = "sawmill.tabs";
 
 const isString = (v: unknown): v is string => typeof v === "string";
 const isOptional = (v: unknown) => v === undefined || isString(v);
@@ -187,13 +190,33 @@ export function isPlace(v: unknown): v is Place {
   }
 }
 
-/** The tabs kept last time, from what `savedTabs` wrote; none when there's nothing (or nothing sound). */
-export function readTabs(saved: string | null): Tabs {
+/** Whether `place` is in `workspace`: a place of no workspace in particular (Activity, a new tab) is in every one. */
+function placeIn(place: Place, workspace: string): boolean {
+  switch (place.kind) {
+    case "page":
+    case "agent":
+      return place.space === workspace;
+    case "inbox":
+      return !place.item || place.item.space === workspace;
+    case "chat":
+      return !place.space || place.space === workspace;
+    default:
+      return true;
+  }
+}
+
+/**
+ * The tabs kept last time, from what `savedTabs` wrote; none when there's
+ * nothing (or nothing sound). With `workspace`, only its places.
+ */
+export function readTabs(saved: string | null, workspace?: string): Tabs {
   try {
     const v = JSON.parse(saved ?? "null") as { tabs?: unknown; at?: unknown } | null;
     if (!v || !Array.isArray(v.tabs)) return NO_TABS;
     const tabs = v.tabs.flatMap((t: { places?: unknown; at?: unknown } | null): Tab[] => {
-      const places = Array.isArray(t?.places) ? t.places.filter(isPlace) : [];
+      const places = Array.isArray(t?.places)
+        ? t.places.filter((p: unknown) => isPlace(p) && (workspace === undefined || placeIn(p, workspace)))
+        : [];
       if (!places.length) return [];
       const at = typeof t?.at === "number" ? Math.max(0, Math.min(places.length - 1, t.at)) : places.length - 1;
       return [newTab({ places, at })];
@@ -210,23 +233,25 @@ export function savedTabs(tabs: Tabs): string {
   return JSON.stringify({ at: tabs.at, tabs: tabs.tabs.map((t) => t.history) });
 }
 
-function loadTabs(): Tabs {
+/** `workspace`'s tabs; the first time, its places among the tabs every workspace shared before. */
+function loadTabs(workspace: string): Tabs {
   try {
-    return readTabs(localStorage.getItem(KEY));
+    const own = localStorage.getItem(KEY(workspace));
+    return own === null ? readTabs(localStorage.getItem(SHARED_KEY), workspace) : readTabs(own);
   } catch {
     return NO_TABS;
   }
 }
 
-/** What the app was left showing, to open on: the selected tab. */
-export function startPlace(): Place | null {
-  return shownIn(loadTabs());
+/** What `workspace` was left showing, to open on: its selected tab. */
+export function startPlace(workspace: string): Place | null {
+  return shownIn(loadTabs(workspace));
 }
 
 // ---- in the window ------------------------------------------------------------
 
 /**
- * The tabs of the window, whose main pane shows `shown`: each place shown
+ * The tabs of `workspace` in the window, whose main pane shows `shown`: each place shown
  * goes in the selected tab (`showIn`), or in a new one right after
  * `inNewTab`. `go` shows a place (null: nothing of `mode` is left to show,
  * or no tab is: Library's empty pane).
@@ -234,8 +259,13 @@ export function startPlace(): Place | null {
  * mouse's back and forward buttons and a swipe with two fingers
  * (swipe.ts).
  */
-export function useTabs(shown: Place | null, exists: (place: Place) => boolean, go: (place: Place | null, mode: Mode) => void) {
-  const [tabs, setTabs] = useState(loadTabs);
+export function useTabs(
+  workspace: string,
+  shown: Place | null,
+  exists: (place: Place) => boolean,
+  go: (place: Place | null, mode: Mode) => void,
+) {
+  const [tabs, setTabs] = useState(() => loadTabs(workspace));
   const history = tabs.tabs[tabs.at]?.history ?? NO_HISTORY;
 
   // Asked for by `inNewTab`: the next place shown opens a tab. `asked`
@@ -250,7 +280,7 @@ export function useTabs(shown: Place | null, exists: (place: Place) => boolean, 
   }, [shownKey, asked]);
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, savedTabs(tabs));
+      localStorage.setItem(KEY(workspace), savedTabs(tabs));
     } catch {
       // Not kept: the app starts with one tab next time, nothing worse.
     }

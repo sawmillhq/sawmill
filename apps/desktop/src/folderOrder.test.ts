@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { reordered } from "./spaceOrder.ts";
+import { reordered } from "./folderOrder.ts";
 
-test("a dragged space goes before the one it's dropped on, or last", () => {
+test("a dragged folder goes before the one it's dropped on, or last", () => {
   const order = ["a", "b", "c"];
   expect(reordered(order, "c", "a")).toEqual(["c", "a", "b"]);
   expect(reordered(order, "a", "c")).toEqual(["b", "a", "c"]);

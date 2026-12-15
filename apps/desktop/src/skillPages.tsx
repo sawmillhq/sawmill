@@ -16,6 +16,8 @@ import { SkillSchedule } from "./SkillSchedule.tsx";
 interface SkillPagesDeps {
   /** The open spaces. */
   open: WorkspaceInfo[];
+  /** The spaces whose scheduled skills this window starts (windows.ts). */
+  scheduled: WorkspaceInfo[];
   /** Each open space's pages and agents, by its folder. */
   pages: Record<string, PageSummary[]>;
   agents: Record<string, AgentSummary[]>;
@@ -32,8 +34,8 @@ interface SkillPagesDeps {
   run: (space: string, agent: string, skill: PageSummary) => void;
 }
 
-export function useSkillPages({ open, pages, agents, selected, reload, select, agentChanged, setError, run }: SkillPagesDeps) {
-  useSchedules(open, agents, pages, setError);
+export function useSkillPages({ open, scheduled, pages, agents, selected, reload, select, agentChanged, setError, run }: SkillPagesDeps) {
+  useSchedules(scheduled, agents, pages, setError);
   // The skill the open page is or is under, which has its agent.
   const openSkill = selected ? skillOf(pages[selected.space] ?? [], selected.page) : undefined;
   const space = selected?.space;
