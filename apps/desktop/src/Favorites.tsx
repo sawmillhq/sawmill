@@ -1,6 +1,5 @@
 // "Favorites" at the top of the sidebar: the pages this person added to
-// them from a page's menu, from every open space, in one list. It folds
-// away as a space does, and isn't there while there are none. Each row has
+// them from a page's menu. It folds away as a folder does, and isn't there while there are none. Each row has
 // its page's menu (pageRows.tsx), which also takes it off the list.
 import { ChevronDown, ChevronRight, Star } from "lucide-react";
 import type { Favorite } from "./favorites.ts";
@@ -13,12 +12,10 @@ interface FavoritesProps {
   favorites: Favorite[];
   /** The open page. */
   selected: { space: string; page: string } | null;
-  /** Say which space each is in: there are several. */
-  several: boolean;
   onSelect: (space: string, page: string) => void;
 }
 
-export function Favorites({ favorites, selected, several, onSelect }: FavoritesProps) {
+export function Favorites({ favorites, selected, onSelect }: FavoritesProps) {
   const expanded = favoritesOpen.use() === "on";
   const rows = useRowMenus();
   if (!favorites.length) return null;
@@ -59,7 +56,6 @@ export function Favorites({ favorites, selected, several, onSelect }: FavoritesP
                   ) : (
                     <button
                       className="row-button"
-                      title={several ? `In “${space.name}”` : undefined}
                       aria-current={on ? "page" : undefined}
                       onClick={() => onSelect(space.path, page.id)}
                     >

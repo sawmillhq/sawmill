@@ -68,7 +68,7 @@ pub async fn agent_set_device(
 pub(crate) fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
     let ws = Workspace::new(root);
     if !ws.agent_exists(id) {
-        return Err("This agent isn't in the space any more.".into());
+        return Err("This agent isn't in the workspace any more.".into());
     }
     let kept = access.checked(&[root.to_path_buf()])?;
     write(&ws, id, &kept).map_err(|e| format!("Couldn't keep what the agent may use: {e}"))?;
@@ -143,7 +143,7 @@ mod tests {
         assert!(
             set(dir.path(), &id, access)
                 .unwrap_err()
-                .contains("holds a space")
+                .contains("holds a workspace")
         );
         assert!(set(dir.path(), "gone", Access::default()).is_err());
     }

@@ -372,7 +372,7 @@ mod tests {
         // Read when the work calls for them.
         assert!(plain.contains("\n- sawmill/scripts: ") && plain.contains("\n- sawmill/tidy: "));
         assert!(!plain.contains(skills::SCRIPTS.instructions()));
-        assert!(plain.contains(&format!("agents/{id}/scripts, which is part of the space")));
+        assert!(plain.contains(&format!("agents/{id}/scripts, which is part of the workspace")));
         assert!(!plain.contains("<skill") && !plain.contains("<notes>") && !plain.contains("<item"));
 
         let skill = ws

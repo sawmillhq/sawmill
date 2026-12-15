@@ -1,21 +1,18 @@
-// "Agents" in the sidebar: every open space's agents in one list, by name;
-// where each lives shows when it's pointed at. It folds away as a space does,
-// and "+" makes a new agent, in the space chosen. An agent's row starts a
+// "Agents" in the sidebar: the workspace's agents, by name. It folds away
+// as a folder does, and "+" makes a new agent. An agent's row starts a
 // chat with it. Each agent's skills (pages that name it) are listed under
 // it, and the pages under a skill under that, as pages are in Library's
 // tree; they open in the page view. "+" beside an agent makes a new skill,
 // and beside a skill or a page under one a page under it; a skill's ▷ runs
 // it, as "Run" on its page does. They're dragged
 // as Library's pages are: put in order, under another skill, onto another
-// agent of the same space, or between skills to become one. A folded agent
+// agent, or between skills to become one. A folded agent
 // or page held over opens. "…" or a right-click on an agent, a skill or a
 // page opens its menu (pageRows.tsx).
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useRef, useState } from "react";
 import { Bot, ChevronDown, ChevronRight, Play, Plus, SquarePen, Zap } from "lucide-react";
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
-import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
-import { Popover } from "./Popover.tsx";
 import { TreeIcon } from "./PageTree.tsx";
 import { type PageMove, planSkillMove, type SkillDrop, skillsOf } from "./pageMoves.ts";
 import { inRowControl, RowAgentMenu, type RowMenus, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
@@ -24,11 +21,11 @@ import { type DropLine, type TreeDrag, useTreeDrag } from "./treeDrag.tsx";
 import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
 
 interface AgentListProps {
-  /** The open spaces, in the sidebar's order. */
-  spaces: WorkspaceInfo[];
-  /** Each open space's agents, by its folder. */
+  /** The workspace the window shows. */
+  workspace: WorkspaceInfo;
+  /** Each workspace's agents, by its folder. */
   agents: Record<string, AgentSummary[]>;
-  /** Each open space's pages, by its folder: the skills are among them. */
+  /** Each workspace's pages, by its folder: the skills are among them. */
   pages: Record<string, PageSummary[]>;
   /** The agent whose page is open. */
   open: { space: string; agent: string } | null;
@@ -42,7 +39,7 @@ interface AgentListProps {
   onNewSkill: (space: string, agent: string, parent?: string) => void;
   /** Start a skill of `agent`. */
   onRun: (space: string, agent: string, skill: PageSummary) => void;
-  /** Make a new agent that lives in `space`. */
+  /** Make a new agent in `space`. */
   onNew: (space: string) => void;
   /** A new chat with an agent. */
   onChat: (space: string, id: string) => void;
@@ -60,7 +57,7 @@ const rowStart = (depth: number) => SKILL_INDENT + depth * LEVEL;
 
 type Drag = TreeDrag<SkillDrop, PageMove>;
 
-export function AgentList({ spaces, agents, pages, open, selected, onSelect, onOpenPage, onNewSkill, onRun, onNew, onChat, onMove }: AgentListProps) {
+export function AgentList({ workspace, agents, pages, open, selected, onSelect, onOpenPage, onNewSkill, onRun, onNew, onChat, onMove }: AgentListProps) {
   const expanded = agentsOpen.use() === "on";
   // Agents whose skills, and skills whose pages, are folded away; every one shows them at first, as pages do.
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
@@ -177,55 +174,14 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
     start(e, page.id, page.title || "Untitled");
   };
 
-  const several = spaces.length > 1;
-  const all = spaces
-    .flatMap((space) => (agents[space.path] ?? []).map((agent) => ({ agent, space })))
+  const all = (agents[workspace.path] ?? [])
+    .map((agent) => ({ agent, space: workspace }))
     .sort((a, b) => a.agent.name.localeCompare(b.agent.name, undefined, { sensitivity: "base" }));
-  // With one space there's nothing to choose.
-  const newAgent = (className: string, content: ReactNode) =>
-    several ? (
-      <Popover
-        label="New agent in"
-        trigger={(toggle, expanded) => (
-          <button
-            className={className}
-            title="New agent"
-            aria-label="New agent"
-            aria-haspopup="menu"
-            aria-expanded={expanded}
-            onClick={toggle}
-          >
-            {content}
-          </button>
-        )}
-      >
-        {(close) => (
-          <>
-            <div className="db-menu-title">Lives in</div>
-            {spaces.map((space) => (
-              <button
-                key={space.path}
-                role="menuitem"
-                className="menu-item"
-                onClick={() => {
-                  close();
-                  onNew(space.path);
-                }}
-              >
-                <span className="menu-check" aria-hidden>
-                  <WorkspaceAvatar name={space.name} icon={space.icon} workspace={space.path} size={16} />
-                </span>
-                <span className="menu-label">{space.name}</span>
-              </button>
-            ))}
-          </>
-        )}
-      </Popover>
-    ) : (
-      <button className={className} title="New agent" aria-label="New agent" onClick={() => onNew(spaces[0].path)}>
-        {content}
-      </button>
-    );
+  const newAgent = (className: string, content: ReactNode) => (
+    <button className={className} title="New agent" aria-label="New agent" onClick={() => onNew(workspace.path)}>
+      {content}
+    </button>
+  );
 
   return (
     <section className="agents" aria-label="Agents" ref={section}>
@@ -284,7 +240,7 @@ export function AgentList({ spaces, agents, pages, open, selected, onSelect, onO
                   ) : (
                     <button
                       className="row-button"
-                      title={[`Lives in “${space.name}”`, agent.description].filter(Boolean).join("\n")}
+                      title={agent.description || undefined}
                       aria-current={shown ? "page" : undefined}
                       onClick={() => {
                         // As with a page: clicking the open one again shows or hides its skills.

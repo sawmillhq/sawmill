@@ -6,7 +6,7 @@
 // Moving is what a drag can't do, as Library and Work never show at once:
 // on a page of Library, "Move to an agent…": an agent, to be its skill, or a
 // skill or a page under one, to go under it. On a skill or a page under one, "Move to Library…": where in
-// Library's tree. In a space with more than one folder, a page of Library's
+// Library's tree. In a workspace with more than one folder, a page of Library's
 // also has "Move to folder…", to the top of another folder; dragging does
 // that too, but only between folders that show at once. The pages under it
 // go along (pageMoves.ts).
@@ -105,7 +105,7 @@ export function PageMenu({
   const toLibrary = !!page.agent;
   const movable = toLibrary || page.kind === "page";
   const moveLabel = toLibrary ? "Move to Library" : "Move to an agent";
-  // A page of Library's, in a space whose folders show.
+  // A page of Library's, in a workspace with more than one folder.
   const toFolder = !page.agent && (page.kind === "page" || page.kind === "database") && folders.length > 1;
   // The first item shown takes the keyboard, whichever it is.
   let shownYet = false;
@@ -156,7 +156,7 @@ export function PageMenu({
                   ? "No page found."
                   : agents.length
                     ? "Nothing found."
-                    : "This space has no agents yet."
+                    : "This workspace has no agents yet."
             }
             onChoose={(place) => {
               setOpen(false);

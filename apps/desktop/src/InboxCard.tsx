@@ -4,17 +4,16 @@
 // blocks and the decision are drawn the same in the item opened.
 import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, MessageSquare } from "lucide-react";
-import type { AgentSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary } from "./api.ts";
 import { answerHtml } from "./chat.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { type Decision, type SpaceItem, blockOf, decisionOf, itemWhen, wasUpdated } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
 
-/** Who an item is from: its agent, and its space when several are open. */
+/** Who an item is from: its agent. */
 export interface From {
   agent?: AgentSummary;
   name: string;
-  space?: WorkspaceInfo;
 }
 
 export function Card({
@@ -46,7 +45,7 @@ export function Card({
   onOpenLink: (href: string) => void;
 }) {
   const decision = useMemo(() => decisionOf(item.decision), [item.decision]);
-  const { agent, name, space } = from;
+  const { agent, name } = from;
   const li = useRef<HTMLLIElement>(null);
   // The card the keyboard moves to is in view.
   useLayoutEffect(() => {
@@ -64,7 +63,7 @@ export function Card({
               <span className="inbox-row-title">{item.title}</span>
               <span className="muted small">{(wasUpdated(item) ? "Updated " : "") + itemWhen(item)}</span>
             </span>
-            <span className="inbox-row-line muted">{[name, space?.name, task, item.changed].filter(Boolean).join(" · ")}</span>
+            <span className="inbox-row-line muted">{[name, task, item.changed].filter(Boolean).join(" · ")}</span>
           </span>
           <ChevronRight className="inbox-row-open" size={16} aria-hidden />
         </button>

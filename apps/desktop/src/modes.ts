@@ -23,12 +23,10 @@ export function modeOf(main: Place | null): Mode {
 /**
  * Where a page that is asked for opens (a search result, a link, a page
  * an agent shows): beside what Work's main pane holds, which never holds
- * a page, or in Library's main pane. The side pane shows pages of the
- * space at hand (`current`) only, so from Work a page of another space
- * opens in Library.
+ * a page, or in Library's main pane.
  */
-export function pageGoes(mode: Mode, space: string, current: string): "beside" | "main" {
-  return mode === "work" && space === current ? "beside" : "main";
+export function pageGoes(mode: Mode): "beside" | "main" {
+  return mode === "work" ? "beside" : "main";
 }
 
 /** The other mode the sidebar shows than the main pane's (`from`). */

@@ -332,7 +332,7 @@ fn a_chat_with_an_agent_stays_with_it() {
     fs::remove_dir_all(root.join("agents").join(&coach)).unwrap();
     assert_eq!(
         ask_in("100", None).unwrap_err(),
-        "This agent isn't in the space any more."
+        "This agent isn't in the workspace any more."
     );
     assert_eq!(provider.asked.lock().unwrap().len(), 3);
     assert_eq!(Chat::load(root, "100").turns.len(), 2);

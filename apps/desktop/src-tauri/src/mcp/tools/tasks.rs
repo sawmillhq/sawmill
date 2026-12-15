@@ -74,7 +74,7 @@ impl Tools {
         }
         let task = ws
             .read_task(&on.task)
-            .map_err(|_| "The task this conversation worked on isn't in the space any more.")?;
+            .map_err(|_| "The task this conversation worked on isn't in the workspace any more.")?;
         let step = task
             .step(&on.step)
             .ok_or("The step this conversation worked on isn't in its task any more.")?;

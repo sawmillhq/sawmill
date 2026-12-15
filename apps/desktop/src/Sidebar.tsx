@@ -247,7 +247,6 @@ export function Sidebar(props: SidebarProps) {
               <ActivityList
                 rows={props.activity}
                 agents={props.agents}
-                spaceName={() => undefined}
                 showing={props.showingChat}
                 openTask={props.openTask}
                 allOpen={props.activityOpen}
@@ -255,28 +254,26 @@ export function Sidebar(props: SidebarProps) {
                 onOpenAll={props.onOpenActivity}
                 done={props.done}
               />
-              {open.length > 0 && (
-                <AgentList
-                  spaces={[current]}
-                  agents={props.agents}
-                  pages={pages}
-                  open={props.openAgent}
-                  selected={selected}
-                  onSelect={props.onSelectAgent}
-                  onOpenPage={props.onSelect}
-                  onNewSkill={props.onNewSkill}
-                  onRun={props.onRunSkill}
-                  onNew={props.onNewAgent}
-                  onChat={(space, agent) => props.onNewChat({ space, agent })}
-                  onMove={props.onMove}
-                />
-              )}
+              <AgentList
+                workspace={current}
+                agents={props.agents}
+                pages={pages}
+                open={props.openAgent}
+                selected={selected}
+                onSelect={props.onSelectAgent}
+                onOpenPage={props.onSelect}
+                onNewSkill={props.onNewSkill}
+                onRun={props.onRunSkill}
+                onNew={props.onNewAgent}
+                onChat={(space, agent) => props.onNewChat({ space, agent })}
+                onMove={props.onMove}
+              />
             </nav>
           </div>
           <div className="sidebar-mode" hidden={mode !== "library"}>
             {/* The favorites are in the list that scrolls, above the folders. */}
             <nav className="tree" aria-label="Favorites and folders">
-              <Favorites favorites={props.favorites} selected={selected} several={false} onSelect={props.onSelect} />
+              <Favorites favorites={props.favorites} selected={selected} onSelect={props.onSelect} />
               <SpaceContext.Provider value={path}>
                 <PageTree
                   pages={library[path] ?? []}

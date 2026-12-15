@@ -11,7 +11,7 @@
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
-import { Fragment, type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
 import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
@@ -124,10 +124,6 @@ interface ChatPanelProps {
   onOpenPage: (id: string) => void;
   /** Open an agent's page: who it is and its notes, changed by hand. */
   onOpenAgent: (id: string) => void;
-  /** The other open spaces' agents, by space, in the sidebar's order. */
-  elsewhere: { space: string; name: string; agents: AgentSummary[] }[];
-  /** A new chat with an agent of another space, there, with what was being written. */
-  onChatIn: (space: string, agent: string, draft: string) => void;
   /** Opens Settings › AI. */
   onConnect: () => void;
   onClose: () => void;
@@ -372,7 +368,6 @@ export function ChatPanel(props: ChatPanelProps) {
   const agentName = (id: string) =>
     id === NEW_AGENT ? "New agent" : (agents.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
-  const elsewhere = props.elsewhere.filter((there) => there.agents.length > 0);
   const choice: AiChoice | null = offer.choice && {
     model: picked.model ?? chatChoice.model ?? offer.choice.model,
     effort: picked.effort ?? chatChoice.effort ?? offer.choice.effort,
@@ -425,7 +420,6 @@ export function ChatPanel(props: ChatPanelProps) {
                       }}
                     />
                     {agents.length > 0 && <div className="menu-separator" role="separator" />}
-                    {agents.length > 0 && elsewhere.length > 0 && <div className="chat-picker-space">{props.spaceName}</div>}
                     {agents.map((a) => (
                       <PickerItem
                         key={a.id}
@@ -438,25 +432,6 @@ export function ChatPanel(props: ChatPanelProps) {
                           close();
                         }}
                       />
-                    ))}
-                    {elsewhere.map((there) => (
-                      <Fragment key={there.space}>
-                        <div className="menu-separator" role="separator" />
-                        <div className="chat-picker-space">{there.name}</div>
-                        {there.agents.map((a) => (
-                          <PickerItem
-                            key={a.id}
-                            name={a.name}
-                            line={a.description}
-                            icon={<AgentIcon icon={a.icon} agent={a.id} workspace={there.space} size={14} />}
-                            selected={false}
-                            onPick={() => {
-                              close();
-                              props.onChatIn(there.space, a.id, draft);
-                            }}
-                          />
-                        ))}
-                      </Fragment>
                     ))}
                     <div className="menu-separator" role="separator" />
                     <PickerItem

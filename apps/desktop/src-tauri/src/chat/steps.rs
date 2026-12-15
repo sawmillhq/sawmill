@@ -245,9 +245,9 @@ pub fn step(
             what: input["name"].as_str().map(str::to_string),
             changed: true,
             ..only(if input["name"].is_string() {
-                "Renamed the space to"
+                "Renamed the workspace to"
             } else {
-                "Changed the space's icon"
+                "Changed the workspace's icon"
             })
         },
         "list_backlinks" => about_page("Looked for links to", &input["id"], false),
@@ -865,7 +865,7 @@ mod tests {
             space.call("update_space", json!({"name": "Studio"})).0,
             Step {
                 changed: true,
-                ..did("Renamed the space to", Some("Studio"))
+                ..did("Renamed the workspace to", Some("Studio"))
             }
         );
     }

@@ -1,6 +1,6 @@
-//! How pages look and where they are, and what the space is called: a
+//! How pages look and where they are, and what the workspace is called: a
 //! page's icon and display options (which update_page sets), the folders
-//! and moving a page in the sidebar, and the space's name and icon.
+//! and moving a page in the sidebar, and the workspace's name and icon.
 
 use std::collections::BTreeMap;
 
@@ -43,8 +43,8 @@ pub(super) fn definitions() -> Vec<Value> {
         }),
         json!({
             "name": "update_space",
-            "description": "Rename this space (the workspace, on every device), change its icon, \
-                            or both.",
+            "description": "Rename this workspace (on every device), change its icon, or \
+                            both.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -165,7 +165,7 @@ impl Tools {
     fn update_space(&mut self, args: &Value) -> CmdResult<Value> {
         let name = optional(args, "name").map(str::trim);
         if name.is_some_and(str::is_empty) {
-            return Err("The space needs a name.".into());
+            return Err("The workspace needs a name.".into());
         }
         let icon = match args.get("icon") {
             None => None,
@@ -180,8 +180,8 @@ impl Tools {
             return Err("Nothing to change: give a name, an icon or both.".into());
         }
         let message = match name {
-            Some(name) => format!("Rename the space to “{name}”"),
-            None => "Change the space's icon".to_string(),
+            Some(name) => format!("Rename the workspace to “{name}”"),
+            None => "Change the workspace's icon".to_string(),
         };
         self.edit(&message, |edit| {
             let ws = edit.workspace();

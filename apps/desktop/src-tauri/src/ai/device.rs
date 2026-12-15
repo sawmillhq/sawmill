@@ -120,7 +120,8 @@ fn checked_folder(folder: &Path, spaces: &[PathBuf]) -> CmdResult<PathBuf> {
         .any(|space| folder.starts_with(space) || space.starts_with(&folder))
     {
         return Err(
-            "That folder holds a space. The AI changes pages through the app: give it another folder.".into(),
+            "That folder holds a workspace. The AI changes pages through the app: give it another folder."
+                .into(),
         );
     }
     Ok(folder)
@@ -171,7 +172,7 @@ pub fn instructions(device: &OnDevice) -> String {
     if let Some(scripts) = &device.scripts {
         text.push_str(&format!(
             " Your code (the scripts and programs you write for your work) goes in {}, which is \
-             part of the space: it syncs, so every device and everyone in the space has it. Read \
+             part of the workspace: it syncs, so every device and everyone in the workspace has it. Read \
              sawmill/scripts before you write or change code there.",
             scripts.display()
         ));
@@ -309,7 +310,7 @@ mod tests {
                 ..Access::default()
             };
             let problem = access.checked(&[space.path().to_path_buf()]).unwrap_err();
-            assert!(problem.contains("holds a space"), "{problem}");
+            assert!(problem.contains("holds a workspace"), "{problem}");
         }
         let access = Access {
             folders: vec![folder(&space.path().join("no such folder"), false)],
@@ -335,7 +336,7 @@ mod tests {
             scripts: Some("/Space/agents/abc/scripts".into()),
         });
         assert!(
-            text.contains("goes in /Space/agents/abc/scripts, which is part of the space"),
+            text.contains("goes in /Space/agents/abc/scripts, which is part of the workspace"),
             "{text}"
         );
         assert!(

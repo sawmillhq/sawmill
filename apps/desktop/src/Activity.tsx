@@ -57,7 +57,6 @@ export function StateSign({ state }: { state: ActivityRow["state"] }) {
 export function ActivityList({
   rows,
   agents,
-  spaceName,
   showing,
   openTask,
   allOpen,
@@ -67,8 +66,6 @@ export function ActivityList({
 }: {
   rows: ActivityRow[];
   agents: Agents;
-  /** A space's name, to say where a conversation is; undefined with one space. */
-  spaceName: (space: string) => string | undefined;
   /** The conversation that fills the main pane. */
   showing: { space: string; chat: string } | null;
   /** The task open in the main pane. */
@@ -96,7 +93,7 @@ export function ActivityList({
     const on = isOn(row);
     const title = row.title || "Untitled";
     const state = stateLabel(row);
-    const about = [whoName(agents, row), spaceName(row.space), state || chatWhen(row.answered ?? row.asked)];
+    const about = [whoName(agents, row), state || chatWhen(row.answered ?? row.asked)];
     return (
       <button
         className={className + (on ? " selected" : "")}

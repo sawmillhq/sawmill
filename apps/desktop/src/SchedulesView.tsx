@@ -1,5 +1,5 @@
 // "Scheduled" in the main pane, from Work's sidebar: every skill that
-// starts by itself, in every open space, the next to run first (schedules.ts).
+// starts by itself in the workspace, the next to run first (schedules.ts).
 // One opens its skill's page, where its days and times are changed; from
 // here it can also move to this device or be removed, and "New schedule"
 // gives any agent's skill one (NewSchedule.tsx).
@@ -10,7 +10,7 @@ import { useKeptPlace } from "./pageScroll.ts";
 import { type ScheduleRow, allSchedules, nextLabel, scheduleLabel } from "./schedules.ts";
 
 export function SchedulesView({
-  spaces,
+  workspace,
   agents,
   pages,
   onOpen,
@@ -18,8 +18,7 @@ export function SchedulesView({
   onChanged,
   onError,
 }: {
-  /** The open spaces: each row says which it's in when there are several. */
-  spaces: WorkspaceInfo[];
+  workspace: WorkspaceInfo;
   agents: Record<string, AgentSummary[]>;
   pages: Record<string, PageSummary[]>;
   /** Open a skill's page. */
@@ -30,7 +29,7 @@ export function SchedulesView({
   onError: (message: string) => void;
 }) {
   const now = Date.now();
-  const rows = allSchedules(spaces.map((s) => s.path), agents, pages, now);
+  const rows = allSchedules([workspace.path], agents, pages, now);
   const act = (row: ScheduleRow, what: string, call: () => Promise<void>) =>
     call().then(() => onChanged(row.space), (e) => onError(failed(what, e)));
   const onTake = (row: ScheduleRow) =>
@@ -55,7 +54,7 @@ export function SchedulesView({
       </div>
     );
   }
-  const space = (path: string) => spaces.find((s) => s.path === path);
+  const here = workspace.deviceId;
   return (
     <article className="page activity-page">
       <header className="page-header schedules-header">
@@ -64,9 +63,7 @@ export function SchedulesView({
       </header>
       <ul className="chat-list">
         {rows.map((row) => {
-          const here = space(row.space)?.deviceId ?? "";
           const title = row.skill.title || "Untitled";
-          const where = spaces.length > 1 ? space(row.space)?.name : undefined;
           return (
             <li key={`${row.space}\n${row.agent.id}\n${row.skill.id}`} className="chat-list-item">
               <button className="chat-list-open" onClick={() => onOpen(row.space, row.skill.id)}>
@@ -76,7 +73,7 @@ export function SchedulesView({
                 <span className="chat-list-text">
                   <span className="chat-list-title">{title}</span>
                   <span className="chat-list-line muted small">
-                    {[row.agent.name, where, scheduleLabel(row.schedule, here)].filter(Boolean).join(" · ")}
+                    {[row.agent.name, scheduleLabel(row.schedule, here)].join(" · ")}
                   </span>
                 </span>
                 {row.next !== null && <span className="schedules-next muted small">{nextLabel(row.next, now)}</span>}

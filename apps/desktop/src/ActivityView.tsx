@@ -1,11 +1,11 @@
-// Activity in the main pane, from "All activity" in Work's sidebar: every space's
+// Activity in the main pane, from "All activity" in Work's sidebar: the workspace's
 // conversations, those that wait for the person first, then those at work,
 // then those that finished since they were seen, then the rest (activity.ts). One opens filling the window; one
 // that isn't answering can be deleted.
 import { Activity as ActivityIcon, Trash2 } from "lucide-react";
 import { type ActivityRow, whoName } from "./activity.ts";
 import { StateSign, WhoIcon } from "./Activity.tsx";
-import type { AgentSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { useKeptPlace } from "./pageScroll.ts";
 
@@ -23,14 +23,11 @@ const GROUPS = [
 export function ActivityView({
   rows,
   agents,
-  spaces,
   onOpen,
   onDelete,
 }: {
   rows: ActivityRow[];
   agents: Record<string, AgentSummary[]>;
-  /** The open spaces: each row says which it's in when there are several. */
-  spaces: WorkspaceInfo[];
   onOpen: (row: ActivityRow) => void;
   onDelete: (row: ActivityRow) => void;
 }) {
@@ -42,11 +39,10 @@ export function ActivityView({
           <ActivityIcon size={20} />
         </span>
         <h2>No conversations yet</h2>
-        <p>Your conversations with Sawyer and your agents show here, in every workspace.</p>
+        <p>Your conversations with Sawyer and your agents show here.</p>
       </div>
     );
   }
-  const spaceName = (path: string) => (spaces.length > 1 ? spaces.find((s) => s.path === path)?.name : undefined);
   return (
     <article className="page activity-page">
       <header className="page-header">
@@ -71,7 +67,7 @@ export function ActivityView({
                       <span className="chat-list-title">{row.title || "Untitled"}</span>
                       <span className="chat-list-line muted small">
                         <StateSign state={row.state} />
-                        {[whoName(agents, row), spaceName(row.space), done(row) ? chatWhen(row.answered ?? row.asked) : title]
+                        {[whoName(agents, row), done(row) ? chatWhen(row.answered ?? row.asked) : title]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

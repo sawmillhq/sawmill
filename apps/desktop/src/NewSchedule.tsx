@@ -1,5 +1,5 @@
 // "New schedule", from "Scheduled" in Work's sidebar and its view: any
-// agent's skill, in any open space, with the days and times it starts on
+// agent's skill in the workspace, with the days and times it starts on
 // and a prompt sent with it. A new schedule runs on this device; a skill
 // that has one already gets its days, times and prompt changed, and stays
 // on the device it was on.
@@ -15,42 +15,38 @@ const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"];
 /** Focus the dialog when it opens. One function, so React calls it only then, not after each keystroke. */
 const focusOnOpen = (el: HTMLElement | null) => el?.focus();
 
-/** A skill to pick, with its agent and space. */
+/** A skill to pick, with its agent. */
 interface Choice {
   key: string;
-  space: string;
   agent: AgentSummary;
   skill: PageSummary;
 }
 
 export function NewSchedule({
-  spaces,
+  workspace,
   agents,
   pages,
   onSaved,
   onClose,
 }: {
-  /** The open spaces. */
-  spaces: WorkspaceInfo[];
-  agents: Record<string, AgentSummary[]>;
-  pages: Record<string, PageSummary[]>;
-  /** A schedule was saved in `space`: its agents are to be read again. */
-  onSaved: (space: string) => void;
+  workspace: WorkspaceInfo;
+  agents: AgentSummary[];
+  pages: PageSummary[];
+  /** A schedule was saved: the agents are to be read again. */
+  onSaved: () => void;
   onClose: () => void;
 }) {
   // Every agent's skills, by agent, in the order the sidebar has them.
   const groups = useMemo(
     () =>
-      spaces.flatMap((space) =>
-        (agents[space.path] ?? []).map((agent) => ({
-          label: spaces.length > 1 ? `${agent.name} · ${space.name}` : agent.name,
-          choices: (pages[space.path] ?? [])
-            .filter((p) => p.kind === "skill" && p.agent === agent.id)
-            .sort((a, b) => (a.title || "Untitled").localeCompare(b.title || "Untitled"))
-            .map((skill): Choice => ({ key: `${space.path}\n${agent.id}\n${skill.id}`, space: space.path, agent, skill })),
-        })),
-      ),
-    [spaces, agents, pages],
+      agents.map((agent) => ({
+        label: agent.name,
+        choices: pages
+          .filter((p) => p.kind === "skill" && p.agent === agent.id)
+          .sort((a, b) => (a.title || "Untitled").localeCompare(b.title || "Untitled"))
+          .map((skill): Choice => ({ key: `${agent.id}\n${skill.id}`, agent, skill })),
+      })),
+    [agents, pages],
   );
   const all = groups.flatMap((g) => g.choices);
   const scheduleOf = (c: Choice | undefined) => c?.agent.schedules.find((s) => s.skill === c.skill.id);
@@ -63,7 +59,7 @@ export function NewSchedule({
   const [prompt, setPrompt] = useState(had?.prompt ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const here = spaces.find((s) => s.path === chosen?.space)?.deviceId ?? "";
+  const here = workspace.deviceId;
 
   const choose = (next: string) => {
     setKey(next);
@@ -81,8 +77,8 @@ export function NewSchedule({
     setBusy(true);
     setError(null);
     try {
-      await spaceApi(chosen.space).agents.setSchedule(chosen.agent.id, chosen.skill.id, days, cleanTimes(times), prompt);
-      onSaved(chosen.space);
+      await spaceApi(workspace.path).agents.setSchedule(chosen.agent.id, chosen.skill.id, days, cleanTimes(times), prompt);
+      onSaved();
       onClose();
     } catch (e) {
       setError(`Couldn't save the schedule. ${errorText(e)}`);

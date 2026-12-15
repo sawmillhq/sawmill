@@ -2,30 +2,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus, FileText, MessageSquarePlus, Search as SearchIcon, Sheet, TextSearch, Zap } from "lucide-react";
 import { type TextMatch, spaceApi } from "./api.ts";
 import { PageIcon } from "./IconPicker.tsx";
-import { SpaceContext } from "./space.ts";
 import { log } from "./devlog.ts";
-import { type SearchAction, type SearchResult, type SearchSpace, highlight, searchSections } from "./search.ts";
+import { type SearchAction, type SearchResult, type SearchWorkspace, highlight, searchSections } from "./search.ts";
 
 const ICONS = { page: FileText, database: Sheet, skill: Zap, text: TextSearch, create: FilePlus, chat: MessageSquarePlus };
 
 /**
- * ⌘K: search page titles and page text in every open space; Enter opens the
- * result, or creates a page with the typed title in the current space.
+ * ⌘K: search page titles and page text in the workspace; Enter opens the
+ * result, or creates a page with the typed title.
  */
 export function Search({
-  spaces,
+  workspace,
   onAction,
   onClose,
 }: {
-  /** Every open space, the current one first. */
-  spaces: SearchSpace[];
+  workspace: SearchWorkspace;
   onAction: (action: SearchAction) => void;
   onClose: () => void;
 }) {
   return (
     <div className="overlay" onMouseDown={onClose}>
       <div className="dialog search" role="dialog" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
-        <SearchBox spaces={spaces} onAction={onAction} onEscape={onClose} />
+        <SearchBox workspace={workspace} onAction={onAction} onEscape={onClose} />
       </div>
     </div>
   );
@@ -35,23 +33,23 @@ export function Search({
  * A new tab, before anything is chosen in it: the same search as ⌘K, in
  * the pane, with a new page and a new chat first.
  */
-export function NewTabSearch({ spaces, onAction }: { spaces: SearchSpace[]; onAction: (action: SearchAction) => void }) {
+export function NewTabSearch({ workspace, onAction }: { workspace: SearchWorkspace; onAction: (action: SearchAction) => void }) {
   return (
     <div className="new-tab">
       <div className="search new-tab-search">
-        <SearchBox spaces={spaces} onAction={onAction} inTab />
+        <SearchBox workspace={workspace} onAction={onAction} inTab />
       </div>
     </div>
   );
 }
 
 function SearchBox({
-  spaces,
+  workspace,
   onAction,
   onEscape,
   inTab = false,
 }: {
-  spaces: SearchSpace[];
+  workspace: SearchWorkspace;
   onAction: (action: SearchAction) => void;
   onEscape?: () => void;
   inTab?: boolean;
@@ -59,9 +57,8 @@ function SearchBox({
   const [query, setQuery] = useState("");
   // By key, so the highlighted result stays put when text matches arrive.
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const paths = spaces.map((s) => s.path).join("\n");
-  const text = useTextSearch(paths, query);
-  const sections = useMemo(() => searchSections(spaces, query, text, inTab), [spaces, query, text, inTab]);
+  const text = useTextSearch(workspace.path, query);
+  const sections = useMemo(() => searchSections(workspace, query, text, inTab), [workspace, query, text, inTab]);
   const results = sections.flatMap((s) => s.results);
   const active = Math.max(0, results.findIndex((r) => r.key === activeKey));
   const setActive = (i: number) => setActiveKey(results[i]?.key ?? null);
@@ -159,9 +156,7 @@ function ResultRow({
       onClick={onChoose}
     >
       {result.pageIcon ? (
-        <SpaceContext.Provider value={result.pageIcon.space}>
-          <PageIcon icon={result.pageIcon.icon} page={result.pageIcon.page} size={16} />
-        </SpaceContext.Provider>
+        <PageIcon icon={result.pageIcon.icon} page={result.pageIcon.page} size={16} />
       ) : (
         <Icon size={14} aria-hidden />
       )}
@@ -193,39 +188,25 @@ function ResultRow({
 }
 
 /**
- * Text matches for `query` in each space (`paths`, one per line), by path,
- * shortly after typing stops. Stale answers are dropped.
+ * Text matches for `query` in the workspace's pages, shortly after typing
+ * stops. Stale answers are dropped.
  */
-function useTextSearch(paths: string, query: string): Record<string, TextMatch[]> {
-  const [matches, setMatches] = useState<{ query: string; bySpace: Record<string, TextMatch[]> }>({
-    query: "",
-    bySpace: {},
-  });
+function useTextSearch(workspace: string, query: string): TextMatch[] | undefined {
+  const [matches, setMatches] = useState<{ query: string; found: TextMatch[] }>({ query: "", found: [] });
   useEffect(() => {
     const q = query.trim();
     if (!q) return;
     let current = true;
     const timer = setTimeout(() => {
-      for (const space of paths.split("\n")) {
-        spaceApi(space)
-          .searchText(q)
-          .then(
-            (found) =>
-              current &&
-              setMatches((now) => ({
-                query: q,
-                bySpace: { ...(now.query === q ? now.bySpace : {}), [space]: found },
-              })),
-          )
-          .catch((e) => log("warn", "ui", `Text search in ${space} failed: ${String(e)}`));
-      }
+      spaceApi(workspace)
+        .searchText(q)
+        .then((found) => current && setMatches({ query: q, found }))
+        .catch((e) => log("warn", "ui", `Text search failed: ${String(e)}`));
     }, 120);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [paths, query]);
-  return matches.query === query.trim() ? matches.bySpace : NONE;
+  }, [workspace, query]);
+  return matches.query === query.trim() ? matches.found : undefined;
 }
-
-const NONE: Record<string, TextMatch[]> = {};

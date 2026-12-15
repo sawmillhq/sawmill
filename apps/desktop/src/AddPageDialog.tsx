@@ -15,15 +15,16 @@ export function matchingDatabases(list: DatabaseSummary[], query: string): Datab
 
 /** The dialog for "+" in the sidebar: `ask` opens it for a place, `dialog` shows it. */
 export function useAddPage({
-  spaces,
+  workspace,
   pages,
   folders,
   create,
   onError,
 }: {
-  spaces: { path: string; name: string }[];
-  pages: Record<string, PageSummary[]>;
-  folders: Record<string, FolderInfo[]>;
+  /** The workspace's name, for a page at the top. */
+  workspace: string;
+  pages: PageSummary[];
+  folders: FolderInfo[];
   create: (
     space: string,
     parent: string | null,
@@ -37,10 +38,10 @@ export function useAddPage({
   const [at, setAt] = useState<{ space: string; parent: string | null; folder: string | null } | null>(null);
   const where = at
     ? at.parent
-      ? (pages[at.space]?.find((p) => p.id === at.parent)?.title ?? "")
+      ? (pages.find((p) => p.id === at.parent)?.title ?? "")
       : at.folder
-        ? (folders[at.space]?.find((f) => f.id === at.folder)?.name ?? "")
-        : (spaces.find((w) => w.path === at.space)?.name ?? "")
+        ? (folders.find((f) => f.id === at.folder)?.name ?? "")
+        : workspace
     : "";
   const dialog = at && (
     <AddPageDialog

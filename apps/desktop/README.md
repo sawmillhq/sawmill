@@ -23,14 +23,12 @@ tests use the `git` on `PATH` to set up repositories. Universal macOS builds are
 - **Workspaces.** Pick a folder: an existing workspace opens, an empty folder
   gets a new one. Or join one from another device by its Git URL. Every
   workspace this device knows is open at once, each with its own sync
-  (`AppState` in `src-tauri/src/commands/mod.rs`), and the sidebar lists
-  them one below the other, each with its page tree; every command about a
-  workspace names it by its folder (`spaceApi` in `src/api.ts`). Click a
-  workspace's name to hide or show its pages, drag it to put the workspaces
-  in another order (`src/spaceOrder.ts`, kept per device); its "…" menu has renaming,
-  a new database, importing, its settings and deleting
-  (`src/SpaceHeader.tsx`). The middle and the AI chat work on the open
-  page's workspace (`src/space.ts`). A workspace whose folder has gone
+  (`AppState` in `src-tauri/src/commands/mod.rs`); every command about a
+  workspace names it by its folder (`spaceApi` in `src/api.ts`). A window
+  shows one workspace, with its folders and their page trees in the
+  sidebar; the switch at the bottom of the sidebar shows another, or opens
+  it in a window of its own, and has renaming, importing, its settings and
+  deleting (`src/WorkspaceSwitch.tsx`, `src-tauri/src/windows.rs`). A workspace whose folder has gone
   shows "Locate…". "Move…" in Settings moves the workspace's folder
   (`src-tauri/src/workspaces.rs`). "Delete workspace…" moves its folder to
   the Trash and, if ticked, deletes its GitHub repository too
@@ -366,7 +364,7 @@ that's open goes along with each question, so "this page" works, and it's
 saved first, so the AI reads what's on screen.
 
 It's the agent panel: the name at its top picks who you talk to, the
-built-in assistant, Sawyer (the chat as it always was), or one of the space's
+built-in assistant, Sawyer (the chat as it always was), or one of the workspace's
 agents (`agents/<id>/`, [agents-design.md](../../docs/agents-design.md)),
 with a line on what each does. Another choice starts a new chat; a chat
 stays with whom it started with. An agent answers as itself: its name and
@@ -377,7 +375,7 @@ itself when asked: its name and what it does, its skills and its notes
 (the MCP server started with `--agent <id>`, `src-tauri/src/mcp/tools/itself.rs`),
 and only itself. "New agent", last in the picker, makes one: Sawyer asks
 what it should do, then writes its name, description and first skills in
-the open space (`--agent new`), and from then on the chat is with the new
+the workspace (`--agent new`), and from then on the chat is with the new
 agent. With an agent chosen, the picker also leads to its page
 (`src/AgentPage.tsx`), an overview where its name and icon are changed by
 hand and its notes edited, through the component pages use
@@ -395,7 +393,7 @@ folder), where it changes files without asking. "On this device"
 page and for Sawyer in Settings › AI (also "Sawyer settings" in the
 picker), adds commands (and so the programs installed, such as ffmpeg) and
 the web, each "Block", "Ask first" or "Allow", and folders outside the
-spaces, where it reads freely and changes files with "Ask first" or
+workspace, where it reads freely and changes files with "Ask first" or
 "Allow". They
 become Claude Code's permission rules (`--allowedTools`). That's kept on
 this device only, an agent's in `.docsync/agents/<id>/device.json`
@@ -411,7 +409,7 @@ of this. Running it, with its run
 records and its own folder, comes next
 ([roadmap](../../docs/roadmap.md)). The line above
 the message box says what the conversation is about: the page in the
-other pane, or the space when there's none.
+other pane, or the workspace when there's none.
 
 The window has two panes (`src/panes.ts`): the main one, and a side pane
 that holds one more thing beside it. The conversation is in either. It
@@ -428,7 +426,7 @@ narrow for two panes, the side pane lies over the main one.
 The answer is written as it arrives, and the send button stops it.
 Several chats can be answering at once, each with its own stop: ask in one,
 start another or open an earlier one, and the first carries on, also while
-another space is open. The list of chats marks those still answering, and
+the window shows another workspace. The list of chats marks those still answering, and
 the corner button has a mark while any is. The answers in the making are
 kept apart from the panel (`Answers` in `src/chat.ts`), and the Rust side
 gives each chat its own place to answer (`AiState::begin`). Names of

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { TrashItem } from "./api.ts";
-import { allDeleted, keysBySpace, matches, trashLine, whereItWas } from "./trash.ts";
+import { matches, trashLine, whereItWas } from "./trash.ts";
 
 const item = (over: Partial<TrashItem>): TrashItem => ({
   key: "c:pages/a",
@@ -13,22 +13,6 @@ const item = (over: Partial<TrashItem>): TrashItem => ({
   time: 1_700_000_000,
   by: "Ada",
   ...over,
-});
-
-test("every open space's items come in one list, the last deleted first", () => {
-  const list = allDeleted(
-    {
-      "/a": [item({ key: "1", time: 10 }), item({ key: "2", time: 30 })],
-      "/b": [item({ key: "3", time: 20 })],
-      "/closed": [item({ key: "4", time: 40 })],
-    },
-    ["/a", "/b"],
-  );
-  expect(list.map((i) => [i.key, i.space])).toEqual([
-    ["2", "/a"],
-    ["3", "/b"],
-    ["1", "/a"],
-  ]);
 });
 
 test("the filter looks in the title and where it was, ignoring case", () => {
@@ -58,12 +42,4 @@ test("an item says where it was, when it went and who deleted it", () => {
   const chat = item({ kind: "chat", time: yesterday, by: "", parentTitle: "Sawyer" });
   expect(trashLine(chat, now, "en-GB")).toBe("Chat with Sawyer · Yesterday");
   expect(whereItWas(item({ kind: "chat", parentTitle: null }))).toBe("Chat");
-});
-
-test("emptying the Trash deletes each space's items in one go", () => {
-  const list = allDeleted({ "/a": [item({ key: "1" }), item({ key: "2" })], "/b": [item({ key: "3" })] }, ["/a", "/b"]);
-  expect([...keysBySpace(list)]).toEqual([
-    ["/a", ["1", "2"]],
-    ["/b", ["3"]],
-  ]);
 });

@@ -1,87 +1,74 @@
-// The Trash, from the bottom of the sidebar: what was deleted in every open
-// space, by a person or an agent, the last first. Restore brings an item
+// The Trash, from the bottom of the sidebar: what was deleted in the
+// workspace, by a person or an agent, the last first. Restore brings an item
 // back where it was (a page with the pages inside it, its database and
 // files; an agent with its skills and own databases; a chat, kept on this
 // device only); "Delete forever" takes it out of the Trash on every device,
 // and "Empty Trash" all of it.
 import { useEffect, useMemo, useState } from "react";
 import { Bot, FileText, Folder, MessageSquare, RotateCcw, Search as SearchIcon, Sheet, Table2, Trash2, Zap } from "lucide-react";
-import { type TrashItem, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
+import { type TrashItem, failed, spaceApi } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
 import { PageIcon } from "./IconPicker.tsx";
-import { SpaceContext } from "./space.ts";
-import { type SpaceTrashItem, allDeleted, keysBySpace, matches, trashLine } from "./trash.ts";
+import { matches, trashLine } from "./trash.ts";
 import { Waiting } from "./Waiting.tsx";
 
 const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, agent: Bot, folder: Folder, chat: MessageSquare };
 
 export function TrashView({
-  spaces,
+  workspace,
   onRestored,
   onError,
   onClose,
 }: {
-  /** The open spaces. */
-  spaces: WorkspaceInfo[];
-  /** Something came back in `space`: its pages, agents or chats are to be read again. */
-  onRestored: (space: string, item: TrashItem) => void;
+  /** The workspace's folder. */
+  workspace: string;
+  /** Something came back: the pages, agents or chats are to be read again. */
+  onRestored: (item: TrashItem) => void;
   onError: (message: string) => void;
   onClose: () => void;
 }) {
-  const [bySpace, setBySpace] = useState<Record<string, TrashItem[]>>({});
+  // The last deleted first (src-tauri/src/trash.rs); null until read.
+  const [deleted, setDeleted] = useState<TrashItem[] | null>(null);
   const [query, setQuery] = useState("");
   // Restored or deleted forever: gone from the list right away.
   const [done, setDone] = useState<Set<string>>(new Set());
-  const paths = spaces.map((s) => s.path);
-  const pathKey = paths.join("\n");
+  const space = spaceApi(workspace);
 
-  // Each space's Trash, read again when its files change (a sync, an agent).
+  // The Trash, read again when the files change (a sync, an agent).
   useEffect(() => {
-    const unlisten: Promise<() => void>[] = [];
-    for (const space of paths) {
-      const read = () =>
-        spaceApi(space)
-          .trash()
-          .then(
-            (items) => setBySpace((now) => ({ ...now, [space]: items })),
-            (e) => onError(failed("read the Trash", e)),
-          );
-      void read();
-      unlisten.push(spaceApi(space).onChanged(() => void read()));
-    }
-    return () => unlisten.forEach((u) => void u.then((stop) => stop()));
-  }, [pathKey]);
+    const read = () => space.trash().then(setDeleted, (e) => onError(failed("read the Trash", e)));
+    void read();
+    const unlisten = space.onChanged(() => void read());
+    return () => void unlisten.then((stop) => stop());
+  }, [workspace]);
 
-  const loaded = paths.every((space) => bySpace[space]);
-  const all = useMemo(() => allDeleted(bySpace, paths).filter((item) => !done.has(item.key)), [bySpace, pathKey, done]);
+  const all = useMemo(() => (deleted ?? []).filter((item) => !done.has(item.key)), [deleted, done]);
   const items = all.filter((item) => matches(item, query));
-  const spaceName = (path: string) => spaces.find((s) => s.path === path)?.name ?? "";
 
-  const restore = async (item: SpaceTrashItem) => {
+  const restore = async (item: TrashItem) => {
     setDone((now) => new Set(now).add(item.key));
     try {
-      await spaceApi(item.space).restore(item.key);
-      onRestored(item.space, item);
+      await space.restore(item.key);
+      onRestored(item);
     } catch (e) {
       setDone((now) => new Set([...now].filter((key) => key !== item.key)));
       onError(failed("restore it", e));
     }
   };
 
-  // Out of the list at once; back in it if a space couldn't do it.
-  const forget = async (going: SpaceTrashItem[], what: string) => {
-    setDone((now) => new Set([...now, ...going.map((item) => item.key)]));
-    for (const [space, keys] of keysBySpace(going)) {
-      try {
-        await spaceApi(space).deleteForever(keys);
-      } catch (e) {
-        setDone((now) => new Set([...now].filter((key) => !keys.includes(key))));
-        onError(failed(what, e));
-      }
+  // Out of the list at once; back in it if it couldn't be done.
+  const forget = async (going: TrashItem[], what: string) => {
+    const keys = going.map((item) => item.key);
+    setDone((now) => new Set([...now, ...keys]));
+    try {
+      await space.deleteForever(keys);
+    } catch (e) {
+      setDone((now) => new Set([...now].filter((key) => !keys.includes(key))));
+      onError(failed(what, e));
     }
   };
 
-  const deleteForever = async (item: SpaceTrashItem) => {
+  const deleteForever = async (item: TrashItem) => {
     const confirmed = await ask(
       `Delete “${item.title || "Untitled"}” forever? It leaves the Trash${item.kind === "chat" ? "" : " on every device"}, and can't be restored after that.`,
       { title: "Delete forever", okLabel: "Delete forever", danger: true },
@@ -124,7 +111,7 @@ export function TrashView({
           />
         </div>
         <ul className="search-list" aria-label="Deleted">
-          {!loaded && (
+          {!deleted && (
             <li className="search-empty">
               <Waiting />
             </li>
@@ -132,12 +119,10 @@ export function TrashView({
           {items.map((item) => {
             const Icon = KIND_ICONS[item.kind];
             return (
-              <li key={`${item.space}\n${item.key}`} className="search-result trash-item">
+              <li key={item.key} className="search-result trash-item">
                 <span className="trash-icon" aria-hidden>
                   {item.icon ? (
-                    <SpaceContext.Provider value={item.space}>
-                      <PageIcon icon={item.icon} page={item.id} size={16} />
-                    </SpaceContext.Provider>
+                    <PageIcon icon={item.icon} page={item.id} size={16} />
                   ) : (
                     <Icon size={15} />
                   )}
@@ -145,7 +130,6 @@ export function TrashView({
                 <div className="search-result-text">
                   <div className="search-result-title">
                     <span className={item.title ? undefined : "untitled"}>{item.title || "Untitled"}</span>
-                    {spaces.length > 1 && <span className="search-detail">{spaceName(item.space)}</span>}
                   </div>
                   <div className="search-snippet">{trashLine(item)}</div>
                 </div>
@@ -170,7 +154,7 @@ export function TrashView({
               </li>
             );
           })}
-          {loaded && items.length === 0 && (
+          {deleted && items.length === 0 && (
             <li className="search-empty">{query.trim() ? "Nothing in the Trash matches." : "The Trash is empty."}</li>
           )}
         </ul>

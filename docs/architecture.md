@@ -10,17 +10,18 @@ is the map.
 Sawmill is a desktop app (Tauri 2: a Rust process and a web view with
 React) for a team's pages, databases and AI agents. Everything a team makes
 is plain files (Markdown and canonical JSON) in a git repository, one
-repository per **space**. The app owns sync: it commits a couple of seconds
+repository per **workspace**, with folders in it. The app owns sync: it commits a couple of seconds
 after an edit, syncs every 45 s with GitHub, any git URL or a folder in a
 cloud drive, and resolves every conflict itself, so people never see git.
 The app ships no AI of its own: it runs the person's own Claude Code, which
-reaches the space only through the app's own program started as an MCP
+reaches the workspace only through the app's own program started as an MCP
 server, and that server commits each change in the agent's name.
 
 ## Concepts
 
-The code says **workspace** where the product says **space**; they are the
-same thing, one git repository. A **person** is who edits, a **device** is
+A **workspace** is one git repository, divided into **folders**; until
+2026-12-14 the product called it a **space**, and the code still says
+`space` in places (`spaceApi`, `useSpace()`). A **person** is who edits, a **device** is
 an install of the app, and **Sawyer** is the built-in assistant (a chat
 with no agent).
 
@@ -102,7 +103,7 @@ classDiagram
 
 | Concept | Where | Code |
 |---|---|---|
-| Workspace (space) | a git repository, `workspace.json` | `docsync::Workspace`, `SyncEngine`; `session::Session` in the app |
+| Workspace | a git repository, `workspace.json` | `docsync::Workspace`, `SyncEngine`; `session::Session` in the app |
 | Page | `pages/<id>/meta.json` + `page.md` + `assets/` | `docsync::workspace`, `tree.rs` |
 | Folder | `folders/<id>/folder.json`; a top-level page's `meta.json` names it in `folder` | `docsync::folders`, `tree.rs`, `folders.rs` |
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
@@ -135,7 +136,7 @@ flowchart LR
     end
     subgraph Backend["Tauri backend (src-tauri)"]
         Cmd["commands and modules"]
-        Sess["Session per space"]
+        Sess["Session per workspace"]
         Worker["SyncWorker thread"]
         Watch["folder watchers (notify)"]
         AI["ai, chat, inbox"]
@@ -145,7 +146,7 @@ flowchart LR
     Remote[("GitHub, git URL or .docsync folder")]
     Claude["claude (Claude Code)"]
     MCP["sawmill mcp (same program)"]
-    Files[("space folder: files + .git")]
+    Files[("workspace folder: files + .git")]
 
     UI --> Editor
     UI --> Api
@@ -167,22 +168,22 @@ flowchart LR
 ```
 
 - **The window** (`apps/desktop/src`): React, no router or state library.
-  Each window shows one space; `windows.rs` keeps which, and makes the
+  Each window shows one workspace; `windows.rs` keeps which, and makes the
   windows after the main one ("Open in new window"). `App.tsx` picks the
-  space the window shows; `WorkspaceView.tsx` holds that space's open
+  workspace the window shows; `WorkspaceView.tsx` holds that workspace's open
   page and the panes, with
   hooks beside it for what stands on its own (`spaceLists.ts`,
   `spaceActions.ts`, `inboxAnswers.ts`, …);
   `api.ts` wraps every command and event (the databases', agents' and
   AI's in `databaseApi.ts`, `agentApi.ts` and `aiApi.ts` beside it), and
-  `spaceApi(path)` / `useSpace()` scope them to one space. Logic sits in plain `.ts` files
+  `spaceApi(path)` / `useSpace()` scope them to one workspace. Logic sits in plain `.ts` files
   beside the components and is unit-tested with Vitest.
 - **The editor** (`packages/editor`): Milkdown/ProseMirror, set up so a
   saved page changes only the lines someone edited
   ([markdown.md](markdown.md)). It knows nothing of Tauri: the app passes
   it what it needs (saving, images, the AI for the writing commands).
 - **The backend** (`apps/desktop/src-tauri`): `AppState` holds one
-  `Session` per space on the device's list. A session is a `SyncEngine`, a
+  `Session` per workspace on the device's list. A session is a `SyncEngine`, a
   `SyncWorker` thread that decides when to commit and sync, a folder
   watcher, and for a folder remote a second watcher on it. Commands run on
   blocking threads, so the window never waits on git.
@@ -208,9 +209,9 @@ flowchart LR
 | The file format, merging, sync, the Trash | `crates/docsync/src` (`engine/`, `merge.rs`, `json_merge.rs`, `text_merge.rs`, `workspace/`, `trash.rs`) |
 | How git is run | `crates/docsync/src/git/libgit.rs` (and `libgit/`), `apps/desktop/src-tauri/src/git.rs` (the app's, with the sign-in) |
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
-| Opening, creating, joining, moving a space | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
+| Opening, creating, joining, moving a workspace | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
 | A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
-| What an agent can do in a space | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
+| What an agent can do in a workspace | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device) |
 | The chat, agents' instructions, the Inbox | `chat.rs`, `agents.rs`, `inbox.rs` and the matching `.ts`/`.tsx` |
 | The page editor | `packages/editor/src` |
@@ -231,7 +232,7 @@ sequenceDiagram
     participant D as docsync
     B->>B: run(): not "mcp", so build Tauri, load identity, GitHub sign-in
     W->>B: open_workspaces
-    loop each space on the device's list
+    loop each workspace on the device's list
         B->>S: Session::open_or_create
         S->>D: SyncEngine::open (migrate the format if needed)
         S->>K: SyncWorker::start, watch the folder
@@ -307,29 +308,29 @@ then asks its agent through the same `chat::ask`.
 
 | What | Where | Synced | Written by |
 |---|---|---|---|
-| Pages, databases, agents, Inbox items, favorites, `trash.json` | the space's files | yes, through git | the window (through commands), the MCP server, other programs |
+| Pages, databases, agents, Inbox items, favorites, `trash.json` | the workspace's files | yes, through git | the window (through commands), the MCP server, other programs |
 | History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
 | Remote, device id for folder remotes | `.docsync/app.json` | no | `session/device.rs`, `session/remote.rs` |
 | Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
-| Spaces on this device, device and person name, connected AI, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs` |
+| Workspaces on this device, device and person name, connected AI, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs` |
 | Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |
 | Theme, fonts, panel widths, open tabs | the window's local storage (`devicePref.ts`) | no | the window |
-| Open spaces, workers, answers in the making | memory (`AppState`, `AiState`) | no | the backend |
+| Open workspaces, workers, answers in the making | memory (`AppState`, `AiState`) | no | the backend |
 
 ## Concurrency
 
-- **Per space, one worker thread** (`worker.rs`) gets messages over a
+- **Per workspace, one worker thread** (`worker.rs`) gets messages over a
   channel: `Edited`, `FilesChanged`, `RemoteChanged`, `SyncNow`, `Focused`,
   `Shown`, `Stop`. It is the only one that commits on a timer and syncs.
 - **The sync lock** (`.git/docsync.lock`, a file lock) serialises
-  everything that changes a space: the worker's commits and syncs, the
+  everything that changes a workspace: the worker's commits and syncs, the
   window's writes and every MCP tool call, across processes. It isn't
   re-entrant (`_locked` variants).
 - **Changes reach the window through the file system.** Whatever wrote
   (a sync, an agent, another program, the window itself) the watcher sees
   it, the worker waits 300 ms for more and emits `workspace-changed`, and
-  the window lists that space's pages, agents and Inbox items again
+  the window lists that workspace's pages, agents and Inbox items again
   (`reload` in `spaceLists.ts`).
 - **The MCP server is another process**, started by Claude Code, which is
   started by the app for each question. Several chats can answer at once,
@@ -341,7 +342,7 @@ then asks its agent through the same `chat::ask`.
   call the app's commands, open web and mail links and the file pickers,
   nothing more (`src-tauri/capabilities/default.json`,
   the CSP in `tauri.conf.json`).
-- **An agent** reaches the space only through the MCP tools, and changes
+- **An agent** reaches the workspace only through the MCP tools, and changes
   only itself among agents. On the device it gets what the person allowed
   per agent (commands, the web, folders), as Claude Code permission rules;
   the rest asks first or is blocked (`ai/device.rs`).
@@ -365,7 +366,7 @@ What counts as a security problem is in [SECURITY.md](../SECURITY.md).
 - A `v*` tag runs `release.yml`: a signed Apple Silicon build, published as a GitHub Release with the
   `CHANGELOG.md` section as notes; the app updates itself from there.
 - Dev builds are a separate app (`dev.sawmill.app.dev`) with their own
-  data, so they never touch the installed app's spaces.
+  data, so they never touch the installed app's workspaces.
 
 ## Known limits
 
@@ -375,12 +376,11 @@ What counts as a security problem is in [SECURITY.md](../SECURITY.md).
   with the agent, from the window of the one device it names, only while
   the app is open there (`schedules.ts`)
   ([roadmap step 5](roadmap.md#5-agents-as-files)).
-- **No drafts:** a space has one working copy, and an agent's changes go
+- **No drafts:** a workspace has one working copy, and an agent's changes go
   straight in ([agents-design.md](agents-design.md#drafts)).
 - **One AI provider,** Claude Code, behind a trait made for more.
 - **Search and backlinks are a scan** of every page
   ([roadmap step 6](roadmap.md#6-search-and-links)).
 - **Large files live in git** until the file store
   ([product-design.md](product-design.md#what-stays-out-of-git)).
-- **An agent reads only its own space** until "Reading other spaces".
 - **Releases are macOS (Apple Silicon) only.**
