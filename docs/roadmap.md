@@ -266,14 +266,9 @@ an agent in one space uses what another makes
 2026-12-14 ([decisions.md](decisions.md)): a workspace becomes one
 repository with folders in place of spaces, and agents that belong to it.
 
-- [ ] **Folders: the format.** (#390) `folders/<id>/`, a top-level page
-      names its folder, an existing workspace gets one folder holding
-      every page, and agents list folders and put pages in them.
+- [x] **Folders: the format** (#390, #391).
 - [x] **Folders in the window.** Folders in the sidebar (#392, #394); one
       workspace in a window, with a switch and "Open in new window" (#393, #395).
-- [ ] **A space becomes a folder.** Bring an existing space into another
-      workspace as a folder, with its pages, databases and agents, so
-      today's spaces can become one repository.
 - [ ] **What only served several repositories goes:** an agent's reading
       list, Inbox items labelled by space, the space's id in links, and
       the design notes that describe spaces as repositories.
