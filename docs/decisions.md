@@ -51,10 +51,7 @@ The order: the file format with its migration and the agents' tools
 workspace); bringing an existing space into another workspace as a
 folder; then taking out what only served several repositories (the
 reading list, Inbox items labelled by space, the space's id in links) and
-bringing the design notes in line. Until that last step
-[product-design.md](product-design.md#spaces) and
-[agents-design.md](agents-design.md) still describe spaces as
-repositories in places.
+bringing the design notes in line.
 
 ## 2026-12-14: A task can be marked done, and done tasks leave Activity
 

@@ -37,10 +37,9 @@ Decided on 2026-11-25:
   commits, branches, pull requests or merges, and the interface doesn't use
   those words.
 - **A company is several repositories,** called spaces, each with its own
-  list of people. What one space needs from another must not turn into
-  copies everywhere ([Spaces](#spaces)). Reversed on 2026-12-14: a
-  workspace is one repository with folders in it
-  ([decisions.md](decisions.md)).
+  list of people. Reversed on 2026-12-14: a workspace is one repository
+  with folders in it ([Workspaces and folders](#workspaces-and-folders),
+  [decisions.md](decisions.md)).
 - **Agent and task.** The bundle of instructions, rules, connections and
   files that used to be called a task is an **agent**
   ([agents-design.md](agents-design.md)). A **task** is a piece of work
@@ -56,12 +55,15 @@ Decided on 2026-11-30, when the window was worked out for agents:
   and the conversation about it. Changed on 2026-12-10, below.
 - **Inbox and Agents above the page tree, and every space listed below
   them,** all open at once. No switching between spaces. The agents moved
-  below the spaces on 2026-12-10, and then to Work's sidebar.
+  below the spaces on 2026-12-10, and then to Work's sidebar; since
+  2026-12-14 a window shows one workspace, with its folders
+  ([One workspace in a window](#one-workspace-in-a-window)).
 - **One conversation with any agent.** The AI chat becomes the agent panel,
   and what it is today becomes a built-in agent, Sawyer.
 - **An Inbox early,** for what agents need from you and what they did.
-- **An agent lives in one space and can read others**
-  ([Access across spaces](#access-across-spaces)).
+- **An agent lives in one space and can read others.** Reversed on
+  2026-12-14: agents belong to the workspace and read and change all of it
+  ([Workspaces and folders](#workspaces-and-folders)).
 
 What was decided about agents themselves that day (skills as buttons, notes
 for feedback, schedules on one device, workflows) is in
@@ -133,7 +135,7 @@ Three nouns:
   2026-12-14: it is now a page with steps, and its threads belong to it
   ([tasks-design.md](tasks-design.md)).
 - **Agents:** teammates with a page of their own, defined by files in a
-  space. The page's properties say what the app lets them do (what they ask
+  workspace. The page's properties say what the app lets them do (what they ask
   first, their connections), its body is their notes, with links to the
   ordinary pages they should follow, and their skills are pages under it
   ([agents-design.md](agents-design.md#the-agent-page)). A **skill** is one
@@ -156,7 +158,7 @@ what a thread with an agent will look like.
 
 | Git | What people see |
 |---|---|
-| Repository | A space (Marketing, Finance, Private) |
+| Repository | A workspace (Acme, Private) |
 | Commit, push, pull | Nothing, just "Synced" |
 | Branch and worktree | Draft |
 | Pull request | Changes to review |
@@ -167,126 +169,45 @@ what a thread with an agent will look like.
 A developer mode can show files, Git and an agent's raw steps, for whoever
 builds the agents. It's off by default.
 
-## Spaces
+## Workspaces and folders
 
-> Changed on 2026-12-14 ([decisions.md](decisions.md)): a workspace is one
-> repository, and what this section calls spaces become folders in it,
-> with agents that belong to the workspace. What follows, and "Access
-> across spaces", is the earlier design, kept until the window and the
-> agents no longer work this way. A part only some people may see is then
-> another workspace, without links, views or agents across the two.
+Decided on 2026-12-14 ([decisions.md](decisions.md)), in place of a
+company of several repositories called spaces.
 
-A **space** is one Git repository: what [sync-design.md](sync-design.md) and
-the code call a workspace. A **company** is a set of spaces. Git hosts grant
-access per repository, so a space is also a list of who may see it.
+A **workspace** is one Git repository: what [sync-design.md](sync-design.md)
+and the code call a workspace. Git hosts grant access per repository, so a
+workspace is also a list of who may see it.
 
-- **A space is an access list, not a department.** If the same people may
-  see video production and marketing, those are two sections of one space.
-  A separate space is only for a different list of people: Finance, or
-  Content if freelance editors work in it and shouldn't see the rest.
-- **Everyone has a private space,** synced only between their own devices,
-  for personal notes and personal agents.
-- **On GitHub the company is an organization,** and its spaces are the
-  organization's repositories that carry the `sawmill-workspace` topic.
-  The app lists the ones a person can open; the rest are invisible to them.
-  A free organization allows unlimited private repositories and
-  collaborators.
+- **Folders divide a workspace.** What were spaces (Marketing, Content)
+  are folders in it: a folder has a name and an icon, holds page trees,
+  has no text of its own and isn't nested
+  ([sync-design.md](sync-design.md#on-disk-format)). Everyone with the
+  workspace sees every folder.
+- **Agents belong to the workspace,** not to a folder, and read and
+  change all of it. A link between pages is the page's relative path
+  (`../<id>/page.md`, [markdown.md](markdown.md)), whatever folder each
+  is in, and a view shows any database in the workspace.
+- **A part only some people may see is another workspace,** with no
+  links, views or agents across the two. Accepted until a real case asks
+  for more.
+- **Private notes come later,** as a workspace of their own, synced only
+  between a person's devices.
+- **On GitHub the company is an organization,** and its workspaces are
+  the organization's repositories that carry the `sawmill-workspace`
+  topic. The app lists the ones a person can open; the rest are invisible
+  to them.
 
-### Access across spaces
-
-Different parts of a company need each other's work: marketing needs the
-scripts and thumbnails that video production makes. Nothing is copied for
-that. Each thing lives in one space and other spaces refer to it, in three
-layers:
-
-1. **Fewer spaces.** Most of the need disappears when sections that the
-   same people may see share a space.
-2. **People belong to several spaces.** Marketing gets access to Content,
-   the space for video work, and each person's app holds every space they
-   belong to, so search covers all of them. Marketing's pages then refer to
-   things instead of holding them:
-   - A **link** stores the space's id and the page's id, so it always opens
-     the current version. Someone without access sees where the page lives,
-     not its content.
-   - A **view** shows a table from another space inside a page, filtered.
-     The rows stay where they are.
-   - **Files** such as thumbnails are linked the same way, and the bytes
-     are stored once.
-3. **An agent lives in one space and can read others** (decided on
-   2026-11-30). It writes only in the space it lives in, and its reading
-   list names the spaces it may read. It runs with the access of whoever
-   started it, so it never reads more than that person can.
-
-The example, set up this way:
-
-| | Content | Marketing |
-|---|---|---|
-| Holds | A Videos table, the scripts, the thumbnails its agents generate | A Social posts table and campaign pages |
-| People | The video team and freelance editors; Marketing can open it | The marketing team |
-| Agents | Script and thumbnail agents | A Social agent that reads Content |
-
-Marketing's week page shows a view of the videos about to publish. The
-Social agent reads a video's script and thumbnails in Content, and writes
-posts in Marketing that link to the thumbnail. Nothing in Content changes.
-
-The Social agent's skills also show on the pages it can only read, since the
-moment to ask for posts is while looking at the script. On a video's page in
-Content, "Write social posts" is there, marked with where the result goes:
-
-```text
-| Content / Videos / Ep. 42      | Social                  v |
-|                                | About: Ep. 42             |
-| # Git worktrees explained      |                           |
-|                                | [Write social posts]      |
-|                                |   adds to Marketing       |
-```
-
-The posts arrive as an Inbox item labelled Marketing. From Marketing the
-same skill starts the other way round, by picking the video.
-
-Rules that go with it:
-
-- **One space to write in.** A run then stays one change, with one review
-  and one undo, and what an agent can change fits in a sentence ("changes
-  Marketing only"). If a video's page should show whether it has posts, it
-  gets a view of Marketing's table for that video; the rows stay in
-  Marketing.
-- **Who sees the agent.** Someone who is only in Content never sees the
-  button: the agent's files aren't on their device. Someone who is only in
-  Marketing sees the agent, which says it needs access to Content.
-- **Changing pages outside its own space: not yet.** A personal agent that
-  works on shared pages would need it. The idea for it: an agent acts alone
-  only in its own space, and anywhere else it can read it only proposes,
-  as suggestions on the page that the person accepts. Set aside on
-  2026-11-30 until a real case needs it.
-- **Part of a space.** If Marketing may see only part of Content, that part
-  moves to a space both can read. It is a move, not a copy.
-- **Leaving a restricted space.** An agent that reads a restricted space
-  and writes to a wider one always needs review, so a person approves what
-  leaves.
-- **Records.** A published post pins the version of the thumbnail it went
-  out with. That is a reference to a version, still not a copy.
-
-Limits:
-
-- **View-only means no comments.** A comment is a write to the repository.
-  For colleagues, edit access with history and undo is the simpler choice;
-  view-only is for outsiders.
-- **View-only needs a GitHub organization.** On a personal account every
-  collaborator can also write.
-- **Not Git submodules or mirrored folders.** Submodules don't change who
-  can read what, and mirrors are the copies this avoids.
-
-What this adds to the build: the app opens several spaces at once (today
-one), every space gets a stable id, and links, views and agent runs carry
-that id. The workspace's tools for the AI (the MCP server) serve several
-spaces too: reading for the spaces on an agent's list, writing only where
-it lives ([roadmap step 5](roadmap.md#5-agents-as-files)).
+Until 2026-12-14 a company was several such repositories, called spaces,
+each with its own list of people: an agent lived in one and had a list of
+others to read, links and views were to carry a space's id, and the Inbox
+labelled its items by space. The reading list and the ids were never
+built, and the labels went with the window for one workspace: all of it
+paid for separate lists of people, which nobody used.
 
 ## Drafts and review
 
 An agent never works in the files people are editing. Each run gets a
-**draft**: its own copy of the space, on a hidden branch
+**draft**: its own copy of the workspace, on a hidden branch
 ([agents-design.md](agents-design.md#drafts)).
 
 - **Nothing changes for anyone else until the draft is applied.** Several
@@ -302,12 +223,12 @@ An agent never works in the files people are editing. Each run gets a
   be undone from History.
 - **The agent's properties decide who applies.** A draft from an agent
   whose changes apply themselves does so, and is listed under what agents
-  did without you. Anything with an effect outside the space, such as
+  did without you. Anything with an effect outside the workspace, such as
   sending an email, asks first until a person allows it, and the app
   enforces that ([agents-design.md](agents-design.md#asks-first)).
 - **Nobody judges a shell command.** Most people can't answer "allow this
   command?". Agents run sandboxed under rules set up front, and ask only
-  about effects outside the space.
+  about effects outside the workspace.
 
 ## The window
 
@@ -397,8 +318,7 @@ sidebar, or "Open in new tab" on a right-click, opens it in a new tab,
 dragged along the bar changes their order. ⌘⇧] and ⌘⇧[ go to the next
 and previous tab, ⌘1 to ⌘8 to that tab and ⌘9 to the last. The bar under the tabs starts
 with the workspace, then the page's place in its tree. The tabs are kept on the device, and the app opens on
-the tab it was left on. Not built: a page of another space beside in Work, which opens
-in Library still (#290); each mode's own widths; and a page beside kept
+the tab it was left on. Not built: each mode's own widths; and a page beside kept
 over a restart. The Inbox still shows an item in the list's place. The
 steps from there to here are in the
 [roadmap](roadmap.md#the-window-in-panes).
@@ -531,7 +451,7 @@ In Work:
   shortcuts are looked at again, in one go
   ([roadmap](roadmap.md#developer-essentials)), and so are the keys of
   the switch.
-- **Activity:** the conversations and runs of every space, listed right
+- **Activity:** the workspace's conversations and runs, listed right
   in the sidebar: those that wait for a person first, then those at work,
   then those that finished since they were seen (a green tick and a bold
   title, until opened), then the last others, each with its agent's
@@ -550,7 +470,7 @@ In Work:
   starts one with that agent. "New chat" was a row of its own first,
   with the pictures of the agents talked to most beside it: a row for
   one action, between two places to go.
-- **Agents:** every space's agents in one list, open, each with its
+- **Agents:** the workspace's agents in one list, open, each with its
   skills as pages under it and "+" for a new one
   ([agents-design.md](agents-design.md#skills)). This is the mode for
   changing a skill or making an agent, so they no longer sit folded under
@@ -560,49 +480,43 @@ In Work:
 
 In Library:
 
-- **Favorites:** the pages a person added with a page's `...` menu, from
-  every space in one list, and no row at all while there are none. They are the
+- **Favorites:** the pages a person added with a page's `...` menu, and
+  no row at all while there are none. They are the
   person's own, and the same on all their devices: each workspace keeps
   them in a file per person
   ([sync-design.md](sync-design.md#on-disk-format)).
-- **Every space, one below the other,** each with its page tree, all open
-  and syncing at once. Nobody switches between spaces. The Inbox needs
-  this: with one space open at a time it could only show that space's
-  items, and a scheduled run in another space would go unseen. Each
-  space's row has its menu (rename, importing, settings, deleting), and
-  "Add workspace…" ends the list. "+" on a space's or a page's row asks
-  what to add there, as Notion does: an empty page, an empty database, or
-  a page showing a database the space already has (⌘N makes a page). A page an agent changed
-  since the person last saw it has a mark.
-- **A space's folders** (2026-12-15): each shows as a row with its icon
-  and name, folding like a page, with its page trees under it, even when
-  a space has only one: a workspace always has a folder. "New
-  folder" is in the space's menu; a folder's own menu renames it, gives
-  it an icon and moves it to the Trash with its pages (the last one
-  stays). "+" on its row adds at its top. A page dragged onto a folder's
-  row, or between the pages of another folder, goes there, and folders
-  are dragged into another order by their rows. When the window shows
-  one workspace at a time, its folders take the place of the spaces in
-  this list.
+- **The workspace's folders** (2026-12-15), one below the other: each
+  shows as a row with its icon and name, folding like a page, with its
+  page trees under it, even when there is only one: a workspace always
+  has a folder. "New folder" is in the workspace's menu; a folder's own
+  menu renames it, gives it an icon and moves it to the Trash with its
+  pages (the last one stays). "+" on a folder's or a page's row asks what
+  to add there, as Notion does: an empty page, an empty database, or a
+  page showing a database the workspace already has (⌘N makes a page). A
+  page dragged onto a folder's row, or between the pages of another
+  folder, goes there, and folders are dragged into another order by their
+  rows. A page an agent changed since the person last saw it has a mark.
+  Until the window showed one workspace (#393), every space was listed
+  here, one below the other, each with its page tree.
 - **A page's menu:** `...` on a page's or a skill's row, a right-click on
   it, or `...` in the title bar for the open page: rename, duplicate (with
   the pages inside it, and the databases only they show), add to or remove
   from Favorites, move it between Library and an agent, move it to
   another folder, and move it to the Trash. Each menu says at its top what it's for (Page, Skill, Agent,
-  Workspace); agents' and spaces' rows open theirs on a right-click too.
-- **The Trash** is the last row: one list of what was deleted in every
-  space, by a person or an agent, to restore or delete forever, or "Empty
+  Workspace); agents' and folders' rows open theirs on a right-click too.
+- **The Trash** is the last row: one list of what was deleted in the
+  workspace, by a person or an agent, to restore or delete forever, or "Empty
   Trash" for all of it ([sync-design.md](sync-design.md#the-trash)).
   Deleting a page or a skill doesn't ask first, as it can be restored; an
   agent or a folder, with all it holds, does.
 
 Under both:
 
-- **The sync status stays one calm line.** A space with a problem gets a
-  mark on its own row.
+- **The sync status stays one calm line,** beside the workspace's name
+  at the bottom.
 - **Later:** Activity lists tasks, with their conversations under them
-  ([tasks-design.md](tasks-design.md#activity-lists-the-work)), and each
-  space's channels and the direct conversations come with chat (step 8).
+  ([tasks-design.md](tasks-design.md#activity-lists-the-work)), and the
+  workspace's channels and the direct conversations come with chat (step 8).
 
 ### Conversations
 
@@ -617,7 +531,7 @@ Library it is beside a page, which is what the agent panel was.
   skills as buttons. In the message box, the name leads to the same
   choice, and `@` switches.
 - **Sawyer,** the assistant, is built in and is what the chat was. It
-  belongs to no space and works in the space of whatever is open.
+  belongs to no workspace and works in the one the window shows.
 - **Skills show as buttons.** On the pages an agent says it works on, its
   skills are buttons in the conversation beside the page, and one click
   starts the job on that page. Elsewhere the agent is picked or named
@@ -636,8 +550,8 @@ Library it is beside a page, which is what the agent panel was.
 
 ### The Inbox
 
-One Inbox for every space, with each item labelled with its space. An item
-is what an agent has for a person:
+One Inbox for the workspace; the switch between workspaces shows how many
+items each of the others has. An item is what an agent has for a person:
 
 - a decision, such as an email to send or a choice between two openings,
   answered right in the Inbox's list, or in the item opened for its full
@@ -692,7 +606,7 @@ new item. Items sync, so they show the same on each device, whichever one
 the run was on, and an item marked done on one device leaves the Inbox on
 the others.
 
-In a shared space everyone sees every item. Later an agent can give an item
+In a shared workspace everyone sees every item. Later an agent can give an item
 to one person, and then only that person has it in their Inbox.
 
 Where agents do the routine work, approving and answering is most of what
@@ -747,12 +661,12 @@ point:
 
 ## Chat
 
-Channels belong to a space, and there are direct conversations between
+Channels belong to a workspace, and there are direct conversations between
 people and with agents. Chat stays deliberately small: channels, threads,
 direct messages and mentions. The value is in threads that do work, not in
 matching Slack.
 
-- **Git is the record.** Messages are files in the space, so an agent can
+- **Git is the record.** Messages are files in the workspace, so an agent can
   read the discussion behind a request, and they're owned, searched and
   backed up like everything else. Proposed: an append-only log per device
   per day, so every file has one writer and messages never conflict, the
@@ -781,7 +695,7 @@ its own time:
 **The relay** is one small always-on program. It stays optional: without it
 the app falls back to timed sync, and Git remains the only store, so losing
 the relay loses nothing. It stores nothing and has no accounts: a key kept
-in each space's repository lets anyone who can read that repository join
+in each workspace's repository lets anyone who can read that repository join
 its channel and decrypt it.
 
 **Hosted Git** is only needed for people without GitHub accounts. When the
@@ -794,7 +708,7 @@ Rough costs, at prices of November 2026:
 
 | Stage | What runs | Per month |
 |---|---|---|
-| Agent work from pages, spaces, inbox | GitHub, and each person's own Claude Code or Codex | Nothing |
+| Agent work from pages, workspaces, inbox | GitHub, and each person's own Claude Code or Codex | Nothing |
 | Internal chat | The relay on one small server | About €5 to €10 |
 | Internal schedules | Agents on that server or an always-on computer at the office | No extra hosting, plus model usage |
 | Public | Accounts, billing, hosted Git, relay, file storage, backups | Roughly €30 to €80 to start (an estimate) |
@@ -832,7 +746,7 @@ The real costs are elsewhere:
   the bytes go in a file store, fetched when someone opens the file. Not
   designed yet. GitHub's large-file storage follows repository access with
   nothing extra to build; a storage bucket is cheaper for video.
-  Until then, a folder can sit outside the space, in a place set per
+  Until then, a folder can sit outside the workspace, in a place set per
   device, and views show it ([views-design.md](views-design.md#views-over-content)).
 - **Credentials.** In the system keychain, per person and device
   ([agents-design.md](agents-design.md#decided-so-far)).
@@ -862,7 +776,7 @@ and Notion use one step at a time.
   same page at once, and conflict blocks won't be acceptable there. Live
   co-editing over the relay moves up from "Later"
   ([roadmap step 8](roadmap.md#8-channels-and-direct-messages)).
-- **Direct messages and private channels** each need a space of their own,
+- **Direct messages and private channels** each need a workspace of their own,
   since access is per repository. That is cheap on our own hosting and
   awkward on GitHub.
 - **A review someone else has to approve** must reach their device, so a

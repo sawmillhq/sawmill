@@ -258,8 +258,7 @@ video pipeline, which needs it.
 ### More than one space
 
 Moved up from step 7 on 2026-11-30: the Inbox has to cover every space, and
-an agent in one space uses what another makes
-([product-design.md](product-design.md#access-across-spaces)).
+an agent in one space uses what another makes.
 
 - [x] **Several spaces at once** (#126, #148, #150).
 "Reading other spaces" and "Links and views across spaces" were dropped on
@@ -269,9 +268,7 @@ repository with folders in place of spaces, and agents that belong to it.
 - [x] **Folders: the format** (#390, #391).
 - [x] **Folders in the window.** Folders in the sidebar (#392, #394); one
       workspace in a window, with a switch and "Open in new window" (#393, #395).
-- [ ] **What only served several repositories goes:** an agent's reading
-      list, Inbox items labelled by space, the space's id in links, and
-      the design notes that describe spaces as repositories.
+- [x] **What only served several repositories goes** (#398, #400, PR #PRNUM).
 
 ### Drafts, review and the rest
 
@@ -352,8 +349,9 @@ repository with folders in place of spaces, and agents that belong to it.
 
 ## 7. Spaces, people and the inbox
 
-The team joins. A company is several spaces, each a git repo with its own
-list of people ([product-design.md](product-design.md#spaces)), and this
+The team joins. A workspace is a git repo with its own list of people, and
+what only some may see is another workspace
+([product-design.md](product-design.md#workspaces-and-folders)), and this
 step still needs no service of our own. That shapes what is possible:
 collaboration is asynchronous (changes arrive with the next sync), everyone
 with access to a space sees all of it and its history (see

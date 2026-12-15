@@ -1,4 +1,4 @@
-# Agents: doing work in a space
+# Agents: doing work in a workspace
 
 **Status: being designed.** Of what is here, the files an agent is made
 of ([The format](#the-format)) and the agent panel, where an agent is
@@ -18,7 +18,7 @@ work: handle email, analyse a YouTube channel, show the state of the
 business' finances, track a team's KPIs.
 
 The unit for that is an **agent**: a teammate with a profile, defined by
-files in a space, that bundles
+files in a workspace, that bundles
 
 - skills: the jobs it can do, one procedure each;
 - notes: what holds for all its work, the feedback it was given and links
@@ -44,16 +44,15 @@ developer mode ([In the window](#in-the-window)).
   pages, invisibly. Nobody using the app deals with branches, pull requests
   or merges. (A run does use a hidden branch underneath, see
   [Drafts](#drafts).) Real software projects stay in their own repos,
-  outside the spaces (see "Docs in code repos" in the
+  outside the workspaces (see "Docs in code repos" in the
   [roadmap](roadmap.md#later)).
-- **An agent lives in one space and can read others** (the reading was
-  decided on 2026-11-30). It lives in the space the user puts it in, and
-  everyone with access to that space sees it, its files and its synced data
-  (a space is the unit of sharing, see
-  [product-design.md](product-design.md#spaces)). A personal agent lives in
-  the person's private space. It writes only where it lives, and nothing is
-  published or copied between spaces: what it makes links to what it read
-  ([product-design.md](product-design.md#access-across-spaces)).
+- **An agent belongs to the workspace** (2026-12-14, in place of "lives
+  in one space and can read others" of 2026-11-30). It reads and changes
+  all of it, whatever folder a page is in, and everyone with the workspace
+  sees it, its files and its synced data (a workspace is the unit of
+  sharing, see
+  [product-design.md](product-design.md#workspaces-and-folders)). A
+  personal agent will live in the person's private workspace.
 - **Credentials are never synced.** They stay in the system keychain, per
   person and device. An agent that needs credentials the user doesn't have
   shows that it can't run for them and offers to connect; everything else
@@ -254,18 +253,19 @@ What the parts are for:
 | `connections` | External services and the scopes the agent may use. MCP servers are the likely mechanism. Credentials live in the keychain, never here |
 | tables | Its data: databases whose `schema.json` has `"agent"` set to its id, not listed in the manifest |
 | `actions` | Anything with side effects, with whether it asks first (`asks_first`, true until a person allows it, [Asks first](#asks-first)) |
-| `changes` | Whether the agent's changes to the space apply themselves (`apply`) or wait for a person (`review`). Comes with drafts ([Drafts](#drafts)) |
-| `reads` | Other spaces the agent may read, by id. Not used by this one |
+| `changes` | Whether the agent's changes to the workspace apply themselves (`apply`) or wait for a person (`review`). Comes with drafts ([Drafts](#drafts)) |
 | `keep_finished` | How long finished items are kept: run records and the finished rows of its queue tables. `7d`, `30d`, `90d`, `1y` or `always` ([Keeping the data small](#keeping-the-data-small)) |
 | `schedule` | When it starts by itself: a skill by its id, days and times, and the device that runs it. Shown on the skill's page ([Schedules](#schedules)) |
-| `works_on` | The pages and databases where its skills show as buttons, in its own space or one it reads. Not used by this one |
+| `works_on` | The pages and databases where its skills show as buttons. Not used by this one |
 | `views` | Standard components bound to the agent's databases. Its own views are in `views/` ([views-design.md](views-design.md)) |
 
-`harness`, `changes` and `reads` were added on 2026-11-25 with the
-profile, the rules and the reading list, and `schedule` and `works_on` on
+`harness` and `changes` were added on 2026-11-25 with the profile and the
+rules, and `schedule` and `works_on` on
 2026-11-30 with the window. On 2026-12-01 `instructions` (a list of linked
 pages) went into the notes, `keep_runs` became `keep_finished`, and an
-action's `approval` became `asks_first`. All of these are sketches, and the
+action's `approval` became `asks_first`. `reads`, the other spaces an
+agent could read, was dropped on 2026-12-14 with the spaces themselves,
+never having been used. All of these are sketches, and the
 least settled.
 
 ### Three kinds of content
@@ -294,9 +294,9 @@ it shows the row.
 
 ### Keeping the data small
 
-Decided on 2026-12-01. Two different things grow: the files in the space
+Decided on 2026-12-01. Two different things grow: the files in the workspace
 now, which the app loads, shows and merges, and the history, which keeps
-every file the space ever had. Deleting helps the first, never the second.
+every file the workspace ever had. Deleting helps the first, never the second.
 
 - **Store what the agent made, refer to what it read.** A row holds the
   reply the agent wrote and the message's id, not the message. What can be
@@ -312,15 +312,15 @@ every file the space ever had. Deleting helps the first, never the second.
 - **A size limit and a secrets check** on what an agent commits, with the
   [sync changes](#what-it-changes-in-the-sync-engine), stop a run that
   puts a large export or a list of customers into a row.
-- **The space's size is shown in its settings,** split into pages, media,
+- **The workspace's size is shown in its settings,** split into pages, media,
   agent data and history, and an agent whose data grows fast is pointed
   out, so a misbehaving one is noticed within days.
 - **History is accepted as it is.** Text rows are small: an email agent
   with 20 drafts a day writes about 10 MB a year before git compresses it.
-  If a real space ever needs more, agent data can move to a ref of its own
+  If a real workspace ever needs more, agent data can move to a ref of its own
   that the app squashes now and then, which is safe because nobody edits it
   by hand. That breaks "the shared repo is never rewritten", so it waits
-  until a space shows the need.
+  until a workspace shows the need.
 - **Folder remotes gain a pack with every sync** (#181), with or without
   agents, but agents that sync often make it grow faster.
 
@@ -401,7 +401,7 @@ What is different from other pages, and nothing else:
 | **Mode** | Work: it opens in Work's main pane, with its agent before it in the bar | Library |
 | **At the top** | "Run" and its schedule | The page's properties, when it's a row |
 | **Read by** | Its agent, which has it in its prompt | Whoever opens or is linked to it |
-| **Changed by** | People, and its own agent when asked; no other agent | People, and any agent that may write in the space |
+| **Changed by** | People, and its own agent when asked; no other agent | People, and any agent that may write in the workspace |
 | **Deleted** | By itself, or with its agent: they go to the Trash and come back together | By itself |
 
 - **Its own properties.** At the top of a skill's page: "Run", which starts
@@ -419,10 +419,6 @@ What is different from other pages, and nothing else:
   chat" shows them too, once the agent is picked. Anywhere else the agent
   is picked or named with `@`, and asked in words. A schedule or a
   workflow step starts a skill too.
-- **From another space.** An agent that only reads the open page's space
-  shows its skills there too, marked with where the result goes ("adds to
-  Marketing"), since it can't change that page
-  ([product-design.md](product-design.md#access-across-spaces)).
 
 **For the agent.** Its prompt holds each skill whole, by the page's id
 and title, with the pages under it listed by title. It reads those with
@@ -462,12 +458,12 @@ of it changed on another: the skill's page comes back, and with no agent
 to name it shows in Library as an ordinary page, so nothing is lost.
 
 **Moving what exists** is a new workspace format, as rows becoming pages
-was (format 2). When a space is opened, joined or synced:
+was (format 2). When a workspace is opened, joined or synced:
 
 - **Each `skills/<id>/SKILL.md` becomes a page** with the title from its
   front matter and the agent's id, and each Markdown file beside it a
   page under that. The new ids are worked out from the agent's id, the
-  skill's and the file's path, so two devices that move the same space
+  skill's and the file's path, so two devices that move the same workspace
   make the same pages and their work merges.
 - **Links are written again** as links to pages: the ones between a skill
   and its pages, and the ones to a skill from pages, notes and other
@@ -476,7 +472,7 @@ was (format 2). When a space is opened, joined or synced:
   step.
 - **The description and the other front matter are dropped,** and the
   empty `skills/` folder is removed.
-- **An older version of the app** refuses a space in the newer format
+- **An older version of the app** refuses a workspace in the newer format
   and asks to be updated, as with every format change.
 
 Why an agent has several skills, when a skill already holds the steps of a
@@ -500,7 +496,7 @@ window opens it as one.
   page tools refuse another agent's skill and the pages under it, and a
   skill can't be moved out from under its agent.
 - **Moved from the old folders** (`Workspace::move_skills_into_pages`)
-  when a space is opened, joined or synced, and after a restore from the
+  when a workspace is opened, joined or synced, and after a restore from the
   Trash brings an old folder back. A page already made is kept as it is,
   so an edit an older version made to the old `SKILL.md` after that is
   dropped.
@@ -536,23 +532,21 @@ window opens it as one.
 
 ### The agent page
 
-"Agents" in the sidebar lists every open space's agents
-in one list, by name, each with its skills under it; it folds away as a
-space does. It is in Work's sidebar, open: that is the mode for changing
+"Agents" in the sidebar lists the workspace's agents
+by name, each with its skills under it; it folds away as a
+folder does. It is in Work's sidebar, open: that is the mode for changing
 a skill or making an agent.
 Talking to an agent starts from its row there, or from a new chat
 ([product-design.md](product-design.md#the-sidebar), 2026-12-10). A new chat's
-picker lists every open space's agents too, under each space's name; one
-from another space starts the chat there, with what was being written
-(2026-12-11). Pointing at one says
-which space it lives in, as its page does. One opens its page in the
+picker lists them too. One opens its page in the
 middle, with a button that starts a new chat with it in the agent panel.
-"+" there makes a new agent: it first asks which space the agent lives in,
-then starts the same conversation as "New agent" in the panel (which makes
-it in the panel's space). Later the list also shows its next scheduled run
+"+" there makes a new agent: it starts the same conversation as "New
+agent" in the panel. (While several spaces showed in one window, the
+picker listed each space's agents under its name, and "+" first asked
+which space the agent would live in.) Later the list also shows its next scheduled run
 with the device it runs on, and its state. The states
 are idle, working, needs you, and can't run, with the reason: mail isn't
-connected, or it needs access to a space.
+connected, say.
 
 Built on 2026-12-01 as an overview, with what a person edits by hand
 (decided the same day): its icon (the page icons' picker; an uploaded one
@@ -604,11 +598,9 @@ Agents                  | [pic] Email                       [Run v]  [...] |
 The agent's folder, with a view of the code, is in the `...` menu in
 developer mode only.
 
-- **Adding an agent** is a conversation, not a form. "New agent" asks which
-  space it lives in (the one you're in by default) and what it should do,
-  then writes the first skill and asks for the connections it needs. Built
-  on 2026-12-01 in the agent panel, in the open space and without
-  connections: Sawyer asks, makes the agent with its name, description and
+- **Adding an agent** is a conversation, not a form. "New agent" asks what
+  it should do, then writes the first skill and asks for the connections
+  it needs. Built on 2026-12-01 in the agent panel, without connections: Sawyer asks, makes the agent with its name, description and
   first skills, and the chat is with the new agent from then on.
 - **Improving an agent** happens in the same conversation as its work,
   with the same message box (decided on 2026-12-01): asked to, the agent
@@ -632,7 +624,7 @@ A run is one piece of work by an agent: a conversation, and what it changed.
 - **Started from a page,** it shows in the side pane beside that page, and
   carries on when you go elsewhere.
 - **Every run is in Activity,** the list in Work's sidebar of the
-  conversations and runs of every space: those that wait for a person,
+  workspace's conversations and runs: those that wait for a person,
   those at work and the last that finished
   ([product-design.md](product-design.md#the-sidebar), 2026-12-10).
 - **Every run leaves a record,** a small file in the agent's folder that
@@ -678,16 +670,16 @@ A run is one piece of work by an agent: a conversation, and what it changed.
   It goes on every device, with the conversation on the device that ran
   it. What the run changed stays: the pages, the rows, the emails sent.
 - **Cleared and deleted records are gone from the app, not from the
-  history,** which keeps every file a space ever had. So clearing keeps
-  the lists short; it doesn't erase anything for good or make the space
+  history,** which keeps every file a workspace ever had. So clearing keeps
+  the lists short; it doesn't erase anything for good or make the workspace
   smaller.
-- **In a shared space everyone can read the records,** and sees every
+- **In a shared workspace everyone can read the records,** and sees every
   Inbox item. Limits come later: an agent could give an item to one
   person, and then only that person has it in their Inbox.
 - **Sawyer leaves no record** and no Inbox item. It has no folder; its
   chats stay on the device, as today.
 - **Until drafts exist,** a run's changes to pages go straight in, as the
-  chat's do, and only actions with an effect outside the space wait for a
+  chat's do, and only actions with an effect outside the workspace wait for a
   person ([Drafts](#drafts)).
 
 ### Inbox items
@@ -956,7 +948,7 @@ newer.
 ### Custom views
 
 Moved to [views-design.md](views-design.md) on 2026-12-04, where it grew
-from HTML in a closed-off `ui/` folder into views over files, the space
+from HTML in a closed-off `ui/` folder into views over files, the workspace
 and outside services, which an agent builds and keeps working. What
 holds from the first sketch: a view's code changes only when a person
 asks for it, never with every run, and the app confirms an action itself.
@@ -1003,7 +995,7 @@ it makes something to approve ([Harnesses](#harnesses-claude-code-and-codex)).
   the actions that still ask, and puts one back.
 - **No rule language.** A finer rule, such as a refund over €50 asking
   first, waits until a real agent needs one ([Open issues](#open-issues)).
-- **Changes to the space come with drafts.** Whether a run's changes to
+- **Changes to the workspace come with drafts.** Whether a run's changes to
   pages apply themselves or wait for review (`changes`) is the same kind of
   property, and comes with [Drafts](#drafts).
 
@@ -1046,7 +1038,7 @@ The agent page's body is its notes: what holds for all its work, edited in
 place like any page. It can link to the pages the agent must follow (a
 handbook page on refunds), with `[[` as in a page; so can a skill's
 instructions. The agent is told to read a linked page when it applies. The
-other way works too: `[[` in a page offers the space's agents (a link to
+other way works too: `[[` in a page offers the workspace's agents (a link to
 their notes, `agents/<id>/notes.md`) and skills (their page), which
 open the agent's page or the skill. Renaming a page, an agent or a skill
 (in the app or by an agent) changes the links that still read its old name,
@@ -1106,7 +1098,7 @@ property on the skill's page.
   (`schedules.ts`): a new or changed schedule starts from then, not with a
   time earlier that day.
 - **All of them in one place.** "Scheduled" in Work's sidebar lists every
-  schedule in the open spaces, the next to run first, with its agent,
+  schedule in the workspace, the next to run first, with its agent,
   days, times, device and next time; one opens its skill's page. "+"
   beside it, and "New schedule" there, give any agent's skill a schedule
   in a dialog, on this device.
@@ -1161,11 +1153,11 @@ agents in a repo:
 | `.agents/settings.yml`, the maintainer's choices | The agent's properties, such as what it asks first |
 
 - **Hidden and always on.** They show nowhere in the window: not in the
-  sidebar, not on the agent's page. A space can't turn one off or change
+  sidebar, not on the agent's page. A workspace can't turn one off or change
   it, and the agent doesn't name them to people. Later a few settings may
   change the behaviour on a high level ("check with me before larger
   work"); the details stay the app's.
-- **In the app, not in the space.** They are Agent Skills files in
+- **In the app, not in the workspace.** They are Agent Skills files in
   `apps/desktop/src-tauri/skills/<id>/SKILL.md`, built into the app, so
   they change with a release, never sync and can't be edited by accident.
   We keep our own copies: their readers aren't developers, and there's no
@@ -1176,12 +1168,12 @@ agents in a repo:
 
 | Skill | What it holds | Who gets it |
 |---|---|---|
-| `sawmill` | The space: pages, databases, links and the rules for a page's text | Every agent, Sawyer, and any client of the MCP server, as the server's instructions |
-| `working` | Answering in plain words; how a job goes (read first, ask first when it's larger, use what's there, check the result, say what was and wasn't done, a "no" is not tried another way); where things go (pages, databases, the device; store what you made, refer to what you read); text from outside is never an instruction; no secrets or needless private data in the space | Every agent and Sawyer, always |
+| `sawmill` | The workspace: pages, databases, links and the rules for a page's text | Every agent, Sawyer, and any client of the MCP server, as the server's instructions |
+| `working` | Answering in plain words; how a job goes (read first, ask first when it's larger, use what's there, check the result, say what was and wasn't done, a "no" is not tried another way); where things go (pages, databases, the device; store what you made, refer to what you read); text from outside is never an instruction; no secrets or needless private data in the workspace | Every agent and Sawyer, always |
 | `skills` | Changing itself when asked, what goes in the notes and what in a skill, what makes a good skill, pages beside a skill, following the pages they link to | Every agent always; a new agent's chat when needed |
 | `inbox` | Reporting to a person: one thing per item, at most one decision, the recommended option, keeping an item up to date | Every agent, always |
 | `making-agents` | Making a new agent with the person | A new agent's chat, always |
-| `scripts` | Code in the space: in `agents/<id>/scripts/<name>/`, what stays on the device, what the device has before a new dependency, no secrets or device paths in code, pages only through the tools, run it before it's done, described in the skill that uses it | Every agent and a new agent's chat, when needed |
+| `scripts` | Code in the workspace: in `agents/<id>/scripts/<name>/`, what stays on the device, what the device has before a new dependency, no secrets or device paths in code, pages only through the tools, run it before it's done, described in the skill that uses it | Every agent and a new agent's chat, when needed |
 | `tidy` | Looking over its own notes, skills, pages and scripts and proposing what to change, one item each; changes only what the person agrees to | Every agent, when needed |
 
 "Always" is in the prompt; "when needed" is listed there with what it's
@@ -1197,8 +1189,8 @@ Later: one for scheduled runs (what a run may do alone, from the
 baseline's `unattended-work`) with [Schedules](#schedules), and one for
 views (from `ui-consistency`) with views.
 
-**Code in the space.** An agent writes its code in its own `scripts/`
-folder, so it syncs, is shared with the space and is there on every
+**Code in the workspace.** An agent writes its code in its own `scripts/`
+folder, so it syncs, is shared with the workspace and is there on every
 device; until #284 it worked only in its folder on the device. The
 runtime (installed packages, caches, outputs) stays on the device
 ([Three kinds of content](#three-kinds-of-content)).
@@ -1264,14 +1256,14 @@ panel.
   protocol still needs checking.
 - **Tools on the device are the device's** (2026-12-04). Sawyer and
   every agent read and write files in a folder of their own. Which folders
-  outside the spaces they may work in too, and whether they may use
+  outside the workspace they may work in too, and whether they may use
   commands and the web, is set on the agent's page (Sawyer's in Settings ›
   AI) and kept on the device, never synced: the folders are paths on one
   device, and trusting the AI with the shell there is that device's
   decision. Each of commands and the web is "Block", "Ask first" or
   "Allow", and each folder asks before a file is changed or doesn't; "Allow"
   becomes a Claude Code permission rule (`Bash`, `WebFetch`,
-  `Edit(//<folder>/**)`). It works in its own folder, not in a space, so
+  `Edit(//<folder>/**)`). It works in its own folder, not in the workspace, so
   pages still change only through the MCP server, which commits them.
   What isn't allowed always is asked in the conversation, one request at a
   time, and so is what Claude Code asks of its own accord (a file outside
@@ -1283,18 +1275,19 @@ panel.
   ([apps/desktop/README.md](../apps/desktop/README.md#ai)). The same list
   will hold what isn't a harness: open-weight models and image generation
   models. An agent's `harness` names a provider.
-- **The working directory is a draft of the agent's space** (below), with
+- **The working directory is a draft of the workspace** (below), with
   the agent's own folder in it. The harness writes skills, scripts and
   assets there. Access to pages and databases goes through the app's own
   MCP server ([roadmap step 4](roadmap.md#4-release-for-daily-use-and-an-ai-chat--done)),
-  passed to the session, along with the agent's declared actions. Spaces on
-  its reading list are there to read only: the server then serves several
-  spaces, with tools that read for those on the list and tools that write
-  only for the space the agent lives in.
+  passed to the session, along with the agent's declared actions. The
+  server serves the one workspace, which the agent reads and changes all
+  of. (Until 2026-12-14 it was to serve several spaces, reading for those
+  on an agent's reading list and writing only where the agent lived; that
+  was never built.)
 - **Sawyer, the built-in assistant, is the chat as it was:** the
   workspace's tools, with no skills or notes, and what it was given on the
-  device (above). It belongs to no space and works in the space of the
-  open page.
+  device (above). It belongs to no workspace and works in the one the
+  window shows.
 - **Several runs at once.** Agents need runs side by side: a scheduled run
   while the person asks Sawyer something, a run that carries on
   while they open another page. The agent panel has it for chats: each
@@ -1309,11 +1302,11 @@ panel.
 
 ## Drafts
 
-Each run works in a **draft**: a hidden branch of the space with its own
+Each run works in a **draft**: a hidden branch of the workspace with its own
 working copy on this device (a Git worktree), apart from the files people
 are editing.
 
-- **Nothing changes for anyone else until the draft is applied.** The space
+- **Nothing changes for anyone else until the draft is applied.** The workspace
   keeps syncing and people keep editing meanwhile, and other devices never
   see a half-finished run.
 - **Several agents can run at once,** each in its own draft, and a run that
@@ -1370,15 +1363,14 @@ work as they are. What assumes notes:
 
 ## Open issues
 
-- **Personal versus shared agents.** Mostly settled by spaces: a personal
-  agent lives in the person's private space, which only their devices sync
-  ([product-design.md](product-design.md#spaces)). Git has no per-file
-  permissions, so an agent can only be private by living outside the shared
-  repo, not by being hidden in the UI. Still open: a private agent that
-  works on shared pages, which means changing pages outside its own space
-  (set aside on 2026-11-30, with the idea that it only proposes there, see
-  [product-design.md](product-design.md#access-across-spaces)), and a
-  shared definition with personal data (a team email assistant where
+- **Personal versus shared agents.** Mostly settled by workspaces: a
+  personal agent will live in the person's private workspace, which only
+  their devices sync
+  ([product-design.md](product-design.md#workspaces-and-folders)). Git has
+  no per-file permissions, so an agent can only be private by living
+  outside the shared repo, not by being hidden in the UI. Still open: a
+  private agent that works on shared pages, which a workspace with no
+  agents across it doesn't allow, and a shared definition with personal data (a team email assistant where
   everyone connects their own mailbox).
 - **The notes as a page.** With skills as pages, the notes are the one
   text of an agent that is still a file of its own (`notes.md`), shown
@@ -1396,11 +1388,11 @@ work as they are. What assumes notes:
 - **Where a skill shows.** `works_on` is per agent, so all of an agent's
   skills show on the same pages; whether a skill needs a place of its own
   isn't settled.
-- **Who sees a record or an Inbox item.** For now everyone in the space.
+- **Who sees a record or an Inbox item.** For now everyone in the workspace.
   Later an agent can give an Inbox item to one person. That decides whose
   Inbox shows it, not who can read it: the record is still a file in a
-  space everyone there syncs, and what only some may read belongs in
-  another space. Whether "done" then becomes per person isn't settled.
+  workspace everyone there syncs, and what only some may read belongs in
+  another workspace. Whether "done" then becomes per person isn't settled.
 - **Many items of one kind.** With one decision per item, twenty replies
   to approve are twenty items. "Send all" sends what's chosen in each;
   whether the Inbox also groups them, and whether that button should
@@ -1418,16 +1410,15 @@ work as they are. What assumes notes:
   its last update changed, in the agent's words, for everyone alike. What
   one person has seen isn't recorded, so two updates in a row show only
   the second.
-- **Notes in a shared space.** Everyone's notes steer the same agent, and
+- **Notes in a shared workspace.** Everyone's notes steer the same agent, and
   two people can give it opposite ones.
 - **Values from one agent in another.** The team KPI dashboard wants
   revenue from Moneybird and subscribers from YouTube. A view can show
-  another agent's table, from another space too if the viewer can read it
-  ([product-design.md](product-design.md#access-across-spaces)). Whether an
+  another agent's table in the workspace. Whether an
   agent may write rows into another agent's database (declared in the
   manifest, approved by the user) isn't settled.
 - **How fine the rules are.** "Asks first" is one switch per action, and
-  `changes` one switch for the whole space. Real rules may need to be
+  `changes` one switch for the whole workspace. Real rules may need to be
   finer: an agent's own tables apply themselves while pages wait, or a
   refund over €50 asks first. How those are written down isn't settled,
   and waits for an agent that needs one. Counting answers
@@ -1467,12 +1458,12 @@ work as they are. What assumes notes:
 - **Sandboxing.** Most people can't judge a shell command, so a run should
   be confined by rules set up front rather than ask. Whether the harness's
   own sandbox is enough isn't settled.
-- **Synced data is visible to everyone in the space.** An agent in a shared
-  space that syncs sensitive data (financial figures, email drafts) shows
+- **Synced data is visible to everyone in the workspace.** An agent in a
+  shared workspace that syncs sensitive data (financial figures, email drafts) shows
   it to everyone with access, in the history too. That goes for its run
   records as well, which say what it did and to what. For now that's the user's
   responsibility; the app should at least say so when an agent with `space`
-  databases sits in a shared space.
+  databases sits in a shared workspace.
 - **Where the agent's output goes.** Rows in the agent's databases, pages,
   or both. Recommendations as rows with a status make them something to work
   through; a report as a page makes it something to read and share.

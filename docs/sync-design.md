@@ -4,10 +4,10 @@ The `docsync` crate (`crates/docsync`) keeps a workspace of plain files in sync
 between devices through any git remote. Users never see commits, branches or
 conflict markers.
 
-A **workspace**, here and in the code, is one git repository. In the product
-a company has several of them, called **spaces**
-([product-design.md](product-design.md#spaces)); the engine syncs each one on
-its own.
+A **workspace**, here, in the code and in the product, is one git
+repository, with folders in it
+([product-design.md](product-design.md#workspaces-and-folders)). A device
+may have several; the engine syncs each one on its own.
 
 ## On-disk format
 
@@ -449,7 +449,7 @@ is inside a cloud folder.
 ### The workspace's id
 
 Folders and names change, so whatever has to name a workspace for good
-(links and views across spaces) uses the `id` field in `workspace.json`: 12
+uses the `id` field in `workspace.json`: 12
 characters, the same on every device, across moves and renames.
 
 It has to be made once, without two devices making different ones. A new
@@ -838,10 +838,10 @@ Since the folder can be anywhere, these are handled, with tests in
 ### Sharing with other people
 
 Git hosts grant access per repository, so **a workspace is the unit of
-sharing**: everyone with access sees every page. A company therefore has
-several workspaces, one for each group of people who may see the same
-things, shown together as spaces. How one space uses another's work without
-copies is in [product-design.md](product-design.md#access-across-spaces).
+sharing**: everyone with access sees every page, in every folder. What only
+some people may see is another workspace, with no links, views or agents
+across the two
+([product-design.md](product-design.md#workspaces-and-folders)).
 
 Each target shares in its own way, behind one "Share" button:
 
