@@ -270,7 +270,7 @@ repository with folders in place of spaces, and agents that belong to it.
       names its folder, an existing workspace gets one folder holding
       every page, and agents list folders and put pages in them.
 - [x] **Folders in the window.** Folders in the sidebar (#392, #394); one
-      workspace in a window, with a switch and "Open in new window" (#393).
+      workspace in a window, with a switch and "Open in new window" (#393, #395).
 - [ ] **A space becomes a folder.** Bring an existing space into another
       workspace as a folder, with its pages, databases and agents, so
       today's spaces can become one repository.
