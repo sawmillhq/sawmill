@@ -3,7 +3,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSummary, ChatTurn } from "./chatTypes.ts";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import type { Place } from "./links.ts";
+import type { LinkedText } from "./links.ts";
 import { agentApi, inboxApi } from "./agentApi.ts";
 import { type OnTask, taskApi } from "./taskApi.ts";
 import { type AiChoice, type AiChoosable, askApi } from "./aiApi.ts";
@@ -161,7 +161,7 @@ export interface TextMatch {
 
 /** A text that links to another, with the sentence around its link: the text before it, the link's own, and after. */
 export interface Backlink {
-  from: Place;
+  from: LinkedText;
   before: string;
   linked: string;
   after: string;
@@ -492,7 +492,7 @@ function makeSpaceApi(workspace: string) {
     readPage: (id: string) => call<Page>("read_page", { id }),
     searchText: (query: string) => call<TextMatch[]>("search_text", { query }),
     /** The pages (skills too) and agents' notes that link to `to`. */
-    backlinks: (to: Place) => call<Backlink[]>("backlinks", { to }),
+    backlinks: (to: LinkedText) => call<Backlink[]>("backlinks", { to }),
     writePage: (id: string, base: string, body: string) => call<WriteResult>("write_page", { id, base, body }),
     /** Save a pasted or dropped file in the page's `assets/`; returns the link to it for the page's text. */
     addPageAsset: (page: string, file: File) => addAsset(file, { page }),

@@ -11,7 +11,7 @@ import { PageEditorView, type PageEditorViewProps } from "@sawmill/editor/react"
 import { aiApi } from "./api.ts";
 import { renderCalloutIconPicker } from "./IconPicker.tsx";
 import { iconPicture, useFindEmoji } from "./icons.ts";
-import type { Place } from "./links.ts";
+import type { LinkedText } from "./links.ts";
 import { useLinkPreview } from "./LinkPreview.tsx";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
 import { type Linkable, usePageLinks } from "./pageLinks.tsx";
@@ -22,14 +22,14 @@ type Passed = "markdown" | "onReady" | "onChange" | "onOpenLink" | "reader" | "i
 
 interface PageBodyProps extends Pick<PageEditorViewProps, Passed> {
   /** Where the text is: what its links start from, and what its open toggles are kept under. */
-  place: Place;
+  place: LinkedText;
   /** What "[[" links to. */
   linkable: Linkable;
   onError: (message: string) => void;
 }
 
 /** What the open toggles of the text at `place` are kept under: a page's id (a skill is a page), else the agent's. */
-const togglesOf = (place: Place) => ("page" in place ? place.page : ["agent", place.agent, "", ""].join("\n"));
+const togglesOf = (place: LinkedText) => ("page" in place ? place.page : ["agent", place.agent, "", ""].join("\n"));
 
 export function PageBody({ place, linkable, onError, onReady, ...passed }: PageBodyProps) {
   const api = useSpace();
