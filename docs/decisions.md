@@ -10,6 +10,18 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-16: Combine a folder remote's packs, keep the history
+
+A folder remote gains a pack file with every sync (#181). Dropping old
+history would make it smaller too, but the Trash and a page's history are
+read from it, and history can only be cut by starting it again on every
+device ("Clearing history" in the roadmap). Combining the packs fixes the
+number of files and loses nothing, so that comes first, and clearing history
+still waits until a real workspace needs it (2026-12-01). How packs are
+combined safely is in
+[sync-design.md](sync-design.md#combining-packs); the code in `docsync` and a
+long run of publishes in the sync simulation follow.
+
 ## 2026-12-15: No step that brings a space into another workspace
 
 The plan of 2026-12-14 had a step that brings an existing space into

@@ -645,9 +645,10 @@ as the file layout, one writer per file:
   fails because objects are missing, that device is skipped this time and
   listed in `SyncReport::incomplete_devices`; the others still merge and
   this device still publishes.
-- **The shared repo is never repacked.** `gc.auto`, `gc.autoPackLimit`,
+- **Git never repacks the shared repo.** `gc.auto`, `gc.autoPackLimit`,
   `receive.autogc` and ref packing are off, so git never rewrites a shared
-  file.
+  file. The engine combines packs itself, in a way that is safe with the
+  cloud folder still syncing them ("Combining packs" below).
 - **The app watches the whole folder remote** and syncs 2 seconds after
   files stop arriving, instead of waiting for the next timed sync. Changes
   right after its own sync are its own publish, and are ignored.
@@ -673,6 +674,50 @@ would keep one and set the other aside as a "conflicted copy".
 `tests/folder_remote.rs` covers the cases one by one (a ref before its
 pack, a missing folder) and the simulation runs every seed through a cloud
 folder as well.
+
+#### Combining packs
+
+Every publish adds a pack, and git slows down with thousands of them, so the
+engine combines them now and then (#181). Combining keeps every object: it
+only changes how many files they are in. Taking text out of the history is
+another thing ("Clearing history" in the roadmap).
+
+- **A new file, never a changed one.** The combined pack is written as any
+  publish's is (the `.pack` before its `.idx`, each renamed into place). A
+  pack's name is its checksum, so two devices that write a pack of the same
+  name write the same bytes, and two that combine at once only make two
+  packs, which a later combine merges.
+- **It holds every object of the packs it replaces,** not what the refs
+  reach. A device can see another's pack before its ref, and a pack whose
+  objects no ref it knows reaches yet is still somebody's publish. A pack
+  that can't be read in full (still arriving) is left out and stays.
+- **Geometric, as `git repack --geometric=2`:** once there are more than a
+  few dozen packs, the smallest are combined until each pack is at least
+  twice the size of all the smaller ones together. The big old pack is
+  rarely rewritten, so a combine uploads about what the replaced packs
+  held, and the number of packs grows with the log of the history's size.
+- **Deleting the replaced packs waits.** With the combined pack, the device
+  writes a note, `docsync/combined/<device-id>-<pack>.json`, listing the
+  packs it replaces and when. Nothing is deleted then. A later sync deletes
+  the listed packs that are still there, then the note, when:
+  - the note is at least three days old, and
+  - the combined pack reads in full in that device's own copy, and
+  - that device didn't write it, unless the folder has no other device's
+    ref. A copy elsewhere is proof the combined pack reached the cloud
+    service; the device that wrote it only knows it's in its own copy.
+- **A device that is behind waits.** One that needs objects of a deleted pack
+  before the combined pack has arrived fails to fetch that ref, which is
+  listed in `SyncReport::incomplete_devices` as any ref whose objects
+  haven't arrived, and fetched on a later sync. A fetch that loses a pack
+  while reading it fails the same way. A device never deletes a pack it
+  didn't list in a note, so a pack that was combined into one being deleted
+  elsewhere at the same time stays readable from one of them.
+
+What's left: with one device, the deletions may reach the cloud service
+before the combined pack does, and if that device never uploads it (its
+copy deleted first), the folder loses objects. The device's own copy still
+has the whole history, and "restore the shared repo from this device" (under
+"Sharing with other people") is the way back.
 
 ### Setting it up
 
