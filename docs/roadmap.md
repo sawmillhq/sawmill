@@ -623,10 +623,10 @@ in step 7.
       reachable for a while. So this is housekeeping, not a promise that
       text is gone everywhere; for that, start a fresh workspace from the
       current pages and delete the old remote and copies.
-- [ ] **Compacting folder remotes.** Git's own cleanup is off in a folder
-      remote, because repacking while another device is mid-upload could lose
-      data, so it gains a small pack per sync. Compact it once every device's
-      latest work is fully present.
+- [ ] **Compacting folder remotes.** (#181) A folder remote gains a pack
+      per sync. The engine combines them without losing any object, and
+      deletes the old ones days later
+      ([sync-design.md](sync-design.md#combining-packs)).
 
 ### Publish to a static site
 
