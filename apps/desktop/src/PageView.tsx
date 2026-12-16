@@ -21,6 +21,7 @@ import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { Backlinks } from "./Backlinks.tsx";
+import { RowPages } from "./RowPages.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
@@ -469,6 +470,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         downloadImage={(src) => void downloadImage(src)}
         readOnly={readOnly}
       />
+      {properties && <RowPages row={id} pages={linkable.pages} onOpenLink={onOpenLink} />}
       <Backlinks to={{ page: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>
   );

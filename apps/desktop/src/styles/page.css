@@ -659,11 +659,34 @@ span.page-icon-button {
   border-top: 1px solid var(--border);
 }
 
+/* "Pages inside" a row (RowPages.tsx) above it: one rule between them is enough. */
+.row-pages + .backlinks {
+  margin-top: 24px;
+}
+
 .backlinks-heading {
   margin: 0 0 6px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
+}
+
+/* The heading folds the section (PageSection.tsx). */
+.backlinks-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.backlinks-heading button:hover {
+  color: var(--text);
 }
 
 .backlinks ul {

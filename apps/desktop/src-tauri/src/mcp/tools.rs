@@ -197,12 +197,10 @@ fn page_kind(ws: &Workspace, id: &str) -> CmdResult<Kind> {
     page_properties::kind(ws, id)
 }
 
-/// Refuse a parent that can't hold pages.
+/// Refuse a parent that isn't a page. Any page can hold pages, a database
+/// row too, as in the window (`folders::check_new_page`).
 fn check_parent(ws: &Workspace, parent: &str) -> CmdResult<()> {
-    match page_kind(ws, parent)? {
-        Kind::Page => Ok(()),
-        Kind::Row { .. } => Err("A database row can't have pages under it.".into()),
-    }
+    page_kind(ws, parent).map(drop)
 }
 
 fn page_json(page: &PageSummary) -> Value {

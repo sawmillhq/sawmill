@@ -7,6 +7,7 @@ import { log } from "./devlog.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { type LinkedText, hrefTo } from "./links.ts";
 import type { Linkable } from "./pageLinks.tsx";
+import { PageSection } from "./PageSection.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { useSpace } from "./space.ts";
 
@@ -60,8 +61,7 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
   });
   if (shown.length === 0) return null;
   return (
-    <section className="backlinks" aria-label="Linked from">
-      <h2 className="backlinks-heading">{linkedFrom(shown.map((s) => s.kind))}</h2>
+    <PageSection kind="links" className="linked-from" label="Linked from" heading={linkedFrom(shown.map((s) => s.kind))}>
       <ul>
         {shown.map(({ from, title, untitled, detail, icon, before, linked, after }) => (
           <li key={JSON.stringify(from)}>
@@ -80,7 +80,7 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
           </li>
         ))}
       </ul>
-    </section>
+    </PageSection>
   );
 }
 

@@ -186,6 +186,35 @@ fn rows_databases_and_skills_each_have_their_own_item() {
 }
 
 #[test]
+fn a_row_comes_back_with_the_pages_under_it() {
+    let net = Net::new();
+    let a = net.device("laptop");
+    let db = a.ws.create_database("Contacts", &[]).unwrap();
+    let mut cells = serde_json::Map::new();
+    cells.insert(TITLE_COLUMN.into(), "Ada".into());
+    let ada = a.ws.add_row(&db, cells).unwrap();
+    let notes = a.ws.create_page("Notes", Some(&ada)).unwrap();
+    let more = a.ws.create_page("More", Some(&notes)).unwrap();
+    a.commit();
+
+    for id in [&more, &notes, &ada] {
+        a.ws.delete_page(id).unwrap();
+    }
+    a.commit();
+
+    let trash = a.engine.trash().unwrap();
+    assert_eq!(trash.len(), 1);
+    assert_eq!(
+        (trash[0].kind, trash[0].title.as_str()),
+        (DeletedKind::Row, "Ada")
+    );
+    a.engine.restore_deleted(&trash[0].key).unwrap();
+    assert_eq!(a.ws.find_row(&ada).as_deref(), Some(db.as_str()));
+    assert_eq!(a.ws.read_page_meta(&notes).unwrap()["parent"], ada.as_str());
+    assert!(a.ws.page_exists(&more));
+}
+
+#[test]
 fn deleted_forever_leaves_the_trash_on_every_device() {
     let net = Net::new();
     let a = net.device("laptop");
