@@ -1,7 +1,7 @@
 # Architecture
 
-How Sawmill is designed and built, as the code stands at commit `7f269da0`
-(2026-12-08). The architecture skill (`.agents/skills/architecture/`) keeps
+How Sawmill is designed and built, as the code stands at commit `49da01b9`
+(2026-12-16). The architecture skill (`.agents/skills/architecture/`) keeps
 it up to date. Details live in the design docs this page links to; this one
 is the map.
 
@@ -173,7 +173,9 @@ flowchart LR
   workspace the window shows; `WorkspaceView.tsx` holds that workspace's open
   page and the panes, with
   hooks beside it for what stands on its own (`spaceLists.ts`,
-  `spaceActions.ts`, `inboxAnswers.ts`, …);
+  `spaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
+  one `Place` (`history.ts`: a page, an agent, the Inbox, Activity, a
+  conversation), in tabs (`tabs.ts`), each with its own back and forward;
   `api.ts` wraps every command and event (the databases', agents' and
   AI's in `databaseApi.ts`, `agentApi.ts` and `aiApi.ts` beside it), and
   `spaceApi(path)` / `useSpace()` scope them to one workspace. Logic sits in plain `.ts` files
@@ -186,7 +188,9 @@ flowchart LR
   `Session` per workspace on the device's list. A session is a `SyncEngine`, a
   `SyncWorker` thread that decides when to commit and sync, a folder
   watcher, and for a folder remote a second watcher on it. Commands run on
-  blocking threads, so the window never waits on git.
+  blocking threads, so the window never waits on git. `windows.rs` also
+  keeps where each window was (`windows.json`), so they open again as they
+  were after a restart.
 - **docsync** (`crates/docsync`): the format and the sync engine, with no
   Tauri in it. It talks to git only through the `GitBackend` trait
   (`LibGit`, libgit2 in the same process), and merges inside git's object
@@ -196,7 +200,9 @@ flowchart LR
   no window: it opens its own `SyncEngine` and never syncs.
 - **AI providers** (`ai.rs`): a `Provider` trait with one implementation,
   Claude Code, started per question (`ai/claude_code.rs`). The chat, the
-  Inbox answers and the writing commands all go through it.
+  Inbox answers and the writing commands all go through it, each with the
+  model and effort chosen for that kind of work in Settings › AI
+  (`ai/models.rs`).
 - **GitHub** (`github/`): sign-in (browser with PKCE, or device flow), the
   token in the keychain, and the REST calls for repositories. Git gets the
   token when GitHub asks for it, never in `.git/config`.
@@ -212,7 +218,11 @@ flowchart LR
 | Opening, creating, joining, moving a workspace | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
 | A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
 | What an agent can do in a workspace | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
-| How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device) |
+| How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device), `ai/models.rs` (model and effort) |
+| The windows, and where they open | `src-tauri/src/windows.rs`, `new_windows.rs` |
+| Opening a workspace in the terminal or the file manager | `src-tauri/src/terminal.rs`, `commands/workspace.rs` |
+| An agent's files in developer mode | `src-tauri/src/agents/files.rs` |
+| Tabs, back and forward, which mode shows | `src/tabs.ts`, `src/history.ts`, `src/modes.ts` |
 | The chat, agents' instructions, the Inbox | `chat.rs`, `agents.rs`, `inbox.rs` and the matching `.ts`/`.tsx` |
 | The page editor | `packages/editor/src` |
 | The window's layout and look | `apps/desktop/src/*.tsx`, `src/styles/`, `brand/` |
@@ -312,7 +322,8 @@ then asks its agent through the same `chat::ask`.
 | History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
 | Remote, device id for folder remotes | `.docsync/app.json` | no | `session/device.rs`, `session/remote.rs` |
 | Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
-| Workspaces on this device, device and person name, connected AI, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs` |
+| Workspaces on this device, device and person name, connected AI and its models, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs`, `ai/models.rs` |
+| The windows: which workspace each shows, where it was, its zoom | `windows.json` in the config folder | no | `windows.rs` |
 | Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |
 | Theme, fonts, panel widths, open tabs | the window's local storage (`devicePref.ts`) | no | the window |
@@ -372,8 +383,8 @@ What counts as a security problem is in [SECURITY.md](../SECURITY.md).
 
 - **Agents don't run on their own yet:** no run records written, and
   nothing the app enforces for outside actions ("asks first" comes with
-  connections). A schedule starts its skill as a chat
-  with the agent, from the window of the one device it names, only while
+  connections). A schedule starts its skill as a task
+  with a chat with the agent, from the window of the one device it names, only while
   the app is open there (`schedules.ts`)
   ([roadmap step 5](roadmap.md#5-agents-as-files)).
 - **No drafts:** a workspace has one working copy, and an agent's changes go
