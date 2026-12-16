@@ -198,23 +198,26 @@ impl SyncEngine {
                     Err(e) => return Err(e),
                 }
             }
-            if published.as_ref() == Some(&target) {
-                return Ok(report);
-            }
             let folder = self.folder_path()?;
-            return match self
-                .git
-                .publish_to_folder(&self.root, &folder, &target, published.as_ref(), &own)
-            {
-                Ok(()) => {
-                    report.pushed = true;
-                    Ok(report)
+            if published.as_ref() != Some(&target) {
+                match self
+                    .git
+                    .publish_to_folder(&self.root, &folder, &target, published.as_ref(), &own)
+                {
+                    Ok(()) => report.pushed = true,
+                    Err(Error::Network(reason)) => {
+                        report.offline = true;
+                        report.offline_reason = Some(reason);
+                        return Ok(report);
+                    }
+                    Err(e) => return Err(e),
                 }
-                Err(Error::Network(reason)) => {
-                    report.offline = true;
-                    report.offline_reason = Some(reason);
-                    Ok(report)
-                }
+            }
+            let others = !report.incomplete_devices.is_empty() || tips.iter().any(|(name, _)| *name != own);
+            return match self.tidy_folder_packs(&folder, device_id, others) {
+                // Tidying is for a later sync when the folder can't be
+                // reached now; this one has done its work.
+                Ok(()) | Err(Error::Network(_)) => Ok(report),
                 Err(e) => Err(e),
             };
         }

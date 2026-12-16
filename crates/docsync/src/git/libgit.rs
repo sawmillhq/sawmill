@@ -12,6 +12,7 @@ use crate::{Error, Result};
 
 mod backend;
 mod history;
+mod packs;
 mod transfer;
 
 /// libgit2 waits this long to connect to a server, then this long for

@@ -287,7 +287,6 @@ repository with folders in place of spaces, and agents that belong to it.
 - [ ] **A space's size.** Shown in its settings, split into pages, media,
       agent data and history, with an agent whose data grows fast pointed
       out ([agents-design.md](agents-design.md#keeping-the-data-small)).
-      Folder remotes gaining a pack with every sync is #181.
 - [ ] **Review and apply.** The draft's changes shown as outcomes, never as
       file paths or diffs: the agent's summary, each page with its changes
       marked, the rows added. Apply, ask for changes (the agent continues on
@@ -623,10 +622,7 @@ in step 7.
       reachable for a while. So this is housekeeping, not a promise that
       text is gone everywhere; for that, start a fresh workspace from the
       current pages and delete the old remote and copies.
-- [ ] **Compacting folder remotes.** (#181) A folder remote gains a pack
-      per sync. The engine combines them without losing any object, and
-      deletes the old ones days later
-      ([sync-design.md](sync-design.md#combining-packs)).
+- [x] **Compacting folder remotes.** (#416, #PR)
 
 ### Publish to a static site
 

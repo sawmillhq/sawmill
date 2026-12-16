@@ -11,10 +11,12 @@ use git2::{
 };
 
 use super::super::{
-    BlobRef, CommitInfo, ConflictEntry, Deletion, GitBackend, MergeTreeResult, Oid, PushResult, Signature,
-    TextMerge, TreeEdit, TreeEntry,
+    BlobRef, CombinedPack, CommitInfo, ConflictEntry, Deletion, GitBackend, MergeTreeResult, Oid, PushResult,
+    Signature, TextMerge, TreeEdit, TreeEntry,
 };
-use super::{LibGit, from_git2, history, is_within, keep_symlinks_off, mode_string, to_git2, transfer};
+use super::{
+    LibGit, from_git2, history, is_within, keep_symlinks_off, mode_string, packs, to_git2, transfer,
+};
 use crate::{Error, Result};
 
 /// The stage bits of an index entry's flags.
@@ -226,6 +228,29 @@ impl GitBackend for LibGit {
     ) -> Result<()> {
         self.with_repo(&format!("publish {refname}"), repo, |repo| {
             transfer::publish_to_folder(repo, folder, commit, exclude, refname)
+        })
+    }
+
+    fn combine_folder_packs(
+        &self,
+        repo: &Path,
+        folder: &Path,
+        packs: &[String],
+    ) -> Result<Option<CombinedPack>> {
+        self.with_repo("combine the folder's packs", repo, |repo| {
+            packs::combine_folder_packs(repo, folder, packs)
+        })
+    }
+
+    fn folder_packs_held(
+        &self,
+        repo: &Path,
+        folder: &Path,
+        pack: &str,
+        packs: &[String],
+    ) -> Result<Option<Vec<String>>> {
+        self.with_repo(&format!("read {pack}"), repo, |repo| {
+            packs::folder_packs_held(repo, folder, pack, packs)
         })
     }
 
