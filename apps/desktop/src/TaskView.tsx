@@ -44,7 +44,7 @@ export function TaskView({
   onError,
   onLoaded,
 }: {
-  /** A task of the space at hand. */
+  /** A task of the workspace at hand. */
   task: TaskSummary;
   /** Its row in Activity, while it lists it. */
   row: ActivityRow | undefined;
@@ -52,9 +52,9 @@ export function TaskView({
   chats: ActivityRow[];
   /** Its open Inbox items. */
   items: InboxItem[];
-  agents: Record<string, AgentSummary[]>;
+  agents: AgentSummary[];
   /** The conversation beside, if any: its row is marked. */
-  showing: { space: string; chat: string } | null;
+  showing: string | null;
   /** Goes up when files changed on disk: its text is read again. */
   diskVersion: number;
   linkable: Linkable;
@@ -95,7 +95,7 @@ export function TaskView({
         <div className="task-heading">
           <h1 className="page-title">{task.title || "Untitled"}</h1>
           <p className="task-standing muted small" role="status">
-            {agentsOf.length === 1 && <WhoIcon agents={agents} who={{ space, agent: agentsOf[0] }} size={14} />}
+            {agentsOf.length === 1 && <WhoIcon agents={agents} who={{ agent: agentsOf[0] }} size={14} />}
             {state && <StateSign state={state} />}
             <span>{about.join(" · ")}</span>
           </p>

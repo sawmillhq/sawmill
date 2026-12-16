@@ -127,27 +127,27 @@ export function lastTabIn(tabs: Tabs, mode: Mode, exists: (place: Place) => bool
   return found;
 }
 
-/** What's open in the window's spaces, by space, for `placeExists`; `inbox`: every item of the Inbox. */
+/** What's in the window's workspace, for `placeExists`; undefined: not listed yet. `inbox`: every item of the Inbox. */
 export interface Open {
-  pages: Record<string, PageSummary[]>;
-  agents: Record<string, AgentSummary[]>;
-  chats: Record<string, ChatSummary[]>;
+  pages: PageSummary[] | undefined;
+  agents: AgentSummary[] | undefined;
+  chats: ChatSummary[] | undefined;
   inbox: ItemRef[];
 }
 
 /**
  * Whether `place` is still there, to go back to or show in a tab. A chat
- * is, until its space's chats are listed without it; a new tab and the
- * lists always are.
+ * is, until the chats are listed without it; a new tab and the lists
+ * always are.
  */
 export function placeExists(place: Place, { pages, agents, chats, inbox }: Open): boolean {
   switch (place.kind) {
     case "chat":
-      return !place.chat || !place.space || !chats[place.space] || chats[place.space].some((c) => c.id === place.chat);
+      return !place.chat || !chats || chats.some((c) => c.id === place.chat);
     case "page":
-      return !!pages[place.space]?.some((p) => p.id === place.page);
+      return !!pages?.some((p) => p.id === place.page);
     case "agent":
-      return !!agents[place.space]?.some((a) => a.id === place.agent);
+      return !!agents?.some((a) => a.id === place.agent);
     case "inbox":
       return !place.item || inbox.some((item) => sameItem(item, place.item!));
     default:
@@ -164,18 +164,22 @@ const SHARED_KEY = "sawmill.tabs";
 const isString = (v: unknown): v is string => typeof v === "string";
 const isOptional = (v: unknown) => v === undefined || isString(v);
 
-/** Whether something read back is a place, as this version knows them. */
+/**
+ * Whether something read back is a place, as this version knows them.
+ * One kept before places left out their workspace still says it
+ * (`space`), which `asPlace` leaves out.
+ */
 export function isPlace(v: unknown): v is Place {
   if (!v || typeof v !== "object") return false;
   const p = v as Record<string, unknown>;
   switch (p.kind) {
     case "page":
-      return isString(p.space) && isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true);
+      return isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true);
     case "agent":
-      return isString(p.space) && isString(p.agent);
+      return isString(p.agent);
     case "inbox": {
       const item = p.item as Record<string, unknown> | null;
-      return item === null || (!!item && isString(item.space) && isString(item.agent) && isString(item.id));
+      return item === null || (!!item && isString(item.agent) && isString(item.id));
     }
     case "activity":
     case "schedules":
@@ -184,30 +188,34 @@ export function isPlace(v: unknown): v is Place {
     case "new":
       return p.mode === "work" || p.mode === "library";
     case "chat":
-      return isOptional(p.space) && isOptional(p.chat) && (p.agent === null || isOptional(p.agent));
+      return isOptional(p.chat) && (p.agent === null || isOptional(p.agent));
     default:
       return false;
   }
 }
 
-/** Whether `place` is in `workspace`: a place of no workspace in particular (Activity, a new tab) is in every one. */
+/** A place read back, without the workspace one kept before said it was in: they compare as they're written. */
+function asPlace(place: Place): Place {
+  if (place.kind === "inbox") return { kind: "inbox", item: place.item && { agent: place.item.agent, id: place.item.id } };
+  const { space: _, ...rest } = place as Place & { space?: unknown };
+  return rest as Place;
+}
+
+/**
+ * Whether a place kept when every workspace shared the tabs is in
+ * `workspace`: then it said which (`space`). One of no workspace in
+ * particular (Activity, a new tab) is in every one.
+ */
 function placeIn(place: Place, workspace: string): boolean {
-  switch (place.kind) {
-    case "page":
-    case "agent":
-      return place.space === workspace;
-    case "inbox":
-      return !place.item || place.item.space === workspace;
-    case "chat":
-      return !place.space || place.space === workspace;
-    default:
-      return true;
-  }
+  const kept = place as Place & { space?: unknown; item?: { space?: unknown } | null };
+  const space = place.kind === "inbox" ? kept.item?.space : kept.space;
+  return space === undefined || space === workspace;
 }
 
 /**
  * The tabs kept last time, from what `savedTabs` wrote; none when there's
- * nothing (or nothing sound). With `workspace`, only its places.
+ * nothing (or nothing sound). With `workspace`, only its places, from
+ * when every workspace shared the tabs.
  */
 export function readTabs(saved: string | null, workspace?: string): Tabs {
   try {
@@ -215,7 +223,7 @@ export function readTabs(saved: string | null, workspace?: string): Tabs {
     if (!v || !Array.isArray(v.tabs)) return NO_TABS;
     const tabs = v.tabs.flatMap((t: { places?: unknown; at?: unknown } | null): Tab[] => {
       const places = Array.isArray(t?.places)
-        ? t.places.filter((p: unknown) => isPlace(p) && (workspace === undefined || placeIn(p, workspace)))
+        ? t.places.filter((p: unknown) => isPlace(p) && (workspace === undefined || placeIn(p, workspace))).map(asPlace)
         : [];
       if (!places.length) return [];
       const at = typeof t?.at === "number" ? Math.max(0, Math.min(places.length - 1, t.at)) : places.length - 1;

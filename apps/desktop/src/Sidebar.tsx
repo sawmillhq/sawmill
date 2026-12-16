@@ -14,7 +14,6 @@ import { PageTree } from "./PageTree.tsx";
 import { Resizer } from "./Resizer.tsx";
 import { SHORTCUTS, keysLabel, tip } from "./shortcuts.ts";
 import { SIDEBAR_WIDTH } from "./sidebarLayout.ts";
-import { SpaceContext } from "./space.ts";
 import { type SpaceSync, SyncStatusBar } from "./SyncStatusBar.tsx";
 import { SidebarTitleBar } from "./TitleBar.tsx";
 import { WorkspaceSwitch } from "./WorkspaceSwitch.tsx";
@@ -32,29 +31,29 @@ interface SidebarProps {
   inboxCounts: Record<string, number>;
   /** Show another space in the window. */
   onSwitch: (path: string) => void;
-  /** Each open space's pages, by its folder; its agents' skills too. */
-  pages: Record<string, PageSummary[]>;
-  /** Each open space's folders of pages, in order. */
-  folders: Record<string, FolderInfo[]>;
-  /** A space's folders changed: list them and its pages again. */
-  onFoldersChanged: (space: string) => void;
-  /** Each open space's sync status, by its folder. */
-  statuses: Record<string, SyncStatus | null>;
+  /** The workspace's pages; its agents' skills too. */
+  pages: PageSummary[];
+  /** Its folders of pages, in order. */
+  folders: FolderInfo[];
+  /** Its folders changed: list them and its pages again. */
+  onFoldersChanged: () => void;
+  /** Its sync status. */
+  status: SyncStatus | null;
   /** The open page (an agent's skill, or a page under one, too). */
-  selected: { space: string; page: string } | null;
-  /** This person's favorite pages, from every open space. */
+  selected: string | null;
+  /** This person's favorite pages. */
   favorites: Favorite[];
-  /** Each open space's agents, by its folder. */
-  agents: Record<string, AgentSummary[]>;
+  /** The workspace's agents. */
+  agents: AgentSummary[];
   /** The agent whose page is open. */
-  openAgent: { space: string; agent: string } | null;
-  onSelectAgent: (space: string, id: string) => void;
+  openAgent: string | null;
+  onSelectAgent: (id: string) => void;
   /** Make a skill of `agent`, or with `parent` a page under one of its skills or their pages. */
-  onNewSkill: (space: string, agent: string, parent?: string) => void;
+  onNewSkill: (agent: string, parent?: string) => void;
   /** Start a skill: a new chat with its agent, filling the window. */
-  onRunSkill: (space: string, agent: string, skill: PageSummary) => void;
-  /** Make a new agent that lives in `space`. */
-  onNewAgent: (space: string) => void;
+  onRunSkill: (agent: string, skill: PageSummary) => void;
+  /** Make a new agent. */
+  onNewAgent: () => void;
   /** How many items the Inbox holds. */
   inboxCount: number;
   /** The Inbox is what's open. */
@@ -62,12 +61,12 @@ interface SidebarProps {
   onOpenInbox: () => void;
   /** "Scheduled", every skill that starts by itself, is what's open; and opening it, or "New schedule". */
   scheduled: { open: boolean; onOpen: () => void; onNew: () => void };
-  /** Every space's conversations, those that wait for the person first (activity.ts). */
+  /** The workspace's conversations, those that wait for the person first (activity.ts). */
   activity: ActivityRow[];
   /** The conversation that fills the main pane. */
-  showingChat: { space: string; chat: string } | null;
+  showingChat: string | null;
   /** The task open in the main pane. */
-  openTask: { space: string; task: string } | null | undefined;
+  openTask: string | null | undefined;
   /** A conversation, filling the main pane, or a task. */
   onOpenChat: (row: ActivityRow) => void;
   /** The Activity view, with every conversation, is what's open. */
@@ -83,15 +82,15 @@ interface SidebarProps {
   collapsed: Set<string>;
   /** Hide or show a folder's pages. */
   onToggleFolder: (folder: string) => void;
-  onSelect: (space: string, id: string) => void;
+  onSelect: (id: string) => void;
   /** A new page, under `parent` or at the top of `folder` (without either, of the first folder). */
-  onCreate: (space: string, parent: string | null, folder?: string) => void;
+  onCreate: (parent: string | null, folder?: string) => void;
   /** "+" by a folder or a page: asks what to add there. */
-  onAdd: (space: string, parent: string | null, folder?: string) => void;
-  /** Move a page dragged in a space's tree. */
-  onMove: (space: string, id: string, move: PageMove) => void;
+  onAdd: (parent: string | null, folder?: string) => void;
+  /** Move a page dragged in the tree. */
+  onMove: (id: string, move: PageMove) => void;
   /** Import Markdown files and folders as pages. */
-  onImport: (space: string, sources: string[]) => void;
+  onImport: (sources: string[]) => void;
   onWorkspaceChange: (w: WorkspaceInfo) => void;
   /** Saves the open page, makes the change, then lists the workspaces again. */
   onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
@@ -155,13 +154,10 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
  * how far it's scrolled while the other shows.
  */
 export function Sidebar(props: SidebarProps) {
-  const { spaces, current, pages, statuses, selected, mode } = props;
+  const { spaces, current, pages, selected, mode } = props;
   const path = current.path;
   // Library's trees leave out the agents' skills, which are under their agent in Work, and the tasks, in Activity.
-  const library = useMemo(
-    () => Object.fromEntries(Object.entries(pages).map(([path, list]) => [path, list.filter((p) => !p.agent && p.kind !== "task")])),
-    [pages],
-  );
+  const library = useMemo(() => pages.filter((p) => !p.agent && p.kind !== "task"), [pages]);
   // A new folder's name is being typed.
   const [naming, setNaming] = useState(false);
   const newFolder = (name: string | null) => {
@@ -170,15 +166,14 @@ export function Sidebar(props: SidebarProps) {
     spaceApi(path)
       .folders.create(name)
       .catch((e) => props.onError(failed("make the folder", e)))
-      .finally(() => props.onFoldersChanged(path));
+      .finally(props.onFoldersChanged);
   };
   const reorderFolders = (order: string[]) =>
     void spaceApi(path)
       .folders.reorder(order)
       .catch((e) => props.onError(failed("keep the folders in that order", e)))
-      .finally(() => props.onFoldersChanged(path));
-  const status = statuses[path] ?? null;
-  const open: SpaceSync[] = [{ workspace: current, status }];
+      .finally(props.onFoldersChanged);
+  const open: SpaceSync[] = [{ workspace: current, status: props.status }];
   return (
     // Hidden, it stays in the page (so it can slide closed and open) but
     // can't be clicked or tabbed into.
@@ -265,7 +260,7 @@ export function Sidebar(props: SidebarProps) {
                 onNewSkill={props.onNewSkill}
                 onRun={props.onRunSkill}
                 onNew={props.onNewAgent}
-                onChat={(space, agent) => props.onNewChat({ space, agent })}
+                onChat={(agent) => props.onNewChat({ agent })}
                 onMove={props.onMove}
               />
             </nav>
@@ -274,31 +269,29 @@ export function Sidebar(props: SidebarProps) {
             {/* The favorites are in the list that scrolls, above the folders. */}
             <nav className="tree" aria-label="Favorites and folders">
               <Favorites favorites={props.favorites} selected={selected} onSelect={props.onSelect} />
-              <SpaceContext.Provider value={path}>
-                <PageTree
-                  pages={library[path] ?? []}
-                  folders={props.folders[path] ?? []}
-                  selected={selected?.space === path ? selected.page : null}
-                  closedFolders={props.collapsed}
-                  naming={naming}
-                  onSelect={(id) => props.onSelect(path, id)}
-                  onCreate={(parent) => props.onAdd(path, parent)}
-                  onNewPage={(folder) => props.onCreate(path, null, folder)}
-                  onMove={(id, move) => props.onMove(path, id, move)}
-                  onToggleFolder={props.onToggleFolder}
-                  onNamed={newFolder}
-                  onNewFolder={() => setNaming(true)}
-                  folderActions={{
-                    add: (folder) => {
-                      if (props.collapsed.has(folder)) props.onToggleFolder(folder);
-                      props.onAdd(path, null, folder);
-                    },
-                    changed: () => props.onFoldersChanged(path),
-                    reorder: reorderFolders,
-                    onError: props.onError,
-                  }}
-                />
-              </SpaceContext.Provider>
+              <PageTree
+                pages={library}
+                folders={props.folders}
+                selected={selected}
+                closedFolders={props.collapsed}
+                naming={naming}
+                onSelect={props.onSelect}
+                onCreate={(parent) => props.onAdd(parent)}
+                onNewPage={(folder) => props.onCreate(null, folder)}
+                onMove={props.onMove}
+                onToggleFolder={props.onToggleFolder}
+                onNamed={newFolder}
+                onNewFolder={() => setNaming(true)}
+                folderActions={{
+                  add: (folder) => {
+                    if (props.collapsed.has(folder)) props.onToggleFolder(folder);
+                    props.onAdd(null, folder);
+                  },
+                  changed: props.onFoldersChanged,
+                  reorder: reorderFolders,
+                  onError: props.onError,
+                }}
+              />
             </nav>
           </div>
           {/* Under either mode: deleted chats are in it, as well as pages. */}
@@ -314,7 +307,7 @@ export function Sidebar(props: SidebarProps) {
               inboxCounts={props.inboxCounts}
               onSwitch={props.onSwitch}
               onAddWorkspace={props.onAddWorkspace}
-              onImport={(sources) => props.onImport(path, sources)}
+              onImport={props.onImport}
               onRenamed={props.onWorkspaceChange}
               onOpenSettings={() => props.onOpenSettings("workspace")}
               onSpacesChange={props.onSpacesChange}

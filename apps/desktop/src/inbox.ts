@@ -1,32 +1,24 @@
-// The Inbox's logic, apart from how it looks (InboxView.tsx): every open
-// space's items in one list, an item's blocks as the window draws them, and
-// when it was made or updated in words (agents-design.md, "Inbox items").
+// The Inbox's logic, apart from how it looks (InboxView.tsx): the
+// workspace's items in one list, an item's blocks as the window draws them,
+// and when it was made or updated in words (agents-design.md, "Inbox items").
 import type { InboxItem } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { devicePref } from "./devicePref.ts";
 
-/** An item with the space its agent lives in, by folder. */
-export interface SpaceItem extends InboxItem {
-  space: string;
-}
-
 /** Which item is open: ids alone, so it stays open while the list is read again. */
 export interface ItemRef {
-  space: string;
   agent: string;
   id: string;
 }
 
-export const sameItem = (a: ItemRef, b: ItemRef) => a.space === b.space && a.agent === b.agent && a.id === b.id;
+export const sameItem = (a: ItemRef, b: ItemRef) => a.agent === b.agent && a.id === b.id;
 
-/** An item among every space's, in a word: a list's key, and which card the keyboard is on. */
-export const itemKey = (item: ItemRef) => `${item.space}\n${item.agent}\n${item.id}`;
+/** An item among the workspace's, in a word: a list's key, and which card the keyboard is on. */
+export const itemKey = (item: ItemRef) => `${item.agent}\n${item.id}`;
 
-/** Every space's items in one list, the last updated first. */
-export function allItems(bySpace: Record<string, InboxItem[]>, spaces: string[]): SpaceItem[] {
-  return spaces
-    .flatMap((space) => (bySpace[space] ?? []).map((item) => ({ ...item, space })))
-    .sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
+/** The items, the last updated first. */
+export function lastUpdatedFirst(items: InboxItem[]): InboxItem[] {
+  return [...items].sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
 }
 
 /** Whether the Inbox lists the items made first at the top, as they came, or the newest. */
@@ -53,13 +45,13 @@ export const inboxLayout = devicePref<InboxLayout>(
  * The item one at a time shows: the one open, or else the one at `at` (where
  * the person left off), or the last when fewer are left; null with none.
  */
-export function shownOne(items: SpaceItem[], open: ItemRef | null, at: number): SpaceItem | null {
+export function shownOne(items: InboxItem[], open: ItemRef | null, at: number): InboxItem | null {
   const item = open && items.find((item) => sameItem(item, open));
   return item || items[Math.min(Math.max(at, 0), items.length - 1)] || null;
 }
 
 /** The item before `item` in `items` (`step` -1) or after it (1); null at either end. */
-export function stepFrom(items: SpaceItem[], item: ItemRef, step: -1 | 1): SpaceItem | null {
+export function stepFrom(items: InboxItem[], item: ItemRef, step: -1 | 1): InboxItem | null {
   const at = items.findIndex((other) => sameItem(other, item));
   return at < 0 ? null : (items[at + step] ?? null);
 }
@@ -70,7 +62,7 @@ export function oneStep(key: string): -1 | 1 | 0 {
 }
 
 /** The items in the order the Inbox lists them: by when they were made, in `order`. */
-export function ordered(items: SpaceItem[], order: InboxOrder = "oldest"): SpaceItem[] {
+export function ordered(items: InboxItem[], order: InboxOrder = "oldest"): InboxItem[] {
   return [...items].sort((a, b) => (order === "oldest" ? a.made - b.made : b.made - a.made) || a.id.localeCompare(b.id));
 }
 
@@ -132,14 +124,14 @@ export interface ItemAnswer extends ItemRef {
 export type Picks = Record<string, string[]>;
 
 /** An item as it stands now: once its agent updates it, what was chosen in it before no longer counts. */
-export const pickKey = (item: SpaceItem) => `${itemKey(item)}\n${item.updated}`;
+export const pickKey = (item: InboxItem) => `${itemKey(item)}\n${item.updated}`;
 
 /**
  * The options chosen in an item's decision: the person's choice, or else
  * what its agent recommends; none when neither. In the item's order, and
  * only what it offers.
  */
-export function chosenIn(item: SpaceItem, decision: Decision, picks: Picks): string[] {
+export function chosenIn(item: InboxItem, decision: Decision, picks: Picks): string[] {
   const picked =
     picks[pickKey(item)] ?? decision.options.filter((option) => option.recommended).map((option) => option.label);
   return decision.options.map((option) => option.label).filter((label) => picked.includes(label));
@@ -150,22 +142,22 @@ export function chosenIn(item: SpaceItem, decision: Decision, picks: Picks): str
  * each with what's chosen in it; `ready` once something is chosen in every
  * one. An item with one option alone, to agree to, is answered by itself.
  */
-export function answersFor(items: SpaceItem[], picks: Picks): { answers: ItemAnswer[]; ready: boolean } {
+export function answersFor(items: InboxItem[], picks: Picks): { answers: ItemAnswer[]; ready: boolean } {
   const answers = items.flatMap((item) => {
     const decision = decisionOf(item.decision);
     if (!decision || decision.options.length < 2) return [];
     const options = chosenIn(item, decision, picks);
-    return [{ space: item.space, agent: item.agent, id: item.id, options, said: saidOf(decision, options), task: item.task, step: item.step }];
+    return [{ agent: item.agent, id: item.id, options, said: saidOf(decision, options), task: item.task, step: item.step }];
   });
   return { answers, ready: answers.length > 0 && answers.every((answer) => answer.options.length > 0) };
 }
 
 /** What a key does in the Inbox: the keyboard on another card, a choice made, answers sent, or an item opened, chatted about or marked done. */
 export type InboxAction =
-  | { kind: "move"; to: SpaceItem }
-  | { kind: "pick"; item: SpaceItem; options: string[] }
+  | { kind: "move"; to: InboxItem }
+  | { kind: "pick"; item: InboxItem; options: string[] }
   | { kind: "send"; answers: ItemAnswer[] }
-  | { kind: "open" | "chat" | "done"; item: SpaceItem };
+  | { kind: "open" | "chat" | "done"; item: InboxItem };
 
 /**
  * What `key` does (as `KeyboardEvent.key`, in lower case; `mod` with ⌘ or
@@ -178,7 +170,7 @@ export type InboxAction =
 export function keyAction(
   key: string,
   mod: boolean,
-  items: SpaceItem[],
+  items: InboxItem[],
   cursor: string | null,
   picks: Picks,
 ): InboxAction | null {
@@ -205,8 +197,8 @@ export function keyAction(
     // One alone is what Enter agrees to.
     const answer = options.length === 1 ? [options[0].label] : chosen;
     if (!answer.length) return null;
-    const { space, agent, id, task, step } = item;
-    return { kind: "send", answers: [{ space, agent, id, options: answer, said: saidOf(decision, answer), task, step }] };
+    const { agent, id, task, step } = item;
+    return { kind: "send", answers: [{ agent, id, options: answer, said: saidOf(decision, answer), task, step }] };
   }
   const option = options.length > 1 && /^[1-9]$/.test(key) ? options[Number(key) - 1] : undefined;
   if (!option) return null;
@@ -276,7 +268,7 @@ export class Held {
 export function byAgent(answers: ItemAnswer[]): ItemAnswer[][] {
   const groups = new Map<string, ItemAnswer[]>();
   for (const answer of answers) {
-    const key = `${answer.space}\n${answer.agent}\n${answer.task ?? ""}`;
+    const key = `${answer.agent}\n${answer.task ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), answer]);
   }
   return [...groups.values()];

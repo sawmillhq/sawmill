@@ -21,30 +21,30 @@ import { type DropLine, type TreeDrag, useTreeDrag } from "./treeDrag.tsx";
 import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
 
 interface AgentListProps {
-  /** The workspace the window shows. */
+  /** The workspace the window shows, whose agent icons are files in it. */
   workspace: WorkspaceInfo;
-  /** Each workspace's agents, by its folder. */
-  agents: Record<string, AgentSummary[]>;
-  /** Each workspace's pages, by its folder: the skills are among them. */
-  pages: Record<string, PageSummary[]>;
+  /** Its agents. */
+  agents: AgentSummary[];
+  /** Its pages: the skills are among them. */
+  pages: PageSummary[];
   /** The agent whose page is open. */
-  open: { space: string; agent: string } | null;
+  open: string | null;
   /** The page open in the main pane: a skill, or a page under one. */
-  selected: { space: string; page: string } | null;
+  selected: string | null;
   /** Open an agent's page. */
-  onSelect: (space: string, id: string) => void;
+  onSelect: (id: string) => void;
   /** Open a skill, or a page under one. */
-  onOpenPage: (space: string, id: string) => void;
+  onOpenPage: (id: string) => void;
   /** Make a skill of `agent`, or with `parent` a page under that one. */
-  onNewSkill: (space: string, agent: string, parent?: string) => void;
+  onNewSkill: (agent: string, parent?: string) => void;
   /** Start a skill of `agent`. */
-  onRun: (space: string, agent: string, skill: PageSummary) => void;
-  /** Make a new agent in `space`. */
-  onNew: (space: string) => void;
+  onRun: (agent: string, skill: PageSummary) => void;
+  /** Make a new agent. */
+  onNew: () => void;
   /** A new chat with an agent. */
-  onChat: (space: string, id: string) => void;
+  onChat: (id: string) => void;
   /** Move a skill, or a page under one, as dragged. */
-  onMove: (space: string, id: string, move: PageMove) => void;
+  onMove: (id: string, move: PageMove) => void;
 }
 
 /** Where a skill's row starts, one level in from its agent's, as a page's under a page (PageTree.tsx). */
@@ -71,9 +71,6 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
     });
   const section = useRef<HTMLElement>(null);
   const rows = useRowMenus();
-  // The space of the page being dragged: it only moves within it.
-  const from = useRef("");
-  const [dragSpace, setDragSpace] = useState("");
 
   /** The drop at (x, y) for page `id`, dragged from `startX`, and where its line goes. */
   const dropAt = (id: string, x: number, y: number, startX: number): { drop: SkillDrop | null; line: DropLine | null } => {
@@ -84,13 +81,12 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
     const area = list?.getBoundingClientRect();
     if (!list || !nav || !box || !area || x < box.left || x > box.right || y > Math.min(box.bottom, area.bottom)) return nowhere;
     const origin = box.top - nav.scrollTop;
-    const all = (pages[from.current] ?? []).filter((p) => p.kind !== "row");
+    const all = pages.filter((p) => p.kind !== "row");
     // Every agent's row, and its skills' and their pages' rows (with a page).
     const rows = [...list.querySelectorAll<HTMLElement>("[data-row]")].map((el) => ({
       id: el.dataset.page ?? "",
       page: !!el.dataset.page,
       agent: el.dataset.agent!,
-      space: el.dataset.space!,
       parent: el.dataset.parent || null,
       depth: Number(el.dataset.depth ?? -1),
       rect: el.getBoundingClientRect(),
@@ -103,7 +99,7 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
       let first = at;
       while (first > 0 && rows[first - 1].page) first--;
       const agent = rows[first - 1];
-      if (!agent || agent.space !== from.current) return nowhere;
+      if (!agent) return nowhere;
       const below = rows[at]?.page ? rows[at] : null;
       const level = gapLevel(rows.slice(first, at), below, dragged, lower, side);
       const siblings = level.parent === null ? skillsOf(all, agent.agent) : all.filter((p) => p.parent === level.parent);
@@ -116,7 +112,6 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
     const at = rows.findIndex((r) => y < r.rect.bottom);
     if (at < 0) return rows.length ? gap(rows.length, true) : nowhere;
     const row = rows[at];
-    if (row.space !== from.current) return nowhere;
     const part = (y - row.rect.top) / row.rect.height;
     if (!row.page) {
       // An agent: one of its skills. Just above it, below the pages of the
@@ -135,50 +130,43 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
   const { drag, start, overlay } = useTreeDrag<SkillDrop, PageMove>({
     scroller: () => section.current?.closest<HTMLElement>(".tree") ?? null,
     dropAt,
-    plan: (id, drop) => planSkillMove(pages[from.current] ?? [], id, drop),
+    plan: (id, drop) => planSkillMove(pages, id, drop),
     folded: (drop) => {
-      const space = from.current;
-      const list = pages[space] ?? [];
       if ("agent" in drop && !("index" in drop)) {
-        const key = `${space}\n${drop.agent}`;
-        return closed.has(key) && skillsOf(list, drop.agent).length ? { key, open: () => fold(key, false) } : null;
+        const key = drop.agent;
+        return closed.has(key) && skillsOf(pages, drop.agent).length ? { key, open: () => fold(key, false) } : null;
       }
       if (!("inside" in drop)) return null;
-      const owner = list.find((p) => p.id === drop.inside)?.agent;
-      const key = `${space}\n${owner}\n${drop.inside}`;
-      return closed.has(key) && list.some((p) => p.parent === drop.inside && p.kind !== "row")
+      const owner = pages.find((p) => p.id === drop.inside)?.agent;
+      const key = `${owner}\n${drop.inside}`;
+      return closed.has(key) && pages.some((p) => p.parent === drop.inside && p.kind !== "row")
         ? { key, open: () => fold(key, false) }
         : null;
     },
     onDrop: (id, drop, move) => {
-      const space = from.current;
       // Open what it went into, so it can be seen there.
-      if ("agent" in drop) fold(`${space}\n${drop.agent}`, false);
+      if ("agent" in drop) fold(drop.agent, false);
       const into = "inside" in drop ? drop.inside : "parent" in drop ? drop.parent : null;
-      const owner = into && pages[space]?.find((p) => p.id === into)?.agent;
+      const owner = into && pages.find((p) => p.id === into)?.agent;
       if (into && owner) {
-        fold(`${space}\n${owner}`, false);
-        fold(`${space}\n${owner}\n${into}`, false);
+        fold(owner, false);
+        fold(`${owner}\n${into}`, false);
       }
-      onMove(space, id, move);
+      onMove(id, move);
     },
   });
 
-  const press = (e: ReactPointerEvent<HTMLElement>, space: string, page: PageSummary) => {
+  const press = (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => {
     // The row's other buttons do their own thing, and so do its menu and its title being edited;
     // its main one opens it on a click.
     const button = (e.target as HTMLElement).closest("button");
     if ((button && !button.classList.contains("row-button")) || inRowControl(e.target)) return;
-    from.current = space;
-    setDragSpace(space);
     start(e, page.id, page.title || "Untitled");
   };
 
-  const all = (agents[workspace.path] ?? [])
-    .map((agent) => ({ agent, space: workspace }))
-    .sort((a, b) => a.agent.name.localeCompare(b.agent.name, undefined, { sensitivity: "base" }));
+  const all = [...agents].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const newAgent = (className: string, content: ReactNode) => (
-    <button className={className} title="New agent" aria-label="New agent" onClick={() => onNew(workspace.path)}>
+    <button className={className} title="New agent" aria-label="New agent" onClick={onNew}>
       {content}
     </button>
   );
@@ -201,24 +189,22 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
       </div>
       {expanded && (
         <ul className="tree-level">
-          {all.map(({ agent, space }) => {
-            const key = `${space.path}\n${agent.id}`;
-            const shown = open?.space === space.path && open.agent === agent.id;
+          {all.map((agent) => {
+            const key = agent.id;
+            const shown = open === agent.id;
             const unfolded = !closed.has(key);
-            const list = pages[space.path] ?? [];
-            const skills = list.filter((p) => p.kind === "skill" && p.agent === agent.id);
+            const skills = pages.filter((p) => p.kind === "skill" && p.agent === agent.id);
             const rowKey = `agent\n${key}`;
             const icon = (
               <span className="tree-icon" aria-hidden>
-                <AgentIcon icon={agent.icon} agent={agent.id} workspace={space.path} size={16} />
+                <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
               </span>
             );
             return (
               <li key={key}>
                 <div
-                  className={"tree-row" + (shown ? " selected" : "") + (target(dragSpace === space.path ? drag : null, { agent: agent.id }) ? " drop-target" : "")}
+                  className={"tree-row" + (shown ? " selected" : "") + (target(drag, { agent: agent.id }) ? " drop-target" : "")}
                   data-row
-                  data-space={space.path}
                   data-agent={agent.id}
                   onContextMenu={rows.onContextMenu(rowKey)}
                 >
@@ -235,7 +221,7 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
                   {rows.renaming === rowKey ? (
                     <>
                       {icon}
-                      <RowTitleInput rows={rows} space={space.path} agent={agent} />
+                      <RowTitleInput rows={rows} agent={agent} />
                     </>
                   ) : (
                     <button
@@ -245,19 +231,19 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
                       onClick={() => {
                         // As with a page: clicking the open one again shows or hides its skills.
                         fold(key, shown && unfolded);
-                        onSelect(space.path, agent.id);
+                        onSelect(agent.id);
                       }}
                     >
                       {icon}
                       <span className="tree-title">{agent.name}</span>
                     </button>
                   )}
-                  <RowAgentMenu rows={rows} rowKey={rowKey} space={space.path} agent={agent} />
+                  <RowAgentMenu rows={rows} rowKey={rowKey} agent={agent} />
                   <button
                     className="icon-button row-action"
                     title={`New chat with ${agent.name}`}
                     aria-label={`New chat with ${agent.name}`}
-                    onClick={() => onChat(space.path, agent.id)}
+                    onClick={() => onChat(agent.id)}
                   >
                     <SquarePen size={14} />
                   </button>
@@ -267,7 +253,7 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
                     aria-label={`New skill for ${agent.name}`}
                     onClick={() => {
                       fold(key, false);
-                      onNewSkill(space.path, agent.id);
+                      onNewSkill(agent.id);
                     }}
                   >
                     <Plus size={14} />
@@ -276,20 +262,19 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
                 {unfolded && skills.length > 0 && (
                   <PagesUnder
                     pages={skills}
-                    all={list}
+                    all={pages}
                     depth={0}
-                    space={space.path}
                     agent={agent.id}
-                    drag={dragSpace === space.path ? drag : null}
-                    onPress={(e, page) => press(e, space.path, page)}
+                    drag={drag}
+                    onPress={press}
                     rows={rows}
                     label={`${agent.name}'s skills`}
-                    selected={selected?.space === space.path ? selected.page : null}
+                    selected={selected}
                     folded={(id) => closed.has(`${key}\n${id}`)}
                     onFold={(id, shut) => fold(`${key}\n${id}`, shut)}
-                    onOpen={(id) => onOpenPage(space.path, id)}
-                    onNew={(parent) => onNewSkill(space.path, agent.id, parent)}
-                    onRun={(skill) => onRun(space.path, agent.id, skill)}
+                    onOpen={onOpenPage}
+                    onNew={(parent) => onNewSkill(agent.id, parent)}
+                    onRun={(skill) => onRun(agent.id, skill)}
                   />
                 )}
               </li>
@@ -319,7 +304,6 @@ function PagesUnder({
   pages,
   all,
   depth,
-  space,
   agent,
   drag,
   onPress,
@@ -333,18 +317,17 @@ function PagesUnder({
   onRun,
 }: {
   pages: PageSummary[];
-  /** Every page of the space, to find the pages under these. */
+  /** Every page of the workspace, to find the pages under these. */
   all: PageSummary[];
   /** 0 for the skills, 1 for the pages under one, and so on. */
   depth: number;
-  space: string;
   /** Whose skills they are, or are under. */
   agent: string;
-  /** A page being dragged in this space. */
+  /** A page being dragged. */
   drag: Drag | null;
   /** A press on a row, which may become a drag. */
   onPress: (e: ReactPointerEvent<HTMLElement>, page: PageSummary) => void;
-  /** Its rows' menus, and the one being renamed, keyed by space and page. */
+  /** Its rows' menus, and the one being renamed, keyed by page. */
   rows: RowMenus;
   label: string;
   /** The page open in the main pane. */
@@ -364,7 +347,7 @@ function PagesUnder({
         const on = selected === page.id;
         const shown = !folded(page.id);
         const title = page.title || "Untitled";
-        const key = `${space}\n${page.id}`;
+        const key = page.id;
         return (
           <li key={page.id}>
             <div
@@ -376,7 +359,6 @@ function PagesUnder({
               }
               style={{ paddingLeft: rowStart(depth) }}
               data-row
-              data-space={space}
               data-agent={agent}
               data-page={page.id}
               data-parent={page.parent ?? ""}
@@ -397,7 +379,7 @@ function PagesUnder({
               {rows.renaming === key ? (
                 <>
                   <TreeIcon page={page} hasPages={under.length > 0} />
-                  <RowTitleInput rows={rows} space={space} page={page} />
+                  <RowTitleInput rows={rows} page={page} />
                 </>
               ) : (
                 <button
@@ -420,7 +402,7 @@ function PagesUnder({
                   <Play size={14} />
                 </button>
               )}
-              <RowPageMenu rows={rows} rowKey={key} space={space} page={page} />
+              <RowPageMenu rows={rows} rowKey={key} page={page} />
               <button
                 className="icon-button row-action"
                 title="New page"
@@ -438,7 +420,6 @@ function PagesUnder({
                 pages={under}
                 all={all}
                 depth={depth + 1}
-                space={space}
                 agent={agent}
                 drag={drag}
                 onPress={onPress}

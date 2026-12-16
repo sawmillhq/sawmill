@@ -2,9 +2,8 @@
 // task together under it, and the empty Inbox's overview of the tasks
 // (tasks-design.md, "In the Inbox").
 import type { ActivityRow } from "./activity.ts";
-import type { TaskStep, TaskSummary } from "./api.ts";
+import type { InboxItem, TaskStep, TaskSummary } from "./api.ts";
 import { devicePref } from "./devicePref.ts";
-import type { SpaceItem } from "./inbox.ts";
 
 /** Whether the Inbox shows items of one task together, under it, on this device: it does unless the person chose one list, from the Inbox's header. */
 export const inboxByTask = devicePref<"on" | "off">(
@@ -15,33 +14,31 @@ export const inboxByTask = devicePref<"on" | "off">(
 
 /** Items the Inbox lists together: those of one task, or an item of none alone. */
 export interface ItemGroup {
-  space: string;
   /** Null for an item of no task, or of one that's gone. */
   task: TaskSummary | null;
-  items: SpaceItem[];
+  items: InboxItem[];
 }
 
 /** The task `item` came from, if it's still there. */
-export function taskOf(item: SpaceItem, tasks: Record<string, TaskSummary[]>): TaskSummary | null {
-  return (item.task && tasks[item.space]?.find((task) => task.id === item.task)) || null;
+export function taskOf(item: InboxItem, tasks: TaskSummary[]): TaskSummary | null {
+  return (item.task && tasks.find((task) => task.id === item.task)) || null;
 }
 
 /**
  * `items` (in the order they're listed) with those of one task together,
  * where its first one is; an item of no task stands alone where it is.
  */
-export function byTask(items: SpaceItem[], tasks: Record<string, TaskSummary[]>): ItemGroup[] {
+export function byTask(items: InboxItem[], tasks: TaskSummary[]): ItemGroup[] {
   const groups: ItemGroup[] = [];
   const found = new Map<string, ItemGroup>();
   for (const item of items) {
     const task = taskOf(item, tasks);
-    const key = task && `${item.space}\n${task.id}`;
-    const group = key ? found.get(key) : undefined;
+    const group = task ? found.get(task.id) : undefined;
     if (group) group.items.push(item);
     else {
-      const made: ItemGroup = { space: item.space, task, items: [item] };
+      const made: ItemGroup = { task, items: [item] };
       groups.push(made);
-      if (key) found.set(key, made);
+      if (task) found.set(task.id, made);
     }
   }
   return groups;
@@ -55,7 +52,6 @@ export function stepsDone(task: TaskSummary): string | null {
 
 /** A task in the empty Inbox's overview, with a line on where it stands. */
 export interface TaskLine {
-  space: string;
   task: TaskSummary;
   line: string;
 }
@@ -76,34 +72,32 @@ const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /**
- * The overview of every open space's `tasks` (by folder), from Activity's
+ * The overview of the workspace's `tasks`, from Activity's
  * `rows`, which say which are at work and which stopped; the newest first.
  * A task done before today isn't in it.
  */
 export function overview(
-  tasks: Record<string, TaskSummary[]>,
+  tasks: TaskSummary[],
   rows: ActivityRow[],
   now = Date.now(),
   listed = NEXT_LISTED,
 ): Overview {
   const today = new Date(now);
-  const rowOf = (space: string, task: TaskSummary) => rows.find((row) => row.space === space && row.of?.task.id === task.id);
+  const rowOf = (task: TaskSummary) => rows.find((row) => row.of?.task.id === task.id);
   const working: TaskLine[] = [];
   const next: TaskLine[] = [];
   const done: TaskLine[] = [];
-  const all = Object.entries(tasks)
-    .flatMap(([space, list]) => list.map((task) => ({ space, task })))
-    .sort((a, b) => b.task.made - a.task.made);
-  for (const { space, task } of all) {
-    const row = rowOf(space, task);
+  const all = [...tasks].sort((a, b) => b.made - a.made);
+  for (const task of all) {
+    const row = rowOf(task);
     const open = task.steps.find((step) => step.done === null);
-    if (row?.state === "working") working.push({ space, task, line: atWork(row.of?.step ?? open ?? null) });
-    else if (open) next.push({ space, task, line: row?.state === "stuck" ? `Stopped at ${open.title}` : `Next: ${open.title}` });
+    if (row?.state === "working") working.push({ task, line: atWork(row.of?.step ?? open ?? null) });
+    else if (open) next.push({ task, line: row?.state === "stuck" ? `Stopped at ${open.title}` : `Next: ${open.title}` });
     else if (task.steps.length) {
       const last = Math.max(...task.steps.map((step) => step.done ?? 0));
       if (sameDay(new Date(last * 1000), today)) {
         const result = [...task.steps].reverse().find((step) => step.result)?.result;
-        done.push({ space, task, line: result ?? "Done" });
+        done.push({ task, line: result ?? "Done" });
       }
     }
   }

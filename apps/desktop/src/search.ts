@@ -5,7 +5,7 @@ import type { AgentSummary, PageSummary, TextMatch } from "./api.ts";
 import { ancestry, search as searchTitles, titleRank } from "./pageTree.ts";
 
 export type SearchAction =
-  | { kind: "openPage"; space: string; id: string; reveal?: string }
+  | { kind: "openPage"; id: string; reveal?: string }
   /** With `database`, a page that shows a new database. */
   | { kind: "createPage"; title: string; database?: boolean }
   /** In a new tab: a chat, starting with `draft` typed in. */
@@ -52,7 +52,7 @@ export function searchSections(
   inTab = false,
 ): SearchSection[] {
   const q = query.trim();
-  const { path: space, pages } = workspace;
+  const { pages } = workspace;
   const pathOf = (id: string) => ancestry(pages, id, workspace.agents).join(" / ") || undefined;
   const sections: SearchSection[] = [];
   if (inTab && !q) {
@@ -79,7 +79,7 @@ export function searchSections(
         pageIcon: page.icon ? { page: page.id, icon: page.icon } : undefined,
         title: page.title || "Untitled",
         detail: pathOf(page.id),
-        action: { kind: "openPage", space, id: page.id },
+        action: { kind: "openPage", id: page.id },
       })),
     });
   }
@@ -101,7 +101,7 @@ export function searchSections(
         title: page.title || "Untitled",
         detail: m.count > 1 ? `${m.count} matches` : undefined,
         snippet: { before: m.before, matched: m.matched, after: m.after },
-        action: { kind: "openPage", space, id: m.page, reveal: q },
+        action: { kind: "openPage", id: m.page, reveal: q },
       })),
     });
   }

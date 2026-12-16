@@ -27,7 +27,7 @@ export function ActivityView({
   onDelete,
 }: {
   rows: ActivityRow[];
-  agents: Record<string, AgentSummary[]>;
+  agents: AgentSummary[];
   onOpen: (row: ActivityRow) => void;
   onDelete: (row: ActivityRow) => void;
 }) {
@@ -58,7 +58,7 @@ export function ActivityView({
             </h2>
             <ul className="chat-list">
               {group.map((row) => (
-                <li key={`${row.space}\n${row.id}`} className="chat-list-item">
+                <li key={row.id} className="chat-list-item">
                   <button className="chat-list-open" onClick={() => onOpen(row)}>
                     <span className="chat-list-icon" aria-hidden>
                       <WhoIcon agents={agents} who={row} size={16} />

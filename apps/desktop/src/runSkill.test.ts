@@ -46,8 +46,8 @@ it("runs a skill from its row in the sidebar, not a page under it", () => {
     root.render(
       createElement(AgentList, {
         workspace: { path: SPACE, name: "Team" } as WorkspaceInfo,
-        agents: { [SPACE]: [agent] },
-        pages: { [SPACE]: [triage, policy] },
+        agents: [agent],
+        pages: [triage, policy],
         open: null,
         selected: null,
         onSelect: noop,
@@ -62,7 +62,7 @@ it("runs a skill from its row in the sidebar, not a page under it", () => {
   );
   expect(document.querySelector("[aria-label='Run Policy']")).toBeNull();
   act(() => document.querySelector<HTMLButtonElement>("[aria-label='Run Triage']")!.click());
-  expect(onRun).toHaveBeenCalledWith(SPACE, "mail", triage);
+  expect(onRun).toHaveBeenCalledWith("mail", triage);
 });
 
 /** What was asked of the AI, as the backend got it. */

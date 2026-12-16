@@ -347,6 +347,31 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
   expect(document.querySelector(".banner-error")).toBeNull();
 });
 
+it("opens the tabs kept when each place said its workspace, as they were", async () => {
+  const tab = (place: object) => ({ places: [place], at: 0 });
+  localStorage.setItem(
+    `sawmill.tabs.${SPACE}`,
+    JSON.stringify({
+      at: 2,
+      tabs: [
+        tab({ kind: "page", space: SPACE, page: "notes" }),
+        tab({ kind: "agent", space: SPACE, agent: "mail" }),
+        tab({ kind: "chat", space: SPACE, chat: "t1", agent: null }),
+      ],
+    }),
+  );
+  await act(async () => root.render(createElement("div", null, createElement(App), createElement(Dialogs))));
+  await showing("chat", "Work");
+  const tabs = () => [...document.querySelectorAll<HTMLElement>("[role='tab']")];
+  await vi.waitFor(() => expect(tabs().map((t) => t.textContent)).toEqual(["Notes", "Mail", "Plan the week"]));
+  await click(tabs()[0]);
+  await showing("page", "Library");
+  await click(tabs()[1]);
+  await showing("agent", "Work");
+  expect(missing).toEqual([]);
+  expect(document.querySelector(".banner-error")).toBeNull();
+});
+
 describe("moving the page to the Trash", () => {
   const trash = () =>
     act(async () => {

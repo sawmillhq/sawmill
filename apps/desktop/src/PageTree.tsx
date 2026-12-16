@@ -178,7 +178,7 @@ export function PageTree({
     start(e, page.id, page.title || "Untitled");
   };
 
-  // Its space, for "Open in new tab" (NewTabMenu.tsx).
+  // The workspace, whose folders these are.
   const space = useContext(SpaceContext) ?? undefined;
   const dragged = folders.find((f) => f.id === order.drag?.key);
   return (
@@ -205,7 +205,7 @@ export function PageTree({
                 />
               )}
               {open && top.length > 0 && (
-                <ul className="tree-level" role="tree" aria-label={folder?.name} data-space={space}>
+                <ul className="tree-level" role="tree" aria-label={folder?.name}>
                   {top.map((page) => (
                     <TreeItem
                       key={page.id}
@@ -301,7 +301,6 @@ function TreeItem({
   const open = !closed.has(page.id);
   const kids = children.get(page.id) ?? [];
   const target = drag?.drop && "inside" in drag.drop && drag.drop.inside === page.id;
-  const space = useContext(SpaceContext) ?? "";
   return (
     <li role="treeitem" aria-expanded={kids.length ? open : undefined} aria-selected={page.id === selected}>
       <div
@@ -332,11 +331,11 @@ function TreeItem({
         )}
         <TreeIcon page={page} hasPages={kids.length > 0} />
         {rows.renaming === page.id ? (
-          <RowTitleInput rows={rows} space={space} page={page} />
+          <RowTitleInput rows={rows} page={page} />
         ) : (
           <span className={"tree-title" + (page.title ? "" : " untitled")}>{page.title || "Untitled"}</span>
         )}
-        <RowPageMenu rows={rows} rowKey={page.id} space={space} page={page} />
+        <RowPageMenu rows={rows} rowKey={page.id} page={page} />
         <button
           className="icon-button row-action"
           title="Add a page or database inside"

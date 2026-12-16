@@ -3,12 +3,10 @@
 // it. A conversation opens beside the task; a new one can start on any
 // step, and a step can be said to be done.
 import { Check, Circle, MessageSquarePlus, Minus } from "lucide-react";
-import { useContext } from "react";
 import { type ActivityRow, whoName } from "./activity.ts";
 import { StateSign, WhoIcon } from "./Activity.tsx";
 import type { AgentSummary, OnTask, TaskStep, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
-import { SpaceContext } from "./space.ts";
 
 /** Where a step stands, from whether it's done and its conversations. */
 function stepState(step: TaskStep, chats: ActivityRow[]): { state: ActivityRow["state"] | "open" | "skipped"; text: string } {
@@ -28,13 +26,13 @@ export function TaskSteps({
   onChat,
   onDone,
 }: {
-  /** A task of the space at hand. */
+  /** A task of the workspace at hand. */
   task: TaskSummary;
   /** Its conversations on this device, the newest first. */
   chats: ActivityRow[];
-  agents: Record<string, AgentSummary[]>;
+  agents: AgentSummary[];
   /** The conversation beside, if any: its row is marked. */
-  showing: { space: string; chat: string } | null;
+  showing: string | null;
   /**
    * The conversation beside, with `chat` one of the task's, or a new one
    * on step `task` with its agent (Sawyer for a person's step).
@@ -43,14 +41,13 @@ export function TaskSteps({
   /** The person says a step is done. */
   onDone: (on: OnTask) => void;
 }) {
-  const space = useContext(SpaceContext)!;
   return (
     <section className="task-steps" aria-label="Steps">
       <ul className="task-step-list">
         {task.steps.map((step) => {
           const under = chats.filter((c) => c.step === step.id);
           const { state, text } = stepState(step, under);
-          const who = { space, agent: step.agent };
+          const who = { agent: step.agent };
           return (
             <li key={step.id} className={"task-step" + (state === "done" ? " task-step-done" : state === "skipped" ? " task-step-skipped" : "")}>
               <div className="task-step-row">
@@ -79,7 +76,7 @@ export function TaskSteps({
               </div>
               <ul className="task-step-chats" aria-label={`Conversations on “${step.title || "Untitled"}”`}>
                 {under.map((chat) => {
-                  const on = showing?.space === chat.space && showing.chat === chat.id;
+                  const on = showing === chat.id;
                   return (
                     <li key={chat.id}>
                       <button

@@ -2,9 +2,9 @@
 // workspace's tasks that are done, which leave Activity (activity.ts), the last
 // done first. One opens as the task, where it can be opened again.
 import { CircleCheckBig } from "lucide-react";
-import { type DoneTask, doneAt } from "./activity.ts";
+import { doneAt } from "./activity.ts";
 import { WhoIcon } from "./Activity.tsx";
-import type { AgentSummary } from "./api.ts";
+import type { AgentSummary, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { useKeptPlace } from "./pageScroll.ts";
 
@@ -13,9 +13,9 @@ export function DoneTasksView({
   agents,
   onOpen,
 }: {
-  tasks: DoneTask[];
-  agents: Record<string, AgentSummary[]>;
-  onOpen: (space: string, task: string) => void;
+  tasks: TaskSummary[];
+  agents: AgentSummary[];
+  onOpen: (task: string) => void;
 }) {
   useKeptPlace("done");
   if (!tasks.length) {
@@ -35,12 +35,12 @@ export function DoneTasksView({
         <h1 className="page-title">Done tasks</h1>
       </header>
       <ul className="chat-list" aria-label="Done tasks">
-        {tasks.map(({ space, task }) => {
+        {tasks.map((task) => {
           const skipped = task.steps.filter((s) => s.skipped !== null).length;
-          const who = { space, agent: task.steps[0]?.agent ?? null };
+          const who = { agent: task.steps[0]?.agent ?? null };
           return (
-            <li key={`${space}\n${task.id}`} className="chat-list-item">
-              <button className="chat-list-open" onClick={() => onOpen(space, task.id)}>
+            <li key={task.id} className="chat-list-item">
+              <button className="chat-list-open" onClick={() => onOpen(task.id)}>
                 <span className="chat-list-icon" aria-hidden>
                   <WhoIcon agents={agents} who={who} size={16} />
                 </span>

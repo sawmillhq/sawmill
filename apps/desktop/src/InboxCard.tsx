@@ -2,13 +2,14 @@
 // item says (its summary, why it needs you, its text and facts, long text
 // folded), and what it asks, to answer right there (InboxView.tsx). The
 // blocks and the decision are drawn the same in the item opened.
-import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, MessageSquare } from "lucide-react";
-import type { AgentSummary } from "./api.ts";
+import type { AgentSummary, InboxItem } from "./api.ts";
 import { answerHtml } from "./chat.ts";
 import { AgentIcon } from "./IconPicker.tsx";
-import { type Decision, type SpaceItem, blockOf, decisionOf, itemWhen, wasUpdated } from "./inbox.ts";
+import { type Decision, blockOf, decisionOf, itemWhen, wasUpdated } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
+import { SpaceContext } from "./space.ts";
 
 /** Who an item is from: its agent. */
 export interface From {
@@ -29,7 +30,7 @@ export function Card({
   onOpenLink,
   task,
 }: {
-  item: SpaceItem;
+  item: InboxItem;
   from: From;
   /** The title of the task it came from, to name on its line; none when it's said elsewhere. */
   task?: string;
@@ -44,6 +45,7 @@ export function Card({
   onDone: () => void;
   onOpenLink: (href: string) => void;
 }) {
+  const workspace = useContext(SpaceContext)!;
   const decision = useMemo(() => decisionOf(item.decision), [item.decision]);
   const { agent, name } = from;
   const li = useRef<HTMLLIElement>(null);
@@ -56,7 +58,7 @@ export function Card({
       <div className="inbox-card-top">
         <button className="inbox-row" title="Open it, with all of its context (O)" onClick={onOpen}>
           <span className="inbox-row-icon" aria-hidden>
-            <AgentIcon icon={agent?.icon ?? null} agent={item.agent} workspace={item.space} size={20} />
+            <AgentIcon icon={agent?.icon ?? null} agent={item.agent} workspace={workspace} size={20} />
           </span>
           <span className="inbox-row-text">
             <span className="inbox-row-top">

@@ -19,23 +19,23 @@ export function SchedulesView({
   onError,
 }: {
   workspace: WorkspaceInfo;
-  agents: Record<string, AgentSummary[]>;
-  pages: Record<string, PageSummary[]>;
+  agents: AgentSummary[];
+  pages: PageSummary[];
   /** Open a skill's page. */
-  onOpen: (space: string, skill: string) => void;
+  onOpen: (skill: string) => void;
   onNew: () => void;
-  /** A schedule in `space` changed: its agents are to be read again. */
-  onChanged: (space: string) => void;
+  /** A schedule changed: the agents are to be read again. */
+  onChanged: () => void;
   onError: (message: string) => void;
 }) {
   const now = Date.now();
-  const rows = allSchedules([workspace.path], agents, pages, now);
-  const act = (row: ScheduleRow, what: string, call: () => Promise<void>) =>
-    call().then(() => onChanged(row.space), (e) => onError(failed(what, e)));
+  const rows = allSchedules(agents, pages, now);
+  const at = spaceApi(workspace.path).agents;
+  const act = (what: string, call: () => Promise<void>) => call().then(onChanged, (e) => onError(failed(what, e)));
   const onTake = (row: ScheduleRow) =>
-    void act(row, "move the schedule to this device", () => spaceApi(row.space).agents.takeSchedule(row.agent.id, row.skill.id));
+    void act("move the schedule to this device", () => at.takeSchedule(row.agent.id, row.skill.id));
   const onRemove = (row: ScheduleRow) =>
-    void act(row, "remove the schedule", () => spaceApi(row.space).agents.setSchedule(row.agent.id, row.skill.id, [], []));
+    void act("remove the schedule", () => at.setSchedule(row.agent.id, row.skill.id, [], []));
   useKeptPlace("schedules");
   const newButton = (primary: boolean) => (
     <button className={primary ? "button primary" : "button"} onClick={onNew}>
@@ -65,10 +65,10 @@ export function SchedulesView({
         {rows.map((row) => {
           const title = row.skill.title || "Untitled";
           return (
-            <li key={`${row.space}\n${row.agent.id}\n${row.skill.id}`} className="chat-list-item">
-              <button className="chat-list-open" onClick={() => onOpen(row.space, row.skill.id)}>
+            <li key={`${row.agent.id}\n${row.skill.id}`} className="chat-list-item">
+              <button className="chat-list-open" onClick={() => onOpen(row.skill.id)}>
                 <span className="chat-list-icon" aria-hidden>
-                  <AgentIcon icon={row.agent.icon} workspace={row.space} agent={row.agent.id} size={16} />
+                  <AgentIcon icon={row.agent.icon} workspace={workspace.path} agent={row.agent.id} size={16} />
                 </span>
                 <span className="chat-list-text">
                   <span className="chat-list-title">{title}</span>

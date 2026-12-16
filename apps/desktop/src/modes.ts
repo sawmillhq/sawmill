@@ -68,7 +68,8 @@ export function useSidebarMode(mode: Mode, tab: number | undefined) {
 /** What a mode had beside its main pane when it was left: where the conversation was, and which one. */
 export interface Left {
   chat: ChatPlace;
-  showing: { space: string; chat: string } | null;
+  /** The chat shown. */
+  showing: string | null;
 }
 
 export const NOTHING_LEFT: Left = { chat: "off", showing: null };
@@ -105,11 +106,4 @@ export function useLeft(mode: Mode, chat: ChatPlace, showing: Left["showing"]): 
   if (was.mode !== mode) left.current[was.mode] = leave(left.current[was.mode], was.chat, was.showing);
   seen.current = { mode, chat, showing };
   return left.current;
-}
-
-/** The space a place is in, when it says: a page, an agent, a conversation, an Inbox item. */
-export function spaceOf(place: Place | null): string | null {
-  if (place?.kind === "page" || place?.kind === "agent") return place.space;
-  if (place?.kind === "chat") return place.space ?? null;
-  return place?.kind === "inbox" ? (place.item?.space ?? null) : null;
 }

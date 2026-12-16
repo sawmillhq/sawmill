@@ -131,7 +131,7 @@ export function useStartPlace(
     if (chatPlace.get() !== "main") {
       lastAgent.current = readLastAgent(space);
       const last = readLastPage(space);
-      if (!lastAgent.current && last && pages.some((p) => p.id === last)) showLast({ kind: "page", space, page: last });
+      if (!lastAgent.current && last && pages.some((p) => p.id === last)) showLast({ kind: "page", page: last });
     }
     setListed(true);
   }, [listed, pages, agents, space]);
@@ -139,58 +139,48 @@ export function useStartPlace(
     const last = lastAgent.current;
     if (!last || !agents) return;
     lastAgent.current = null;
-    if (agents.some((a) => a.id === last)) showLast({ kind: "agent", space, agent: last });
+    if (agents.some((a) => a.id === last)) showLast({ kind: "agent", agent: last });
     else {
       // It's gone: the last page, then.
       keepLastAgent(space, null);
       const page = readLastPage(space);
-      if (page && pages?.some((p) => p.id === page)) showLast({ kind: "page", space, page });
+      if (page && pages?.some((p) => p.id === page)) showLast({ kind: "page", page });
     }
   }, [listed, agents]);
   return listed;
 }
 
 /**
- * Notes where the window is as it changes: the page open (`selected`), the
- * agent's page open (`agent`), and the workspace (`space`).
+ * Notes where the window is in workspace `space` as it changes: the page
+ * open (`selected`) and the agent's page open (`agent`).
  */
-export function useKeepPlace(
-  selected: { space: string; page: string } | null,
-  agent: { space: string; agent: string } | null,
-  space: string,
-) {
+export function useKeepPlace(selected: string | null, agent: string | null, space: string) {
   useEffect(() => {
     if (!selected) return;
-    keepLastPage(selected.space, selected.page);
-    keepLastAgent(selected.space, null);
+    keepLastPage(space, selected);
+    keepLastAgent(space, null);
   }, [selected]);
   useEffect(() => {
-    if (agent) keepLastAgent(agent.space, agent.agent);
+    if (agent) keepLastAgent(space, agent);
   }, [agent]);
   useEffect(() => keepLastSpace(space), [space]);
 }
 
 /**
  * Closes the open page (`selected`) or agent's page (`agent`) once it's
- * gone: deleted here or by a sync, or its space closed (`open`, the open
- * spaces' folders).
+ * gone from the workspace's lists: deleted here or by a sync.
  */
 export function useCloseGone(
-  selected: { space: string; page: string } | null,
-  agent: { space: string; agent: string } | null,
-  lists: { pages: Record<string, PageSummary[]>; agents: Record<string, AgentSummary[]>; open: string[] },
+  selected: string | null,
+  agent: string | null,
+  lists: { pages: PageSummary[] | undefined; agents: AgentSummary[] | undefined },
   close: () => void,
 ) {
-  const { pages, agents, open } = lists;
-  const openKey = open.join("\n");
+  const { pages, agents } = lists;
   useEffect(() => {
-    if (!selected) return;
-    const list = pages[selected.space];
-    if (!open.includes(selected.space) || (list?.length && !list.some((p) => p.id === selected.page))) close();
-  }, [pages, selected, openKey]);
+    if (selected && pages?.length && !pages.some((p) => p.id === selected)) close();
+  }, [pages, selected]);
   useEffect(() => {
-    if (!agent) return;
-    const list = agents[agent.space];
-    if (!open.includes(agent.space) || (list && !list.some((a) => a.id === agent.agent))) close();
-  }, [agents, agent, openKey]);
+    if (agent && agents && !agents.some((a) => a.id === agent)) close();
+  }, [agents, agent]);
 }

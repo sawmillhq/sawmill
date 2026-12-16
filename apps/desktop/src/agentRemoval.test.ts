@@ -17,13 +17,13 @@ const { agentActions } = await import("./agentRemoval.ts");
 const agent = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
 const actions = () =>
   agentActions({
-    agents: { "/s": [agent("open"), agent("other")] },
-    spaces: ["/s"],
-    selectAgent: async (_, id) => void calls.push(`select ${id}`),
+    space: "/s",
+    agents: [agent("open"), agent("other")],
+    selectAgent: async (id) => void calls.push(`select ${id}`),
     openInbox: async () => void calls.push("inbox"),
-    reload: async (space) => void calls.push(`reload ${space}`),
+    reload: async () => void calls.push("reload"),
     setError: (message) => void (message && calls.push(message)),
-    open: { space: "/s", agent: "open" },
+    open: "open",
     chat: () => {},
     newSkill: async () => {},
     agentChanged: () => void calls.push("changed"),
@@ -34,16 +34,16 @@ beforeEach(() => {
 });
 
 test("an agent that isn't open goes to the Trash after asking, and what's shown stays", async () => {
-  actions().remove("/s", "other");
-  await vi.waitFor(() => expect(calls).toEqual(["ask", "remove other", "reload /s"]));
+  actions().remove("other");
+  await vi.waitFor(() => expect(calls).toEqual(["ask", "remove other", "reload"]));
 });
 
 test("the open agent's page gives way to another agent first", async () => {
-  actions().remove("/s", "open");
-  await vi.waitFor(() => expect(calls).toEqual(["ask", "select other", "remove open", "reload /s"]));
+  actions().remove("open");
+  await vi.waitFor(() => expect(calls).toEqual(["ask", "select other", "remove open", "reload"]));
 });
 
 test("renaming the open agent shows the name on its page too", async () => {
-  actions().rename("/s", "open", "Postman");
+  actions().rename("open", "Postman");
   await vi.waitFor(() => expect(calls).toEqual(["set open name Postman", "changed"]));
 });

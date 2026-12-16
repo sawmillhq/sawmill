@@ -15,29 +15,28 @@ describe("chatPlaceOf", () => {
 });
 
 describe("sidePageShown", () => {
-  const row = { space: "/s", host: pageHost("videos"), page: "ep42" };
+  const row = { host: pageHost("videos"), page: "ep42" };
 
   it("shows a row while its database is in the main pane", () => {
-    expect(sidePageShown(row, "/s", pageHost("videos"))).toBe("ep42");
+    expect(sidePageShown(row, pageHost("videos"))).toBe("ep42");
   });
 
   it("puts it away when something else takes the main pane", () => {
-    expect(sidePageShown(row, "/s", pageHost("scripts"))).toBeNull();
-    expect(sidePageShown(row, "/s", WORK_HOST)).toBeNull();
-    expect(sidePageShown(row, "/s", null)).toBeNull();
-    expect(sidePageShown(row, "/other", pageHost("videos"))).toBeNull();
-    expect(sidePageShown(null, "/s", pageHost("videos"))).toBeNull();
+    expect(sidePageShown(row, pageHost("scripts"))).toBeNull();
+    expect(sidePageShown(row, WORK_HOST)).toBeNull();
+    expect(sidePageShown(row, null)).toBeNull();
+    expect(sidePageShown(null, pageHost("videos"))).toBeNull();
   });
 
   it("shows a page beside the conversation that changed it", () => {
-    const changed = { space: "/s", host: WORK_HOST, page: "ep42" };
-    expect(sidePageShown(changed, "/s", WORK_HOST)).toBe("ep42");
-    expect(sidePageShown(changed, "/s", pageHost("ep42"))).toBeNull();
+    const changed = { host: WORK_HOST, page: "ep42" };
+    expect(sidePageShown(changed, WORK_HOST)).toBe("ep42");
+    expect(sidePageShown(changed, pageHost("ep42"))).toBeNull();
   });
 
   it("never shows the main pane's own page beside it", () => {
-    const itself = { space: "/s", host: pageHost("videos"), page: "videos" };
-    expect(sidePageShown(itself, "/s", pageHost("videos"))).toBeNull();
+    const itself = { host: pageHost("videos"), page: "videos" };
+    expect(sidePageShown(itself, pageHost("videos"))).toBeNull();
   });
 });
 

@@ -1,25 +1,25 @@
-// "Activity" in Work's sidebar (product-design.md, "The sidebar"): every
-// space's tasks and the conversations of none as a list, a task's
+// "Activity" in Work's sidebar (product-design.md, "The sidebar"): the
+// workspace's tasks and the conversations of none as a list, a task's
 // conversations folding out under it, with the whole of it in the main pane
 // (ActivityView.tsx) and the tasks that are done in a list of their own
 // (DoneTasksView.tsx), and the button that starts a new one with whoever
 // was talked to last. The logic is in activity.ts.
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Activity as ActivityIcon, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Sparkles } from "lucide-react";
-import { type ActivityRow, type Who, agentOf, chatKey, listed, whoName } from "./activity.ts";
+import { type ActivityRow, type Who, agentOf, listed, whoName } from "./activity.ts";
 import type { AgentSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { activityListOpen } from "./preferences.ts";
+import { SpaceContext } from "./space.ts";
 
-type Agents = Record<string, AgentSummary[]>;
-
-/** Sawyer's picture, or an agent's. */
-export function WhoIcon({ agents, who, size }: { agents: Agents; who: Who; size: number }) {
+/** Sawyer's picture, or an agent's of the workspace below `SpaceContext`. */
+export function WhoIcon({ agents, who, size }: { agents: AgentSummary[]; who: Who; size: number }) {
+  const workspace = useContext(SpaceContext);
   const agent = agentOf(agents, who);
-  return agent ? (
-    <AgentIcon icon={agent.icon} agent={agent.id} workspace={who.space} size={size} />
+  return agent && workspace ? (
+    <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={size} />
   ) : (
     <Sparkles className="who-sawyer" size={size} />
   );
@@ -48,10 +48,10 @@ export function StateSign({ state }: { state: ActivityRow["state"] }) {
 }
 
 /**
- * "Activity": every space's conversations, those that wait for the person
+ * "Activity": the workspace's conversations, those that wait for the person
  * first, then those at work, then the last that finished, and under them a
  * row for all of them (ActivityView.tsx). A new chat starts from the
- * button at the top of Work's sidebar. It folds away as a space does, and
+ * button at the top of Work's sidebar. It folds away as a folder does, and
  * then the header has the sign of one that waits or is at work.
  */
 export function ActivityList({
@@ -65,11 +65,11 @@ export function ActivityList({
   done,
 }: {
   rows: ActivityRow[];
-  agents: Agents;
+  agents: AgentSummary[];
   /** The conversation that fills the main pane. */
-  showing: { space: string; chat: string } | null;
+  showing: string | null;
   /** The task open in the main pane. */
-  openTask?: { space: string; task: string } | null;
+  openTask?: string | null;
   /** The Activity view, with every conversation, is what's open. */
   allOpen: boolean;
   onOpen: (row: ActivityRow) => void;
@@ -85,8 +85,8 @@ export function ActivityList({
   // newest conversation is, whose id it has: that conversation's own row under it is.
   const isOn = (row: ActivityRow) =>
     row.of && row.of.chats.length > 1
-      ? openTask?.space === row.space && openTask.task === row.of.task.id
-      : showing?.space === row.space && showing.chat === row.id;
+      ? openTask === row.of.task.id
+      : showing === row.id;
   // A function, not a component: a component made in each render would be a new one, and lose the focus.
   /** `onClick`: also done on a click, before opening it (a task's folding). */
   const rowButton = (row: ActivityRow, className: string, onClick?: () => void) => {
@@ -136,7 +136,7 @@ export function ActivityList({
       {expanded && (rows.length > 0 || done.count > 0) && (
         <ul className="tree-level">
           {shown.rows.map((row) => {
-            const key = chatKey(row);
+            const key = row.id;
             const under = row.of && row.of.chats.length > 1 ? row.of.chats : null;
             const unfolded = !!under && unfoldedTasks.has(key);
             const fold = (to = !unfolded) =>
@@ -167,7 +167,7 @@ export function ActivityList({
                 {unfolded && under && (
                   <ul className="tree-level activity-under" aria-label={`Conversations of “${row.title || "Untitled"}”`}>
                     {under.map((chat) => (
-                      <li key={chatKey(chat)}>
+                      <li key={chat.id}>
                         {rowButton(chat, "tree-row row-button")}
                       </li>
                     ))}

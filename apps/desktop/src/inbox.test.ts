@@ -1,10 +1,8 @@
 import { expect, test, vi } from "vitest";
 import type { InboxItem } from "./api.ts";
 import {
-  type SpaceItem,
   HOLD_MS,
   Held,
-  allItems,
   answersFor,
   blockOf,
   byAgent,
@@ -15,6 +13,7 @@ import {
   itemKey,
   itemWhen,
   keyAction,
+  lastUpdatedFirst,
   oneStep,
   ordered,
   pickKey,
@@ -39,18 +38,9 @@ const item = (id: string, more: Partial<InboxItem> = {}): InboxItem => ({
   ...more,
 });
 
-test("every open space's items make one list, the last updated first", () => {
-  const bySpace = {
-    "/private": [item("a", { updated: 300 }), item("b", { updated: 100 })],
-    "/content": [item("c", { updated: 200 })],
-    "/closed": [item("d", { updated: 900 })],
-  };
-  const all = allItems(bySpace, ["/private", "/content", "/new"]);
-  expect(all.map((i) => [i.id, i.space])).toEqual([
-    ["a", "/private"],
-    ["c", "/content"],
-    ["b", "/private"],
-  ]);
+test("the items are listed the last updated first", () => {
+  const items = [item("b", { updated: 100 }), item("a", { updated: 300 }), item("c", { updated: 200 })];
+  expect(lastUpdatedFirst(items).map((i) => i.id)).toEqual(["a", "c", "b"]);
 });
 
 test("only what waits for a person is in the Inbox: an item that's only to read is not", () => {
@@ -61,10 +51,7 @@ test("only what waits for a person is in the Inbox: an item that's only to read 
 });
 
 test("the Inbox lists items as they came, or the newest first", () => {
-  const all = allItems(
-    { "/s": [item("2", { made: 200, updated: 900 }), item("1", { made: 100 }), item("3", { made: 300 })] },
-    ["/s"],
-  );
+  const all = lastUpdatedFirst([item("2", { made: 200, updated: 900 }), item("1", { made: 100 }), item("3", { made: 300 })]);
   expect(ordered(all).map((i) => i.id)).toEqual(["1", "2", "3"]);
   expect(ordered(all, "newest").map((i) => i.id)).toEqual(["3", "2", "1"]);
 });
@@ -94,18 +81,13 @@ test("what an agent recommends is chosen until the person chooses, and all of it
   expect(decisionOf({ question: "Which?", options: both, multiple: true })?.options[1]).toEqual({ label: "B", recommended: true });
   expect(decisionOf({ question: "Send?", options: [{ label: "Send", recommended: true }] })?.options).toEqual([{ label: "Send" }]);
 
-  const items = allItems(
-    {
-      "/s": [
+  const items = lastUpdatedFirst([
         item("hook", { agent: "coach", decision: { question: "Which?", options: ab } }),
         item("open", { agent: "coach", decision: { question: "Which?", options: [{ label: "A" }, { label: "B" }] } }),
         item("extras", { agent: "email", decision: { question: "Which ones?", options: both, multiple: true } }),
         item("agree", { agent: "email", decision: { question: "Send?", options: [{ label: "Send" }] } }),
         item("read", { agent: "email" }),
-      ],
-    },
-    ["/s"],
-  );
+      ]);
   const [, extras, hook, open] = items;
   // Nothing is chosen where nothing is recommended, so not all can be sent yet.
   const before = answersFor(items, {});
@@ -135,19 +117,14 @@ test("what an agent recommends is chosen until the person chooses, and all of it
 });
 
 test("the keyboard moves between cards, chooses, sends, opens, chats and marks done", () => {
-  const items = allItems(
-    {
-      "/s": [
+  const items = lastUpdatedFirst([
         item("a", { updated: 400, decision: { question: "Which?", options: [{ label: "A" }, { label: "B", recommended: true }, { label: "C" }] } }),
         item("b", { updated: 300, decision: { question: "Which ones?", options: [{ label: "X" }, { label: "Y" }], multiple: true } }),
         item("c", { updated: 200, decision: { question: "Send?", options: [{ label: "Send it" }] } }),
         item("d", { updated: 100 }),
-      ],
-    },
-    ["/s"],
-  );
+      ]);
   const [a, b, c, d] = items;
-  const on = (key: string, cursor: SpaceItem | null, picks = {}, mod = false) =>
+  const on = (key: string, cursor: InboxItem | null, picks = {}, mod = false) =>
     keyAction(key, mod, items, cursor && itemKey(cursor), picks);
 
   // The first key lands on the first card; the ends hold.
@@ -194,7 +171,7 @@ test("answers wait a moment before they go, and can be taken back", () => {
   const held = new Held((answers) => sent.push(answers.map((a) => a.id)));
   let changes = 0;
   held.subscribe(() => changes++);
-  const answer = (id: string) => ({ space: "/s", agent: "email", id, options: ["A"], said: "Which? A" });
+  const answer = (id: string) => ({ agent: "email", id, options: ["A"], said: "Which? A" });
 
   held.hold([answer("a"), answer("b")]);
   expect(held.all().map((a) => a.id)).toEqual(["a", "b"]);
@@ -247,27 +224,26 @@ test("an item says when it was last written, and whether that was an update", ()
   expect(itemWhen(updated, now, "en-GB")).toBe("Yesterday");
 });
 
-test("an open item is found again by its space, agent and id", () => {
-  const ref = { space: "/s", agent: "email", id: "a" };
+test("an open item is found again by its agent and id", () => {
+  const ref = { agent: "email", id: "a" };
   expect(sameItem(ref, { ...ref })).toBe(true);
-  expect(sameItem(ref, { ...ref, space: "/t" })).toBe(false);
   expect(sameItem(ref, { ...ref, agent: "coach" })).toBe(false);
   expect(sameItem(ref, { ...ref, id: "b" })).toBe(false);
 });
 
 test("one at a time shows the item open, or the one where the person left off", () => {
-  const items: SpaceItem[] = ["a", "b", "c"].map((id) => ({ ...item(id), space: "/s" }));
-  expect(shownOne(items, { space: "/s", agent: "email", id: "b" }, 0)?.id).toBe("b");
+  const items: InboxItem[] = ["a", "b", "c"].map((id) => item(id));
+  expect(shownOne(items, { agent: "email", id: "b" }, 0)?.id).toBe("b");
   expect(shownOne(items, null, 1)?.id).toBe("b");
   // The last one was answered: the one before takes its place.
   expect(shownOne(items, null, 3)?.id).toBe("c");
   // The open one has gone: the one now where it was.
-  expect(shownOne(items, { space: "/s", agent: "email", id: "gone" }, 1)?.id).toBe("b");
+  expect(shownOne(items, { agent: "email", id: "gone" }, 1)?.id).toBe("b");
   expect(shownOne([], null, 0)).toBeNull();
 });
 
 test("one at a time steps to the item before or after, and stops at either end", () => {
-  const items: SpaceItem[] = ["a", "b", "c"].map((id) => ({ ...item(id), space: "/s" }));
+  const items: InboxItem[] = ["a", "b", "c"].map((id) => item(id));
   expect(stepFrom(items, items[1], 1)?.id).toBe("c");
   expect(stepFrom(items, items[1], -1)?.id).toBe("a");
   expect(stepFrom(items, items[0], -1)).toBeNull();
