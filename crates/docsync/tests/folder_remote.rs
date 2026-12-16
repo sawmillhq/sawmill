@@ -124,3 +124,60 @@ fn a_missing_folder_is_like_being_offline() {
     std::fs::rename(&moved, &copy).unwrap();
     assert!(a.sync().pushed);
 }
+
+/// A page deleted on one device and edited on another comes back on the
+/// second. Then each device merges the other's work before seeing the
+/// other's merge, so the commits merged next have two merge bases (a
+/// criss-cross): one without the page, one with it brought back. A second
+/// deletion against a rename must still keep the whole page.
+#[test]
+fn a_page_edited_after_a_criss_cross_comes_back_whole() {
+    for deleter_merges in [true, false] {
+        let net = Net::folder();
+        let (deleter, editor) = (net.device("a"), net.device("b"));
+        let cloud = net.cloud.as_ref().unwrap();
+        let page = deleter.ws.create_page("Doc", None).unwrap();
+        deleter.ws.write_body(&page, "v1\n").unwrap();
+        net.settle(&[&deleter, &editor]);
+
+        // The editor brings the page back over the deletion.
+        deleter.ws.delete_page(&page).unwrap();
+        editor.ws.write_body(&page, "v2\n").unwrap();
+        deleter.sync();
+        cloud.settle();
+        editor.sync();
+        // The deleter carries on without it, then each merges the other's
+        // work without seeing the other's merge.
+        deleter.ws.create_page("Other", None).unwrap();
+        deleter.sync();
+        cloud.settle();
+        deleter.sync();
+        editor.sync();
+
+        // Deleted again on one, renamed on the other, and merged once more.
+        deleter.ws.delete_page(&page).unwrap();
+        editor.ws.set_title(&page, "Renamed").unwrap();
+        deleter.sync();
+        editor.sync();
+        cloud.settle();
+        let (merger, other) = if deleter_merges {
+            (&deleter, &editor)
+        } else {
+            (&editor, &deleter)
+        };
+        merger.sync();
+        net.settle(&[merger, other]);
+
+        let case = format!("the deleter merges: {deleter_merges}");
+        assert_eq!(
+            deleter.ws.read_page_meta(&page).unwrap()["name"],
+            "Renamed",
+            "{case}"
+        );
+        assert_eq!(
+            deleter.ws.read_body(&page).unwrap(),
+            "v2\n",
+            "{case}: page.md must come back too"
+        );
+    }
+}

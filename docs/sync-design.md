@@ -233,6 +233,12 @@ field, so the app should call `commit_local()` shortly after each edit. Commit
 times come from the device clocks, so a device with a badly wrong clock can win
 ties it shouldn't. The losing value always remains in history.
 
+"Deleted on one side, changed on the other" is measured from every merge
+base. After a criss-cross (each device merged the other's work before seeing
+the other's merge) there are several, and git's tree merge starts from all of
+them together, so a page brought back on one side could otherwise come back
+with only the files changed since then.
+
 Column widths of a table, which GFM can't express, are an HTML comment on
 the line above it: `<!-- table-widths: 120px 200px -->` for fixed widths, or
 `<!-- table-widths: 40% 60% -->` for a table as wide as the page, or

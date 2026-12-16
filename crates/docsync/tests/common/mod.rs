@@ -51,6 +51,7 @@ pub enum Op {
     Push,
     IsAncestor,
     MergeBase,
+    MergeBases,
     MergeTrees,
     MergeText,
     ReadBlob,
@@ -285,6 +286,9 @@ impl GitBackend for FaultyGit {
     }
     fn merge_base(&self, repo: &Path, a: &Oid, b: &Oid) -> Result<Option<Oid>> {
         wrap!(self, Op::MergeBase, self.inner.merge_base(repo, a, b))
+    }
+    fn merge_bases(&self, repo: &Path, a: &Oid, b: &Oid) -> Result<Vec<Oid>> {
+        wrap!(self, Op::MergeBases, self.inner.merge_bases(repo, a, b))
     }
     fn merge_trees(&self, repo: &Path, ours: &Oid, theirs: &Oid) -> Result<MergeTreeResult> {
         wrap!(self, Op::MergeTrees, self.inner.merge_trees(repo, ours, theirs))

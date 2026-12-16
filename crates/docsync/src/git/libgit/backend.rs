@@ -271,6 +271,16 @@ impl GitBackend for LibGit {
         })
     }
 
+    fn merge_bases(&self, repo: &Path, a: &Oid, b: &Oid) -> Result<Vec<Oid>> {
+        self.with_repo("find the merge bases", repo, |repo| {
+            match repo.merge_bases(to_git2(a)?, to_git2(b)?) {
+                Ok(bases) => Ok(bases.iter().copied().map(from_git2).collect()),
+                Err(e) if e.code() == ErrorCode::NotFound => Ok(Vec::new()),
+                Err(e) => Err(e.into()),
+            }
+        })
+    }
+
     fn root_commits(&self, repo: &Path, commit: &Oid) -> Result<Vec<(Oid, String)>> {
         self.with_repo("find the first commits", repo, |repo| {
             let mut walk = repo.revwalk()?;

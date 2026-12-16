@@ -246,6 +246,10 @@ pub trait GitBackend: Send + Sync {
 
     fn is_ancestor(&self, repo: &Path, ancestor: &Oid, descendant: &Oid) -> Result<bool>;
     fn merge_base(&self, repo: &Path, a: &Oid, b: &Oid) -> Result<Option<Oid>>;
+    /// Every best common ancestor of `a` and `b`: more than one after a
+    /// criss-cross, where [`GitBackend::merge_base`] picks one of them and
+    /// [`GitBackend::merge_trees`] merges them all into one.
+    fn merge_bases(&self, repo: &Path, a: &Oid, b: &Oid) -> Result<Vec<Oid>>;
     /// The commits without parents that `commit` descends from, with their
     /// messages: one, or more after a merge of unrelated histories.
     fn root_commits(&self, repo: &Path, commit: &Oid) -> Result<Vec<(Oid, String)>>;
