@@ -622,7 +622,7 @@ in step 7.
       reachable for a while. So this is housekeeping, not a promise that
       text is gone everywhere; for that, start a fresh workspace from the
       current pages and delete the old remote and copies.
-- [x] **Compacting folder remotes.** (#416, #PR)
+- [x] **Compacting folder remotes.** (#416, #418)
 
 ### Publish to a static site
 
