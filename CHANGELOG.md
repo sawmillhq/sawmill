@@ -7,6 +7,19 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.11.0 — 16 December 2026
+
+- **Tasks.** Running a skill, a schedule or an agent's report to the Inbox makes a task, which keeps its conversations and Inbox items together and says whether it's done. Activity lists tasks, with a "Stuck" group; "Mark as done" finishes one and moves it to "Done tasks".
+- **A task's own view.** A task opens in Work with its steps and their conversations, so you see where it stands at a glance. A task of one step opens as its conversation, with the task at the top.
+- **One window per workspace.** The switch at the top of the sidebar lists every workspace on this device with its Inbox count; pick one, or open it in a new window. The windows open when you quit come back after a restart, each where it was.
+- **Folders.** Library keeps a workspace's pages in folders. Make, rename, reorder and delete them from the sidebar, give them an icon, and drag pages between them or use "Move to folder…". A deleted folder goes to the Trash with its pages.
+- **The Inbox by task.** Items of one task stand together under its title, with how far it is and "Send" for its answers alone; the Inbox's header switches back to one list. An empty Inbox shows what's at work, what's ready for its next step and what was done today.
+- Work and Library are now two tabs at the top of the sidebar, and the other list slides into view.
+- Once this version opens a workspace, older versions refuse to open or sync it until they're updated.
+- A workspace synced through a cloud folder no longer gains a file with every sync.
+- Fixes for a page deleted on one device and edited on another coming back without its text.
+- Plus smaller improvements to style, motion, wording and performance, and fixes.
+
 ## 0.10.0 — 12 December 2026
 
 - **Tabs.** Open several pages, skills, agents and chats at once, each in a tab with its own back and forward. ⌘T opens a new tab with search, "New page" and "New chat"; ⌘-click a row or choose "Open in new tab" to open it in one, and ⌘W closes a tab.
