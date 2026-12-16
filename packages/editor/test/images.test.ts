@@ -137,6 +137,8 @@ describe("images", () => {
     const frame = editor.view.dom.querySelector<HTMLElement>(".page-image")!;
     const bar = frame.querySelector<HTMLElement>(".page-image-resize")!;
     frame.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
+    // jsdom (31.3+) refuses to capture a pointer that isn't down, as these made-up events' isn't.
+    bar.setPointerCapture = () => {};
     const pointer = (type: string, clientX: number) =>
       bar.dispatchEvent(new MouseEvent(type, { clientX, button: 0, bubbles: true, cancelable: true }));
     pointer("pointerdown", 500);
