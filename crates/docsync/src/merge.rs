@@ -99,8 +99,18 @@ pub(crate) fn merge_commits(
     for conflict in &merged.conflicts {
         merger.resolve_path(conflict)?;
     }
-    if let Some(base) = merger.base.clone() {
-        merger.restore_deleted_entities(&base, &merged.tree)?;
+    // After a criss-cross the tree merge started from all the merge bases
+    // together: an entity deleted on one side and changed on the other
+    // since any of them comes back.
+    let mut restore = BTreeMap::new();
+    for base in git.merge_bases(repo, ours, theirs)? {
+        for (entity, side) in merger.entities_to_restore(&base)? {
+            restore.entry(entity).or_insert(side);
+        }
+    }
+    for (entity, side) in restore {
+        let source = git.list_tree(repo, &side, Some(&entity))?;
+        merger.restore_entity(&entity, &source, &merged.tree)?;
     }
 
     let tree = if merger.edits.is_empty() {
@@ -322,12 +332,13 @@ impl Merger<'_> {
         Ok(())
     }
 
-    /// A page or database deleted on one side but changed on the other is
-    /// restored as a whole, so it never ends up half-present. A database
+    /// The entities to restore, with the side each comes from: a page or
+    /// database deleted on one side but changed on the other since `base`
+    /// is restored as a whole, so it never ends up half-present. A database
     /// and its rows (pages of their own) go together: a database deleted on
     /// one side, with its rows, while one of its rows was changed or added
     /// on the other comes back with every row it had.
-    fn restore_deleted_entities(&mut self, base: &Oid, merged_tree: &Oid) -> Result<()> {
+    fn entities_to_restore(&self, base: &Oid) -> Result<BTreeMap<String, Oid>> {
         let entities = |paths: Vec<String>| -> BTreeSet<String> {
             paths
                 .iter()
@@ -392,11 +403,7 @@ impl Merger<'_> {
             }
         }
 
-        for (entity, side) in restore {
-            let source = self.git.list_tree(self.repo, &side, Some(&entity))?;
-            self.restore_entity(&entity, &source, merged_tree)?;
-        }
-        Ok(())
+        Ok(restore)
     }
 
     /// Put `entity` back as it is in `source`, replacing whatever the merge
