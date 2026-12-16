@@ -12,7 +12,7 @@ import { ChevronDown, ChevronRight, FileText, Files, FolderPlus, Plus, Sheet, Za
 import type { FolderInfo, PageSummary } from "./api.ts";
 import { type FolderActions, FolderHeader, FolderIcon, NewFolderInput } from "./FolderHeader.tsx";
 import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
-import { childrenOf } from "./pageTree.ts";
+import { childrenOf, treePages } from "./pageTree.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { inRowControl, type RowMenus, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { SpaceContext } from "./space.ts";
@@ -68,8 +68,9 @@ export function PageTree({
   onNewFolder: () => void;
   folderActions: FolderActions;
 }) {
-  // Rows are pages too, but they're shown in their database, not here.
-  const shown = useMemo(() => pages.filter((p) => p.kind !== "row"), [pages]);
+  // Rows are pages too, but they're shown in their database, not here,
+  // unless they hold pages.
+  const shown = useMemo(() => treePages(pages), [pages]);
   const children = useMemo(() => childrenOf(shown), [shown]);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const tree = useRef<HTMLDivElement>(null);

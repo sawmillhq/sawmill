@@ -134,6 +134,23 @@ test("Library's places are its top and its pages in tree order, without the agen
   ]);
 });
 
+test("a row holds pages moved into it, but stays in its database itself", () => {
+  const withRow = [...pages, r1];
+  expect(planMove(withRow, "b", { inside: "r1" })).toEqual({ parent: "r1", positions: { b: null } });
+  expect(planMove(withRow, "r1", { inside: "b" })).toBeNull();
+  // Its database's page can't go under it.
+  expect(planMove(withRow, "a", { inside: "r1" })).toBeNull();
+  // Once it holds pages it's a place to move to, under its database's page.
+  const holding = [...withRow, page("n", "r1")];
+  expect(names(libraryPlaces(holding)).slice(1, 6)).toEqual([
+    ["a", 1],
+    ["a1", 2],
+    ["a2", 2],
+    ["r1", 2],
+    ["n", 3],
+  ]);
+});
+
 test("Work's places are each agent, with its skills and the pages under them", () => {
   const all = [...pages, reply, tone, formal, r1];
   expect(names(agentPlaces(all, [agentNamed("email"), agentNamed("video")]))).toEqual([

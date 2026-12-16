@@ -11,12 +11,13 @@
 //!
 //! What one commit deleted together is one item: a page with the pages
 //! inside it, and with the databases they showed and those databases' rows.
+//! A row goes with the pages under it, wherever it goes.
 //! A folder of pages is an item with the top-level pages that named it and
 //! everything that goes with them.
 //! An agent is an item with its folder (notes, runs, Inbox items), its
 //! skills with the pages under them, and its own databases. A database
 //! deleted on its own is an item with its rows, a row deleted from its
-//! database an item, and so is each skill of an agent that's still there,
+//! database an item with the pages under it, and so is each skill of an agent that's still there,
 //! with the pages under it.
 //!
 //! "Delete forever" can't take anything out of the history, so it only takes
@@ -222,15 +223,37 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         }
         heads
     };
+    // A row with the pages under it that went too.
+    let with_row = |row: &str, folders: &mut Vec<String>, placed: &mut HashSet<usize>| {
+        folders.push(format!("{PAGES_DIR}/{row}"));
+        for &i in children.get(row).into_iter().flatten() {
+            with_pages(i, folders, placed);
+        }
+    };
     // A database with the rows of it that went too.
-    let with_rows = |db: &str, folders: &mut Vec<String>, claimed_rows: &mut HashSet<String>| {
+    let with_rows = |db: &str,
+                     folders: &mut Vec<String>,
+                     claimed_rows: &mut HashSet<String>,
+                     placed: &mut HashSet<usize>| {
         folders.push(format!("{DATABASES_DIR}/{db}"));
         for (row, meta) in &rows {
             if row_database(meta) == Some(db) && claimed_rows.insert(row.clone()) {
-                folders.push(format!("{PAGES_DIR}/{row}"));
+                with_row(row, folders, placed);
             }
         }
     };
+    // The pages under a row that went too, at any depth: they go with that row.
+    let mut under_rows = HashSet::new();
+    let mut stack: Vec<usize> = rows
+        .iter()
+        .flat_map(|(row, _)| children.get(row).into_iter().flatten().copied())
+        .collect();
+    while let Some(i) = stack.pop() {
+        if under_rows.insert(i) {
+            stack.extend(children.get(&pages[i].0).into_iter().flatten());
+        }
+    }
+    let under_deleted_row = |i: &usize| under_rows.contains(i);
 
     let mut items = Vec::new();
     for (id, manifest) in &agents {
@@ -242,7 +265,7 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         }
         for (db, schema) in &databases {
             if schema["agent"].as_str() == Some(id.as_str()) && claimed_databases.insert(db.clone()) {
-                with_rows(db, &mut folders, &mut claimed_rows);
+                with_rows(db, &mut folders, &mut claimed_rows, &mut placed);
             }
         }
         let agent = Agent::from_json(id, manifest);
@@ -262,7 +285,7 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
                         && databases.iter().any(|(id, _)| id == db)
                         && claimed_databases.insert(db.to_string())
                     {
-                        with_rows(db, &mut folders, &mut claimed_rows);
+                        with_rows(db, &mut folders, &mut claimed_rows, &mut placed);
                     }
                 }
             }
@@ -273,16 +296,17 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     // The pages whose parent stayed head an item each, with those inside
     // them; then any left, which can only be in a loop of parents (a hand
     // edit).
-    let outside =
-        (0..pages.len()).filter(|&i| parent_of(&pages[i].1).is_none_or(|p| !index.contains_key(p.as_str())));
-    for head in outside.chain(0..pages.len()) {
+    let outside = (0..pages.len()).filter(|i| {
+        !under_deleted_row(i) && parent_of(&pages[*i].1).is_none_or(|p| !index.contains_key(p.as_str()))
+    });
+    for head in outside.chain((0..pages.len()).filter(|i| !under_deleted_row(i))) {
         let mut folders = Vec::new();
         for i in with_pages(head, &mut folders, &mut placed) {
             if let Some(db) = pages[i].1["database"]["id"].as_str()
                 && databases.iter().any(|(id, _)| id == db)
                 && claimed_databases.insert(db.to_string())
             {
-                with_rows(db, &mut folders, &mut claimed_rows);
+                with_rows(db, &mut folders, &mut claimed_rows, &mut placed);
             }
         }
         if folders.is_empty() {
@@ -304,7 +328,7 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
             continue;
         }
         let mut folders = Vec::new();
-        with_rows(id, &mut folders, &mut claimed_rows);
+        with_rows(id, &mut folders, &mut claimed_rows, &mut placed);
         let name = schema["name"].as_str().unwrap_or_default();
         items.push(item(DeletedKind::Database, id, None, name, &Value::Null, folders));
     }
@@ -313,14 +337,9 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
             continue;
         }
         let db = row_database(meta).map(str::to_string);
-        items.push(item(
-            DeletedKind::Row,
-            id,
-            db,
-            page_name(meta),
-            meta,
-            vec![format!("{PAGES_DIR}/{id}")],
-        ));
+        let mut folders = Vec::new();
+        with_row(id, &mut folders, &mut placed);
+        items.push(item(DeletedKind::Row, id, db, page_name(meta), meta, folders));
     }
     for (agent, id, markdown) in &skills {
         // Its agent is gone, so it comes back with its agent, if at all.

@@ -443,7 +443,7 @@ pub async fn delete_database(state: State<'_, AppState>, workspace: PathBuf, id:
     let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_database", move || {
         trash::move_to_trash(&engine, "Move a database to the Trash", |ws| {
-            ws.delete_database(&id).map_err(text)
+            crate::tree::delete_database(ws, &id).map_err(text)
         })?;
         devlog::info("app", format!("Moved database {id} to the Trash"));
         edited();
@@ -685,7 +685,7 @@ pub async fn delete_row(
     let (engine, edited) = state.engine(&workspace)?;
     blocking("delete_row", move || {
         trash::move_to_trash(&engine, "Move a row to the Trash", |ws| {
-            ws.delete_row(&db, &row).map_err(text)
+            crate::tree::delete_row(ws, &db, &row).map(drop).map_err(text)
         })?;
         devlog::debug("app", format!("Database {db}: moved row {row} to the Trash"));
         edited();

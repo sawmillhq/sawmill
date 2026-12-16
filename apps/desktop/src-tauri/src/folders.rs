@@ -36,6 +36,9 @@ impl From<Folder> for FolderInfo {
 pub(crate) fn check_new_page(ws: &Workspace, parent: Option<&str>, folder: Option<&str>) -> CmdResult<()> {
     match folder {
         Some(_) if parent.is_some() => Err("A page under another page is in that page's folder.".into()),
+        _ if parent.is_some_and(|p| !ws.page_exists(p)) => {
+            Err("The page to put it under no longer exists.".into())
+        }
         Some(folder) if !ws.folder_exists(folder) => Err("The folder to put it in no longer exists.".into()),
         _ => Ok(()),
     }

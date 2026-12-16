@@ -171,9 +171,9 @@ pub enum Owner<'a> {
 
 /// Move a page under `parent` (`None`: the top level) and set positions:
 /// the moved page's, and its new neighbours' when they had to be numbered
-/// again to make room. A position of `None` removes it. Refuses rows, a
-/// parent that is a row or doesn't exist, and a parent inside the page
-/// itself.
+/// again to make room. A position of `None` removes it. Refuses rows (they
+/// belong to their database), a parent that doesn't exist, and a parent
+/// inside the page itself. A row may be the parent: it's a page too.
 ///
 /// Who the page belongs to after the move: see [`Owner`]. At the top level
 /// of Library's tree it goes in `folder`, or without one stays in the
@@ -187,12 +187,13 @@ pub fn move_page(
     positions: &BTreeMap<String, Option<f64>>,
 ) -> Result<(), String> {
     let pages = list_pages(ws).map_err(|e| e.to_string())?;
-    let find = |id: &str| pages.iter().find(|p| p.id == id && p.kind != "row");
+    let any = |id: &str| pages.iter().find(|p| p.id == id);
+    let find = |id: &str| any(id).filter(|p| p.kind != "row");
     if find(id).is_none() {
         return Err("This page no longer exists.".into());
     }
     if let Some(parent) = parent {
-        if find(parent).is_none() {
+        if any(parent).is_none() {
             return Err("The page to move it into no longer exists.".into());
         }
         if subtree(&pages, id).iter().any(|p| p == parent) {
@@ -207,7 +208,7 @@ pub fn move_page(
             return Err("The folder to move it to no longer exists.".into());
         }
     }
-    let under_agent = parent.and_then(find).is_some_and(|p| p.agent.is_some());
+    let under_agent = parent.and_then(any).is_some_and(|p| p.agent.is_some());
     match owner {
         Owner::Agent(agent) => {
             if parent.is_some() {
@@ -274,20 +275,22 @@ pub fn move_page(
 }
 
 /// A page and every page inside it, at any depth, deepest first, so the page
-/// itself is last. Rows aren't included: they belong to their database,
-/// which goes or stays with the pages that show it.
+/// itself is last. That takes in the pages under its databases' rows; the
+/// rows themselves aren't included: they belong to their database, which
+/// goes or stays with the pages that show it.
 pub fn subtree(pages: &[PageSummary], id: &str) -> Vec<String> {
-    let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
-    for page in pages.iter().filter(|p| p.kind != "row") {
+    let mut children: HashMap<&str, Vec<&PageSummary>> = HashMap::new();
+    for page in pages {
         if let Some(parent) = &page.parent {
-            children.entry(parent).or_default().push(&page.id);
+            children.entry(parent).or_default().push(page);
         }
     }
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     fn visit<'a>(
         id: &'a str,
-        children: &HashMap<&str, Vec<&'a str>>,
+        row: bool,
+        children: &HashMap<&str, Vec<&'a PageSummary>>,
         seen: &mut HashSet<&'a str>,
         out: &mut Vec<String>,
     ) {
@@ -295,28 +298,50 @@ pub fn subtree(pages: &[PageSummary], id: &str) -> Vec<String> {
             return;
         }
         for child in children.get(id).into_iter().flatten() {
-            visit(child, children, seen, out);
+            visit(&child.id, child.kind == "row", children, seen, out);
         }
-        out.push(id.to_string());
+        if !row {
+            out.push(id.to_string());
+        }
     }
-    visit(id, &children, &mut seen, &mut out);
+    visit(id, false, &children, &mut seen, &mut out);
     out
 }
 
 /// Delete a page with every page inside it, and the databases that only
-/// those pages show, with their rows. Returns the pages and databases
-/// deleted. The deepest pages go first, so if the app stops halfway what's
-/// left is still a tree under the page, never pages moved to the top level.
+/// those pages show, with their rows and the pages under those. A page
+/// under a row of a database that stays, stays too. Returns the pages and
+/// databases deleted. The deepest pages go first, so if the app stops
+/// halfway what's left is still a tree under the page, never pages moved
+/// to the top level.
 pub fn delete_page_tree(ws: &Workspace, id: &str) -> docsync::Result<(Vec<String>, Vec<String>)> {
-    let pages = subtree(&list_pages(ws)?, id);
+    let all = list_pages(ws)?;
+    let inside = subtree(&all, id);
     let mut databases: Vec<String> = Vec::new();
-    for page in &pages {
-        if let Some(db) = crate::database_pages::database_to_delete_with(ws, page, &pages)
+    for page in &inside {
+        if let Some(db) = crate::database_pages::database_to_delete_with(ws, page, &inside)
             && !databases.contains(&db)
         {
             databases.push(db);
         }
     }
+    let by_id: HashMap<&str, &PageSummary> = all.iter().map(|p| (p.id.as_str(), p)).collect();
+    // Whether a row between the page and `id` stays with its database.
+    let under_row_that_stays = |page: &str| {
+        let mut at = by_id.get(page).copied();
+        while let Some(p) = at.filter(|p| p.id != id) {
+            if p.kind == "row" && !p.database.as_ref().is_some_and(|db| databases.contains(db)) {
+                return true;
+            }
+            at = p.parent.as_deref().and_then(|parent| by_id.get(parent).copied());
+        }
+        false
+    };
+    let pages: Vec<String> = inside
+        .iter()
+        .filter(|p| !under_row_that_stays(p))
+        .cloned()
+        .collect();
     for page in &pages {
         ws.delete_page(page)?;
     }
@@ -326,14 +351,38 @@ pub fn delete_page_tree(ws: &Workspace, id: &str) -> docsync::Result<(Vec<String
     Ok((pages, databases))
 }
 
+/// Delete a database row with the pages under it, and what each of those
+/// takes along. Returns how many pages went with it.
+pub fn delete_row(ws: &Workspace, db: &str, row: &str) -> docsync::Result<usize> {
+    let mut count = 0;
+    for page in list_pages(ws)?
+        .iter()
+        .filter(|p| p.parent.as_deref() == Some(row))
+    {
+        count += delete_page_tree(ws, &page.id)?.0.len();
+    }
+    ws.delete_row(db, row)?;
+    Ok(count)
+}
+
+/// Delete a database with its rows and the pages under them.
+pub fn delete_database(ws: &Workspace, db: &str) -> docsync::Result<()> {
+    for row in ws.list_rows(db)? {
+        delete_row(ws, db, &row)?;
+    }
+    ws.delete_database(db)
+}
+
 /// Delete a page, to the Trash (see `docsync::trash`): a row from its
 /// database, any other page with what [`delete_page_tree`] takes along.
 /// Returns what went, for the log.
 pub fn delete(ws: &Workspace, id: &str) -> Result<String, String> {
     let text = |e: docsync::Error| e.to_string();
     if let crate::page_properties::Kind::Row { database } = crate::page_properties::kind(ws, id)? {
-        ws.delete_row(&database, id).map_err(text)?;
-        return Ok(format!("row {id} of database {database}"));
+        let pages = delete_row(ws, &database, id).map_err(text)?;
+        return Ok(format!(
+            "row {id} of database {database} with {pages} pages under it"
+        ));
     }
     let (pages, databases) = delete_page_tree(ws, id).map_err(text)?;
     Ok(format!(
@@ -663,7 +712,34 @@ mod tests {
     }
 
     #[test]
-    fn a_subtree_lists_the_deepest_pages_first_without_rows() {
+    fn a_row_holds_pages_moved_under_it_and_they_go_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let db = ws.create_database("Tasks", &[]).unwrap();
+        let shown = ws.create_database_page("Tasks", None, Some(&db)).unwrap();
+        let row = ws.add_row(&db, serde_json::Map::new()).unwrap();
+        let notes = ws.create_page("Notes", None).unwrap();
+        let none = BTreeMap::new();
+        move_page(&ws, &notes, Some(&row), None, Owner::Same, &none).unwrap();
+        let pages = list_pages(&ws).unwrap();
+        let listed = pages.iter().find(|p| p.id == notes).unwrap();
+        assert_eq!(listed.parent.as_deref(), Some(row.as_str()));
+        // In the folder of the page that shows the row's database.
+        assert_eq!(
+            listed.folder,
+            pages.iter().find(|p| p.id == shown).unwrap().folder
+        );
+        // The row itself stays in its database, and its page can't go under its own row.
+        assert!(move_page(&ws, &row, Some(&notes), None, Owner::Same, &none).is_err());
+        assert!(move_page(&ws, &shown, Some(&notes), None, Owner::Same, &none).is_err());
+
+        delete(&ws, &row).unwrap();
+        assert!(!ws.page_exists(&row) && !ws.page_exists(&notes));
+        assert!(ws.page_exists(&shown));
+    }
+
+    #[test]
+    fn a_subtree_lists_the_deepest_pages_first_without_rows_but_with_their_pages() {
         let mut pages = vec![
             page("a", None),
             page("a1", Some("a")),
@@ -671,11 +747,13 @@ mod tests {
             page("a2", Some("a")),
             page("b", None),
             page("r", Some("a")),
+            page("r1", Some("r")),
         ];
         pages[5].kind = "row";
         let tree = subtree(&pages, "a");
         assert_eq!(tree.last().map(String::as_str), Some("a"));
-        assert_eq!(tree.len(), 4);
+        assert_eq!(tree.len(), 5);
+        assert!(tree.contains(&"r1".to_string()) && !tree.contains(&"r".to_string()));
         let at = |id: &str| tree.iter().position(|p| p == id).unwrap();
         assert!(at("a1x") < at("a1"));
         assert_eq!(subtree(&pages, "b"), ["b"]);
@@ -699,9 +777,16 @@ mod tests {
             .create_database_page("Elsewhere", None, Some(&shared_db))
             .unwrap();
         let other = ws.create_page("Other", None).unwrap();
+        // A page under a row goes with the row's database, and stays with one that stays.
+        let row = |db: &str| ws.add_row(db, serde_json::Map::new()).unwrap();
+        let (gone_row, kept_row) = (row(&db), row(&shared_db));
+        let gone_notes = ws.create_page("Notes", Some(&gone_row)).unwrap();
+        let kept_notes = ws.create_page("Notes", Some(&kept_row)).unwrap();
 
         let (pages, databases) = delete_page_tree(&ws, &top).unwrap();
-        assert_eq!(pages.len(), 5);
+        assert_eq!(pages.len(), 6);
+        assert!(!ws.page_exists(&gone_notes) && !ws.page_exists(&gone_row));
+        assert!(ws.page_exists(&kept_notes) && ws.page_exists(&kept_row));
         assert_eq!(databases, std::slice::from_ref(&db));
         for id in [&top, &child, &grandchild, &tasks, &shared] {
             assert!(!ws.page_exists(id), "{id} is still there");

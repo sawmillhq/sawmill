@@ -527,6 +527,24 @@ fn builds_and_queries_a_database() {
 }
 
 #[test]
+fn a_database_row_holds_pages_as_any_page_does() {
+    let mut agent = Agent::new();
+    let made = agent.ask("create_database", json!({ "name": "Contacts" }));
+    let db = made["database"].as_str().unwrap().to_string();
+    let row = agent.ask("add_rows", json!({ "database": db, "rows": [{}] }))["rows"][0]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let notes = agent.ask("create_page", json!({ "title": "Notes", "parent": row }));
+    let sub = agent.ask("create_database", json!({ "name": "Calls", "parent": row }));
+    let pages = agent.ask("list_pages", json!({}));
+    for id in [&notes["id"], &sub["page"]] {
+        let listed = pages.as_array().unwrap().iter().find(|p| &p["id"] == id).unwrap();
+        assert_eq!(listed["parent"], row.as_str());
+    }
+}
+
+#[test]
 fn refuses_values_that_do_not_fit_their_column() {
     let mut agent = Agent::new();
     let made = agent.ask(
