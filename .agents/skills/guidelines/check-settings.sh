@@ -8,7 +8,7 @@
 file=${1:-.agents/settings.yml}
 [ -f "$file" ] || exit 0
 
-# The categories under "Merge without review" in the unattended-work skill.
+# The categories in .agents/skills/unattended-work/references/categories.md.
 categories='dependencies typos links accessibility bug-fixes tests lessons reverts docs seo new-tests unused-code refactors performance ui-fixes wording features major-updates new-dependencies'
 
 json=$(yq -o=json '.' "$file") || exit 1
