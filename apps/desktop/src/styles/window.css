@@ -803,47 +803,104 @@ body.resizing {
   outline: none;
 }
 
-/* The switch between the two modes, under Search: two segments (settings.css) over the sidebar's width. */
+/* The switch between the two modes, under Search: two tabs over the sidebar's width, on a line. */
 .mode-switch {
+  position: relative;
+  display: flex;
   margin: 4px 8px 8px;
-  /* Its segments ask how wide it is. Not the sidebar itself: that would hold its menus inside it. */
+  border-bottom: 1px solid var(--border);
+  /* Its tabs ask how wide it is. Not the sidebar itself: that would hold its menus inside it. */
   container-type: inline-size;
 }
 
-.mode-switch .segment {
+.mode-tab {
+  display: flex;
   flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-width: 0;
-  height: 26px;
+  height: 30px;
   padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--slide);
+}
+
+.mode-tab:hover,
+.mode-tab:focus-visible,
+.mode-tab.selected {
+  color: var(--text);
+  outline: none;
+}
+
+.mode-tab:focus-visible {
+  border-radius: 6px;
+  background: var(--hover);
 }
 
 /* A narrow sidebar has room for the two words only. */
 @container (max-width: 194px) {
-  .mode-switch .segment svg {
+  .mode-tab svg {
     display: none;
   }
 }
 
-/* Work is Amber's, as agent activity is; Library keeps the page's white. */
-.mode-switch .segment.work.selected {
+/* The bar under the selected tab: Amber's under Work, as agent activity is; the accent under Library. */
+.mode-switch-bar {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 50%;
+  height: 2px;
+  border-radius: 1px;
   background: var(--brand);
-  color: var(--brand-text);
+  transition:
+    translate var(--slide),
+    background-color var(--slide);
 }
 
-.mode-switch .segment.work.selected .sidebar-count {
-  color: inherit;
+.mode-switch.library .mode-switch-bar {
+  translate: 100% 0;
+  background: var(--accent);
 }
 
-/* The list of the mode that shows. The other stays in the page, hidden, and keeps how far it's scrolled. */
-.sidebar-mode {
+/* The two modes' lists, side by side; the one that shows slides into view. */
+.sidebar-modes {
   display: flex;
   flex: 1;
-  flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 
-.sidebar-mode[hidden] {
-  display: none;
+/* The other list stays in the page, out of sight and inert, and keeps how far it's scrolled. */
+.sidebar-mode {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  transition:
+    translate var(--slide),
+    visibility var(--slide);
+}
+
+.sidebar-mode[aria-hidden] {
+  visibility: hidden;
+}
+
+.sidebar-modes.library .sidebar-mode {
+  translate: -100% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-switch-bar,
+  .sidebar-mode {
+    transition: none;
+  }
 }
 
 /*

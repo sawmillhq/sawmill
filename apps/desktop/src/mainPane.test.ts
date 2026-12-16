@@ -204,6 +204,14 @@ const showing = (what: string, inMode: string) =>
     expect(mode()).toBe(inMode);
   });
 
+it("keeps the other mode's list out of reach while it's slid out of view", async () => {
+  await start();
+  const lists = () => [...document.querySelectorAll<HTMLElement>(".sidebar-mode")].map((list) => list.hasAttribute("inert"));
+  expect(lists()).toEqual([true, false]);
+  await click(button("Work"));
+  expect(lists()).toEqual([false, true]);
+});
+
 it("goes back and forward between the places the main pane showed, each in its mode", async () => {
   await start();
   await openAgent();
