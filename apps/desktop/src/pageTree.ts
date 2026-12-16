@@ -15,27 +15,16 @@ export function childrenOf(pages: PageSummary[]): Children {
   return map;
 }
 
-/** Whether a page is in Library's tree: not a task, or an agent's skill or a page under one, and a row only as in `treePages`. */
-export const inLibrary = (page: PageSummary) => page.kind !== "task" && !page.agent;
-
-/**
- * The pages a tree shows: all but the rows, which are shown in their
- * database, except a row that holds pages. That one is shown under its
- * database's page, with its pages under it, as any page is.
- */
-export function treePages(pages: PageSummary[]): PageSummary[] {
-  const parents = new Set(pages.map((p) => p.parent));
-  return pages.filter((p) => p.kind !== "row" || parents.has(p.id));
-}
+/** Whether a page is in Library's tree: not a row, a task, or an agent's skill or a page under one. */
+export const inLibrary = (page: PageSummary) => page.kind !== "row" && page.kind !== "task" && !page.agent;
 
 /**
  * The page before (-1) or after (1) `selected` in Library's tree, as
- * ⌥⌘↑ and ⌥⌘↓ go: from no page, the last or the first. Rows without
- * pages and an agent's pages aren't in the tree. Null when there are no
- * pages.
+ * ⌥⌘↑ and ⌥⌘↓ go: from no page, the last or the first. Rows and an
+ * agent's pages aren't in the tree. Null when there are no pages.
  */
 export function pageBeside(pages: PageSummary[], selected: string | null, by: 1 | -1): string | null {
-  const order = displayOrder(treePages(pages.filter(inLibrary)));
+  const order = displayOrder(pages.filter(inLibrary));
   if (!order.length) return null;
   const at = order.findIndex((p) => p.id === selected);
   return order[at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, at + by))].id;
@@ -55,9 +44,9 @@ export function displayOrder(pages: PageSummary[]): PageSummary[] {
   return out;
 }
 
-/** The ids of the pages inside a page, at any depth, its database's rows and the pages under them included: where it can't be moved to. */
+/** The ids of the pages inside a page, at any depth: what moving or deleting it takes along. Rows aren't included. */
 export function pagesInside(pages: PageSummary[], id: string): string[] {
-  const children = childrenOf(pages);
+  const children = childrenOf(pages.filter((p) => p.kind !== "row"));
   const seen = new Set([id]);
   const out: string[] = [];
   const visit = (parent: string) => {

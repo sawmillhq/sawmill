@@ -1023,6 +1023,56 @@
  * always did, and "Add a property" shows in the gap under the title when
  * pointing at it, as in Notion.
  */
+/* The pages under a row, below its properties (RowPages.tsx). */
+.row-pages {
+  margin: 0 0 20px;
+}
+
+.page-properties:not(.no-properties) + .row-pages {
+  margin-top: -12px;
+}
+
+.row-pages ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-page {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% + 16px);
+  margin-left: -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-page:hover {
+  background: var(--hover);
+}
+
+.row-page svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.row-page span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-page .untitled {
+  color: var(--muted);
+}
+
 .page-properties.no-properties {
   display: block;
   position: relative;

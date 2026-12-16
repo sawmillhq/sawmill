@@ -496,9 +496,10 @@ In Library:
   page dragged onto a folder's row, or between the pages of another
   folder, goes there, and folders are dragged into another order by their
   rows. A page an agent changed since the person last saw it has a mark.
-  A database's rows are pages too, shown in their database, not here;
-  but a row can hold pages, as any page can (2026-12-16, #335), and one
-  that does shows under its database's page, with its pages under it.
+  A database's rows are pages too, shown in their database, not here.
+  A row can hold pages, as any page can (2026-12-16, #335); they are
+  listed on the row's page, below its properties, rather than here, as a
+  row in the tree beside its database read as confusing.
   Until the window showed one workspace (#393), every space was listed
   here, one below the other, each with its page tree.
 - **A page's menu:** `...` on a page's or a skill's row, a right-click on

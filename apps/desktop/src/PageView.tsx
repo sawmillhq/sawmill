@@ -21,6 +21,7 @@ import { PageSaver } from "./pageSaver.ts";
 import { assetPath, imageUrl, isPageOpen, openPageView } from "./pageAssets.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { Backlinks } from "./Backlinks.tsx";
+import { RowPages } from "./RowPages.tsx";
 import { PagesArt } from "./Graphics.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
 import { Waiting } from "./Waiting.tsx";
@@ -432,6 +433,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       )}
       {top}
       {properties && <PageProperties properties={properties} database={initial.row?.name ?? ""} actions={propertyActions} />}
+      {properties && <RowPages row={id} pages={linkable.pages} onOpenLink={onOpenLink} />}
       <ConflictPanel
         conflicts={conflicts}
         inPage={conflictsInPage}

@@ -3,7 +3,7 @@
 // among the agents' skills in Work, and what the page menu's "Move to an
 // agent…", "Move to Library…" and "Move to folder…" do.
 import type { AgentSummary, FolderInfo, PageSummary } from "./api.ts";
-import { childrenOf, pagesInside, treePages } from "./pageTree.ts";
+import { childrenOf, pagesInside } from "./pageTree.ts";
 import { dropPositions } from "./positions.ts";
 
 /**
@@ -52,19 +52,18 @@ export function canMoveInto(pages: PageSummary[], id: string, parent: string | n
 
 /** What dropping page `id` at `drop` changes, or null when it changes nothing or isn't allowed. `pages` are in sidebar order. */
 export function planMove(pages: PageSummary[], id: string, drop: PageDrop): PageMove | null {
-  const shown = treePages(pages);
-  // A row stays in its database; pages can go under one.
-  const page = shown.find((p) => p.id === id && p.kind !== "row");
+  const shown = pages.filter((p) => p.kind !== "row");
+  const page = shown.find((p) => p.id === id);
   if (!page) return null;
   if ("inside" in drop) {
-    if (drop.inside === page.parent || !canMoveInto(pages, id, drop.inside)) return null;
+    if (drop.inside === page.parent || !canMoveInto(shown, id, drop.inside)) return null;
     return { parent: drop.inside, positions: { [id]: null } };
   }
   if (!("parent" in drop)) {
     if (page.parent === null && page.folder === drop.folder) return null;
     return { parent: null, folder: drop.folder, positions: { [id]: null } };
   }
-  if (!canMoveInto(pages, id, drop.parent)) return null;
+  if (!canMoveInto(shown, id, drop.parent)) return null;
   // At the top, the level is the folder's.
   const folder = drop.parent === null ? drop.folder : undefined;
   const level = (childrenOf(shown).get(drop.parent) ?? []).filter((p) => folder === undefined || p.folder === folder);
@@ -120,9 +119,9 @@ export function placeTitle(place: MovePlace, space: string): string {
   return place.kind === "agent" ? place.agent.name : place.page.title || "Untitled";
 }
 
-/** Pages (rows only when they hold pages) top to bottom as in their tree with everything open, from those under `parent`, at `depth`. */
+/** Pages (no rows) top to bottom as in their tree with everything open, from those under `parent`, at `depth`. */
 function treePlaces(pages: PageSummary[], parent: string | null, depth: number): MovePlace[] {
-  const children = childrenOf(treePages(pages));
+  const children = childrenOf(pages.filter((p) => p.kind !== "row"));
   const out: MovePlace[] = [];
   const visit = (parent: string | null, depth: number) => {
     for (const page of children.get(parent) ?? []) {
@@ -144,8 +143,7 @@ export function libraryPlaces(pages: PageSummary[], folders: FolderInfo[] = []):
   return folders.flatMap((folder): MovePlace[] => [
     { kind: "folder", folder, depth: 0 },
     ...treePlaces(
-      // A row is in no folder, but a row under a page of this one is in its tree.
-      library.filter((p) => p.folder === folder.id || (p.kind === "row" && p.parent !== null)),
+      library.filter((p) => p.folder === folder.id),
       null,
       1,
     ),
