@@ -2,7 +2,7 @@
 // tested: which columns a board can group by, the lanes, the order of the
 // cards and where a dropped one goes, and what a card shows.
 import type { CellValue, Column, Database, Related, Row, View } from "./api.ts";
-import { cellText, fits, listOf, pillClass, rowName, timeText } from "./databases.ts";
+import { cellText, fits, isComputed, listOf, pillClass, rowName, timeText } from "./databases.ts";
 import { dropPositions as placeBetween } from "./positions.ts";
 
 /** Columns a board can group by: one lane per choice, or checked and not. */
@@ -110,7 +110,7 @@ export function cardFields(row: Row, columns: Column[], hide: (string | undefine
  * linked rows by their titles, everything else as stored.
  */
 export function fieldText(column: Column, value: unknown, related: Record<string, Related> = {}): string {
-  if ((column.type === "created_time" || column.type === "edited_time") && typeof value === "number") {
+  if (isComputed(column.type) && typeof value === "number") {
     return timeText(value);
   }
   if (column.type === "relation") {
