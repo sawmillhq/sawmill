@@ -468,8 +468,8 @@ Step 1, as it differs from the design above or adds to it:
 - **A task of one step is its conversation** (#386): from Activity,
   "Done tasks", search or a link it opens as its newest conversation on
   this device, with all of the task at its top: where it stands, "Mark as
-  done" or "Reopen", what came of it in full, its open Inbox items and its
-  other conversations. Without a conversation here it opens as the task's
+  done" or "Reopen", what came of it in full, its open Inbox items and all
+  its conversations, the open one marked. Without a conversation here it opens as the task's
   view. In a conversation on a task of several steps, the top is one line:
   the task's name, which leads to it, and whether this step is done.
 - **The task's view** (#383) is in Work's main pane, from Activity, "Done

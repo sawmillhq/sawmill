@@ -3,8 +3,9 @@
 // line: the task's name, which leads to it, and whether this conversation's
 // step is done. A task of one step is this conversation (it opens as it,
 // activity.ts), so then all of it is here: where it stands, "Mark as done"
-// or "Reopen", what came of it in full, what it has in the Inbox, and its
-// other conversations.
+// or "Reopen", what came of it in full, what it has in the Inbox, and all
+// its conversations, this one marked, so the list stays the same whichever
+// of them is open.
 import { Check } from "lucide-react";
 import { useContext } from "react";
 import { type ActivityRow, taskDone } from "./activity.ts";
@@ -68,7 +69,6 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
       </div>
     );
   }
-  const others = chats.filter((c) => c.id !== chat);
   const state = row && !taskDone(task) ? row.state : null;
   return (
     <section className="chat-task chat-task-full" aria-label={`Task “${title}”`}>
@@ -115,17 +115,24 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
           ))}
         </ul>
       )}
-      {others.length > 0 && (
-        <ul className="chat-task-list small" aria-label="Its other conversations">
-          {others.map((other) => (
-            <li key={other.id}>
-              <button className="row-button chat-task-row" onClick={() => onOpenChat(other)}>
-                <StateSign state={other.state} />
-                <span className="chat-task-row-title">{other.title || "Untitled"}</span>
-                <span className="muted">{chatWhen(other.answered ?? other.asked)}</span>
-              </button>
-            </li>
-          ))}
+      {chats.length > 1 && (
+        <ul className="chat-task-list small" aria-label="Its conversations">
+          {chats.map((one) => {
+            const on = one.id === chat;
+            return (
+              <li key={one.id}>
+                <button
+                  className={"row-button chat-task-row" + (on ? " selected" : "")}
+                  aria-current={on ? "true" : undefined}
+                  onClick={() => !on && onOpenChat(one)}
+                >
+                  <StateSign state={one.state} />
+                  <span className="chat-task-row-title">{one.title || "Untitled"}</span>
+                  <span className="muted">{chatWhen(one.answered ?? one.asked)}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
