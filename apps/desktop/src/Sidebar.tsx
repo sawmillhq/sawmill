@@ -114,14 +114,17 @@ interface SidebarProps {
   onShowWhatsNew: () => void;
 }
 
-/** The switch between the two modes, with the Inbox's count on Work while Library shows. */
+/**
+ * The switch between the two modes, as two tabs with the Inbox's count on Work
+ * while Library shows. A bar under the selected tab slides to the other one.
+ */
 function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: number; onMode: (mode: Mode) => void }) {
   const segment = (value: Mode, icon: ReactNode, label: string, title: string, count = 0) => (
     <button
       role="radio"
       aria-checked={mode === value}
       aria-label={count ? `${label}, ${count} in the Inbox` : label}
-      className={`segment ${value}` + (mode === value ? " selected" : "")}
+      className={`mode-tab ${value}` + (mode === value ? " selected" : "")}
       title={title}
       onClick={() => onMode(value)}
     >
@@ -131,7 +134,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
     </button>
   );
   return (
-    <div className="segmented words mode-switch" role="radiogroup" aria-label="What the sidebar lists">
+    <div className={`mode-switch ${mode}`} role="radiogroup" aria-label="What the sidebar lists">
       {segment(
         "work",
         <ListChecks size={14} aria-hidden />,
@@ -140,6 +143,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
         mode === "work" ? 0 : inboxCount,
       )}
       {segment("library", <Library size={14} aria-hidden />, "Library", "The workspace's pages")}
+      <span className="mode-switch-bar" aria-hidden />
     </div>
   );
 }
@@ -199,100 +203,103 @@ export function Sidebar(props: SidebarProps) {
             <kbd>{keysLabel(SHORTCUTS.search.keys)}</kbd>
           </button>
           <ModeSwitch mode={mode} inboxCount={props.inboxCount} onMode={props.onMode} />
-          <div className="sidebar-mode" hidden={mode !== "work"}>
-            <button
-              className="button sidebar-new-chat"
-              title={tip(`A new conversation, with ${props.talkedToLast ? whoName(props.agents, props.talkedToLast) : ASSISTANT}`, "newChat")}
-              onClick={() => props.onNewChat(null)}
-            >
-              <SquarePen size={15} aria-hidden />
-              <span>New chat</span>
-            </button>
-            <button
-              className={"sidebar-row" + (props.inboxOpen ? " selected" : "")}
-              data-tab
-              title="What your agents have for you"
-              aria-current={props.inboxOpen ? "page" : undefined}
-              onClick={props.onOpenInbox}
-            >
-              <Inbox size={16} aria-hidden />
-              <span>Inbox</span>
-              {props.inboxCount > 0 && (
-                <span className="sidebar-count" aria-label={`${props.inboxCount} to look at`}>
-                  {props.inboxCount}
-                </span>
-              )}
-            </button>
-            <div className={"sidebar-split" + (props.scheduled.open ? " selected" : "")}>
+          {/* The two lists side by side; the one that shows slides into view. */}
+          <div className={`sidebar-modes ${mode}`}>
+            <div className="sidebar-mode" inert={mode !== "work"} aria-hidden={mode !== "work" || undefined}>
               <button
-                className="sidebar-row"
-                data-tab
-                title="Every skill that starts by itself"
-                aria-current={props.scheduled.open ? "page" : undefined}
-                onClick={props.scheduled.onOpen}
+                className="button sidebar-new-chat"
+                title={tip(`A new conversation, with ${props.talkedToLast ? whoName(props.agents, props.talkedToLast) : ASSISTANT}`, "newChat")}
+                onClick={() => props.onNewChat(null)}
               >
-                <CalendarClock size={16} aria-hidden />
-                <span>Scheduled</span>
+                <SquarePen size={15} aria-hidden />
+                <span>New chat</span>
               </button>
-              <button className="icon-button" title="New schedule" aria-label="New schedule" onClick={props.scheduled.onNew}>
-                <Plus size={14} />
+              <button
+                className={"sidebar-row" + (props.inboxOpen ? " selected" : "")}
+                data-tab
+                title="What your agents have for you"
+                aria-current={props.inboxOpen ? "page" : undefined}
+                onClick={props.onOpenInbox}
+              >
+                <Inbox size={16} aria-hidden />
+                <span>Inbox</span>
+                {props.inboxCount > 0 && (
+                  <span className="sidebar-count" aria-label={`${props.inboxCount} to look at`}>
+                    {props.inboxCount}
+                  </span>
+                )}
               </button>
+              <div className={"sidebar-split" + (props.scheduled.open ? " selected" : "")}>
+                <button
+                  className="sidebar-row"
+                  data-tab
+                  title="Every skill that starts by itself"
+                  aria-current={props.scheduled.open ? "page" : undefined}
+                  onClick={props.scheduled.onOpen}
+                >
+                  <CalendarClock size={16} aria-hidden />
+                  <span>Scheduled</span>
+                </button>
+                <button className="icon-button" title="New schedule" aria-label="New schedule" onClick={props.scheduled.onNew}>
+                  <Plus size={14} />
+                </button>
+              </div>
+              <nav className="tree" aria-label="Activity and agents">
+                <ActivityList
+                  rows={props.activity}
+                  agents={props.agents}
+                  showing={props.showingChat}
+                  openTask={props.openTask}
+                  allOpen={props.activityOpen}
+                  onOpen={props.onOpenChat}
+                  onOpenAll={props.onOpenActivity}
+                  done={props.done}
+                />
+                <AgentList
+                  workspace={current}
+                  agents={props.agents}
+                  pages={pages}
+                  open={props.openAgent}
+                  selected={selected}
+                  onSelect={props.onSelectAgent}
+                  onOpenPage={props.onSelect}
+                  onNewSkill={props.onNewSkill}
+                  onRun={props.onRunSkill}
+                  onNew={props.onNewAgent}
+                  onChat={(agent) => props.onNewChat({ agent })}
+                  onMove={props.onMove}
+                />
+              </nav>
             </div>
-            <nav className="tree" aria-label="Activity and agents">
-              <ActivityList
-                rows={props.activity}
-                agents={props.agents}
-                showing={props.showingChat}
-                openTask={props.openTask}
-                allOpen={props.activityOpen}
-                onOpen={props.onOpenChat}
-                onOpenAll={props.onOpenActivity}
-                done={props.done}
-              />
-              <AgentList
-                workspace={current}
-                agents={props.agents}
-                pages={pages}
-                open={props.openAgent}
-                selected={selected}
-                onSelect={props.onSelectAgent}
-                onOpenPage={props.onSelect}
-                onNewSkill={props.onNewSkill}
-                onRun={props.onRunSkill}
-                onNew={props.onNewAgent}
-                onChat={(agent) => props.onNewChat({ agent })}
-                onMove={props.onMove}
-              />
-            </nav>
-          </div>
-          <div className="sidebar-mode" hidden={mode !== "library"}>
-            {/* The favorites are in the list that scrolls, above the folders. */}
-            <nav className="tree" aria-label="Favorites and folders">
-              <Favorites favorites={props.favorites} selected={selected} onSelect={props.onSelect} />
-              <PageTree
-                pages={library}
-                folders={props.folders}
-                selected={selected}
-                closedFolders={props.collapsed}
-                naming={naming}
-                onSelect={props.onSelect}
-                onCreate={(parent) => props.onAdd(parent)}
-                onNewPage={(folder) => props.onCreate(null, folder)}
-                onMove={props.onMove}
-                onToggleFolder={props.onToggleFolder}
-                onNamed={newFolder}
-                onNewFolder={() => setNaming(true)}
-                folderActions={{
-                  add: (folder) => {
-                    if (props.collapsed.has(folder)) props.onToggleFolder(folder);
-                    props.onAdd(null, folder);
-                  },
-                  changed: props.onFoldersChanged,
-                  reorder: reorderFolders,
-                  onError: props.onError,
-                }}
-              />
-            </nav>
+            <div className="sidebar-mode" inert={mode !== "library"} aria-hidden={mode !== "library" || undefined}>
+              {/* The favorites are in the list that scrolls, above the folders. */}
+              <nav className="tree" aria-label="Favorites and folders">
+                <Favorites favorites={props.favorites} selected={selected} onSelect={props.onSelect} />
+                <PageTree
+                  pages={library}
+                  folders={props.folders}
+                  selected={selected}
+                  closedFolders={props.collapsed}
+                  naming={naming}
+                  onSelect={props.onSelect}
+                  onCreate={(parent) => props.onAdd(parent)}
+                  onNewPage={(folder) => props.onCreate(null, folder)}
+                  onMove={props.onMove}
+                  onToggleFolder={props.onToggleFolder}
+                  onNamed={newFolder}
+                  onNewFolder={() => setNaming(true)}
+                  folderActions={{
+                    add: (folder) => {
+                      if (props.collapsed.has(folder)) props.onToggleFolder(folder);
+                      props.onAdd(null, folder);
+                    },
+                    changed: props.onFoldersChanged,
+                    reorder: reorderFolders,
+                    onError: props.onError,
+                  }}
+                />
+              </nav>
+            </div>
           </div>
           {/* Under either mode: deleted chats are in it, as well as pages. */}
           <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
