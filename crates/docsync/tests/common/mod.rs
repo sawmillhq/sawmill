@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use docsync::git::{
-    CommitInfo, Deletion, GitBackend, MergeTreeResult, Oid, PushResult, Signature, TextMerge, TreeEdit,
-    TreeEntry,
+    CombinedPack, CommitInfo, Deletion, GitBackend, MergeTreeResult, Oid, PushResult, Signature, TextMerge,
+    TreeEdit, TreeEntry,
 };
 use docsync::text_merge::has_git_conflict_markers;
 use docsync::{
@@ -66,6 +66,8 @@ pub enum Op {
     RemoteUrl,
     RemoteRefs,
     PublishToFolder,
+    CombineFolderPacks,
+    FolderPacksHeld,
 }
 
 /// When an armed fault fires relative to the operation.
@@ -121,8 +123,15 @@ impl Faults {
         if let Some(hook) = hook {
             hook();
         }
-        if matches!(op, Op::Fetch | Op::Push | Op::RemoteRefs | Op::PublishToFolder)
-            && self.offline.load(Ordering::SeqCst)
+        if matches!(
+            op,
+            Op::Fetch
+                | Op::Push
+                | Op::RemoteRefs
+                | Op::PublishToFolder
+                | Op::CombineFolderPacks
+                | Op::FolderPacksHeld
+        ) && self.offline.load(Ordering::SeqCst)
         {
             return Err(Error::Network("simulated: offline".into()));
         }
@@ -238,6 +247,31 @@ impl GitBackend for FaultyGit {
             Op::PublishToFolder,
             self.inner
                 .publish_to_folder(repo, folder, commit, exclude, refname)
+        )
+    }
+    fn combine_folder_packs(
+        &self,
+        repo: &Path,
+        folder: &Path,
+        packs: &[String],
+    ) -> Result<Option<CombinedPack>> {
+        wrap!(
+            self,
+            Op::CombineFolderPacks,
+            self.inner.combine_folder_packs(repo, folder, packs)
+        )
+    }
+    fn folder_packs_held(
+        &self,
+        repo: &Path,
+        folder: &Path,
+        pack: &str,
+        packs: &[String],
+    ) -> Result<Option<Vec<String>>> {
+        wrap!(
+            self,
+            Op::FolderPacksHeld,
+            self.inner.folder_packs_held(repo, folder, pack, packs)
         )
     }
     fn root_commits(&self, repo: &Path, commit: &Oid) -> Result<Vec<(Oid, String)>> {
@@ -377,6 +411,9 @@ pub struct Net {
     /// Set for a folder remote: every device syncs with its own copy of
     /// the folder, and this copies files between the copies.
     pub cloud: Option<Cloud>,
+    /// How long a folder remote's replaced packs stay
+    /// ([`SyncConfig::pack_grace`]).
+    pub pack_grace: std::time::Duration,
 }
 
 impl Net {
@@ -394,6 +431,7 @@ impl Net {
             remote,
             clock: Arc::new(ManualClock::new(1_700_000_000)),
             cloud: None,
+            pack_grace: std::time::Duration::ZERO,
         }
     }
 
@@ -413,6 +451,7 @@ impl Net {
             dir,
             clock: Arc::new(ManualClock::new(1_700_000_000)),
             cloud: Some(cloud),
+            pack_grace: std::time::Duration::ZERO,
         }
     }
 
@@ -449,6 +488,11 @@ impl Net {
             config.layout = RemoteLayout::DeviceRefs {
                 device_id: name.to_string(),
             };
+            // A short run combines packs, and by default deletes the ones
+            // they replace as soon as the rules allow it, without the days'
+            // wait.
+            config.pack_limit = 4;
+            config.pack_grace = self.pack_grace;
         }
         config
     }
@@ -554,16 +598,17 @@ pub struct Cloud {
 #[derive(Default)]
 struct CloudState {
     version: u64,
-    /// Path -> (content, version).
-    server: BTreeMap<String, (Vec<u8>, u64)>,
+    /// Path -> (content, version); no content once it was deleted.
+    server: BTreeMap<String, (Option<Vec<u8>>, u64)>,
     copies: Vec<CloudCopy>,
 }
 
 struct CloudCopy {
     name: String,
     root: PathBuf,
-    /// Path -> (version, content) as last uploaded or downloaded.
-    known: BTreeMap<String, (u64, Vec<u8>)>,
+    /// Path -> (version, content) as last uploaded or downloaded; no
+    /// content once it was deleted.
+    known: BTreeMap<String, (u64, Option<Vec<u8>>)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -586,11 +631,12 @@ impl Cloud {
         for (i, copy) in state.copies.iter().enumerate() {
             let mut local = BTreeMap::new();
             collect_all(&copy.root, &copy.root, &mut local);
+            let known = |path: &str| copy.known.get(path);
             for (path, content) in &local {
-                let changed = copy.known.get(path).is_none_or(|(_, known)| known != content);
+                let changed = known(path).is_none_or(|(_, known)| known.as_ref() != Some(content));
                 let server = state.server.get(path);
-                let newer = server.is_some_and(|(_, v)| copy.known.get(path).is_none_or(|(k, _)| v > k));
-                if changed && newer && server.is_some_and(|(c, _)| c != content) {
+                let newer = server.is_some_and(|(_, v)| known(path).is_none_or(|(k, _)| v > k));
+                if changed && newer && server.is_some_and(|(c, _)| c.as_ref().is_some_and(|c| c != content)) {
                     panic!(
                         "{path} was written differently by {} and another device: a conflicted copy",
                         copy.name
@@ -600,11 +646,24 @@ impl Cloud {
                     pending.push((i, path.clone(), Transfer::Upload));
                 }
             }
+            // Deleted here since it was last copied: the deletion goes up,
+            // unless the server has a newer version, which comes back.
+            for (path, (version, content)) in &copy.known {
+                if content.is_some() && !local.contains_key(path) {
+                    let newer = state.server.get(path).is_some_and(|(_, v)| v > version);
+                    let transfer = if newer {
+                        Transfer::Download
+                    } else {
+                        Transfer::Upload
+                    };
+                    pending.push((i, path.clone(), transfer));
+                }
+            }
             for (path, (_, version)) in &state.server {
-                let newer = copy.known.get(path).is_none_or(|(k, _)| version > k);
-                let untouched = match (local.get(path), copy.known.get(path)) {
-                    (None, None) => true,
-                    (Some(content), Some((_, known))) => content == known,
+                let newer = known(path).is_none_or(|(k, _)| version > k);
+                let untouched = match (local.get(path), known(path)) {
+                    (None, None | Some((_, None))) => true,
+                    (Some(content), Some((_, Some(known)))) => content == known,
                     _ => false,
                 };
                 if newer && untouched {
@@ -626,9 +685,9 @@ impl Cloud {
         match transfer {
             Transfer::Upload => {
                 let content = if path.ends_with('/') {
-                    Vec::new()
+                    Some(Vec::new())
                 } else {
-                    std::fs::read(state.copies[i].root.join(&path)).unwrap()
+                    std::fs::read(state.copies[i].root.join(&path)).ok()
                 };
                 state.version += 1;
                 let version = state.version;
@@ -639,15 +698,18 @@ impl Cloud {
                 let (content, version) = state.server[&path].clone();
                 let root = state.copies[i].root.clone();
                 let target = root.join(&path);
-                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
-                if path.ends_with('/') {
-                    std::fs::create_dir_all(&target).unwrap();
-                    state.copies[i].known.insert(path, (version, content));
-                    return true;
+                match content {
+                    None => {
+                        let _ = std::fs::remove_file(&target);
+                    }
+                    Some(_) if path.ends_with('/') => std::fs::create_dir_all(&target).unwrap(),
+                    Some(ref bytes) => {
+                        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                        let temp = root.parent().unwrap().join(".cloud-download");
+                        std::fs::write(&temp, bytes).unwrap();
+                        std::fs::rename(&temp, &target).unwrap();
+                    }
                 }
-                let temp = root.parent().unwrap().join(".cloud-download");
-                std::fs::write(&temp, &content).unwrap();
-                std::fs::rename(&temp, &target).unwrap();
                 state.copies[i].known.insert(path, (version, content));
             }
         }

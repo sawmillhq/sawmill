@@ -11,6 +11,7 @@ use git2::{
 };
 
 use super::super::{Oid, PushResult};
+use super::packs::{self, Staging, unwritable};
 use super::{LibGit, from_git2, to_git2};
 use crate::{Error, Result};
 
@@ -142,63 +143,38 @@ pub(super) fn publish_to_folder(
     exclude: Option<&Oid>,
     refname: &str,
 ) -> Result<()> {
-    let unreachable =
-        |e: std::io::Error| Error::Network(format!("couldn't write to {}: {e}", folder.display()));
     if !folder.join("objects").is_dir() {
         return Err(Error::Network(format!(
             "{} isn't there or isn't a workspace folder",
             folder.display()
         )));
     }
+    let staging = Staging::new(repo)?;
+    let mut walk = repo.revwalk()?;
+    walk.push(to_git2(commit)?)?;
+    if let Some(exclude) = exclude {
+        walk.hide(to_git2(exclude)?)?;
+    }
+    let mut pack = repo.packbuilder()?;
+    pack.insert_walk(&mut walk)?;
+    if pack.object_count() > 0 {
+        pack.write(staging.path(), 0)?;
+        let hash = pack
+            .name()?
+            .ok_or_else(|| Error::Other("libgit2 wrote a pack without a name".into()))?
+            .to_string();
+        packs::install(staging.path(), folder, &hash)?;
+    }
+    let ref_path = folder.join(refname);
+    if let Some(dir) = ref_path.parent() {
+        std::fs::create_dir_all(dir).map_err(unwritable(folder))?;
+    }
+    // Not next to the ref, where git would read it as another ref.
     let n = TEMP_COUNTER.fetch_add(1, Ordering::SeqCst);
-    let staging = repo
-        .path()
-        .join(format!("docsync-pack-{}-{n}", std::process::id()));
-    std::fs::create_dir_all(&staging).map_err(|source| Error::Io {
-        path: staging.clone(),
-        source,
-    })?;
-    let result = (|| {
-        let mut walk = repo.revwalk()?;
-        walk.push(to_git2(commit)?)?;
-        if let Some(exclude) = exclude {
-            walk.hide(to_git2(exclude)?)?;
-        }
-        let mut pack = repo.packbuilder()?;
-        pack.insert_walk(&mut walk)?;
-        if pack.object_count() > 0 {
-            pack.write(&staging, 0)?;
-            let hash = pack
-                .name()?
-                .ok_or_else(|| Error::Other("libgit2 wrote a pack without a name".into()))?
-                .to_string();
-            let packs = folder.join("objects").join("pack");
-            std::fs::create_dir_all(&packs).map_err(unreachable)?;
-            // The pack before its index: git ignores an index whose pack
-            // is missing, but not the other way around.
-            for ext in ["pack", "idx"] {
-                let name = format!("pack-{hash}.{ext}");
-                let target = packs.join(&name);
-                if target.exists() {
-                    continue;
-                }
-                let temp = packs.join(format!("{name}.docsync-tmp-{n}"));
-                std::fs::copy(staging.join(&name), &temp).map_err(unreachable)?;
-                std::fs::rename(&temp, &target).map_err(unreachable)?;
-            }
-        }
-        let ref_path = folder.join(refname);
-        if let Some(dir) = ref_path.parent() {
-            std::fs::create_dir_all(dir).map_err(unreachable)?;
-        }
-        // Not next to the ref, where git would read it as another ref.
-        let temp = folder.join(format!("docsync-ref-{}-{n}.tmp", std::process::id()));
-        std::fs::write(&temp, format!("{commit}\n")).map_err(unreachable)?;
-        std::fs::rename(&temp, &ref_path).map_err(unreachable)?;
-        Ok(())
-    })();
-    let _ = std::fs::remove_dir_all(&staging);
-    result
+    let temp = folder.join(format!("docsync-ref-{}-{n}.tmp", std::process::id()));
+    std::fs::write(&temp, format!("{commit}\n")).map_err(unwritable(folder))?;
+    std::fs::rename(&temp, &ref_path).map_err(unwritable(folder))?;
+    Ok(())
 }
 
 /// The folder a remote is, when it's one on this device. Those are read

@@ -11,6 +11,7 @@ use crate::text_merge::{VersionLabel, Writer};
 use crate::trash::{self, Deleted};
 use crate::{Clock, Error, Result, Workspace, conflicts, json_merge, layout, scripts, text_merge};
 
+mod packs;
 mod remote;
 mod sync;
 
@@ -121,6 +122,12 @@ pub struct SyncConfig {
     /// Git lock files older than this are assumed to be left behind by a
     /// crashed process and are removed.
     pub stale_lock_age: Duration,
+    /// A folder remote with more packs than this has its smallest combined
+    /// (sync-design.md, "Combining packs").
+    pub pack_limit: usize,
+    /// How long the packs a combined pack replaces stay in a folder remote,
+    /// for devices still downloading it.
+    pub pack_grace: Duration,
 }
 
 impl SyncConfig {
@@ -133,6 +140,8 @@ impl SyncConfig {
             device_id: None,
             max_attempts: 8,
             stale_lock_age: Duration::from_secs(60),
+            pack_limit: 50,
+            pack_grace: Duration::from_secs(3 * 24 * 60 * 60),
         }
     }
 }

@@ -134,6 +134,15 @@ pub fn is_access_denied(reason: &str) -> bool {
     .any(|needle| text.contains(needle))
 }
 
+/// A pack [`GitBackend::combine_folder_packs`] wrote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CombinedPack {
+    /// Its name, such as `pack-<hash>`.
+    pub name: String,
+    /// The packs whose objects it holds.
+    pub replaces: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PushResult {
     Pushed,
@@ -212,6 +221,28 @@ pub trait GitBackend: Send + Sync {
         exclude: Option<&Oid>,
         refname: &str,
     ) -> Result<()>;
+    /// Write one new pack into the folder remote at `folder` holding every
+    /// object of its `packs` (names such as `pack-<hash>`), the `.pack`
+    /// before its `.idx`. A pack that can't be read in full (still
+    /// arriving) is left out. `None` when fewer than two could be read.
+    /// Fails with [`crate::Error::Network`] when the folder can't be read
+    /// or written.
+    fn combine_folder_packs(
+        &self,
+        repo: &Path,
+        folder: &Path,
+        packs: &[String],
+    ) -> Result<Option<CombinedPack>>;
+    /// Those of the folder remote's `packs` that are there, read in full,
+    /// and hold only objects that its `pack` holds too. `None` while `pack`
+    /// can't be read in full (still arriving).
+    fn folder_packs_held(
+        &self,
+        repo: &Path,
+        folder: &Path,
+        pack: &str,
+        packs: &[String],
+    ) -> Result<Option<Vec<String>>>;
 
     fn is_ancestor(&self, repo: &Path, ancestor: &Oid, descendant: &Oid) -> Result<bool>;
     fn merge_base(&self, repo: &Path, a: &Oid, b: &Oid) -> Result<Option<Oid>>;

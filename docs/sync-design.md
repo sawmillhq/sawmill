@@ -705,19 +705,25 @@ another thing ("Clearing history" in the roadmap).
 - **Deleting the replaced packs waits.** With the combined pack, the device
   writes a note, `docsync/combined/<device-id>-<pack>.json`, listing the
   packs it replaces and when. Nothing is deleted then. A later sync deletes
-  the listed packs that are still there, then the note, when:
-  - the note is at least three days old, and
+  the listed packs, then the note, when:
+  - the note is at least three days old (`SyncConfig::pack_grace`), and
   - the combined pack reads in full in that device's own copy, and
   - that device didn't write it, unless the folder has no other device's
     ref. A copy elsewhere is proof the combined pack reached the cloud
     service; the device that wrote it only knows it's in its own copy.
+
+  It deletes only a listed pack that reads in full and whose every object
+  the combined pack holds, and a note that names anything but packs is
+  ignored, as its names become paths to delete. A listed pack that is left
+  (still arriving, or not held) is a pack like any other once the note is
+  gone, and a later combine takes it.
 - **A device that is behind waits.** One that needs objects of a deleted pack
   before the combined pack has arrived fails to fetch that ref, which is
   listed in `SyncReport::incomplete_devices` as any ref whose objects
   haven't arrived, and fetched on a later sync. A fetch that loses a pack
-  while reading it fails the same way. A device never deletes a pack it
-  didn't list in a note, so a pack that was combined into one being deleted
-  elsewhere at the same time stays readable from one of them.
+  while reading it fails the same way. A pack being deleted has its objects
+  in the combined pack, and a combine never takes a pack a waiting note
+  names, so no object is in packs being deleted alone.
 
 What's left: with one device, the deletions may reach the cloud service
 before the combined pack does, and if that device never uploads it (its
@@ -948,8 +954,13 @@ picks another.
     count: a line its author added and removed again, or a value a newer
     edit overwrote.
 
+  Through a cloud folder, packs are combined after 4 and replaced ones
+  deleted without the days' wait, and a device that joins at the end must
+  still get the whole history.
+
   Scale it up with `DOCSYNC_SIM_SEEDS` and `DOCSYNC_SIM_STEPS`, and reproduce a
   failure with `DOCSYNC_SIM_SEED=<n>`.
+- **`tests/folder_packs.rs`:** the rules of "Combining packs" one by one.
 
 ## Known limitations / next steps
 

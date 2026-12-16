@@ -417,6 +417,15 @@ fn run_seed(seed: u64, steps: usize, folder: bool) {
     let refs: Vec<&Device> = devices.iter().collect();
     net.settle(&refs);
     oracle.check(&devices[0]);
+    if folder {
+        // Packs were combined and deleted along the way: a device that joins
+        // now still gets the whole history from the folder.
+        let late = net.device("late");
+        let mut all = refs.clone();
+        all.push(&late);
+        net.settle(&all);
+        oracle.check(&late);
+    }
     drop(devices);
     if !keep {
         drop(std::mem::ManuallyDrop::into_inner(net));

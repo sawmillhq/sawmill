@@ -487,6 +487,10 @@ For the `architecture` skill:
   `cfg(unix)`). After a dependency change, `otool -L
   apps/desktop/src-tauri/target/debug/sawmill` must list no `/opt/homebrew`
   library.
+- libgit2's `Indexer` with `verify` set also checks that every object a
+  pack's objects point to is in that pack: a publish's pack builds on
+  earlier ones, so it fails. Reading a pack through it with `verify` off
+  still checks each object and the checksum (`read_whole`, libgit/packs.rs).
 - After an update, macOS can take seconds to hand over the keychain (it may
   ask the user). Nothing on the way to the first page may wait for
   `github::user()` or `access_token()`: use `github::known_user()`, and
