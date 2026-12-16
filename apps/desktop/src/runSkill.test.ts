@@ -181,3 +181,49 @@ it("shows all of a task of one step at the top of its conversation: where it sta
   await showChat({ agent: "mail", task: { task: "t1", step: "s1" } }, undefined, open);
   await vi.waitFor(() => expect(top()?.querySelector("button")?.textContent).toBe("Mark as done"));
 });
+
+it("lists all of a task's conversations at the top of each, the open one marked, so the list stays the same", () => {
+  const one: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
+  const row = (id: string, title: string, asked: number) =>
+    ({ id, title, agent: "mail", asked, answered: asked, task: "t1", step: "s1", failed: false, state: "done" }) as const;
+  const chats = [row("3", "Send the declines", 3), row("1", "Run skill “Triage”", 1)];
+  const onOpenChat = vi.fn();
+  const top = (chat: string) =>
+    act(() =>
+      root.render(
+        createElement(
+          SpaceContext.Provider,
+          { value: SPACE },
+          createElement(TaskTop, {
+            on: { task: "t1", step: "s1" },
+            working: false,
+            task: one,
+            row: undefined,
+            chats,
+            chat,
+            items: [],
+            onOpenTask: () => {},
+            onOpenChat,
+            onOpenItem: () => {},
+            onChanged: () => {},
+            onError: () => {},
+          }),
+        ),
+      ),
+    );
+  const rows = () => [...document.querySelectorAll<HTMLButtonElement>("[aria-label='Its conversations'] button")];
+  const titles = () => rows().map((b) => b.querySelector(".chat-task-row-title")!.textContent);
+  const marked = () => rows().filter((b) => b.getAttribute("aria-current") === "true").map((b) => b.querySelector(".chat-task-row-title")!.textContent);
+
+  top("3");
+  expect(titles()).toEqual(["Send the declines", "Run skill “Triage”"]);
+  expect(marked()).toEqual(["Send the declines"]);
+  act(() => rows()[0].click());
+  expect(onOpenChat).not.toHaveBeenCalled();
+  act(() => rows()[1].click());
+  expect(onOpenChat).toHaveBeenCalledWith(chats[1]);
+
+  top("1");
+  expect(titles()).toEqual(["Send the declines", "Run skill “Triage”"]);
+  expect(marked()).toEqual(["Run skill “Triage”"]);
+});

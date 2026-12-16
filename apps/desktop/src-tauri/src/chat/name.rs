@@ -31,12 +31,21 @@ fn prompt(question: &str) -> String {
     )
 }
 
-/// The name in an answer: its first line, without quotes or a full stop
-/// around it, at most [`MAX_NAME`] characters.
+/// The name in an answer: its first line, without Markdown, quotes around
+/// all of it or a full stop at its end, at most [`MAX_NAME`] characters.
+/// A quote in the name, as in `Run skill "Triage"`, stays.
 fn parse(answer: &str) -> Option<String> {
     let line = answer.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let line = line.trim_matches(|c: char| matches!(c, '*' | '#' | '`')).trim();
+    let quote = |c: char| matches!(c, '"' | '\'' | '“' | '”' | '‘' | '’');
+    let line = match (line.chars().next(), line.chars().last()) {
+        (Some(first), Some(last)) if line.chars().count() > 1 && quote(first) && quote(last) => {
+            &line[first.len_utf8()..line.len() - last.len_utf8()]
+        }
+        _ => line,
+    };
     let line = line
-        .trim_matches(|c: char| matches!(c, '"' | '\'' | '“' | '”' | '‘' | '’' | '*' | '#' | '`'))
+        .trim()
         .trim_end_matches('.')
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -208,6 +217,16 @@ mod tests {
             .is_err()
         );
         assert_eq!(Chat::load(dir.path(), "1").title, None);
+    }
+
+    #[test]
+    fn quotes_in_a_name_stay_and_those_around_it_go() {
+        assert_eq!(
+            parse("Run skill \"Do my email\"").unwrap(),
+            "Run skill \"Do my email\""
+        );
+        assert_eq!(parse("“Run skill “Triage””").unwrap(), "Run skill “Triage”");
+        assert_eq!(parse("**'Weekly plan.'**").unwrap(), "Weekly plan");
     }
 
     #[test]

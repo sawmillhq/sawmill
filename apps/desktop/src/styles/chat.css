@@ -685,7 +685,7 @@
 }
 
 /* A task of one step is its conversation (TaskTop.tsx): all of it at the top, what came of it, its Inbox items and its
-   other conversations. */
+   conversations. */
 .chat-task-full {
   flex-direction: column;
   align-items: stretch;
@@ -751,6 +751,10 @@
 
 .chat-task-row:hover {
   background: var(--hover);
+}
+
+.chat-task-row.selected {
+  background: var(--selected);
 }
 
 .chat-task-row-title {
