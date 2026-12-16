@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { type AgentSummary, type PageSummary, failed } from "./api.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
-import { type Place, hrefTo } from "./links.ts";
+import { type LinkedText, hrefTo } from "./links.ts";
 import { search as searchTitles, titleRank } from "./pageTree.ts";
 import { useSpace } from "./space.ts";
 
@@ -27,11 +27,11 @@ const MAX_CHOICES = 20;
  * a new page with the typed title (in a page: a subpage of it, so under a
  * skill in a skill; elsewhere, at the top).
  */
-export function usePageLinks(from: Place, linkable: Linkable, onError: (message: string) => void): PageLinks {
+export function usePageLinks(from: LinkedText, linkable: Linkable, onError: (message: string) => void): PageLinks {
   const api = useSpace();
   const key = JSON.stringify(from);
   return useMemo(() => {
-    const self = (place: Place) => JSON.stringify(place) === key;
+    const self = (text: LinkedText) => JSON.stringify(text) === key;
     const page = (p: PageSummary): PageChoice => ({
       title: p.title,
       href: hrefTo({ page: p.id }, from),

@@ -5,13 +5,13 @@ import { type ReactNode, useEffect, useState } from "react";
 import { type Backlink, errorText } from "./api.ts";
 import { log } from "./devlog.ts";
 import { AgentIcon } from "./IconPicker.tsx";
-import { type Place, hrefTo } from "./links.ts";
+import { type LinkedText, hrefTo } from "./links.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { useSpace } from "./space.ts";
 
 interface BacklinksProps {
-  to: Place;
+  to: LinkedText;
   /** Changes whenever files changed on disk: read them again. */
   diskVersion: number;
   /** The space's pages and agents, for the names and icons of what links here. */

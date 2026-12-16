@@ -7,7 +7,7 @@ import type { AgentSummary, PageSummary } from "./api.ts";
  * A text of the space that links and is linked to: a page (an agent's
  * skill, and a page under one, are pages too), or an agent's notes.
  */
-export type Place = { page: string } | { agent: string };
+export type LinkedText = { page: string } | { agent: string };
 
 /**
  * The address that the text of `from` links to `to` by: the way from its
@@ -15,7 +15,7 @@ export type Place = { page: string } | { agent: string };
  * and for agents. From a page to a page, `../<id>/page.md`; otherwise up to
  * the space's top and down, so the address always names the agent.
  */
-export function hrefTo(to: Place, from: Place): string {
+export function hrefTo(to: LinkedText, from: LinkedText): string {
   if ("page" in to && "page" in from) return `../${to.page}/page.md`;
   const folder = "page" in from ? ["pages", from.page] : ["agents", from.agent];
   const file = "page" in to ? ["pages", to.page, "page.md"] : ["agents", to.agent, "notes.md"];
