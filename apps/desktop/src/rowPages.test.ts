@@ -23,7 +23,7 @@ it("lists the pages under a row, and opens one when clicked", () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   act(() => root.render(createElement(RowPages, { row: "ada", pages, onOpenLink: (href) => opened.push(href) })));
-  const buttons = [...host.querySelectorAll<HTMLButtonElement>(".row-page")];
+  const buttons = [...host.querySelectorAll<HTMLButtonElement>(".backlink")];
   expect(buttons.map((b) => b.textContent)).toEqual(["Call notes", "Untitled"]);
   act(() => buttons[0].click());
   expect(opened).toEqual(["../call/page.md"]);

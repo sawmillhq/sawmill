@@ -433,7 +433,6 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
       )}
       {top}
       {properties && <PageProperties properties={properties} database={initial.row?.name ?? ""} actions={propertyActions} />}
-      {properties && <RowPages row={id} pages={linkable.pages} onOpenLink={onOpenLink} />}
       <ConflictPanel
         conflicts={conflicts}
         inPage={conflictsInPage}
@@ -471,6 +470,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         downloadImage={(src) => void downloadImage(src)}
         readOnly={readOnly}
       />
+      {properties && <RowPages row={id} pages={linkable.pages} onOpenLink={onOpenLink} />}
       <Backlinks to={{ page: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>
   );

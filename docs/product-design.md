@@ -498,8 +498,9 @@ In Library:
   rows. A page an agent changed since the person last saw it has a mark.
   A database's rows are pages too, shown in their database, not here.
   A row can hold pages, as any page can (2026-12-16, #335); they are
-  listed on the row's page, below its properties, rather than here, as a
-  row in the tree beside its database read as confusing.
+  listed at the bottom of the row's page, above "Linked from" and in its
+  look, rather than here (a row in the tree beside its database read as
+  confusing) or below the properties (it pushed the text down).
   Until the window showed one workspace (#393), every space was listed
   here, one below the other, each with its page tree.
 - **A page's menu:** `...` on a page's or a skill's row, a right-click on
