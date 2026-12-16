@@ -500,7 +500,9 @@ In Library:
   A row can hold pages, as any page can (2026-12-16, #335); they are
   listed at the bottom of the row's page, above "Linked from" and in its
   look, rather than here (a row in the tree beside its database read as
-  confusing) or below the properties (it pushed the text down).
+  confusing) or below the properties (it pushed the text down). Both
+  sections fold by their heading, and stay folded on every page of this
+  device until opened again.
   Until the window showed one workspace (#393), every space was listed
   here, one below the other, each with its page tree.
 - **A page's menu:** `...` on a page's or a skill's row, a right-click on

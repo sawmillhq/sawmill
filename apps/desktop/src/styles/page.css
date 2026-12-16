@@ -671,6 +671,24 @@ span.page-icon-button {
   font-weight: 600;
 }
 
+/* The heading folds the section (PageSection.tsx). */
+.backlinks-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.backlinks-heading button:hover {
+  color: var(--text);
+}
+
 .backlinks ul {
   margin: 0;
   padding: 0;

@@ -4,14 +4,14 @@
 // so the text starts right below the properties. Clicking one opens it.
 import type { PageSummary } from "./api.ts";
 import { hrefTo } from "./links.ts";
+import { PageSection } from "./PageSection.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 
 export function RowPages({ row, pages, onOpenLink }: { row: string; pages: PageSummary[]; onOpenLink: (href: string) => void }) {
   const under = pages.filter((p) => p.parent === row);
   if (under.length === 0) return null;
   return (
-    <section className="backlinks row-pages" aria-label="Pages inside">
-      <h2 className="backlinks-heading">Pages inside</h2>
+    <PageSection kind="inside" className="row-pages" label="Pages inside" heading="Pages inside">
       <ul>
         {under.map((page) => (
           <li key={page.id}>
@@ -24,6 +24,6 @@ export function RowPages({ row, pages, onOpenLink }: { row: string; pages: PageS
           </li>
         ))}
       </ul>
-    </section>
+    </PageSection>
   );
 }
