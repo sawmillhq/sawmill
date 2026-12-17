@@ -21,7 +21,7 @@ import { PageSummaryIcon } from "./PageTree.tsx";
 import { titleRank } from "./pageTree.ts";
 import { type Point, Popover } from "./Popover.tsx";
 
-export type PageMenuSpace = Pick<WorkspaceInfo, "path" | "name" | "icon">;
+export type PageMenuWorkspace = Pick<WorkspaceInfo, "path" | "name" | "icon">;
 
 /** What the menu does to its page. */
 export interface PageMenuActions {
@@ -69,7 +69,7 @@ export function PageMenu({
   pages,
   agents,
   folders = [],
-  space,
+  workspace,
   favorite,
   locked = false,
   actions,
@@ -79,11 +79,11 @@ export function PageMenu({
   triggerClass = "icon-button",
 }: {
   page: PageSummary;
-  /** Its space's pages, agents and folders of pages. */
+  /** Its workspace's pages, agents and folders of pages. */
   pages: PageSummary[];
   agents: AgentSummary[];
   folders?: FolderInfo[];
-  space: PageMenuSpace;
+  workspace: PageMenuWorkspace;
   /** It's one of this person's favorites. */
   favorite: boolean;
   /** It's locked: shown, not edited. */
@@ -148,7 +148,7 @@ export function PageMenu({
                   ? libraryPlaces(pages, folders)
                   : agentPlaces(pages, agents)
             }
-            space={space}
+            workspace={workspace}
             empty={
               choosing === "folder"
                 ? "No folder found."
@@ -208,13 +208,13 @@ export function PageMenu({
 function PlaceChoices({
   title,
   places,
-  space,
+  workspace,
   empty,
   onChoose,
 }: {
   title: string;
   places: MovePlace[];
-  space: PageMenuSpace;
+  workspace: PageMenuWorkspace;
   /** What shows when there is nothing to choose. */
   empty: string;
   onChoose: (place: MovePlace) => void;
@@ -223,7 +223,7 @@ function PlaceChoices({
   const searching = query.trim() !== "";
   const shown = searching
     ? places
-        .map((place) => ({ place, rank: titleRank(placeTitle(place, space.name), query) }))
+        .map((place) => ({ place, rank: titleRank(placeTitle(place, workspace.name), query) }))
         .filter((p) => p.rank >= 0)
         .sort((a, b) => a.rank - b.rank)
         .map(({ place }) => place)
@@ -272,16 +272,16 @@ function PlaceChoices({
           >
             <span className="menu-check" aria-hidden>
               {place.kind === "top" ? (
-                <WorkspaceAvatar name={space.name} icon={space.icon} workspace={space.path} size={16} />
+                <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={16} />
               ) : place.kind === "folder" ? (
                 <FolderIcon icon={place.folder.icon} size={16} />
               ) : place.kind === "agent" ? (
-                <AgentIcon icon={place.agent.icon} agent={place.agent.id} workspace={space.path} size={16} />
+                <AgentIcon icon={place.agent.icon} agent={place.agent.id} workspace={workspace.path} size={16} />
               ) : (
                 <PageSummaryIcon page={place.page} size={16} />
               )}
             </span>
-            <span className="menu-label">{placeTitle(place, space.name)}</span>
+            <span className="menu-label">{placeTitle(place, workspace.name)}</span>
           </button>
         ))}
         {shown.length === 0 && <div className="menu-empty muted small">{empty}</div>}

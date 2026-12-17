@@ -9,7 +9,7 @@ import { Trash2, X } from "lucide-react";
 import type { Column, ColumnChange, DatabaseSummary } from "./api.ts";
 import { TYPE_ICONS } from "./DatabaseCell.tsx";
 import { COLUMN_TYPES, pillClass } from "./databases.ts";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 
 export function ColumnMenu({
   column,
@@ -143,18 +143,18 @@ function ColumnName({
 
 /** Which database a relation column links to. */
 function LinkedDatabase({ database, onChange }: { database: string | null; onChange: (database: string) => void }) {
-  const space = useSpace();
+  const workspace = useWorkspace();
   const [databases, setDatabases] = useState<DatabaseSummary[] | null>(null);
   useEffect(() => {
     let current = true;
-    space.db
+    workspace.db
       .list()
       .then((list) => current && setDatabases(list))
       .catch(() => current && setDatabases([]));
     return () => {
       current = false;
     };
-  }, [space]);
+  }, [workspace]);
   return (
     <>
       <div className="db-menu-title">Links to</div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus, FileText, MessageSquarePlus, Search as SearchIcon, Sheet, TextSearch, Zap } from "lucide-react";
-import { type TextMatch, spaceApi } from "./api.ts";
+import { type TextMatch, workspaceApi } from "./api.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { log } from "./devlog.ts";
 import { type SearchAction, type SearchResult, type SearchWorkspace, highlight, searchSections } from "./search.ts";
@@ -198,7 +198,7 @@ function useTextSearch(workspace: string, query: string): TextMatch[] | undefine
     if (!q) return;
     let current = true;
     const timer = setTimeout(() => {
-      spaceApi(workspace)
+      workspaceApi(workspace)
         .searchText(q)
         .then((found) => current && setMatches({ query: q, found }))
         .catch((e) => log("warn", "ui", `Text search failed: ${String(e)}`));

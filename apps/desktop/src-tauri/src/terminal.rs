@@ -1,4 +1,4 @@
-//! "Open in terminal": a new window of the device's terminal in a space's
+//! "Open in terminal": a new window of the device's terminal in a workspace's
 //! folder, for whoever would rather work there (instead of a terminal built
 //! into the app).
 //!
@@ -14,7 +14,7 @@ use tauri::State;
 
 use crate::commands::{AppState, CmdResult, blocking, text};
 
-/// Open a new terminal window in a space's folder.
+/// Open a new terminal window in a workspace's folder.
 #[tauri::command]
 pub async fn open_workspace_terminal(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<()> {
     let (engine, _) = state.engine(&workspace)?;

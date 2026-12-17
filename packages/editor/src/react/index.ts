@@ -7,3 +7,4 @@ export type { EmojiChoice, EmojiMenuState, FindEmoji } from "./EmojiMenu.tsx";
 export type { PageChoice, PageLinks } from "./PageLinkMenu.tsx";
 export type { RenderLinkPreview } from "./LinkPopover.tsx";
 export type { IconPickerProps, RenderIconPicker } from "./CalloutIconPicker.tsx";
+export { useMenuPlacement } from "./position.ts";

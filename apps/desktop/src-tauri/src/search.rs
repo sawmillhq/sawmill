@@ -47,7 +47,7 @@ pub fn search_text(ws: &Workspace, query: &str, limit: usize) -> docsync::Result
     Ok(out)
 }
 
-/// A text of the space as the window names it (`Place` in links.ts): a
+/// A text of the workspace as the window names it (`Place` in links.ts): a
 /// page (an agent's skill is one too), or an agent's notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]

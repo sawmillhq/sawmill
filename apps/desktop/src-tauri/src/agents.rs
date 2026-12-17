@@ -1,4 +1,4 @@
-//! The agents of a space, as the agent panel shows them and talks to them
+//! The agents of a workspace, as the agent panel shows them and talks to them
 //! (`docs/agents-design.md`). Their files are the docsync crate's
 //! (`docsync::agent`); this is what the window needs of them.
 
@@ -102,7 +102,7 @@ fn name(agent: &docsync::agent::Agent) -> String {
     }
 }
 
-/// The space's agents, by name. One whose manifest can't be read is left
+/// The workspace's agents, by name. One whose manifest can't be read is left
 /// out: there's nothing to say about it.
 pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
     let mut agents: Vec<AgentSummary> = ws
@@ -128,8 +128,8 @@ fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
     }
 }
 
-/// The agent `id`, if the space has it. The id comes from the window, so it
-/// must be one of the space's before it names a folder.
+/// The agent `id`, if the workspace has it. The id comes from the window, so it
+/// must be one of the workspace's before it names a folder.
 pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
     if !ws.list_agents().ok()?.iter().any(|agent| agent == id) {
         return None;
@@ -137,7 +137,7 @@ pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
     ws.read_agent(id).ok()
 }
 
-/// The agent `id`, for its page; `None` when the space has no such agent.
+/// The agent `id`, for its page; `None` when the workspace has no such agent.
 pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
     let agent = read(ws, id)?;
     Some(AgentDetails {
@@ -160,7 +160,7 @@ pub static MAKING: LazyLock<String> = LazyLock::new(|| {
 
 /// Who the agent `id` is, as the AI gets it: its name and what it does,
 /// its skills and its notes, with the rules every agent answers by, how it
-/// changes itself and how it reports. `None` when the space has no such
+/// changes itself and how it reports. `None` when the workspace has no such
 /// agent. It changes only when the agent does, so a conversation's prompt
 /// cache holds between questions: what changes more often (its open Inbox
 /// items, the open page) goes with each question.
@@ -216,14 +216,14 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     Some(text)
 }
 
-/// The agents of the space, for the agent panel's picker.
+/// The agents of the workspace, for the agent panel's picker.
 #[tauri::command]
 pub async fn agent_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<AgentSummary>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("agent_list", move || Ok(list(&Workspace::new(&root)))).await
 }
 
-/// The agent `id` of the space, for its page.
+/// The agent `id` of the workspace, for its page.
 #[tauri::command]
 pub async fn agent_read(
     state: State<'_, AppState>,
@@ -421,7 +421,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_spaces_own_agents_answer() {
+    fn only_the_workspaces_own_agents_answer() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         for id in ["nobody", "../..", ""] {

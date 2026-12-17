@@ -8,7 +8,7 @@ import {
   type WorkspaceEntry,
   type WorkspaceInfo,
   api,
-  spaceApi,
+  workspaceApi,
   errorText,
 } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
@@ -64,7 +64,7 @@ export function Welcome({
   };
 
   const [name, setName] = useState(change?.name ?? "My Notes");
-  // What it's doing, said only once that takes a while: a new space is made in a moment.
+  // What it's doing, said only once that takes a while: a new workspace is made in a moment.
   const [doing, setDoing] = useState<string | null>(null);
   const busy = doing !== null;
   const longWait = useLongWait(busy);
@@ -540,13 +540,13 @@ function ChangeStep(props: StepProps & { workspace: WorkspaceInfo }) {
   const unchanged = folder === current && (folder !== null || !workspace.remote);
   const save = () =>
     run(async () => {
-      const space = spaceApi(workspace.path);
-      if (folder) return space.syncThroughFolder(folder);
+      const at = workspaceApi(workspace.path);
+      if (folder) return at.syncThroughFolder(folder);
       const sure = await ask(
         `Changes on this device won't reach your other devices anymore. What's in ${workspace.keptIn ?? "the old place"} stays there.`,
         { title: `Keep “${name}” only on this device?`, okLabel: "Keep it here only" },
       );
-      return sure ? space.setRemote(null) : null;
+      return sure ? at.setRemote(null) : null;
     }, `Moving “${name}”…`);
   return (
     <>

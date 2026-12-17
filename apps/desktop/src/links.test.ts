@@ -60,7 +60,7 @@ test.each([
   expect(linkTarget(href, pages, agents)).toEqual(target);
 });
 
-test("a link to an agent the space doesn't have does nothing", () => {
+test("a link to an agent the workspace doesn't have does nothing", () => {
   expect(linkTarget("../../agents/gone/notes.md", pages, agents)).toEqual({ kind: "none" });
   expect(linkTarget("../../agents/mail/skills/gone/SKILL.md", pages, agents)).toEqual({ kind: "agent", agent: "mail" });
 });

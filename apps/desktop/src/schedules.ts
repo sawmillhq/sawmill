@@ -7,7 +7,7 @@
 // skips a catch-up.
 
 import { useEffect, useRef } from "react";
-import { type AgentSummary, type PageSummary, type Schedule, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, type PageSummary, type Schedule, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 import { newChatId } from "./chat.ts";
 import { log } from "./devlog.ts";
@@ -126,12 +126,12 @@ export interface Seen {
 
 /** A skill whose schedule this device runs, where it is. */
 export interface Scheduled {
-  space: string;
+  workspace: string;
   agent: string;
   schedule: Schedule;
 }
 
-const key = (s: Scheduled) => `${s.space}\n${s.agent}\n${s.schedule.skill}`;
+const key = (s: Scheduled) => `${s.workspace}\n${s.agent}\n${s.schedule.skill}`;
 const when = (s: Schedule) => JSON.stringify([s.days, s.times, s.device]);
 
 /**
@@ -195,58 +195,58 @@ export function scheduledQuestion(title: string, prompt = ""): string {
 const EVERY = 20_000;
 
 /**
- * Start this device's scheduled skills at their times, in every open space,
+ * Start this device's scheduled skills at their times, in every open workspace,
  * while the window is open. A skill whose last scheduled chat is still
  * answering isn't started again. A device that was renamed writes its new
  * name into its schedules, for the others to show.
  */
 export function useSchedules(
-  spaces: WorkspaceInfo[],
+  workspaces: WorkspaceInfo[],
   agents: Record<string, AgentSummary[]>,
   pages: Record<string, PageSummary[]>,
   setError: (message: string | null) => void,
 ) {
-  const now = useRef({ spaces, agents, pages, setError });
-  now.current = { spaces, agents, pages, setError };
+  const now = useRef({ workspaces, agents, pages, setError });
+  now.current = { workspaces, agents, pages, setError };
   useEffect(() => {
     // The chat each schedule started last, by its key.
     const chats = new Map<string, string>();
     const renamed = new Set<string>();
     const look = () => {
-      const { spaces, agents, pages } = now.current;
+      const { workspaces, agents, pages } = now.current;
       const mine: (Scheduled & { title: string })[] = [];
-      for (const space of spaces) {
-        for (const agent of agents[space.path] ?? []) {
+      for (const workspace of workspaces) {
+        for (const agent of agents[workspace.path] ?? []) {
           for (const schedule of agent.schedules) {
-            const skill = pages[space.path]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
-            if (!skill || schedule.device !== space.deviceId) continue;
-            const found = { space: space.path, agent: agent.id, schedule, title: skill.title };
+            const skill = pages[workspace.path]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
+            if (!skill || schedule.device !== workspace.deviceId) continue;
+            const found = { workspace: workspace.path, agent: agent.id, schedule, title: skill.title };
             mine.push(found);
-            if (schedule.deviceName !== space.device && !renamed.has(key(found))) {
+            if (schedule.deviceName !== workspace.device && !renamed.has(key(found))) {
               renamed.add(key(found));
-              void spaceApi(space.path).agents.takeSchedule(agent.id, schedule.skill).catch(() => {});
+              void workspaceApi(workspace.path).agents.takeSchedule(agent.id, schedule.skill).catch(() => {});
             }
           }
         }
       }
-      // What's seen of a space that's closed, or whose agents and pages aren't read yet, stays.
-      const read = new Set(spaces.filter((s) => agents[s.path] && pages[s.path]).map((s) => s.path));
+      // What's seen of a workspace that's closed, or whose agents and pages aren't read yet, stays.
+      const read = new Set(workspaces.filter((s) => agents[s.path] && pages[s.path]).map((s) => s.path));
       const before = readSeen();
       const { start, seen } = due(mine, before, Date.now());
       for (const [k, v] of Object.entries(before)) if (!read.has(k.split("\n")[0])) seen[k] = v;
       writeSeen(seen);
       for (const s of mine.filter((m) => start.includes(m))) {
         const last = chats.get(key(s));
-        if (last && answers.in(s.space, last)) continue;
+        if (last && answers.in(s.workspace, last)) continue;
         const chat = newChatId();
         chats.set(key(s), chat);
-        const api = spaceApi(s.space);
+        const api = workspaceApi(s.workspace);
         const question = scheduledQuestion(s.title, s.schedule.prompt);
         log("info", "agents", `Starting skill ${s.schedule.skill} of agent ${s.agent} on its schedule`);
         // As a task of its own, which its conversation works on.
         void api.tasks.start(s.agent, s.schedule.skill, taskTitle(s.title), true).then(
           (task) => {
-            const where = { workspace: s.space, chat, agent: s.agent, ...task };
+            const where = { workspace: s.workspace, chat, agent: s.agent, ...task };
             void answers.ask(
               (chat, agent, question, page, onProgress) => api.chat.ask(chat, agent, question, page, onProgress, null, null, null, task),
               where,

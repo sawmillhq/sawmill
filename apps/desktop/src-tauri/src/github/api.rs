@@ -146,7 +146,7 @@ pub struct Access {
     pub all_repositories: bool,
     /// Where to install it or change its repositories.
     pub manage_url: String,
-    /// The organizations it's installed on, where new spaces can go too.
+    /// The organizations it's installed on, where new workspaces can go too.
     pub organizations: Vec<Organization>,
     /// Where to install it on another account: GitHub lets the user pick
     /// one of the organizations they own.
@@ -220,7 +220,7 @@ fn installations(token: &str) -> Result<Vec<Installation>, String> {
 }
 
 /// Whether the App is installed anywhere the user can use it: their own
-/// account, or an organization they're in (to join its spaces, a member
+/// account, or an organization they're in (to join its workspaces, a member
 /// needs nothing on their own account).
 pub(super) fn installed_anywhere(token: &str) -> Result<bool, String> {
     Ok(!installations(token)?.is_empty())
@@ -547,7 +547,7 @@ mod tests {
         };
         let mut repos = vec![
             repo("never", false, None),
-            repo("space", true, Some("2020-01-01T00:00:00Z")),
+            repo("workspace", true, Some("2020-01-01T00:00:00Z")),
         ];
         for n in 0..50 {
             repos.push(repo(
@@ -558,7 +558,7 @@ mod tests {
         }
         let picked: Vec<String> = candidates(repos).into_iter().map(|r| r.full_name).collect();
         assert_eq!(picked.len(), 1 + MAX_UNTAGGED_CHECKS);
-        assert_eq!(picked[0], "acme/space");
+        assert_eq!(picked[0], "acme/workspace");
         assert_eq!(picked[1], "acme/r49");
         assert_eq!(picked[MAX_UNTAGGED_CHECKS], "acme/r10");
         assert!(!picked.contains(&"acme/never".to_string()));

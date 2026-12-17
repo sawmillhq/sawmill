@@ -3,7 +3,7 @@
 // ⌘N skips it and makes a page.
 import { FileText, Search as SearchIcon, Sheet, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { type DatabaseSummary, type FolderInfo, type PageSummary, failed, spaceApi } from "./api.ts";
+import { type DatabaseSummary, type FolderInfo, type PageSummary, failed, workspaceApi } from "./api.ts";
 
 export type AddChoice = { kind: "page" } | { kind: "database"; existing: DatabaseSummary | null };
 
@@ -44,7 +44,7 @@ export function useAddPage({
     : "";
   const dialog = at && (
     <AddPageDialog
-      space={workspace.path}
+      workspace={workspace.path}
       where={where}
       onChoose={(choice) =>
         void (choice.kind === "page"
@@ -61,14 +61,14 @@ export function useAddPage({
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 export function AddPageDialog({
-  space,
+  workspace,
   where,
   onChoose,
   onClose,
   onError,
 }: {
   /** The workspace's folder: its databases are offered. */
-  space: string;
+  workspace: string;
   /** What the new page goes in: the workspace's name, the folder's, or the parent page's title. */
   where: string;
   onChoose: (choice: AddChoice) => void;
@@ -78,11 +78,11 @@ export function AddPageDialog({
   const [query, setQuery] = useState("");
   const [list, setList] = useState<DatabaseSummary[] | null>(null);
   useEffect(() => {
-    spaceApi(space)
+    workspaceApi(workspace)
       .db.list()
       .then(setList)
       .catch((e) => onError(failed("list the databases", e)));
-  }, [space, onError]);
+  }, [workspace, onError]);
 
   const shown = matchingDatabases(list ?? [], query);
   const choose = (choice: AddChoice) => {

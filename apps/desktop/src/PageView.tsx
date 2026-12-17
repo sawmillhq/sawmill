@@ -23,7 +23,7 @@ import type { Linkable } from "./pageLinks.tsx";
 import { Backlinks } from "./Backlinks.tsx";
 import { RowPages } from "./RowPages.tsx";
 import { PagesArt } from "./Graphics.tsx";
-import { SpaceContext, useSpace } from "./space.ts";
+import { WorkspaceContext, useWorkspace } from "./workspace.ts";
 import { Waiting } from "./Waiting.tsx";
 import { keepPlace } from "./pageScroll.ts";
 import { renamedColors, renamedOptions, withChoice } from "./databases.ts";
@@ -92,7 +92,7 @@ export function NoPage({ hasPages, onNew }: { hasPages: boolean; onNew: () => vo
 export function PageView(props: PageViewProps) {
   const [page, setPage] = useState<Page | null>(null);
   const { id, onError, onRenamed, onLoaded } = props;
-  const api = useSpace();
+  const api = useWorkspace();
   useEffect(() => {
     let cancelled = false;
     api
@@ -148,7 +148,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   const titleSaved = useRef(initial.title);
   const titleInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<PageEditor | null>(null);
-  const api = useSpace();
+  const api = useWorkspace();
   const article = useRef<HTMLElement>(null);
   // Where the page is scrolled to, noted while it shows (pageScroll.ts).
   const stopKeepingPlace = useRef<(() => void) | null>(null);
@@ -223,9 +223,9 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
 
   // Save edits when leaving the page. Once no view shows it any more, its
   // undo history is gone, so the files it no longer links to can go too.
-  const space = useContext(SpaceContext);
+  const workspace = useContext(WorkspaceContext);
   useEffect(() => {
-    const key = `${space}\n${id}`;
+    const key = `${workspace}\n${id}`;
     const close = openPageView(key);
     return () => {
       close();

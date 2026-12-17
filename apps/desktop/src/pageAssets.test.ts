@@ -21,12 +21,12 @@ describe("assetPath", () => {
 
 describe("openPageView", () => {
   test("a page is open until the last view showing it closes", () => {
-    const closeMain = openPageView("space\np1");
-    const closePeek = openPageView("space\np1");
+    const closeMain = openPageView("workspace\np1");
+    const closePeek = openPageView("workspace\np1");
     closePeek();
-    expect(isPageOpen("space\np1")).toBe(true);
-    expect(isPageOpen("space\np2")).toBe(false);
+    expect(isPageOpen("workspace\np1")).toBe(true);
+    expect(isPageOpen("workspace\np2")).toBe(false);
     closeMain();
-    expect(isPageOpen("space\np1")).toBe(false);
+    expect(isPageOpen("workspace\np1")).toBe(false);
   });
 });

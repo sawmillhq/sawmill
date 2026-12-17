@@ -9,7 +9,7 @@ import { answerHtml } from "./chat.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { type Decision, type Chosen, blockOf, decisionOf, isAnswer, isChoice, itemWhen, wasUpdated } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 
 /** Who an item is from: its agent. */
 export interface From {
@@ -48,7 +48,7 @@ export function Card({
   onDone: () => void;
   onOpenLink: (href: string) => void;
 }) {
-  const workspace = useContext(SpaceContext)!;
+  const workspace = useContext(WorkspaceContext)!;
   const decision = useMemo(() => decisionOf(item.decision), [item.decision]);
   const { agent, name } = from;
   const li = useRef<HTMLLIElement>(null);

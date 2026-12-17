@@ -138,7 +138,7 @@ pub async fn create_folder_workspace(
     Ok(install(&app, &state, session))
 }
 
-/// Sync a space through a new folder remote in `folder`, instead of
+/// Sync a workspace through a new folder remote in `folder`, instead of
 /// wherever it synced before. The whole history goes along.
 #[tauri::command]
 pub async fn sync_through_folder(
@@ -152,7 +152,7 @@ pub async fn sync_through_folder(
     switch_remote(&state, &workspace, Some(remote.display().to_string())).await
 }
 
-/// A space's sync folder moved (Dropbox moved its folder, a
+/// A workspace's sync folder moved (Dropbox moved its folder, a
 /// drive came back under another name): sync with it at `folder`, the
 /// `.docsync` folder itself or one above it. A different workspace's
 /// folder is refused.
@@ -174,7 +174,7 @@ pub async fn locate_sync_folder(
     switch_remote(&state, &workspace, Some(remote.display().to_string())).await
 }
 
-/// Point a space at `url` (or no remote), refusing one that
+/// Point a workspace at `url` (or no remote), refusing one that
 /// holds a different workspace, and leave a note so the other devices
 /// follow (`session::prepare_move`). That fetches and syncs, so it runs
 /// without holding the session: other commands carry on meanwhile.
@@ -215,9 +215,9 @@ pub(super) async fn switch_remote(
     })?
 }
 
-/// After a sync: if another device moved the space, follow it there once
+/// After a sync: if another device moved the workspace, follow it there once
 /// this device can reach the new place, and tell the window either way.
-/// One check at a time per space; the next sync tries again.
+/// One check at a time per workspace; the next sync tries again.
 pub(super) async fn follow_move(app: AppHandle, workspace: PathBuf) {
     let state = app.state::<AppState>();
     if !state.following.lock().unwrap().insert(workspace.clone()) {
@@ -293,7 +293,7 @@ pub async fn move_out_of_cloud(
     switch_remote(&state, Path::new(&info.path), Some(remote.display().to_string())).await
 }
 
-/// What deleting a space would mean, for the confirmation.
+/// What deleting a workspace would mean, for the confirmation.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeletionInfo {
@@ -335,7 +335,7 @@ pub async fn workspace_deletion_info(
     .await
 }
 
-/// Delete a space from this device: its folder goes to the Trash and it
+/// Delete a workspace from this device: its folder goes to the Trash and it
 /// leaves the list. With `delete_repo`, its GitHub repository is deleted
 /// first (if that fails, nothing else happens).
 #[tauri::command]

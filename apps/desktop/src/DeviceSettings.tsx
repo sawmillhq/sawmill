@@ -1,6 +1,6 @@
 // What Sawyer or an agent may use on this device besides the pages: commands
 // and the web, each blocked, asking first or allowed, and folders outside
-// the spaces to work in, each asking before it changes a file or not. The
+// the workspaces to work in, each asking before it changes a file or not. The
 // words are the chat's own: "Allow" here is the yes given beforehand. Files
 // in a folder of its own it always has. On an agent's page (AgentPage.tsx)
 // and, for Sawyer, in Settings › AI. Kept on this device only

@@ -1,10 +1,10 @@
 // A trigger with a menu under it: view tabs, a row's properties. The
 // menu is fixed to the window, so a scrolling table or page can't clip it,
-// and it's kept inside the window. Opened by a right-click it starts where
-// the pointer is (`at`).
-import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+// and it's kept inside the window, above the trigger when there's no room
+// below. Opened by a right-click it starts where the pointer is (`at`).
+import { type ReactNode, useCallback, useRef, useState } from "react";
+import { useMenuPlacement } from "@sawmill/editor/react";
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
-import { type Anchor, useMenuPlace } from "./menuPlace.ts";
 
 /** A place in the window, from its top left corner. */
 export interface Point {
@@ -37,28 +37,21 @@ function Popover({
   const setOpen = onOpenChange ?? setOwn;
   const root = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const close = useCallback(() => setOpen(false), [setOpen]);
   useDismiss(root, open, close);
-
-  useLayoutEffect(() => {
-    const trigger = root.current?.firstElementChild;
-    if (!open || !trigger) return setAnchor(null);
-    const r = trigger.getBoundingClientRect();
-    setAnchor(at ? { left: at.left, top: at.top, bottom: at.top } : { left: r.left, top: r.top, bottom: r.bottom });
-  }, [open, at]);
-  const place = useMenuPlace(menu, anchor);
+  const button = () => root.current!.firstElementChild!.getBoundingClientRect();
+  const pointer = at && (() => ({ left: at.left, top: at.top, bottom: at.top }));
+  useMenuPlacement(menu, open ? (pointer ?? button) : null);
 
   return (
     <span ref={root} className="popover-root">
       {trigger(() => setOpen(!open), open)}
-      {open && place && (
+      {open && (
         <div
           ref={menu}
           className={"menu db-column-menu" + (className ? ` ${className}` : "")}
           role="menu"
           aria-label={label}
-          style={place}
           onKeyDown={(e) => {
             if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) onMenuKeyDown(e);
           }}

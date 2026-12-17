@@ -1,4 +1,4 @@
-// The commands for a space's agents and its part of the Inbox (src-tauri/src/agents.rs, inbox.rs), and what they read and write.
+// The commands for a workspace's agents and its part of the Inbox (src-tauri/src/agents.rs, inbox.rs), and what they read and write.
 import { Channel } from "@tauri-apps/api/core";
 import type { ChatProgress, ChatTurn } from "./chatTypes.ts";
 import type { AddAsset, Call, TextWrite } from "./api.ts";
@@ -6,7 +6,7 @@ import type { AddAsset, Call, TextWrite } from "./api.ts";
 /** Whether the AI may use something on this device, and whether it asks first (src-tauri/src/ai/device.rs). */
 export type Allow = "off" | "ask" | "always";
 
-/** A folder outside the spaces the AI may work in: it reads there freely, and changes files asking first unless `always`. */
+/** A folder outside the workspaces the AI may work in: it reads there freely, and changes files asking first unless `always`. */
 export interface DeviceFolder {
   path: string;
   always: boolean;
@@ -19,7 +19,7 @@ export interface DeviceAccess {
   folders: DeviceFolder[];
 }
 
-/** An agent of a space, as the sidebar and the agent panel's picker show it. */
+/** An agent of a workspace, as the sidebar and the agent panel's picker show it. */
 export interface AgentSummary {
   id: string;
   name: string;
@@ -99,7 +99,7 @@ export interface AgentFileEntry {
 /** A file of an agent's folder, as the Files tab shows it. */
 export type AgentFileContent = { kind: "text"; text: string } | { kind: "binary" } | { kind: "tooLarge"; size: number };
 
-/** The space's agents (src-tauri/src/agents.rs). */
+/** The workspace's agents (src-tauri/src/agents.rs). */
 export function agentApi(call: Call, addAsset: AddAsset) {
   return {
     /** Every agent, by name, for the sidebar and the chat's picker. */
@@ -138,7 +138,7 @@ export function agentApi(call: Call, addAsset: AddAsset) {
   };
 }
 
-/** The space's part of the Inbox: what its agents have for a person (src-tauri/src/inbox.rs). */
+/** The workspace's part of the Inbox: what its agents have for a person (src-tauri/src/inbox.rs). */
 export function inboxApi(call: Call) {
   return {
     /** The open items, the last updated first. */

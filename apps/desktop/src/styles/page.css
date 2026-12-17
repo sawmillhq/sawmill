@@ -136,6 +136,8 @@ span.page-icon-button {
 .icon-picker {
   position: fixed;
   z-index: 40;
+  width: min(380px, 100vw - 16px);
+  max-height: 420px;
   gap: 6px;
   padding: 6px;
   font-size: 13px;

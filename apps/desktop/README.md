@@ -24,7 +24,7 @@ tests use the `git` on `PATH` to set up repositories. Universal macOS builds are
   gets a new one. Or join one from another device by its Git URL. Every
   workspace this device knows is open at once, each with its own sync
   (`AppState` in `src-tauri/src/commands/mod.rs`); every command about a
-  workspace names it by its folder (`spaceApi` in `src/api.ts`). A window
+  workspace names it by its folder (`workspaceApi` in `src/api.ts`). A window
   shows one workspace, with its folders and their page trees in the
   sidebar; the switch at the bottom of the sidebar shows another, or opens
   it in a window of its own, and has renaming, importing, its settings and

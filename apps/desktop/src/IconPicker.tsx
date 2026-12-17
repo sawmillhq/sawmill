@@ -11,26 +11,25 @@ import {
   type ReactNode,
   type RefObject,
   useContext,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { Bot, ImageUp, SmilePlus } from "lucide-react";
-import type { IconPickerProps, RenderIconPicker } from "@sawmill/editor/react";
+import { type IconPickerProps, type RenderIconPicker, useMenuPlacement } from "@sawmill/editor/react";
 import { errorText, failed } from "./api.ts";
 import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
 import { useDismiss } from "./menu.ts";
 import { fileUrl, imageUrl } from "./pageAssets.ts";
-import { SpaceContext, useSpace } from "./space.ts";
+import { WorkspaceContext, useWorkspace } from "./workspace.ts";
 import { useLongWait } from "./Waiting.tsx";
 
-/** Bigger files would weigh on every device's copy of the space. */
+/** Bigger files would weigh on every device's copy of the workspace. */
 const MAX_UPLOAD = 5 * 1024 * 1024;
 
 /** The icon of page `page`, `size` pixels square. */
 export function PageIcon({ icon, page, size }: { icon: string; page: string; size: number }) {
-  const workspace = useContext(SpaceContext);
+  const workspace = useContext(WorkspaceContext);
   return <Icon icon={icon} size={size} image={workspace && imageUrl(workspace, page, icon)} />;
 }
 
@@ -39,12 +38,12 @@ export function PlainIcon({ icon, size }: { icon: string; size: number }) {
   return <Icon icon={icon} size={size} image={null} />;
 }
 
-/** The icon of the space in folder `workspace`, `size` pixels square. */
+/** The icon of the workspace in folder `workspace`, `size` pixels square. */
 export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspace: string; size: number }) {
   return <Icon icon={icon} size={size} image={fileUrl(workspace, icon)} />;
 }
 
-/** The icon of agent `agent` of the space in folder `workspace`, or a robot when it has none. */
+/** The icon of agent `agent` of the workspace in folder `workspace`, or a robot when it has none. */
 export function AgentIcon({
   icon,
   agent,
@@ -89,7 +88,7 @@ export function usePageIcon(
   initial: string | null,
   { onSaved, onError }: { onSaved: () => void; onError: (message: string) => void },
 ) {
-  const api = useSpace();
+  const api = useWorkspace();
   const [icon, setIcon] = useState(initial);
   const change = async (next: string | null) => {
     const before = icon;
@@ -121,7 +120,7 @@ export function PageIconControl({
   /** Shown, not changed: no picker, and no "Add icon". */
   readOnly?: boolean;
 }) {
-  const api = useSpace();
+  const api = useWorkspace();
   if (readOnly)
     return icon ? (
       <div className="page-icon-bar">
@@ -224,25 +223,12 @@ export function IconPicker({
   onSaveImage?: (file: File) => Promise<string>;
 }) {
   const [tab, setTab] = useState<Tab>("pick");
-  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const picker = useRef<HTMLDivElement>(null);
+  // Under the icon, or above it near the bottom of the window.
+  useMenuPlacement(picker, () => anchor.current?.getBoundingClientRect() ?? { left: 0, top: 0, bottom: 0 });
 
-  // Under the icon, kept inside the window.
-  useLayoutEffect(() => {
-    const r = anchor.current?.getBoundingClientRect();
-    if (!r) return;
-    const width = Math.min(380, window.innerWidth - 16);
-    const top = r.bottom + 6;
-    setPlace({
-      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
-      top,
-      width,
-      maxHeight: Math.max(200, Math.min(420, window.innerHeight - top - 8)),
-    });
-  }, [anchor]);
-
-  if (!place) return null;
   return (
-    <div className="menu icon-picker" role="dialog" aria-label="Icon" style={place}>
+    <div ref={picker} className="menu icon-picker" role="dialog" aria-label="Icon">
       <div className="icon-picker-tabs" role="tablist">
         {(onSaveImage ? (["pick", "upload"] as const) : (["pick"] as const)).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="icon-picker-tab" onClick={() => setTab(t)}>

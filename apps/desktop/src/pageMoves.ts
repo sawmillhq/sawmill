@@ -82,7 +82,7 @@ export function skillsOf(pages: PageSummary[], agent: string): PageSummary[] {
 
 /**
  * What dropping page `id` (a skill, or a page under one) at `drop` changes,
- * or null when it changes nothing or isn't allowed. `pages` are one space's,
+ * or null when it changes nothing or isn't allowed. `pages` are one workspace's,
  * in sidebar order.
  */
 export function planSkillMove(pages: PageSummary[], id: string, drop: SkillDrop): PageMove | null {
@@ -113,8 +113,8 @@ export type MovePlace =
   | { kind: "page"; page: PageSummary; depth: number };
 
 /** A place's name, as listed and searched. */
-export function placeTitle(place: MovePlace, space: string): string {
-  if (place.kind === "top") return space;
+export function placeTitle(place: MovePlace, workspace: string): string {
+  if (place.kind === "top") return workspace;
   if (place.kind === "folder") return place.folder.name || "Untitled";
   return place.kind === "agent" ? place.agent.name : place.page.title || "Untitled";
 }

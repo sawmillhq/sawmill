@@ -4,7 +4,7 @@
 // here it can also move to this device or be removed, and "New schedule"
 // gives any agent's skill one (NewSchedule.tsx).
 import { CalendarClock, Laptop, Plus, Trash2 } from "lucide-react";
-import { type AgentSummary, type PageSummary, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, type PageSummary, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { useKeptPlace } from "./pageScroll.ts";
 import { type ScheduleRow, allSchedules, nextLabel, scheduleLabel } from "./schedules.ts";
@@ -30,7 +30,7 @@ export function SchedulesView({
 }) {
   const now = Date.now();
   const rows = allSchedules(agents, pages, now);
-  const at = spaceApi(workspace.path).agents;
+  const at = workspaceApi(workspace.path).agents;
   const act = (what: string, call: () => Promise<void>) => call().then(onChanged, (e) => onError(failed(what, e)));
   const onTake = (row: ScheduleRow) =>
     void act("move the schedule to this device", () => at.takeSchedule(row.agent.id, row.skill.id));

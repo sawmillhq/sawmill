@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 const calls: string[] = [];
 vi.mock("./api.ts", () => ({
-  spaceApi: () => ({
+  workspaceApi: () => ({
     agents: {
       remove: async (id: string) => void calls.push(`remove ${id}`),
       set: async (id: string, field: string, value: string) => void calls.push(`set ${id} ${field} ${value}`),
@@ -17,7 +17,7 @@ const { agentActions } = await import("./agentRemoval.ts");
 const agent = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [], keep: "90d" as const });
 const actions = () =>
   agentActions({
-    space: "/s",
+    workspace: "/s",
     agents: [agent("open"), agent("other")],
     selectAgent: async (id) => void calls.push(`select ${id}`),
     openInbox: async () => void calls.push("inbox"),

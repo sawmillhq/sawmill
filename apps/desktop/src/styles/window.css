@@ -374,8 +374,8 @@ body.resizing .layout {
 }
 
 /* The workspace, where the trail starts: a name, not a place to go. */
-.breadcrumb-item.breadcrumb-space,
-.breadcrumb-item.breadcrumb-space:hover {
+.breadcrumb-item.breadcrumb-workspace,
+.breadcrumb-item.breadcrumb-workspace:hover {
   background: none;
   color: var(--muted);
   cursor: default;
@@ -449,14 +449,14 @@ body.resizing {
 
 /* ---- the workspace the window shows, and its row's look (WorkspaceSwitch.tsx) - */
 
-/* The icon of a section that isn't a space, where a space has its avatar. */
+/* The icon of a section, where the workspace has its avatar. */
 .section-icon {
   flex: none;
   margin: 0 1px;
   color: var(--muted);
 }
 
-.space-header {
+.section-header {
   position: relative;
   display: flex;
   align-items: center;
@@ -467,11 +467,11 @@ body.resizing {
   border-radius: 6px;
 }
 
-.space-header:hover {
+.section-header:hover {
   background: var(--hover);
 }
 
-.space-toggle {
+.section-toggle {
   /* A right-click on the row opens its menu; it mustn't select the name as well. */
   user-select: none;
   -webkit-user-select: none;
@@ -490,7 +490,7 @@ body.resizing {
 }
 
 /* As a row's chevron (.disclosure): in the icon's place, under the pointer or keyboard focus. */
-.space-chevron {
+.section-chevron {
   flex: none;
   display: inline-flex;
   justify-content: center;
@@ -500,45 +500,40 @@ body.resizing {
   visibility: hidden;
 }
 
-.space-header:is(:hover, :has(:focus-visible)) .space-chevron {
+.section-header:is(:hover, :has(:focus-visible)) .section-chevron {
   visibility: visible;
 }
 
-.space-header:is(:hover, :has(:focus-visible)) .space-chevron + * {
+.section-header:is(:hover, :has(:focus-visible)) .section-chevron + * {
   visibility: hidden;
 }
 
-.space-name {
+.section-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.space-mark {
-  flex: none;
-  color: var(--warn);
-}
-
 /* "…" and "+" show on the row under the pointer, or while the menu is open. */
-.space-action {
+.section-action {
   opacity: 0;
 }
 
-.space-header:hover .space-action,
-.space-header:focus-within .space-action,
-.space-action[aria-expanded="true"] {
+.section-header:hover .section-action,
+.section-header:focus-within .section-action,
+.section-action[aria-expanded="true"] {
   opacity: 1;
 }
 
-.space-note {
+.workspace-note {
   flex: none;
   margin-right: 2px;
   color: var(--muted);
   font-size: 12px;
 }
 
-.space-header .workspace-name {
+.section-header .workspace-name {
   flex: 1;
   min-width: 0;
   font-weight: 600;
@@ -549,7 +544,7 @@ body.resizing {
 }
 
 /* In the sidebar's bottom row, the room its buttons leave. */
-.space-header.workspace-switch {
+.section-header.workspace-switch {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -562,11 +557,11 @@ body.resizing {
   height: 100%;
 }
 
-.workspace-switch .space-toggle {
+.workspace-switch .section-toggle {
   width: 100%;
 }
 
-.workspace-switch .space-name {
+.workspace-switch .section-name {
   flex: 1;
 }
 
@@ -626,7 +621,7 @@ body.resizing {
   opacity: 0.6;
 }
 
-/* ---- a space's folders (FolderHeader.tsx, PageTree.tsx) ------------------- */
+/* ---- the workspace's folders (FolderHeader.tsx, PageTree.tsx) ----------- */
 
 /* Holds the line and the ghost of a folder being dragged. */
 .folders {
@@ -637,7 +632,7 @@ body.resizing {
   opacity: 0.4;
 }
 
-/* As a page's row, one level out: its icon where the space's avatar is. */
+/* As a page's row, one level out: its icon where the workspace's avatar is. */
 .folder-header {
   display: flex;
   align-items: center;
@@ -668,20 +663,20 @@ body.resizing {
   cursor: pointer;
 }
 
-.folder-toggle .space-chevron {
+.folder-toggle .section-chevron {
   margin-right: -18px;
 }
 
-.folder-header:is(:hover, :has(:focus-visible)) .space-chevron {
+.folder-header:is(:hover, :has(:focus-visible)) .section-chevron {
   visibility: visible;
 }
 
-.folder-header:is(:hover, :has(:focus-visible)) .space-chevron + * {
+.folder-header:is(:hover, :has(:focus-visible)) .section-chevron + * {
   visibility: hidden;
 }
 
-.folder-header:hover .space-action,
-.folder-header:focus-within .space-action {
+.folder-header:hover .section-action,
+.folder-header:focus-within .section-action {
   opacity: 1;
 }
 
@@ -732,11 +727,11 @@ body.resizing {
   animation: menu-in var(--pop);
 }
 
-/* Menus open under their button and settle towards it; one above it sets --menu-from. */
+/* Menus open under their button and settle towards it; one above it sets --page-menu-from (as useMenuPlacement does). */
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: var(--menu-from, translateY(-4px));
+    transform: var(--page-menu-from, translateY(-4px));
   }
 }
 
@@ -906,7 +901,7 @@ body.resizing {
 /*
  * A row outside the part of the sidebar that scrolls: Search, the Inbox, "New chat", the Trash.
  * Every line of the sidebar lines up with these: 8px in, its icon in an 18px place 8px further,
- * and its text 8px after that; what's under a space or a section one level (14px) further in.
+ * and its text 8px after that; what's under a section one level (14px) further in.
  * And every line is 30px high, 2px under the one before.
  */
 .sidebar-row {
@@ -972,7 +967,7 @@ body.resizing {
   color: inherit;
 }
 
-/* Its button shows on the row under the pointer, as "+" on a space does. */
+/* Its button shows on the row under the pointer, as "+" on a section does. */
 .sidebar-split .icon-button {
   flex: none;
   width: 24px;

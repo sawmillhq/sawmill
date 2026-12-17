@@ -9,12 +9,12 @@ import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, OnTask, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { runQuestion } from "./schedules.ts";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 import { TaskTop } from "./TaskTop.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const SPACE = "/spaces/team";
+const WORKSPACE = "/workspaces/team";
 const agent: AgentSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [], keep: "90d" };
 const page = (id: string, title: string, kind: PageSummary["kind"], parent: string | null = null): PageSummary => ({
   id,
@@ -45,7 +45,7 @@ it("runs a skill from its row in the sidebar, not a page under it", () => {
   act(() =>
     root.render(
       createElement(AgentList, {
-        workspace: { path: SPACE, name: "Team" } as WorkspaceInfo,
+        workspace: { path: WORKSPACE, name: "Team" } as WorkspaceInfo,
         agents: [agent],
         pages: [triage, policy],
         open: null,
@@ -94,8 +94,8 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
   await act(async () =>
     root.render(
       createElement(
-        SpaceContext.Provider,
-        { value: SPACE },
+        WorkspaceContext.Provider,
+        { value: WORKSPACE },
         createElement(ChatPanel, {
           hidden: false,
           opened: 1,
@@ -105,7 +105,7 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           onResize: noop,
           pages: [triage, policy],
           page: "triage",
-          spaceName: "Team",
+          workspaceName: "Team",
           aiVersion: 0,
           onBeforeAsk: async () => {},
           onOpenLink: noop,
@@ -143,7 +143,7 @@ it("asks the agent to do the skill in a new chat on its task's step, beside the 
   const question = runQuestion(triage.title);
   await showChat({ agent: "mail", ask: question, task: { task: "t1", step: "s1" } });
   await vi.waitFor(() => expect(asked).toHaveLength(1));
-  expect(asked[0]).toMatchObject({ workspace: SPACE, agent: "mail", question, page: "triage", task: { task: "t1", step: "s1" } });
+  expect(asked[0]).toMatchObject({ workspace: WORKSPACE, agent: "mail", question, page: "triage", task: { task: "t1", step: "s1" } });
   // The conversation says which task it works on; while it answers, it can't be marked done.
   expect(document.querySelector(".chat-task-title")?.textContent).toBe("Triage, Mon 8:00");
   expect(document.querySelector(".chat-task-button")).toBeNull();
@@ -194,8 +194,8 @@ it("lists all of a task's conversations at the top of each, the open one marked,
     act(() =>
       root.render(
         createElement(
-          SpaceContext.Provider,
-          { value: SPACE },
+          WorkspaceContext.Provider,
+          { value: WORKSPACE },
           createElement(TaskTop, {
             on: { task: "t1", step: "s1" },
             working: false,

@@ -19,7 +19,7 @@ import { Resizer } from "./Resizer.tsx";
 import { SIDE_PAGE_WIDTH } from "./sidebarLayout.ts";
 import { useEscCloses } from "./SidePage.tsx";
 import type { Slide } from "./slide.ts";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 import { PaneTitleBar } from "./TitleBar.tsx";
 import { Waiting } from "./Waiting.tsx";
 
@@ -71,7 +71,7 @@ export function FilesPane({
   onError: (message: string) => void;
   onClose: () => void;
 }) {
-  const agents = useSpace().agents;
+  const agents = useWorkspace().agents;
   usePictures();
   const [entries, setEntries] = useState<AgentFileEntry[] | null>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());

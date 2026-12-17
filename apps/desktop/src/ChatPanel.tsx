@@ -1,7 +1,6 @@
 // The conversation, the AI chat: talk to Sawyer, the built-in assistant, or
-// an agent about what's open (the picker lists every open space's agents;
-// one in another space is talked to there), or have pages, databases and rows
-// made or changed. "New agent" makes an agent by talking about what it should
+// an agent of the workspace about what's open, or have pages, databases and
+// rows made or changed. "New agent" makes an agent by talking about what it should
 // do; the chat is with that agent from then on, and any agent can be asked to
 // change how it works in the same way. It shows in either pane (panes.ts):
 // beside what's open, from "Ask" in the main pane's bar (AskButton), or
@@ -16,7 +15,7 @@ import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sp
 import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
-import { SpaceContext, useSpace } from "./space.ts";
+import { WorkspaceContext, useWorkspace } from "./workspace.ts";
 import {
   ASSISTANT,
   Answers,
@@ -41,7 +40,7 @@ import { CHAT_WIDTH } from "./sidebarLayout.ts";
 import { useEscCloses } from "./SidePage.tsx";
 import { PaneTitleBar, SidePaneButtons } from "./TitleBar.tsx";
 
-/** The answers being written, in every space and chat. */
+/** The answers being written, in every workspace and chat. */
 export const answers = new Answers();
 
 /** Every answer being written, as it changes. */
@@ -115,8 +114,8 @@ interface ChatPanelProps {
   pages: PageSummary[];
   /** The page in the other pane, which goes along with each question. */
   page: string | null;
-  /** The space's name, for what the conversation is about when no page is open. */
-  spaceName: string;
+  /** The workspace's name, for what the conversation is about when no page is open. */
+  workspaceName: string;
   /** Changes when another AI may have been connected (Settings closed). */
   aiVersion: number;
   /** Saves the open page, so the AI reads what's on screen. */
@@ -152,8 +151,8 @@ export function ChatPanel(props: ChatPanelProps) {
   const main = place === "main";
   // Beside what's open, Esc puts it away, as it does a page there.
   useEscCloses(!main && !hidden, props.onClose);
-  const { chat: chatApi, agents: agentApi } = useSpace();
-  const workspace = useContext(SpaceContext)!;
+  const { chat: chatApi, agents: agentApi } = useWorkspace();
+  const workspace = useContext(WorkspaceContext)!;
   const [ai, setAi] = useState<string | null>(null);
   // What the AI offers (its id, models and efforts), the favorites to switch to, and what a new chat is asked with.
   const [offer, setOffer] = useState<{
@@ -166,7 +165,7 @@ export function ChatPanel(props: ChatPanelProps) {
   // What the chat showing was last asked with, and what was picked for its next question.
   const [chatChoice, setChatChoice] = useState<Partial<AiChoice>>({});
   const [picked, setPicked] = useState<Partial<AiChoice>>({});
-  // The space's agents, to talk to besides Sawyer.
+  // The workspace's agents, to talk to besides Sawyer.
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   // The chat that's showing; null for a new one, which starts with its first question.
   const [chat, setChat] = useState<string | null>(null);
@@ -409,7 +408,7 @@ export function ChatPanel(props: ChatPanelProps) {
     effort: picked.effort ?? chatChoice.effort ?? offer.choice.effort,
     fast: picked.fast ?? chatChoice.fast ?? offer.choice.fast,
   };
-  const about = page ? props.pages.find((p) => p.id === page)?.title || "Untitled" : props.spaceName;
+  const about = page ? props.pages.find((p) => p.id === page)?.title || "Untitled" : props.workspaceName;
 
   return (
     <aside
@@ -558,7 +557,7 @@ export function ChatPanel(props: ChatPanelProps) {
                   <>
                     <h2>Make a new agent</h2>
                     <p>
-                      Say what it should do. It's set up in “{props.spaceName}” with a name and its first skills, and
+                      Say what it should do. It's set up in “{props.workspaceName}” with a name and its first skills, and
                       you can talk to it here from then on.
                     </p>
                   </>

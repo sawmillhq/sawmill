@@ -16,12 +16,12 @@ async function trusts(path: string): Promise<boolean> {
   );
 }
 
-/** Open the folder the person chose as a space; null when they don't trust it. */
+/** Open the folder the person chose as a workspace; null when they don't trust it. */
 export async function openFolder(path: string): Promise<WorkspaceInfo | null> {
   return (await trusts(path)) ? api.openWorkspace(path, true) : null;
 }
 
-/** The space listed at `from` is in the folder `to` now, which the person chose; null when they don't trust it. */
+/** The workspace listed at `from` is in the folder `to` now, which the person chose; null when they don't trust it. */
 export async function locateFolder(from: string, to: string): Promise<WorkspaceInfo | null> {
   return (await trusts(to)) ? api.locateWorkspace(from, to, true) : null;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type DeletionInfo, errorText, failed, spaceApi } from "./api.ts";
+import { type DeletionInfo, errorText, failed, workspaceApi } from "./api.ts";
 import { useLongWait } from "./Waiting.tsx";
 
 /** What the confirmation says happens to the workspace's copies. */
@@ -33,7 +33,7 @@ export function DeleteWorkspace({
   onDelete: (deleted: () => Promise<void>) => Promise<void>;
   onClose: () => void;
 }) {
-  const api = spaceApi(workspace);
+  const api = workspaceApi(workspace);
   const [info, setInfo] = useState<DeletionInfo | null>(null);
   const [deleteRepo, setDeleteRepo] = useState(false);
   const [busy, setBusy] = useState(false);

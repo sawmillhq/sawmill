@@ -1,4 +1,4 @@
-// "[[" in the editor: what to link to in the space (its pages, its agents'
+// "[[" in the editor: what to link to in the workspace (its pages, its agents'
 // skills and the pages under them among them, and its agents), and a new
 // page with the typed title. Pages and an agent's notes link this way.
 import type { PageChoice, PageLinks } from "@sawmill/editor/react";
@@ -8,9 +8,9 @@ import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { type LinkedText, hrefTo } from "./links.ts";
 import { search as searchTitles, titleRank } from "./pageTree.ts";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 
-/** What "[[" can link to in a space. */
+/** What "[[" can link to in a workspace. */
 export interface Linkable {
   pages: PageSummary[];
   agents: AgentSummary[];
@@ -22,13 +22,13 @@ export interface Linkable {
 const MAX_CHOICES = 20;
 
 /**
- * "[[" in the text of `from`: the space's other pages (a skill, or a page
+ * "[[" in the text of `from`: the workspace's other pages (a skill, or a page
  * under one, with its agent's name) and its agents, best match first; and
  * a new page with the typed title (in a page: a subpage of it, so under a
  * skill in a skill; elsewhere, at the top).
  */
 export function usePageLinks(from: LinkedText, linkable: Linkable, onError: (message: string) => void): PageLinks {
-  const api = useSpace();
+  const api = useWorkspace();
   const key = JSON.stringify(from);
   return useMemo(() => {
     const self = (text: LinkedText) => JSON.stringify(text) === key;
