@@ -271,7 +271,7 @@ body.resizing .layout {
   gap: 8px;
   min-width: 0;
   height: 100%;
-  padding: 0 6px 0 14px;
+  padding: 0 14px;
   border: 0;
   background: none;
   color: inherit;
@@ -291,23 +291,30 @@ body.resizing .layout {
   white-space: nowrap;
 }
 
-/* Close: on the selected tab, and on the one under the pointer. */
+/*
+ * Close: only on the tab under the pointer, or one reached by keyboard, as
+ * in Notion. Otherwise it takes no room, so the title has all of it.
+ */
 .tab-close.icon-button {
   flex: none;
-  width: 22px;
+  width: 0;
   height: 22px;
-  margin-right: 8px;
-  visibility: hidden;
+  overflow: hidden;
+  opacity: 0;
 }
 
 .tab-close.icon-button:hover {
   background: var(--hover);
 }
 
-.tab.selected .tab-close,
-.tab:hover .tab-close,
-.tab-close:focus-visible {
-  visibility: visible;
+.tab:is(:hover, :has(:focus-visible)) .tab-button {
+  padding-right: 6px;
+}
+
+.tab:is(:hover, :has(:focus-visible)) .tab-close {
+  width: 22px;
+  margin-right: 8px;
+  opacity: 1;
 }
 
 .tab-bar .tab-new.icon-button {

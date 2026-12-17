@@ -1,6 +1,6 @@
 // The main pane's tabs (tabs.ts), in a bar across its top as Notion has
 // them: back and forward first, then a tab for each place open, with its
-// icon, its title and a button to close it, and + for a new tab. A tab
+// icon, its title and a button to close it (shown on hover), and + for a new tab. A tab
 // dragged along the bar changes the order (tabDrag.ts). The selected tab is
 // the page's colour and opens onto it; the bar around it is the sidebar's.
 // Its empty parts move the window, as the title bar's do.
