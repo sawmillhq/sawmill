@@ -150,6 +150,7 @@ fn commit_info(commit: &Commit<'_>) -> CommitInfo {
         person_id,
         committer: text(committer.name_bytes()),
         committer_email: text(committer.email_bytes()),
+        summary: commit.summary_bytes().map(text).unwrap_or_default(),
     }
 }
 

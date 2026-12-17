@@ -40,7 +40,7 @@ const page = (id: string, title: string, agent?: string): PageSummary => ({
   position: null,
   icon: null,
 });
-const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
+const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [], keep: "90d" };
 const chat = (id: string, title: string, asked: number): Partial<ChatSummary> => ({ id, title, asked, agent: null });
 // Each workspace's pages, agents, chats and tasks: a page is only there in its own.
 const WORKSPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {

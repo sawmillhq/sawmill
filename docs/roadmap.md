@@ -159,9 +159,9 @@ Right after step 4 and in this order, so both can be used daily.
       tables; its latest activity, which is its [tasks](#tasks), so on
       every device, with "All activity"; pause and duplicate in the `...`
       menu ([agents-design.md](agents-design.md#the-agent-page)). Built:
-      name, icon, where it lives, what it may use on this device, the
-      notes, and delete. The properties come with the items they show
-      ("Connections", "Agent data stays small").
+      name, icon, where it lives, how long finished items are kept, what
+      it may use on this device, the notes, and delete. The other
+      properties come with the items they show ("Connections").
 - [x] **Inbox: items an agent reports.** (#201, PR #208)
 - [x] **Inbox: one decision per item.** (#205, PR #208)
 - [x] **Inbox: answer from the list.** (#206, PR #208)
@@ -174,12 +174,7 @@ Right after step 4 and in this order, so both can be used daily.
       agent's notes, the body of its page, which it reads at the start of
       every run. Later "Tidy up", which moves notes about one job into that
       skill as suggestions.
-- [ ] **Agent data stays small.** Store what the agent made and refer to
-      what it read: a draft row holds the reply and the message's id, never
-      the email. Queue tables say which statuses are finished, and finished
-      rows, run records and the finished tasks a schedule made are
-      cleared after the agent's "Keep" time
-      ([agents-design.md](agents-design.md#keeping-the-data-small)).
+- [x] **Agent data stays small.** (#437, #382, PR #440)
 - [x] **First agent: email.** Triage, drafts and sending after approval, in
       daily use; approval is an Inbox item's decision.
 - [x] **Schedules on one device.** (#320, PR #322) With "Scheduled" in Work.

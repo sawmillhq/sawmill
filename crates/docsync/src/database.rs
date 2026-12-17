@@ -214,6 +214,10 @@ pub struct Column {
     pub colors: BTreeMap<String, String>,
     /// The database a relation column links to.
     pub database: Option<String>,
+    /// The choices of a select column that mean a row is finished with
+    /// (sent, skipped): in an agent's table, such rows are cleared after
+    /// its Keep time ([`crate::keep`]).
+    pub finished: Vec<String>,
 }
 
 impl Column {
@@ -233,6 +237,9 @@ impl Column {
         }
         if let Some(database) = &self.database {
             map.insert("database".into(), database.clone().into());
+        }
+        if !self.finished.is_empty() {
+            map.insert("finished".into(), json!(self.finished));
         }
         Value::Object(map)
     }
@@ -302,6 +309,19 @@ pub fn next_position(columns: &[Column]) -> f64 {
         + 1.0
 }
 
+/// The strings of a JSON list, leaving out what isn't one.
+fn strings(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Columns from a `columns` field (a database's schema, or a page's
 /// property types), in display order.
 pub fn columns_from_json(value: &Value) -> Vec<Column> {
@@ -316,10 +336,7 @@ pub fn columns_from_json(value: &Value) -> Vec<Column> {
                     .and_then(ColumnType::parse)
                     .unwrap_or(ColumnType::Text),
                 position: col["position"].as_f64(),
-                options: col["options"]
-                    .as_array()
-                    .map(|o| o.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
-                    .unwrap_or_default(),
+                options: strings(&col["options"]),
                 colors: col["colors"]
                     .as_object()
                     .into_iter()
@@ -334,6 +351,7 @@ pub fn columns_from_json(value: &Value) -> Vec<Column> {
                     .as_str()
                     .filter(|db| !db.is_empty() && !db.contains(['/', '\\', '.']))
                     .map(String::from),
+                finished: strings(&col["finished"]),
             })
             .collect(),
         // The first format: a list of names, each a text column.
@@ -349,6 +367,7 @@ pub fn columns_from_json(value: &Value) -> Vec<Column> {
                 options: Vec::new(),
                 colors: BTreeMap::new(),
                 database: None,
+                finished: Vec::new(),
             })
             .collect(),
         _ => Vec::new(),
@@ -466,6 +485,8 @@ pub struct ColumnChange {
     pub options: Option<Vec<String>>,
     /// The database a relation column links to.
     pub database: Option<String>,
+    /// A select column's finished choices; empty for none.
+    pub finished: Option<Vec<String>>,
 }
 
 impl ColumnChange {
@@ -484,6 +505,9 @@ impl ColumnChange {
         }
         if let Some(database) = &self.database {
             column.database = Some(database.clone());
+        }
+        if let Some(finished) = &self.finished {
+            column.finished = finished.clone();
         }
     }
 }

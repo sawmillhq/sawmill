@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::Agent;
+use super::{Agent, For};
 
 const BY: &str = "Claude Code <claude-code@agents.invalid> | ";
 
@@ -337,4 +337,78 @@ fn an_agent_shows_a_database_as_a_board_and_orders_its_cards() {
         )
         .unwrap_err();
     assert!(refused.contains("sorted"), "{refused}");
+}
+
+#[test]
+fn an_agent_says_which_choices_finish_a_row_of_its_own_table() {
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Email", "").unwrap()));
+    let For::Agent(email) = agent.server.tools.who().clone() else {
+        unreachable!()
+    };
+    let (db, _, _) = tasks(&mut agent);
+    let wrong = [
+        (
+            json!({ "column": "Status", "finished": ["Gone"] }),
+            "isn't one of",
+        ),
+        (json!({ "column": "Name", "finished": ["Todo"] }), "select column"),
+    ];
+    for (mut args, says) in wrong {
+        args["database"] = db.clone().into();
+        let refused = agent.call("update_column", args).unwrap_err();
+        assert!(refused.contains(says), "{refused}");
+    }
+    assert_eq!(agent.ws().read_schema(&db).unwrap().agent, None);
+
+    let changed = agent.ask(
+        "update_column",
+        json!({ "database": db, "column": "Status", "finished": ["Done"] }),
+    );
+    assert_eq!(changed["finished"], json!(["Done"]));
+    let schema = agent.ws().read_schema(&db).unwrap();
+    assert_eq!(schema.agent.as_deref(), Some(email.as_str()));
+    let added = agent.ask(
+        "add_column",
+        json!({ "database": db, "name": "Sent", "type": "select", "options": ["Yes", "No"], "finished": ["Yes"] }),
+    );
+    assert_eq!(added["column"], "Sent");
+    let listed = agent.ask("list_databases", json!({}));
+    let columns = &listed[0]["columns"];
+    assert!(
+        columns
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["finished"] == json!(["Yes"])),
+        "{columns}"
+    );
+
+    // Made with them at once.
+    let made = agent.ask(
+        "create_database",
+        json!({ "name": "Drafts", "columns": [{ "name": "Status", "type": "select", "options": ["draft", "sent"], "finished": ["sent"] }] }),
+    );
+    let drafts = made["database"].as_str().unwrap();
+    let schema = agent.ws().read_schema(drafts).unwrap();
+    assert_eq!(schema.agent.as_deref(), Some(email.as_str()));
+    assert_eq!(
+        schema
+            .columns
+            .iter()
+            .find(|c| c.name == "Status")
+            .unwrap()
+            .finished,
+        ["sent"]
+    );
+
+    // Not the agent's table, or not an agent: refused.
+    let mut anyone = Agent::new();
+    let (db, _, _) = tasks(&mut anyone);
+    let refused = anyone
+        .call(
+            "update_column",
+            json!({ "database": db, "column": "Status", "finished": ["Done"] }),
+        )
+        .unwrap_err();
+    assert!(refused.contains("Only an agent's own tables"), "{refused}");
 }

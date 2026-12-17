@@ -107,6 +107,10 @@ pub(crate) fn list(git: &dyn GitBackend, root: &Path, head: &Oid) -> Result<Vec<
     let mut commits = Vec::new();
     let mut blobs = Vec::new();
     for deletion in deletions {
+        // What was cleared as finished is gone from the app (crate::keep).
+        if deletion.commit.summary == crate::keep::CLEARED {
+            continue;
+        }
         let mut files = Vec::new();
         for (path, blob) in deletion.files {
             let Some((folder, _)) = path.rsplit_once('/') else {

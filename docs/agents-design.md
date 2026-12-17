@@ -309,6 +309,17 @@ every file the workspace ever had. Deleting helps the first, never the second.
   statuses, such as KPIs over time, is the agent's product and is kept.
   This also keeps every commit small: a row is a file, and git writes a
   folder's whole listing again with each change in it.
+- **How it's built** (2026-12-17, #437). A select column's `finished`
+  choices say which rows are finished, and only in an agent's own table
+  (`"agent"` in its schema.json): an agent gives them through the column
+  tools, which makes the table its own. Past the Keep time the app clears
+  ended run records, closed Inbox items, finished rows (from their last
+  edit) and done tasks a schedule made with nothing of theirs left in the
+  Inbox; what has pages under it stays. Every device clears, after a sync
+  and at most once an hour, in a commit of its own ("Clear finished
+  items") that the Trash leaves out. A row edited on one device while
+  another cleared it comes back, as any deleted entity does
+  (`docsync::keep`).
 - **A size limit and a secrets check** on what an agent commits, with the
   [sync changes](#what-it-changes-in-the-sync-engine), stop a run that
   puts a large export or a list of customers into a row.

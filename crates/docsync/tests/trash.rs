@@ -393,3 +393,45 @@ fn a_folder_comes_back_with_its_pages() {
     assert!(a.ws.page_exists(&stays));
     assert!(titles(&a).is_empty());
 }
+
+#[test]
+fn what_was_cleared_as_finished_stays_out_of_the_trash() {
+    use docsync::database::{ColumnChange, ColumnType};
+
+    let net = Net::new();
+    let a = net.device("laptop");
+    let agent = a.ws.create_agent("Email", "").unwrap();
+    let db = a.ws.create_database("Drafts", &[]).unwrap();
+    a.ws.set_database_agent(&db, Some(&agent)).unwrap();
+    let status = a.ws.add_column(&db, "Status", ColumnType::Select).unwrap();
+    let change = ColumnChange {
+        options: Some(vec!["draft".into(), "sent".into()]),
+        finished: Some(vec!["sent".into()]),
+        ..ColumnChange::default()
+    };
+    a.ws.update_column(&db, &status, &change).unwrap();
+    let mut cells = serde_json::Map::new();
+    cells.insert(status.clone(), "sent".into());
+    let sent = a.ws.add_row(&db, cells.clone()).unwrap();
+    let other = a.ws.add_row(&db, cells).unwrap();
+    a.sync();
+    let b = net.device("phone");
+
+    // A year on, the laptop clears both, while the phone changes one.
+    let later = 400 * 24 * 60 * 60
+        + std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+    assert_eq!(a.engine.clear_finished(later).unwrap().rows, 2);
+    assert!(!a.ws.page_exists(&sent));
+    assert!(titles(&a).is_empty(), "{:?}", titles(&a));
+    b.ws.set_cell(&db, &other, &status, "draft".into()).unwrap();
+    b.commit();
+
+    settle(&[&a, &b]);
+    assert_converged(&[&a, &b]);
+    // The one changed meanwhile is back; the other stays cleared.
+    assert!(a.ws.page_exists(&other) && !a.ws.page_exists(&sent));
+    assert!(titles(&a).is_empty() && titles(&b).is_empty());
+}

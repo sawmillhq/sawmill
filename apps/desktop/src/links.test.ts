@@ -36,7 +36,7 @@ test("anything else does nothing", () => {
 });
 
 const agents = [
-  { id: "mail", name: "Mail", description: "", icon: null, schedules: [] },
+  { id: "mail", name: "Mail", description: "", icon: null, schedules: [], keep: "90d" as const },
 ];
 const page = { page: "q9z8y7" };
 const notes = { agent: "mail" };

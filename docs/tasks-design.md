@@ -515,7 +515,9 @@ Step 1, as it differs from the design above or adds to it:
   conversation beside it. No message box of its own yet, no
   editing of steps, Inbox items or pages under a step: those come with the
   rest of step 2.
-- **Left for later:** clearing the tasks a schedule made (#382).
+- **Tasks a schedule made are cleared** once done and past their
+  agent's Keep time (#382, #437): the conversations on a device that were
+  in one stay, listed as conversations of no task.
 
 ## Open questions
 

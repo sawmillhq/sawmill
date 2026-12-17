@@ -38,6 +38,9 @@ pub(super) fn columns_json(schema: &Schema) -> Value {
             if let Some(database) = &column.database {
                 entry["linked_database"] = database.clone().into();
             }
+            if !column.finished.is_empty() {
+                entry["finished"] = column.finished.clone().into();
+            }
             entry
         })
         .collect()

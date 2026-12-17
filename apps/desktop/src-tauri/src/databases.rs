@@ -498,6 +498,7 @@ pub async fn update_column(
         position: position.filter(|p| p.is_finite()),
         options: options.map(clean_options),
         database,
+        finished: None,
     };
     let (engine, edited) = state.engine(&workspace)?;
     blocking("update_column", move || {

@@ -6,6 +6,8 @@
 //!   when the edit was made, without a commit per keystroke.
 //! - **Sync** when the workspace opens, every 45 seconds, when the window
 //!   gains focus (at most every 10 seconds), and when asked to.
+//! - **Clear what agents finished** past their Keep time, after a sync,
+//!   at most once an hour (`docsync::keep`).
 //! - **Notice files changed outside the app** (an AI agent, a text editor,
 //!   a sync from another process): tell the UI to reload, and commit them.
 //!
@@ -38,6 +40,8 @@ pub struct Timing {
     /// The first sync waits for the window to show the first page, as it
     /// holds the lock reading a page needs, but no longer than this.
     pub first_sync_delay: Duration,
+    /// How long between clearing what agents finished.
+    pub clear_interval: Duration,
 }
 
 impl Default for Timing {
@@ -49,6 +53,7 @@ impl Default for Timing {
             change_delay: Duration::from_millis(300),
             remote_delay: Duration::from_secs(2),
             first_sync_delay: Duration::from_secs(5),
+            clear_interval: Duration::from_secs(60 * 60),
         }
     }
 }
@@ -254,6 +259,8 @@ struct Loop<E> {
     /// When the last sync finished; changes a folder remote reports right
     /// after are usually the sync's own.
     sync_ended: Option<Instant>,
+    /// When what agents finished was last cleared.
+    cleared_at: Option<Instant>,
 }
 
 impl<E: Events> Loop<E> {
@@ -270,6 +277,7 @@ impl<E: Events> Loop<E> {
             last_sync: None,
             last_synced: None,
             sync_ended: None,
+            cleared_at: None,
         }
     }
 
@@ -333,6 +341,12 @@ impl<E: Events> Loop<E> {
             }
             if self.sync_at <= now {
                 self.sync();
+                if self
+                    .cleared_at
+                    .is_none_or(|t| now - t >= self.timing.clear_interval)
+                {
+                    self.clear();
+                }
             } else if self.commit_at.is_some_and(|t| t <= now) {
                 self.commit();
             }
@@ -353,6 +367,19 @@ impl<E: Events> Loop<E> {
                 devlog::error("sync", format!("Commit failed: {e}"));
                 self.report(SyncState::Error, Some(e.to_string()), 0);
             }
+        }
+    }
+
+    /// Clear what agents finished longer ago than their Keep time.
+    fn clear(&mut self) {
+        self.cleared_at = Some(Instant::now());
+        match self.engine.clear_finished((now_ms() / 1000) as i64) {
+            Ok(cleared) if cleared.is_empty() => devlog::debug("sync", "Nothing finished to clear"),
+            Ok(cleared) => {
+                devlog::info("sync", format!("Cleared what agents finished: {cleared:?}"));
+                self.events.workspace_changed();
+            }
+            Err(e) => devlog::error("sync", format!("Clearing what agents finished failed: {e}")),
         }
     }
 
@@ -526,6 +553,7 @@ mod tests {
             change_delay: Duration::from_millis(20),
             remote_delay: Duration::from_millis(20),
             first_sync_delay: Duration::ZERO,
+            clear_interval: Duration::from_secs(3600),
         }
     }
 
@@ -560,6 +588,27 @@ mod tests {
         Workspace::new(dir.path()).create_page("New", None).unwrap();
         worker.edit_notifier()();
         wait_until(|| engine.head().unwrap() != head);
+    }
+
+    #[test]
+    fn clears_what_agents_finished_after_the_first_sync() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = engine(dir.path(), "laptop", None);
+        let ws = Workspace::new(dir.path());
+        let agent = ws.create_agent("Email", "").unwrap();
+        let report = docsync::inbox::Report {
+            name: "old".into(),
+            title: "Old".into(),
+            ..Default::default()
+        };
+        let item = ws.report(&agent, &report, 100).unwrap().id;
+        ws.close_item(&agent, &item, 200).unwrap();
+        engine.commit_local("Old item").unwrap();
+
+        let events = Recorder::default();
+        let _worker = SyncWorker::start(engine.clone(), false, events.clone(), fast());
+        wait_until(|| ws.list_items(&agent).unwrap().is_empty());
+        events.wait_for("changed");
     }
 
     #[test]

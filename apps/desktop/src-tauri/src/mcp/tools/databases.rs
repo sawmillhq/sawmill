@@ -4,7 +4,7 @@
 
 use std::cmp::Ordering;
 
-use docsync::database::{ColumnChange, ColumnType};
+use docsync::database::{ColumnChange, ColumnType, Schema};
 use docsync::database_page::DatabasePage;
 use docsync::workspace::TITLE_COLUMN;
 use serde_json::{Map, Value, json};
@@ -46,6 +46,7 @@ pub(super) fn definitions() -> Vec<Value> {
                                 },
                                 "options": { "type": "array", "items": { "type": "string" }, "description": "A select or multi-select column's choices." },
                                 "linked_database": { "type": "string", "description": "A relation column's: the id of the database it links to." },
+                                "finished": super::columns::finished_schema(),
                             },
                             "required": ["name"],
                         },
@@ -152,6 +153,13 @@ impl Tools {
             self.may_change(&self.ws(), parent)?;
         }
         let folder = super::new_page_folder(&self.ws(), args, parent)?;
+        let mut owner = None;
+        for column in &columns {
+            let change = column.change();
+            let made = super::columns::new_column(&column.name, column.kind, &change);
+            let unowned = Schema::from_json("", &json!({ "name": name }));
+            owner = owner.or(self.finished_owner(&unowned, &made, &change)?);
+        }
         self.edit(&format!("Create database “{name}”"), |edit| {
             let ws = edit.workspace();
             if let Some(parent) = parent {
@@ -159,22 +167,19 @@ impl Tools {
             }
             let db = databases::create(ws, &name)?;
             for column in &columns {
-                let mut change = ColumnChange::default();
+                let mut change = column.change();
                 let id = if column.kind == ColumnType::Title {
                     change.name = Some(column.name.clone());
                     TITLE_COLUMN.to_string()
                 } else {
                     ws.add_column(&db, &column.name, column.kind).map_err(text)?
                 };
-                if !column.options.is_empty() {
-                    change.options = Some(column.options.clone());
-                }
-                change.database = column.database.clone();
                 databases::check_linked_database(ws, &change)?;
                 if change != ColumnChange::default() {
                     ws.update_column(&db, &id, &change).map_err(text)?;
                 }
             }
+            super::columns::take_table(ws, &db, owner.as_deref())?;
             let page = ws.create_database_page(&name, parent, Some(&db)).map_err(text)?;
             if folder.is_some() {
                 ws.set_page_folder(&page, folder).map_err(text)?;
@@ -298,6 +303,19 @@ struct NewColumn {
     options: Vec<String>,
     /// A relation's database.
     database: Option<String>,
+    finished: Option<Vec<String>>,
+}
+
+impl NewColumn {
+    /// What it sets besides its name and type.
+    fn change(&self) -> ColumnChange {
+        ColumnChange {
+            options: Some(self.options.clone()).filter(|o| !o.is_empty()),
+            database: self.database.clone(),
+            finished: self.finished.clone(),
+            ..ColumnChange::default()
+        }
+    }
 }
 
 /// The “columns” argument of create_database. A title column renames the
@@ -331,6 +349,7 @@ fn new_columns(value: Option<&Value>) -> CmdResult<Vec<NewColumn>> {
             })
             .unwrap_or_default();
         let database = column["linked_database"].as_str().map(String::from);
+        let finished = super::columns::finished(column)?;
         if kind == ColumnType::Relation && database.is_none() {
             return Err(format!(
                 "Say which database “{name}” links to, with its id in “linked_database”."
@@ -341,6 +360,7 @@ fn new_columns(value: Option<&Value>) -> CmdResult<Vec<NewColumn>> {
             kind,
             options: databases::clean_options(options),
             database,
+            finished,
         });
     }
     Ok(columns)
