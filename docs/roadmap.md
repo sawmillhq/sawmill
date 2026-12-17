@@ -209,10 +209,8 @@ follows in this order, each useful without the next.
       ([product-design.md](product-design.md#the-sidebar)).
 - [x] **Two sidebars.** (#287, PR #288)
 - [x] **Each mode its own panes.** (#289, PR #293) Next: #290.
-- [ ] **The Inbox beside its item.** An item opens in the side pane and
-      the list keeps its place; the conversation about an item is in the
-      item, and belongs to the item's task. The empty Inbox's overview is
-      under [Tasks](#tasks) ([product-design.md](product-design.md#the-inbox)).
+- [x] **An Inbox item holds its conversation.** (#444) In place of opening
+      beside the list ([decisions.md](decisions.md#2026-12-17-an-inbox-item-holds-its-conversation-and-doesnt-open-beside-the-list)).
 - [ ] **Handing work over.** Waits for "Connections", and the actions
       that ask first through one: the app counts how each
       action's approvals were answered, offers to let the agent do it

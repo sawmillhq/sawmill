@@ -294,6 +294,22 @@ export class Answers {
   }
 
   /**
+   * What the person wrote in `chat`: while an answer is written there it's told to steer it (`steer`), and
+   * otherwise, or when that answer ended meanwhile, it's the next question, asked with `ask`.
+   */
+  async say(
+    ask: ChatAsker,
+    steer: (chat: string, text: string) => Promise<boolean>,
+    where: Where,
+    text: string,
+    page: string | null,
+    before?: () => Promise<void>,
+  ): Promise<void> {
+    if (this.in(where.workspace, where.chat) && (await this.steer(where, text, steer))) return;
+    await this.ask(ask, where, text, page, before);
+  }
+
+  /**
    * Answer what the answer in `chat` asked (`id`) with `send`. It's no
    * longer asked meanwhile; if the answer doesn't get through, it's asked
    * again.

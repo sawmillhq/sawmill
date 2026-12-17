@@ -370,6 +370,32 @@
   margin: 0;
 }
 
+/* The conversation about an opened item, under its decision (ItemChat.tsx). */
+.inbox-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin-top: 24px;
+}
+
+/* In view while the item is, as "Send all" is under the list. */
+.inbox-talk-box {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 8px 0 16px;
+  background: var(--bg);
+}
+
+.inbox-talk-box .chat-ask,
+.inbox-talk-box .chat-problem {
+  margin: 0;
+}
+
+.inbox-talk-box .chat-problem {
+  margin-bottom: 8px;
+}
+
 /* In a card it's the card's: in line with the row's text, and the question
    in plain letters. */
 .inbox-card .inbox-decision {

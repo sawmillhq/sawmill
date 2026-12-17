@@ -259,6 +259,28 @@ test("steering shows at once, and goes again when the answer was done by then", 
 });
 
 
+test("what's written while it answers steers it, and is asked next when it can't", async () => {
+  const answers = new Answers();
+  const questions: string[] = [];
+  let done: (turn: ChatTurn) => void = () => {};
+  const ask = (_chat: string, _agent: string | null, question: string) => (
+    questions.push(question), new Promise<ChatTurn>((resolve) => (done = resolve))
+  );
+  const where = { workspace: "/a", chat: "1", agent: null };
+  void answers.say(ask, async () => true, where, "Read the repo", null);
+  await Promise.resolve();
+  const steered: string[] = [];
+  await answers.say(ask, async (_chat, text) => (steered.push(text), true), where, "Only the docs", null);
+  expect(steered).toEqual(["Only the docs"]);
+  expect(questions).toEqual(["Read the repo"]);
+  // Ended before it read it: asked as the next question.
+  void answers.say(ask, async () => false, where, "And the tests", null);
+  await Promise.resolve();
+  done(asked("Read the repo"));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(questions).toEqual(["Read the repo", "And the tests"]);
+});
+
 test("a new chat gets a name from the AI, on its answer while it's written and in the list after", async () => {
   const answers = new Answers();
   let done: (turn: ChatTurn) => void = () => {};

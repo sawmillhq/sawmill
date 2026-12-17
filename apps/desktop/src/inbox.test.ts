@@ -6,10 +6,9 @@ import {
   answersFor,
   blockOf,
   byAgent,
-  chatAbout,
   answersChat,
   chatOf,
-  itemChatStart,
+  itemTask,
   chosenIn,
   decisionOf,
   needsYou,
@@ -266,10 +265,6 @@ test("answers wait a moment before they go, and can be taken back", () => {
   vi.useRealTimers();
 });
 
-test("a chat about an item starts by saying which", () => {
-  expect(chatAbout(item("a", { title: "9 replies to approve" }))).toBe("About “9 replies to approve”: ");
-});
-
 test("a block is read as written, and one this version can't draw says so", () => {
   expect(blockOf({ type: "text", text: "Three need you." })).toEqual({ type: "text", text: "Three need you." });
   expect(blockOf({ type: "facts", facts: [{ label: "New", value: "23" }, { label: "Odd", value: 6 }] })).toEqual({
@@ -321,10 +316,10 @@ test("one at a time steps to the item before or after, and stops at either end",
 
 test("a chat about an item is on the item's task, and answers carry on where the items were reported", () => {
   const hook = item("hook", { agent: "coach", title: "Hook", task: "ep42", step: "s1" });
-  expect(itemChatStart(hook, "/ws", [], [])).toEqual({ agent: "coach", draft: "About “Hook”: ", item: "hook", task: { task: "ep42", step: "s1" } });
-  expect(itemChatStart({ ...hook, task: null, step: null }, "/ws", [], []).task).toBeUndefined();
+  expect(itemTask(hook)).toEqual({ task: "ep42", step: "s1" });
+  expect(itemTask({ ...hook, task: null, step: null })).toBeNull();
   const chat = (id: string, more = {}) => ({ id, title: "", asked: 0, agent: "coach", ...more });
-  expect(itemChatStart(hook, "/ws", [chat("5", { item: "hook" })], [])).toEqual({ agent: "coach", chat: "5" });
+  expect(chatOf(hook, "/ws", [chat("5", { item: "hook" })], [])).toBe("5");
 
   const answer = (id: string) => ({ agent: "coach", id, options: ["A"], said: "" });
   const chats = [chat("1", { reported: ["hook"] }), chat("2", { reported: ["hook", "title"] })];

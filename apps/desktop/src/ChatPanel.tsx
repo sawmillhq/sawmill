@@ -10,27 +10,14 @@
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
-import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
+import { type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowUp, Check, ChevronDown, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
+import { type AgentSummary, type AiChoice, type AiChoosable, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { WorkspaceContext, useWorkspace } from "./workspace.ts";
-import {
-  ASSISTANT,
-  Answers,
-  NEW_AGENT,
-  type TurnPart,
-  answerHtml,
-  changedPages,
-  messageWhen,
-  newChatId,
-  stepLabel,
-  stepsLabel,
-  tookLabel,
-  turnParts,
-} from "./chat.ts";
-import { SawSpinner } from "./Graphics.tsx";
+import { ASSISTANT, Answers, NEW_AGENT, newChatId } from "./chat.ts";
+import { Turn } from "./ChatTurn.tsx";
 import { ModelMenu } from "./ModelMenu.tsx";
 import { Popover } from "./Popover.tsx";
 import { Resizer } from "./Resizer.tsx";
@@ -133,7 +120,7 @@ interface ChatPanelProps {
    * what the question starts with if it's about something, or with `ask`
    * asked at once (a skill's "Run"). Null: none asked for.
    */
-  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask; item?: string } | null;
+  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
   /** The chat showing changed; null: a new one, not asked in yet. */
@@ -175,8 +162,6 @@ export function ChatPanel(props: ChatPanelProps) {
   const [agent, setAgent] = useState<string | null>(null);
   // The task and step it works on, if any.
   const [on, setOn] = useState<OnTask | null>(null);
-  // The Inbox item a new chat is about, if any: its first question says so.
-  const [item, setItem] = useState<string | null>(null);
   // Its questions and answers; null while they're read.
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
   // The answer being written in it, if any.
@@ -197,7 +182,6 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const open = (opened: Pick<ChatSummary, "id" | "agent" | "model" | "effort" | "fast" | "task" | "step">) => {
     setChat(opened.id);
-    setItem(null);
     setAgent(opened.agent);
     setOn(onTask(opened));
     setChatChoice(choiceOf(opened));
@@ -208,12 +192,11 @@ export function ChatPanel(props: ChatPanelProps) {
     chatApi.read(opened.id).then(setTurns, fail);
   };
 
-  /** A new chat with `withAgent`, on `task` and about the Inbox item `about` if they're given. */
-  const startNew = (withAgent = agent, task: OnTask | null = null, about: string | null = null) => {
+  /** A new chat with `withAgent`, on `task` if it's given. */
+  const startNew = (withAgent = agent, task: OnTask | null = null) => {
     setChat(null);
     setAgent(withAgent);
     setOn(task);
-    setItem(about);
     setChatChoice({});
     setPicked({});
     setTurns([]);
@@ -222,34 +205,31 @@ export function ChatPanel(props: ChatPanelProps) {
   };
 
   // With the model, effort and speed picked, if they were: otherwise the chat's own, or the chats'.
-  // A new chat on a task's step (a skill started), or about an Inbox item, says which.
+  // A new chat on a task's step (a skill started) says which.
   const askOn =
-    (task: OnTask | null = null, about: string | null = null): typeof chatApi.ask =>
+    (task: OnTask | null = null): typeof chatApi.ask =>
     (chat, agent, question, page, onProgress) =>
-      chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null, task, about);
+      chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null, task, null);
   const askWith = askOn();
 
   /**
-   * Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it, on `task` and about the
-   * Inbox item `about` if they're given.
+   * Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it, on `task` if it's given.
    */
   const begin = (
     question: string,
     withAgent: string | null,
     inChat: string | null = null,
     task: OnTask | null = null,
-    about: string | null = null,
   ) => {
     const id = inChat ?? newChatId();
     setChat(id);
     setAgent(withAgent);
     if (!inChat) setTurns([]);
     if (!inChat) setOn(task);
-    setItem(null);
     setProblem(null);
     following.current = true;
-    const where = { workspace, chat: id, agent: withAgent, ...task, ...(about ? { item: about } : {}) };
-    void answers.ask(askOn(task, about), where, question, page, onBeforeAsk);
+    const where = { workspace, chat: id, agent: withAgent, ...task };
+    void answers.ask(askOn(task), where, question, page, onBeforeAsk);
     if (!inChat) answers.name(where, question, chatApi.name);
   };
 
@@ -305,9 +285,9 @@ export function ChatPanel(props: ChatPanelProps) {
       onStarted();
       return;
     }
-    startNew(startWith.agent, startWith.task ?? null, startWith.item ?? null);
-    // What it's about, unless a question is being written already.
-    // Unless it's only the draft put in before (Chat on another Inbox item).
+    startNew(startWith.agent, startWith.task ?? null);
+    // What it's about, unless a question is being written already,
+    // other than the draft put in before.
     if (startWith.draft) setDraft((now) => (now && now !== putDraft.current ? now : startWith.draft!));
     putDraft.current = startWith.draft ?? null;
     // It may be new since the agents were listed.
@@ -366,17 +346,14 @@ export function ChatPanel(props: ChatPanelProps) {
     if (!question || !ai || !turns) return;
     // While it answers: tell it now, to steer it. Done meanwhile: it's the next question.
     if (writing && chat) {
-      const where = { workspace, chat, agent };
       setDraft("");
       following.current = true;
-      void answers.steer(where, question, chatApi.steer).then((told) => {
-        if (!told) void answers.ask(askWith, where, question, page, onBeforeAsk);
-      });
+      void answers.say(askWith, chatApi.steer, { workspace, chat, agent }, question, page, onBeforeAsk);
       return;
     }
     setDraft("");
     // A new chat started on a task's step is asked on it.
-    begin(question, agent, chat, chat ? null : on, chat ? null : item);
+    begin(question, agent, chat, chat ? null : on);
   };
 
   /** Put the chat showing on a task's step, or on a new task made from it (null). */
@@ -392,11 +369,7 @@ export function ChatPanel(props: ChatPanelProps) {
   const choose = (who: string | null) => {
     if (who === agent) return;
     if (chat || turns?.length) startNew(who);
-    else {
-      setAgent(who);
-      // An item is its own agent's.
-      setItem(null);
-    }
+    else setAgent(who);
   };
 
   const shown = [...(turns ?? []), ...(writing ? [writing] : [])];
@@ -595,7 +568,9 @@ export function ChatPanel(props: ChatPanelProps) {
                     chatApi.answer(where.chat, id, reply, where.agent),
                   )
                 }
-                {...props}
+                pages={props.pages}
+                onOpenLink={props.onOpenLink}
+                onOpenPage={props.onOpenPage}
               />
             ))}
           </div>
@@ -718,220 +693,4 @@ function PickerItem({
       </span>
     </button>
   );
-}
-
-/**
- * A question, its answer, the pages it changed and, folded away, what it did.
- * While it's written, what it asks to do on this device, for the person's yes.
- */
-function Turn({
-  turn,
-  writing,
-  asking,
-  onAnswer,
-  pages,
-  onOpenLink,
-  onOpenPage,
-}: {
-  turn: ChatTurn;
-  writing: boolean;
-  asking: ChatAsking[];
-  onAnswer: (id: string, reply: ChatReply) => void;
-} & Pick<ChatPanelProps, "pages" | "onOpenLink" | "onOpenPage">) {
-  // What it said and did on the way, and its answer, with what the person said meanwhile where they said it.
-  const { work, answer } = useMemo(() => turnParts(turn, writing), [turn, writing]);
-  const answerText = answer.flatMap((part) => ("markdown" in part ? [part.markdown] : [])).join("").trim();
-  const changed = changedPages(turn.steps, pages);
-  // How long it's been at it, counting up while it's written.
-  const now = useNow(writing);
-
-  // Links in the answer open here (a page) or in the browser, never in the window itself.
-  const openLink = (e: MouseEvent) => {
-    const link = (e.target as HTMLElement).closest("a");
-    if (!link) return;
-    e.preventDefault();
-    const href = link.getAttribute("href");
-    if (href) onOpenLink(href);
-  };
-  const show = (part: TurnPart, i: number) =>
-    "said" in part ? (
-      <SaidMeanwhile key={i} said={part.said} writing={writing} />
-    ) : "step" in part ? (
-      <StepLine key={i} step={part.step} pages={pages} onOpenPage={onOpenPage} />
-    ) : (
-      <Markdown key={i} markdown={part.markdown} onClick={openLink} />
-    );
-  const took = turn.answered ? tookLabel(turn.answered - turn.asked) : null;
-
-  return (
-    <div className="chat-turn">
-      <div className="chat-message chat-message-question">
-        <div className="chat-question">{turn.question}</div>
-        <div className="chat-meta muted">
-          <CopyButton text={turn.question} what="your message" />
-          <time dateTime={new Date(turn.asked).toISOString()}>{messageWhen(turn.asked)}</time>
-        </div>
-      </div>
-      {/* While it works everything shows as it comes; once it's done, what came on the way folds away. */}
-      {writing ? (
-        work.map(show)
-      ) : work.length > 0 ? (
-        <details className="chat-work">
-          <summary>
-            {took ? `${turn.stopped || turn.problem ? "Ran" : "Worked"} for ${took}` : stepsLabel(turn.steps)}
-          </summary>
-          <div className="chat-work-parts">{work.map(show)}</div>
-        </details>
-      ) : null}
-      <div className="chat-message chat-message-answer">
-        {answer.map(show)}
-        {!writing && (answerText || turn.answered) && (
-          <div className="chat-meta muted">
-            {answerText && <CopyButton text={answerText} what="the answer" />}
-            {turn.answered && (
-              <time dateTime={new Date(turn.answered).toISOString()}>{messageWhen(turn.answered)}</time>
-            )}
-          </div>
-        )}
-      </div>
-      {asking.map((one) => (
-        <AskingCard key={one.id} asking={one} onAnswer={(reply) => onAnswer(one.id, reply)} />
-      ))}
-      {writing && !asking.length && (
-        <div className="chat-working muted">
-          <SawSpinner size={14} />
-          {turn.answer.trim() || turn.steps.length ? "Working…" : "Thinking…"}
-          <span className="chat-took" title="How long it's been working">
-            {tookLabel(now - turn.asked)}
-          </span>
-        </div>
-      )}
-      {turn.problem && (
-        <p className="error chat-note" role="alert">
-          {turn.problem}
-        </p>
-      )}
-      {turn.stopped && <p className="muted small chat-note">Stopped.</p>}
-      {turn.notice && <p className="muted small chat-note">{turn.notice}</p>}
-      {changed.length > 0 && (
-        <div className="chat-changed">
-          {changed.map((p) => (
-            <button key={p.id} className="chat-page" title={`Open “${p.title}”`} onClick={() => onOpenPage(p.id)}>
-              <FileText size={13} aria-hidden />
-              <span>{p.title}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Part of an answer's Markdown, drawn. */
-function Markdown({ markdown, onClick }: { markdown: string; onClick: (e: MouseEvent) => void }) {
-  const html = useMemo(() => answerHtml(markdown), [markdown]);
-  return <div className="chat-answer" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
-}
-
-/** A step it took, on a line of its own; a page it read or changed opens from it. */
-function StepLine({
-  step,
-  pages,
-  onOpenPage,
-}: { step: ChatStep } & Pick<ChatPanelProps, "pages" | "onOpenPage">) {
-  return (
-    <p className={"chat-step muted" + (step.failed ? " chat-step-failed" : "")}>
-      {step.page && pages.some((p) => p.id === step.page) ? (
-        <button className="link" onClick={() => onOpenPage(step.page!)}>
-          {stepLabel(step)}
-        </button>
-      ) : (
-        stepLabel(step)
-      )}
-      {step.failed && " (didn't work)"}
-    </p>
-  );
-}
-
-/** The time now, a second at a time while `ticking`. */
-function useNow(ticking: boolean): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!ticking) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [ticking]);
-  return now;
-}
-
-/** Puts `text` on the clipboard, with a check for a moment when it's there. */
-function CopyButton({ text, what }: { text: string; what: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const label = copied ? "Copied" : `Copy ${what}`;
-  return (
-    <button
-      className="icon-button chat-copy"
-      title={label}
-      aria-label={label}
-      onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-    >
-      {copied ? <Check size={13} /> : <Copy size={13} />}
-    </button>
-  );
-}
-
-/**
- * What the person said while the answer was written: waiting for the agent's next step, then read. An answer
- * that ended first never read it.
- */
-function SaidMeanwhile({ said, writing }: { said: ChatSaid; writing: boolean }) {
-  const note = said.heard ? "Read" : writing ? "Read at its next step" : "It finished before reading this";
-  return (
-    <div className={"chat-said" + (said.heard ? "" : " waiting")}>
-      <div className="chat-question">{said.text}</div>
-      <p className="chat-said-note muted small">
-        {said.heard ? <Check size={12} aria-hidden /> : writing ? <Clock size={12} aria-hidden /> : null}
-        {note}
-      </p>
-    </div>
-  );
-}
-
-/**
- * Something the agent asks to do on this device: what exactly, why, and the person's answer. Asked to
- * read a file, it can also be given the file's whole folder for good, so it doesn't ask for each file.
- */
-function AskingCard({ asking, onAnswer }: { asking: ChatAsking; onAnswer: (reply: ChatReply) => void }) {
-  const folder = asking.folder;
-  return (
-    <div className="chat-asking" role="group" aria-label="It asks first">
-      <p className="chat-asking-does">{asking.does}{asking.what ? ":" : "?"}</p>
-      {asking.what && <pre className="chat-asking-what">{asking.what}</pre>}
-      {asking.why && <p className="muted small chat-asking-why">{asking.why}</p>}
-      <div className="chat-asking-buttons">
-        <button className="button" onClick={() => onAnswer({ yes: false })}>
-          Don't allow
-        </button>
-        {folder && (
-          <button className="button" title={folder} onClick={() => onAnswer({ yes: true, folder })}>
-            <span>Allow all of “{folderName(folder)}”</span>
-          </button>
-        )}
-        <button className="button primary" onClick={() => onAnswer({ yes: true })}>
-          Allow
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** A folder by its own name: "email" for "/Users/ada/code/email". */
-function folderName(path: string): string {
-  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 }
