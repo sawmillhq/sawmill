@@ -4,6 +4,8 @@
 // deleting change every row that has the tag (deleting asks first).
 import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Ellipsis, GripVertical, Trash2 } from "lucide-react";
+import { type Line, placeBeside } from "@sawmill/editor";
+import { useMenuPlacement } from "@sawmill/editor/react";
 import type { CellValue, Column } from "./api.ts";
 import { OPTION_COLORS, listOf, movedOption, pillClass, toggled } from "./databases.ts";
 import { ask } from "./Dialogs.tsx";
@@ -86,8 +88,8 @@ function TagMenu({
   choices?: ChoiceActions;
 }) {
   const [query, setQuery] = useState("");
-  // The tag whose own menu is open, and where that menu goes.
-  const [editing, setEditing] = useState<{ tag: string; left: number; top: number } | null>(null);
+  // The tag whose own menu is open, and the row it goes beside: the tag's, as wide as the list.
+  const [editing, setEditing] = useState<{ tag: string; row: Line } | null>(null);
   // A tag being dragged by its handle: where it was, where it would go, and
   // where its ghost is (the pointer, less where on the row it was taken).
   // The others move aside to make room, so the rows' middles and the step
@@ -115,9 +117,7 @@ function TagMenu({
     if (editing?.tag === tag) return setEditing(null);
     const row = button.closest(".tag-row")!.getBoundingClientRect();
     const menu = button.closest(".menu")!.getBoundingClientRect();
-    const width = 240;
-    const left = menu.right + 4 + width <= window.innerWidth ? menu.right + 4 : Math.max(4, menu.left - 4 - width);
-    setEditing({ tag, left, top: Math.max(4, Math.min(row.top - 8, window.innerHeight - 480)) });
+    setEditing({ tag, row: { left: menu.left, right: menu.right, top: row.top, bottom: row.bottom } });
   };
 
   /** The place among the tags that the pointer at `y` points to: 0 to their count. */
@@ -271,7 +271,7 @@ function TagMenu({
           key={editing.tag}
           tag={editing.tag}
           column={column}
-          place={editing}
+          row={editing.row}
           choices={choices}
           onClose={() => setEditing(null)}
         />
@@ -284,13 +284,13 @@ function TagMenu({
 function TagEditMenu({
   tag,
   column,
-  place,
+  row,
   choices,
   onClose,
 }: {
   tag: string;
   column: Column;
-  place: { left: number; top: number };
+  row: Line;
   choices: ChoiceActions;
   onClose: () => void;
 }) {
@@ -298,6 +298,7 @@ function TagEditMenu({
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => input.current?.select(), []);
+  useMenuPlacement(root, () => row, placeBeside);
   const current = column.colors[tag] ?? null;
 
   // The name is saved once, however the menu closes: Enter, a click away,
@@ -331,7 +332,6 @@ function TagEditMenu({
       className="menu db-column-menu tag-edit-menu"
       role="menu"
       aria-label={`Option ${tag}`}
-      style={{ left: place.left, top: place.top }}
     >
       <input
         ref={input}

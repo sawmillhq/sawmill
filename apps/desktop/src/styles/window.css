@@ -727,11 +727,11 @@ body.resizing {
   animation: menu-in var(--pop);
 }
 
-/* Menus open under their button and settle towards it; one above it sets --menu-from. */
+/* Menus open under their button and settle towards it; one above it sets --page-menu-from (as useMenuPlacement does). */
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: var(--menu-from, translateY(-4px));
+    transform: var(--page-menu-from, translateY(-4px));
   }
 }
 

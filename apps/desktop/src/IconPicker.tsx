@@ -11,13 +11,12 @@ import {
   type ReactNode,
   type RefObject,
   useContext,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { Bot, ImageUp, SmilePlus } from "lucide-react";
-import type { IconPickerProps, RenderIconPicker } from "@sawmill/editor/react";
+import { type IconPickerProps, type RenderIconPicker, useMenuPlacement } from "@sawmill/editor/react";
 import { errorText, failed } from "./api.ts";
 import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
 import { useDismiss } from "./menu.ts";
@@ -224,25 +223,12 @@ export function IconPicker({
   onSaveImage?: (file: File) => Promise<string>;
 }) {
   const [tab, setTab] = useState<Tab>("pick");
-  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const picker = useRef<HTMLDivElement>(null);
+  // Under the icon, or above it near the bottom of the window.
+  useMenuPlacement(picker, () => anchor.current?.getBoundingClientRect() ?? { left: 0, top: 0, bottom: 0 });
 
-  // Under the icon, kept inside the window.
-  useLayoutEffect(() => {
-    const r = anchor.current?.getBoundingClientRect();
-    if (!r) return;
-    const width = Math.min(380, window.innerWidth - 16);
-    const top = r.bottom + 6;
-    setPlace({
-      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
-      top,
-      width,
-      maxHeight: Math.max(200, Math.min(420, window.innerHeight - top - 8)),
-    });
-  }, [anchor]);
-
-  if (!place) return null;
   return (
-    <div className="menu icon-picker" role="dialog" aria-label="Icon" style={place}>
+    <div ref={picker} className="menu icon-picker" role="dialog" aria-label="Icon">
       <div className="icon-picker-tabs" role="tablist">
         {(onSaveImage ? (["pick", "upload"] as const) : (["pick"] as const)).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="icon-picker-tab" onClick={() => setTab(t)}>

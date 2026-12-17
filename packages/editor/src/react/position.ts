@@ -9,10 +9,11 @@ export type { Line };
  * next to the line `anchor()` gives, as
  * `place` puts it (`placeMenu`, `placeBeside` or `placeToolbar`). Call on
  * every render, with a null anchor while the menu is closed. It's placed
- * again when the page scrolls or the window changes size, so a toolbar
- * stays in view while its text scrolls away. It sets the menu's position
- * itself, relative to the element it's positioned in, so don't also give
- * the menu `left` or `top`.
+ * again when the page scrolls, the window changes size or the menu does
+ * (a list filtered while it's above its line), so a toolbar stays in view
+ * while its text scrolls away. It sets the menu's position itself,
+ * relative to the element it's positioned in (the window, for a menu
+ * fixed to it), so don't also give the menu `left` or `top`.
  */
 export function useMenuPlacement(menu: RefObject<HTMLElement | null>, anchor: (() => Line) | null, place: Place = placeMenu) {
   const latest = useRef({ anchor, place });
@@ -21,8 +22,11 @@ export function useMenuPlacement(menu: RefObject<HTMLElement | null>, anchor: ((
   const apply = () => {
     const { anchor, place } = latest.current;
     const el = menu.current;
-    const parent = el?.offsetParent;
-    if (!el || !parent || !anchor) return;
+    if (!el || !anchor) return;
+    // A menu fixed to the window has no offsetParent: it's placed in the whole window.
+    const fixed = getComputedStyle(el).position === "fixed";
+    const parent = fixed ? el.ownerDocument.documentElement : el.offsetParent;
+    if (!parent) return;
     // Its natural size: offsetWidth and offsetHeight ignore the opening animation's transform.
     el.style.maxHeight = "";
     const line = anchor();
@@ -30,7 +34,7 @@ export function useMenuPlacement(menu: RefObject<HTMLElement | null>, anchor: ((
     // Not `{ ...line }`: a DOMRect's fields are getters, which spreading leaves out.
     const row = { left: line.left, right: line.right ?? line.left, top: line.top, bottom: line.bottom };
     const at = placeInArea(visibleArea(parent), place, row, size);
-    const box = parent.getBoundingClientRect();
+    const box = fixed ? { left: 0, top: 0 } : parent.getBoundingClientRect();
     el.style.left = `${at.left - box.left}px`;
     el.style.top = `${at.top - box.top}px`;
     el.style.maxHeight = at.maxHeight === null ? "" : `${at.maxHeight}px`;
@@ -39,7 +43,19 @@ export function useMenuPlacement(menu: RefObject<HTMLElement | null>, anchor: ((
     el.style.setProperty("--page-menu-from", from || "");
   };
 
-  useLayoutEffect(apply);
+  // The menu that's watched for changes in size: it comes and goes with its anchor.
+  const watched = useRef<{ el: Element | null; observer: ResizeObserver | null }>({ el: null, observer: null });
+  useLayoutEffect(() => {
+    apply();
+    const el = menu.current;
+    const w = watched.current;
+    // jsdom has no ResizeObserver.
+    if (el === w.el || typeof ResizeObserver === "undefined") return;
+    w.observer ??= new ResizeObserver(() => apply());
+    if (w.el) w.observer.unobserve(w.el);
+    if (el) w.observer.observe(el);
+    w.el = el;
+  });
 
   useEffect(() => {
     const onScroll = (event: Event) => {
@@ -52,6 +68,7 @@ export function useMenuPlacement(menu: RefObject<HTMLElement | null>, anchor: ((
     return () => {
       document.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", apply);
+      watched.current.observer?.disconnect();
     };
     // `apply` reads the latest anchor itself.
   }, []);
