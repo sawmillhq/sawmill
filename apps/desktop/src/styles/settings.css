@@ -227,6 +227,7 @@
   height: 64px;
   overflow: hidden;
   border-radius: 6px;
+  /* Fixed like the preview's colours: it edges a light or dark swatch. */
   border: 1px solid rgb(0 0 0 / 0.1);
   background: var(--p-bg);
 }
@@ -414,6 +415,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
+  /* White in both themes: it sits on the track's colour, light or dark. */
   background: #ffffff;
   box-shadow: var(--shadow-control);
   transition: transform 0.12s;

@@ -386,7 +386,7 @@
 /* When it was sent, and copying it, show when the message is pointed at. */
 .chat-meta > * {
   opacity: 0;
-  transition: opacity 0.1s;
+  transition: opacity 0.12s;
 }
 
 .chat-message:hover .chat-meta > *,

@@ -139,6 +139,7 @@
   min-width: 0;
   padding: 10px 12px;
   border: 0;
+  /* The card's 10px corner less its 1px border, so the row fills it. */
   border-radius: 9px;
   background: none;
   text-align: left;
