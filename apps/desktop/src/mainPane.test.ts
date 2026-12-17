@@ -595,9 +595,13 @@ it("marks a task as done, which skips its open steps and lists it with the done 
   const doneTasks = () => [...document.querySelectorAll<HTMLButtonElement>(".activity .activity-all")].find((b) => b.textContent === "Done tasks");
   await vi.waitFor(() => expect(inActivity()).not.toBeNull());
   expect(doneTasks()).toBeUndefined();
+  // Opened, its conversations show under it.
+  const under = () => document.querySelector(".activity [aria-label='Conversations of “Ep. 42”']");
+  expect(under()).toBeNull();
   await click(inActivity());
   await showing("page", "Work");
   await vi.waitFor(() => expect(labelled("Mark as done")).not.toBeNull());
+  expect(under()?.textContent).toContain("Check the hook");
   expect(document.querySelector(".task-standing")?.textContent).toContain("1 of 2 done");
 
   // Nothing open in it: no question.

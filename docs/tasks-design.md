@@ -182,7 +182,10 @@ finished since it was seen, then the last others.
 
 - **A task is one row,** with its state and how far it is. The six
   conversations of an email round are no longer six rows.
-- **Its conversations fold out under it,** as skills do under an agent.
+- **Its conversations fold out under it,** as skills do under an agent:
+  by themselves while the task or one of them is open, with the open one
+  marked (2026-12-17), so it's clear which shows and which others there
+  are; the person can still fold them in.
 - **A task with one step and one conversation looks as a conversation
   does today,** and a click opens that conversation. Nothing gets heavier
   for simple work.
@@ -253,6 +256,14 @@ as one line, so where the work stands shows without leaving it:
 The task's name leads to the task, and a step in the line to that step.
 The message box says "About: Ep. 42 · Edit".
 
+Where the task has more than one conversation, they are all listed under
+that line, "2 conversations in this task", each with its step (where
+there are several) and when it was last answered, and the one showing
+marked "Showing". A click on another shows it in this one's place. The
+list is the same whichever of them is open. Decided on 2026-12-17: before,
+only a task of one step listed them, with the open one barely marked, so
+a click on "the other one" seemed to make the conversation disappear.
+
 ### In the Inbox
 
 - **A card names its task,** and how far it is: "Email, Mon 8:00 · 2 of
@@ -265,8 +276,8 @@ The message box says "About: Ep. 42 · Edit".
   step: from 2026-12-17 (#428) the one the items were reported in, when
   it's on this device and not answering, so the agent has its context
   and the task one conversation more at most. A chat about an item is
-  on its task too. When the last answer's work is finished, the task is done, and
-  that is where to look for whether every reply went out.
+  on its task too. When the last answer's work is finished, the task is
+  done, and that is where to look for whether every reply went out.
 - **The empty Inbox's overview** lists tasks, not conversations: done
   today, at work, ready for their next step.
 - **Grouping can be turned off** from the Inbox's header ("By task" or

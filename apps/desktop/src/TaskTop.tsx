@@ -3,9 +3,10 @@
 // line: the task's name, which leads to it, and whether this conversation's
 // step is done. A task of one step is this conversation (it opens as it,
 // activity.ts), so then all of it is here: where it stands, "Mark as done"
-// or "Reopen", what came of it in full, what it has in the Inbox, and all
-// its conversations, this one marked, so the list stays the same whichever
-// of them is open.
+// or "Reopen", what came of it in full, and what it has in the Inbox. Either
+// way, where the task has more than one conversation, they're all listed
+// under "Conversations", this one marked, so the list stays the same
+// whichever of them is open and it's clear which one shows.
 import { Check } from "lucide-react";
 import { useContext } from "react";
 import { type ActivityRow, taskDone } from "./activity.ts";
@@ -42,31 +43,35 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
   if (!task) return null;
   const step = task.steps.find((s) => s.id === on.step);
   const title = task.title || "Untitled";
+  const list = <TaskChats chats={chats} chat={chat} steps={task.steps.length > 1 ? task.steps : null} onOpenChat={onOpenChat} />;
   if (task.steps.length > 1) {
     return (
-      <div className="chat-task small" role="status">
-        <button className="link chat-task-title" title={step && step.title !== title ? `${title} › ${step.title}` : title} onClick={() => onOpenTask(task.id)}>
-          {title}
-        </button>
-        {step?.done != null ? (
-          <span className="chat-task-done">
-            <Check size={13} aria-hidden />
-            {step.result ? `Done: ${step.result}` : "Done"}
-          </span>
-        ) : step?.skipped ? (
-          <span className="muted">Skipped</span>
-        ) : (
-          step &&
-          !working && (
-            <>
-              <span className="muted">Not done yet</span>
-              <button className="button chat-task-button" onClick={() => markDone(space, on, onChanged, onError)}>
-                Mark done
-              </button>
-            </>
-          )
-        )}
-      </div>
+      <section className="chat-task chat-task-steps" aria-label={`Task “${title}”`}>
+        <div className="chat-task-line small" role="status">
+          <button className="link chat-task-title" title={step && step.title !== title ? `${title} › ${step.title}` : title} onClick={() => onOpenTask(task.id)}>
+            {title}
+          </button>
+          {step?.done != null ? (
+            <span className="chat-task-done">
+              <Check size={13} aria-hidden />
+              {step.result ? `Done: ${step.result}` : "Done"}
+            </span>
+          ) : step?.skipped ? (
+            <span className="muted">Skipped</span>
+          ) : (
+            step &&
+            !working && (
+              <>
+                <span className="muted">Not done yet</span>
+                <button className="button chat-task-button" onClick={() => markDone(space, on, onChanged, onError)}>
+                  Mark done
+                </button>
+              </>
+            )
+          )}
+        </div>
+        {list}
+      </section>
     );
   }
   const state = row && !taskDone(task) ? row.state : null;
@@ -115,26 +120,51 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
           ))}
         </ul>
       )}
-      {chats.length > 1 && (
-        <ul className="chat-task-list small" aria-label="Its conversations">
-          {chats.map((one) => {
-            const on = one.id === chat;
-            return (
-              <li key={one.id}>
-                <button
-                  className={"row-button chat-task-row" + (on ? " selected" : "")}
-                  aria-current={on ? "true" : undefined}
-                  onClick={() => !on && onOpenChat(one)}
-                >
-                  <StateSign state={one.state} />
-                  <span className="chat-task-row-title">{one.title || "Untitled"}</span>
-                  <span className="muted">{chatWhen(one.answered ?? one.asked)}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {list}
     </section>
+  );
+}
+
+/**
+ * A task's conversations, when it has more than one: each a row that opens
+ * it in this one's place, with this one marked. `steps`: the task's, to
+ * name each one's step where there are several.
+ */
+function TaskChats({
+  chats,
+  chat,
+  steps,
+  onOpenChat,
+}: {
+  chats: ActivityRow[];
+  chat: string | null;
+  steps: TaskSummary["steps"] | null;
+  onOpenChat: (chat: ActivityRow) => void;
+}) {
+  if (chats.length < 2) return null;
+  return (
+    <div className="chat-task-chats">
+      <h3 className="chat-task-chats-title muted small">{chats.length} conversations in this task</h3>
+      <ul className="chat-task-list small" aria-label="Its conversations">
+        {chats.map((one) => {
+          const on = one.id === chat;
+          const step = steps?.find((s) => s.id === one.step)?.title;
+          return (
+            <li key={one.id}>
+              <button
+                className={"row-button chat-task-row" + (on ? " selected" : "")}
+                aria-current={on ? "true" : undefined}
+                title={on ? "The conversation showing" : "Show this conversation in this one's place"}
+                onClick={() => !on && onOpenChat(one)}
+              >
+                <StateSign state={one.state} />
+                <span className="chat-task-row-title">{one.title || "Untitled"}</span>
+                <span className="muted">{[step, on ? "Showing" : chatWhen(one.answered ?? one.asked)].filter(Boolean).join(" · ")}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
