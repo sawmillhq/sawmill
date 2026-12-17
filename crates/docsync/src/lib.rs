@@ -11,6 +11,7 @@
 pub mod agent;
 pub mod clock;
 pub mod conflicts;
+pub mod connections;
 pub mod database;
 pub mod database_page;
 mod engine;

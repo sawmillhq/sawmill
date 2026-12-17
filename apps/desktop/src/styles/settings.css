@@ -585,3 +585,8 @@
   padding: 4px 10px;
   font-size: 13px;
 }
+
+/* An agent's connection: the field to connect it. */
+.connection-controls .input {
+  width: 180px;
+}

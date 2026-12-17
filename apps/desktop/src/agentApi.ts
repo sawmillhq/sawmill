@@ -19,6 +19,16 @@ export interface DeviceAccess {
   folders: DeviceFolder[];
 }
 
+/** A credential an agent needs, named in its manifest; its secret is only in each device's keychain (src-tauri/src/agents/connections.rs). */
+export interface AgentConnection {
+  /** The environment variable its scripts read it from, such as MONEYBIRD_TOKEN. */
+  env: string;
+  /** What it is, in plain words. */
+  name: string;
+  /** It has a secret on this device. */
+  connected: boolean;
+}
+
 /** An agent of a workspace, as the sidebar and the agent panel's picker show it. */
 export interface AgentSummary {
   id: string;
@@ -128,6 +138,14 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     device: (id: string) => call<DeviceAccess>("agent_device", { id }),
     /** Set what it may use on this device; returns it as kept. */
     setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
+    /** The credentials it needs, and whether each is connected on this device. */
+    connections: (id: string) => call<AgentConnection[]>("agent_connections", { id }),
+    /** Keep `secret` for its connection `env` in this device's keychain; it never comes back to the window. */
+    connect: (id: string, env: string, secret: string) => call<void>("agent_connect", { id, env, secret }),
+    /** Forget its secret for `env` on this device. */
+    disconnect: (id: string, env: string) => call<void>("agent_disconnect", { id, env }),
+    /** It no longer needs `env`: out of its manifest, and out of this device's keychain. */
+    removeConnection: (id: string, env: string) => call<void>("agent_remove_connection", { id, env }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
     /** When its skill `skill` starts by itself, and what it's told then; no days: never. A new schedule runs on this device. */

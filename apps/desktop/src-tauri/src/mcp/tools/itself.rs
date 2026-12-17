@@ -97,6 +97,23 @@ pub fn definitions(who: &For) -> Vec<Value> {
             },
         }),
         json!({
+            "name": "add_connection",
+            "description": "Say that your scripts need a credential (an API key, a token, a \
+                            password): the person then connects it on your page, on each device, \
+                            and it stays in that device's keychain. Your commands get it as an \
+                            environment variable named “env”. Never ask for the secret itself in \
+                            the conversation, and never write one in a file or a page. Giving one \
+                            you have again changes its name.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "env": { "type": "string", "description": "The variable your scripts read it from, such as MONEYBIRD_TOKEN." },
+                    "name": { "type": "string", "description": "What it is, for the person, such as “Moneybird API token”." },
+                },
+                "required": ["env", "name"],
+            },
+        }),
+        json!({
             "name": "update_notes",
             "description": "The agent's notes: feedback on how it works, which it reads before \
                             everything it does. Give “add” for one more note, or “text” for all \
@@ -126,6 +143,7 @@ impl Tools {
             "make_skill" => self.make_skill(args),
             "read_skill" => self.read_skill(args),
             "update_notes" => self.update_notes(args),
+            "add_connection" => self.add_connection(args),
             _ => return None,
         })
     }
@@ -196,6 +214,25 @@ impl Tools {
                 "There's no skill “{id}” to read here. Your own skills are pages: read them with read_page."
             )),
         }
+    }
+
+    fn add_connection(&mut self, args: &Value) -> CmdResult<Value> {
+        let agent = self.agent()?;
+        let env = required(args, "env")?.trim();
+        let name = required(args, "name")?.trim();
+        docsync::connections::check_env(env)?;
+        if name.is_empty() {
+            return Err("Say what it is in “name”, such as “Moneybird API token”.".into());
+        }
+        self.edit(&format!("Add connection {env}"), |edit| {
+            edit.workspace()
+                .set_agent_connection(&agent, env, name)
+                .map_err(text)
+        })?;
+        Ok(json!({
+            "ok": true,
+            "next": "Ask the person to connect it on your page; it isn't there until they do."
+        }))
     }
 
     fn update_notes(&mut self, args: &Value) -> CmdResult<Value> {
