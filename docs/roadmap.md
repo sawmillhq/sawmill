@@ -174,7 +174,7 @@ Right after step 4 and in this order, so both can be used daily.
       agent's notes, the body of its page, which it reads at the start of
       every run. Later "Tidy up", which moves notes about one job into that
       skill as suggestions.
-- [x] **Agent data stays small.** (#437, #382, PR #<PR>)
+- [x] **Agent data stays small.** (#437, #382, PR #440)
 - [x] **First agent: email.** Triage, drafts and sending after approval, in
       daily use; approval is an Inbox item's decision.
 - [x] **Schedules on one device.** (#320, PR #322) With "Scheduled" in Work.
