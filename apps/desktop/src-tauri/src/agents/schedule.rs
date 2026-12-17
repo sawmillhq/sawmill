@@ -99,7 +99,7 @@ pub fn take(ws: &Workspace, id: &str, skill: &str, here: &Device) -> CmdResult<(
     ws.set_schedule(id, skill, Some(&schedule)).map_err(text)
 }
 
-/// This device, as the space's engine knows it.
+/// This device, as the workspace's engine knows it.
 fn here(engine: &docsync::SyncEngine) -> Device {
     let writer = engine.writer();
     Device {

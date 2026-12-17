@@ -1,4 +1,4 @@
-//! Putting a conversation on a task afterwards: one of the space's tasks
+//! Putting a conversation on a task afterwards: one of the workspace's tasks
 //! and its step, or a new task made from the conversation
 //! (`docs/tasks-design.md`, "When there is a task": "Make it a task").
 

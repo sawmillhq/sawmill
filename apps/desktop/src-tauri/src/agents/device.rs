@@ -1,9 +1,9 @@
-//! What an agent may use on this device besides the space's tools
+//! What an agent may use on this device besides the workspace's tools
 //! (`ai::device`), kept beside it on this device only:
 //! `.docsync/agents/<id>/device.json`, which never syncs. The agent works
 //! in a folder of its own there (`work/`), and writes its code in the
-//! space, in its `scripts/` (`docsync::scripts`): pages and databases it
-//! still changes only through the space's tools, which commit as they go.
+//! workspace, in its `scripts/` (`docsync::scripts`): pages and databases it
+//! still changes only through the workspace's tools, which commit as they go.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -85,7 +85,7 @@ mod tests {
     use crate::ai::device::{Allow, Folder};
     use std::sync::Arc;
 
-    fn space() -> (tempfile::TempDir, String) {
+    fn workspace() -> (tempfile::TempDir, String) {
         let dir = tempfile::tempdir().unwrap();
         let git = Arc::new(crate::git::git());
         docsync::SyncEngine::init(
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn before_anything_is_set_it_has_only_its_own_folder() {
-        let (dir, id) = space();
+        let (dir, id) = workspace();
         let ws = Workspace::new(dir.path());
         assert_eq!(read(&ws, &id), Access::default());
         let device = on_device(&ws, &id);
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn what_is_set_is_kept_on_this_device() {
-        let (dir, id) = space();
+        let (dir, id) = workspace();
         let videos = tempfile::Builder::new().prefix("videos").tempdir().unwrap();
         let access = Access {
             commands: Allow::Ask,
@@ -130,8 +130,8 @@ mod tests {
     }
 
     #[test]
-    fn its_own_space_is_no_folder_to_give() {
-        let (dir, id) = space();
+    fn its_own_workspace_is_no_folder_to_give() {
+        let (dir, id) = workspace();
         let access = Access {
             folders: vec![Folder {
                 path: dir.path().join(".docsync"),

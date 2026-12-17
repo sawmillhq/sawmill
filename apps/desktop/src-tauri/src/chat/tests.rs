@@ -849,7 +849,7 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
     assert!(is_with(root, "100", &email) && !is_with(root, "100", "other"));
     assert!(is_with(root, "999", "other"));
 
-    // Only a task the space has.
+    // Only a task the workspace has.
     go(&reported("../elsewhere", "s"), "200");
     let listed = list(root).into_iter().find(|c| c.id == "200").unwrap();
     assert_eq!(listed.task, None);

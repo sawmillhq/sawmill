@@ -11,8 +11,8 @@ use crate::workspaces::{self, WorkspaceEntry};
 
 use super::*;
 
-/// Add an opened space to the app (or put it in place of the one in the same
-/// folder) and to this device's list.
+/// Add an opened workspace to the app (or put it in place of the one in the
+/// same folder) and to this device's list.
 pub(super) fn install(app: &AppHandle, state: &AppState, session: Session) -> WorkspaceInfo {
     // The keychain may have been read while it opened, before the session
     // was here to be told who is signed in.
@@ -41,7 +41,7 @@ pub(super) fn install(app: &AppHandle, state: &AppState, session: Session) -> Wo
     info
 }
 
-/// Open every space on this device's list that isn't open yet, side by
+/// Open every workspace on this device's list that isn't open yet, side by
 /// side, and return the list. One that doesn't open stays closed and shows
 /// as such; the others open regardless.
 #[tauri::command]
@@ -89,7 +89,7 @@ fn entries(app: &AppHandle, state: &AppState) -> Vec<WorkspaceEntry> {
             .find(|s| workspaces::same(s.engine.root(), Path::new(&entry.path)))
         {
             let info = session.info();
-            // The window names a space by its folder as the app opened it.
+            // The window names a workspace by its folder as the app opened it.
             entry.path = info.path.clone();
             entry.name = info.name.clone();
             entry.info = Some(info);
@@ -119,7 +119,7 @@ fn check_trust(app: &AppHandle, path: &Path, trusted: bool) -> CmdResult<()> {
     ))
 }
 
-/// Open the space in `path`, or make one there if the folder is empty.
+/// Open the workspace in `path`, or make one there if the folder is empty.
 /// `trusted`: the person agreed to open a workspace from elsewhere.
 #[tauri::command]
 pub async fn open_workspace(
@@ -220,7 +220,7 @@ pub async fn join_workspace(
     Ok(install(&app, &state, session))
 }
 
-/// A space, read fresh: its name may have changed with a sync.
+/// A workspace, read fresh: its name may have changed with a sync.
 #[tauri::command]
 pub async fn workspace_info(
     app: AppHandle,
@@ -232,7 +232,7 @@ pub async fn workspace_info(
     Ok(info)
 }
 
-/// Rename a space on every device. Folders and remotes keep their names.
+/// Rename a workspace on every device. Folders and remotes keep their names.
 #[tauri::command]
 pub async fn rename_workspace(
     app: AppHandle,
@@ -245,7 +245,7 @@ pub async fn rename_workspace(
     Ok(info)
 }
 
-/// Give a space an icon on every device (an emoji, `fluent:<name>` or
+/// Give a workspace an icon on every device (an emoji, `fluent:<name>` or
 /// `assets/<file>`, as a page's), or remove it with null.
 #[tauri::command]
 pub async fn set_workspace_icon(
@@ -260,8 +260,8 @@ pub async fn set_workspace_icon(
     state.with(&workspace, |s| s.set_icon(icon.as_deref()))?
 }
 
-/// Open a space's folder in Finder, Explorer or the file manager: its
-/// files, not the folder around it with the space's folder selected.
+/// Open a workspace's folder in Finder, Explorer or the file manager: its
+/// files, not the folder around it with the workspace's folder selected.
 #[tauri::command]
 pub async fn show_workspace_folder(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<()> {
     let (engine, _) = state.engine(&workspace)?;
@@ -271,7 +271,7 @@ pub async fn show_workspace_folder(state: State<'_, AppState>, workspace: PathBu
     .await
 }
 
-/// Close a space and take it off this device's list. Its files stay where
+/// Close a workspace and take it off this device's list. Its files stay where
 /// they are; "Add workspace…" opens it again.
 #[tauri::command]
 pub async fn close_workspace(
@@ -286,14 +286,14 @@ pub async fn close_workspace(
     Ok(())
 }
 
-/// The spaces this device knows, in the sidebar's order, with what's open.
+/// The workspaces this device knows, in the sidebar's order, with what's open.
 #[tauri::command]
 pub async fn list_workspaces(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Vec<WorkspaceEntry>> {
     Ok(entries(&app, &state))
 }
 
-/// Add a page to this person's favorites in a space, or take it off them.
-/// The space's info lists them.
+/// Add a page to this person's favorites in a workspace, or take it off them.
+/// The workspace's info lists them.
 #[tauri::command]
 pub async fn set_favorite(
     state: State<'_, AppState>,
@@ -342,9 +342,9 @@ pub async fn locate_workspace(
     Ok(install(&app, &state, session))
 }
 
-/// Move a space into a new folder inside `parent`, named after it. Its
-/// history and sync settings move with it. If the move fails, the space
-/// reopens where it was; either way the window should list the spaces
+/// Move a workspace into a new folder inside `parent`, named after it. Its
+/// history and sync settings move with it. If the move fails, the workspace
+/// reopens where it was; either way the window should list the workspaces
 /// again afterwards.
 #[tauri::command]
 pub async fn move_workspace(

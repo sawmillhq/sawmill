@@ -55,7 +55,8 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
             continue;
         }
         let database = DatabasePage::from_meta(&meta);
-        // A page that names an agent the space doesn't have is an ordinary one.
+        // A page that names an agent the workspace doesn't have is an
+        // ordinary one.
         let agent = page_agent(&meta).filter(|agent| ws.agent_exists(agent));
         pages.push(PageSummary {
             title: docsync::workspace::page_name(&meta).to_string(),

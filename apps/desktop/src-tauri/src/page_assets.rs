@@ -21,7 +21,7 @@ use crate::devlog;
 /// and the workspace's `assets/` are served.
 pub const PROTOCOL: &str = "page-asset";
 
-/// Save a file pasted or dropped into page `page` of the space `workspace`
+/// Save a file pasted or dropped into page `page` of the workspace `workspace`
 /// (headers) as `name` (header); with an `agent` header instead, into that
 /// agent's `assets/`, and with neither into the workspace's own `assets/`
 /// (their icons). Headers are URI-encoded, and the body is the file's

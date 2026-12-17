@@ -28,11 +28,11 @@ pub use workspace::*;
 
 pub(crate) type CmdResult<T> = Result<T, String>;
 
-/// Every space on this device is open at once, each with its own sync.
+/// Every workspace on this device is open at once, each with its own sync.
 #[derive(Default)]
 pub struct AppState {
     sessions: Mutex<Vec<Session>>,
-    /// The spaces a check for a move by another device is running for; see
+    /// The workspaces a check for a move by another device is running for; see
     /// [`follow_move`].
     following: Mutex<HashSet<PathBuf>>,
 }
@@ -55,7 +55,7 @@ impl AppState {
         }
     }
 
-    /// Run `f` on the open space whose folder is `workspace`.
+    /// Run `f` on the open workspace whose folder is `workspace`.
     pub(crate) fn with<T>(&self, workspace: &Path, f: impl FnOnce(&mut Session) -> T) -> CmdResult<T> {
         let mut sessions = self.sessions.lock().unwrap();
         let session = sessions
@@ -65,7 +65,7 @@ impl AppState {
         Ok(f(session))
     }
 
-    /// Take the space out of the app, to close, move or delete it.
+    /// Take the workspace out of the app, to close, move or delete it.
     fn take(&self, workspace: &Path) -> CmdResult<Session> {
         let mut sessions = self.sessions.lock().unwrap();
         let at = sessions
@@ -75,7 +75,7 @@ impl AppState {
         Ok(sessions.remove(at))
     }
 
-    /// The space's engine and a way to tell its worker about edits, without
+    /// The workspace's engine and a way to tell its worker about edits, without
     /// holding the lock while git runs.
     pub(crate) fn engine(
         &self,
@@ -85,7 +85,7 @@ impl AppState {
     }
 }
 
-/// Sends a space's worker events to the window, saying which space.
+/// Sends a workspace's worker events to the window, saying which workspace.
 struct WindowEvents {
     app: AppHandle,
     workspace: PathBuf,

@@ -23,7 +23,7 @@ use crate::session::WorkspaceInfo;
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
-    /// From before every space opened at once: the one that was open.
+    /// From before every workspace opened at once: the one that was open.
     /// Read to list it, never written.
     #[serde(default, skip_serializing)]
     last_workspace: Option<PathBuf>,
@@ -61,7 +61,7 @@ pub struct KnownWorkspace {
     pub last_opened: u64,
 }
 
-/// A space in the sidebar.
+/// A workspace in the sidebar.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceEntry {
@@ -69,8 +69,8 @@ pub struct WorkspaceEntry {
     pub name: String,
     /// The folder is gone or no longer holds a workspace.
     pub missing: bool,
-    /// The space as it's open in the app; `None` while it's closed (missing,
-    /// or it failed to open).
+    /// The workspace as it's open in the app; `None` while it's closed
+    /// (missing, or it failed to open).
     pub info: Option<WorkspaceInfo>,
     pub last_opened: u64,
 }

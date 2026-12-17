@@ -499,7 +499,7 @@ pub(crate) fn check_icon(icon: &str) -> CmdResult<()> {
 }
 
 /// Refuse an icon that isn't one (see [`check_icon`]), or an uploaded image
-/// that isn't in `assets`: the page's own assets folder, or the space's.
+/// that isn't in `assets`: the page's own assets folder, or the workspace's.
 pub(crate) fn check_icon_in(assets: &Path, icon: &str) -> CmdResult<()> {
     check_icon(icon)?;
     let Some(file) = icon.strip_prefix("assets/") else {
