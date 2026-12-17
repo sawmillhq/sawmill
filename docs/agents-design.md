@@ -733,7 +733,7 @@ writes it as a short report, and keeps it up to date in later runs.
   that failed gets one from the app too, since the agent couldn't.
 
 ```text
-| < Inbox                              [Chat with Email]  [Done]     |
+| < Inbox                                                [Done]      |
 | Email in Private                                                   |
 | Reply to Anna de Vries                                             |
 | Sponsorship Q1: she asks whether the March slot is still open      |
@@ -750,6 +750,8 @@ writes it as a short report, and keeps it up to date in later runs.
 | [Skip]      Leave her email for you                                |
 | [ Or say what should change                          ]  [Send]     |
 | Your answer goes to Email, which carries on from it.               |
+|                                                                    |
+| [ When none of this will do, write to Email…            ]  [^]     |
 ```
 
 **The context** is the same on every item, so nobody has to open the
@@ -779,18 +781,16 @@ conversation.
   where several can be chosen, with a small "Send" below them. Choosing
   sends nothing, so a choice can be changed first. One option alone is a
   button, and a click on it is the answer.
-- **When no option will do, a chat.** A quiet "Chat" beside "Send" on the
-  card, and "Chat with …" in the item opened, start a conversation with
-  the item's agent that begins with the item's title, so the agent knows
-  what it's about. From 2026-12-10 that conversation is in the item
-  itself: a message box under its decision, and what's said there shows
-  under it. The agent knows its open items in every conversation,
-  and updates or withdraws the item once it's settled there. From
-  2026-12-17 the chat stays with the item (#426): the chat keeps the
-  item's id, the agent is told which item it's about while the item is
-  open, and "Chat" on the item opens that chat again ("Back to the chat")
-  rather than a new one, so chatting about another item doesn't lose it.
-  More than a line or two to say is still what the conversation is for.
+- **When no option will do, a chat.** The conversation about an item is
+  in the item itself (#444): a message box under its decision, and what's
+  said there shows above the box. A quiet "Chat" beside "Send" on the
+  card shows that item one at a time with the keyboard in the box. What's
+  written first starts a chat with the item's agent on the item's task;
+  the chat keeps the item's id, so the agent is told which item it's
+  about, and the item shows that chat from then on (#426). The agent knows
+  its open items in every conversation, and updates or withdraws the item
+  once it's settled there. "Open the conversation" on the item shows the
+  chat in full, as any other.
 - **The agent says what it would choose.** Where there is a choice, the
   agent marks the option it recommends (each of them, where several can
   be chosen). It shows with a green "Recommended" label and is chosen

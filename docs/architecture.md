@@ -309,6 +309,8 @@ sequenceDiagram
     C->>C: save the chat in .docsync/chats
 ```
 
+An Inbox item's conversation (`ItemChat`, in the item) asks the same way,
+through the same `answers`; a new chat's first question carries the item's id.
 `show_page` is the one tool that reaches the window: the server writes
 `.docsync/show.json`, the app's watcher takes it and emits `show-page`.
 Answering an Inbox item (`inbox_answer`) writes the answer on the item,

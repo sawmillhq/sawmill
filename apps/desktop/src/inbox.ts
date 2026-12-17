@@ -1,7 +1,7 @@
 // The Inbox's logic, apart from how it looks (InboxView.tsx): the
 // workspace's items in one list, an item's blocks as the window draws them,
 // and when it was made or updated in words (agents-design.md, "Inbox items").
-import type { ChatSummary, InboxItem } from "./api.ts";
+import type { ChatSummary, InboxItem, OnTask } from "./api.ts";
 import { type Answering, chatWhen } from "./chat.ts";
 import { devicePref } from "./devicePref.ts";
 
@@ -331,9 +331,6 @@ export function byAgent(answers: ItemAnswer[]): ItemAnswer[][] {
   return [...groups.values()];
 }
 
-/** What the chat with an item's agent starts with, so the agent knows which item it's about. */
-export const chatAbout = (item: InboxItem) => `About “${item.title}”: `;
-
 /**
  * The chat answers to items of one agent carry on in (`answers`): the one
  * they were all reported in, in `workspace`, unless it's answering now.
@@ -348,15 +345,9 @@ export function answersChat(answers: ItemAnswer[], workspace: string, chats: Cha
   return found && !busy ? found.id : null;
 }
 
-/**
- * What the chat about `item` starts with: the one it has (`chatOf`), or
- * else a new one with its agent about it, on its task.
- */
-export function itemChatStart(item: InboxItem, workspace: string, chats: ChatSummary[], writing: Answering[]) {
-  const chat = chatOf(item, workspace, chats, writing);
-  if (chat) return { agent: item.agent, chat };
-  const task = item.task && item.step ? { task: item.task, step: item.step } : undefined;
-  return { agent: item.agent, draft: chatAbout(item), item: item.id, task };
+/** The task and step a new chat about `item` works on: the item's, if it has them. */
+export function itemTask(item: InboxItem): OnTask | null {
+  return item.task && item.step ? { task: item.task, step: item.step } : null;
 }
 
 /**

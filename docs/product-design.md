@@ -319,7 +319,7 @@ dragged along the bar changes their order. ⌘⇧] and ⌘⇧[ go to the next
 and previous tab, ⌘1 to ⌘8 to that tab and ⌘9 to the last. The bar under the tabs starts
 with the workspace, then the page's place in its tree. The tabs are kept on the device, and the app opens on
 the tab it was left on. Not built: each mode's own widths; and a page beside kept
-over a restart. The Inbox still shows an item in the list's place. The
+over a restart. The
 steps from there to here are in the
 [roadmap](roadmap.md#the-window-in-panes).
 
@@ -371,7 +371,7 @@ side pane. One way of showing a second thing does what took three:
 
 | Mode | Main pane | Side pane | Before |
 |---|---|---|---|
-| Work | The Inbox | An item | The item took the list's place |
+| Work | The Inbox or an item | A page | Not possible |
 | Work | A conversation | A page | Not possible: a chat was never the main thing |
 | Work | A conversation | Nothing | Not possible |
 | Library | A page | A conversation about it | The chat beside the page, or floating |
@@ -380,8 +380,9 @@ side pane. One way of showing a second thing does what took three:
 - **The sidebar opens things in the main pane,** and the side pane stays
   as it is.
 - **A list opens what's picked from it in the side pane,** so the list
-  keeps its place: an Inbox item, a database's row, a page a conversation
-  changed.
+  keeps its place: a database's row, a page a conversation changed. Not
+  the Inbox: an item takes the list's place and holds its conversation
+  ([The Inbox](#the-inbox)).
 - **A link to something of the mode's own kind goes there,** in the pane
   it's in: in Library, a page linked from the side pane opens there, in
   place of the one that was. Something of the other kind opens beside.
@@ -392,8 +393,7 @@ side pane. One way of showing a second thing does what took three:
   other's place.
 - **Never more than two.** Something else opened beside takes the side
   pane's place. What a list opened lies over what was there, which is
-  back when it closes: a database's row over a conversation, an Inbox
-  item over a document. Where the window is too narrow for two, the side
+  back when it closes: a database's row over a conversation. Where the window is too narrow for two, the side
   pane lies over the main one.
 - **No floating chat and no round button.** "Ask" in the main pane's bar
   starts a conversation about what it shows, in the side pane. "New chat"
@@ -593,12 +593,16 @@ An item belongs to its agent (decided on 2026-12-01,
 
 In the window (decided on 2026-12-10):
 
-- **An item opens beside the list,** which keeps its place, and the keys
-  that walk the list work while it is open.
+- **An item opens in the list's place,** which is back where it was
+  left when the item closes (decided on 2026-12-17: not in the side pane,
+  which stays free for a document). One at a time, ← and → walk the items
+  while one is open.
 - **The conversation about an item is part of the item.** Under its
   report and its decision is a message box: when no option will do, what
   is written there goes to its agent, and the conversation carries on
-  right there.
+  right there. "Chat" on a card shows that item one at a time with the
+  keyboard in the box, until the list is back. The item's chat is an
+  ordinary chat on the item's task, which the item opens in full.
 - **The Inbox helps it get shorter.** The app counts how a person answers
   each kind of thing an agent asks. After a run of answers that changed
   nothing, it offers to let the agent do that alone from then on, and the

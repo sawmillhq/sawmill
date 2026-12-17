@@ -10,6 +10,21 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-17: An Inbox item holds its conversation, and doesn't open beside the list
+
+The window's design of 2026-12-10 opened an item in the side pane, so the
+list kept its place, and the chat about an item opened beside it as any
+chat does. Instead an item opened keeps the list's place, as it does now,
+and the conversation about it is in the item, under its report and its
+decision; "Chat" on a card shows that item one at a time with the keyboard
+in its message box (#444). The side pane stays free for a document, such as
+the draft an item is about, which a chat beside would cover; the
+conversation follows the item when the next one shows; and what changes a
+decision sits beside it. Walking the items one at a time keeps the place in
+the list well enough. The item's chat stays an ordinary chat, listed under
+its task, which the item opens in full. This replaces the Inbox's row of the
+panes table and the plan of "The Inbox beside its item" in the roadmap.
+
 ## 2026-12-16: Combine a folder remote's packs, keep the history
 
 A folder remote gains a pack file with every sync (#181). Dropping old

@@ -236,8 +236,10 @@ its steps, then its text, then a message box.
 |     New chat on this step                                            |
 ```
 
-- **What's picked opens beside,** as from any list: a conversation, an
-  Inbox item or a page in the side pane, with the task keeping its place.
+- **What's picked opens beside,** as from any list: a conversation or a
+  page in the side pane, with the task keeping its place. An Inbox item
+  opens in the Inbox, where it holds its conversation
+  ([product-design.md](product-design.md#the-inbox)).
 - **Steps are edited in place:** add, rename, drag to another place, set
   who does it (a person, or an agent and one of its skills), remove.
 - **The message box starts a conversation in the task:** with the agent

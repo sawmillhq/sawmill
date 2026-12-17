@@ -279,7 +279,7 @@ export function DecisionView({
         {onChat && (
           <button
             className="link inbox-chat"
-            title={hasChat ? `Back to your chat with ${to} about it (C)` : `When none of this will do: chat with ${to} about it (C)`}
+            title={hasChat ? `Back to your chat with ${to} about it, in the item (C)` : `When none of this will do: write to ${to} about it, in the item (C)`}
             onClick={onChat}
           >
             <MessageSquare size={14} aria-hidden /> {hasChat ? "Back to the chat" : "Chat"}
