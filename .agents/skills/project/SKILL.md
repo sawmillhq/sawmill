@@ -48,9 +48,12 @@ wins.
 
 ## Setup
 
-- A new worktree has no `target/` or `node_modules` (T3's setup script
-  may install them): run `npm install` in `apps/desktop` and
-  `packages/editor`. The first Cargo build there starts from scratch.
+- A new worktree has no `target/` or `node_modules`: run `npm install`
+  in `apps/desktop` and `packages/editor`. The first Cargo build there
+  starts from scratch. In T3 Code, the project's setup script does both
+  when it makes the worktree: it ends with `cargo build
+  --no-default-features` in `apps/desktop/src-tauri`, the build `tauri
+  dev` runs, so the first start compiles only the app crate.
 - The dependency manifests:
   - Rust: `Cargo.toml` (workspace) and the crate's own `Cargo.toml`
     (`crates/*`, `apps/desktop/src-tauri`).
