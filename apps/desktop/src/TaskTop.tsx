@@ -1,13 +1,15 @@
 // The task at the top of a conversation that works on one
 // (tasks-design.md, "In a conversation"). For a task of several steps, a
 // line: the task's name, which leads to it, and whether this conversation's
-// step is done. A task of one step is this conversation (it opens as it,
-// activity.ts), so then all of it is here: where it stands, "Mark as done"
-// or "Reopen", what came of it in full, and what it has in the Inbox. Either
+// step is done; under it the steps as one line, each with where it stands
+// and this conversation's marked, so where the work stands shows without
+// leaving it. A task of one step is this conversation (it opens as it,
+// activity.ts), so then all of it is here: where it stands, "Add steps",
+// which leads to the task's own view, "Mark as done" or "Reopen", what came of it in full, and what it has in the Inbox. Either
 // way, where the task has more than one conversation, they're all listed
 // under "Conversations", this one marked, so the list stays the same
 // whichever of them is open and it's clear which one shows.
-import { Check } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { useContext } from "react";
 import { type ActivityRow, taskDone } from "./activity.ts";
 import { StateSign } from "./Activity.tsx";
@@ -15,6 +17,7 @@ import type { InboxItem, OnTask, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { WorkspaceContext } from "./workspace.ts";
 import { finishTask, markDone, reopenTask } from "./taskActions.ts";
+import { chatsByStep, stepState } from "./taskSteps.ts";
 import { taskStanding } from "./TaskView.tsx";
 
 export interface TaskTopProps {
@@ -70,6 +73,7 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
             )
           )}
         </div>
+        <StepLine task={task} chats={chats} step={on.step} onOpenTask={onOpenTask} />
         {list}
       </section>
     );
@@ -83,6 +87,11 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
           <p className="chat-task-standing muted small" role="status">
             {state && <StateSign state={state} />}
             {taskStanding(task, row)} · started {chatWhen(task.made * 1000)}
+            {!taskDone(task) && (
+              <button className="link" title="Open the task, to give it more steps" onClick={() => onOpenTask(task.id)}>
+                Add steps
+              </button>
+            )}
           </p>
         </div>
         {task.done !== null ? (
@@ -122,6 +131,33 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
       )}
       {list}
     </section>
+  );
+}
+
+/** A task's steps as one line: each with where it stands, `step` marked as this conversation's; one leads to the task. */
+function StepLine({ task, chats, step, onOpenTask }: { task: TaskSummary; chats: ActivityRow[]; step: string; onOpenTask: (task: string) => void }) {
+  const byStep = chatsByStep(chats);
+  return (
+    <ol className="chat-task-step-line small" aria-label="The task's steps">
+      {task.steps.map((one) => {
+        const { state, text } = stepState(one, byStep.get(one.id) ?? []);
+        const title = one.title || "Untitled";
+        const here = one.id === step;
+        return (
+          <li key={one.id}>
+            <button
+              className={"chat-task-step" + (here ? " current" : "") + (state === "done" || state === "skipped" ? ` ${state}` : "")}
+              aria-current={here ? "step" : undefined}
+              title={[`${title}: ${text || "Not started"}`, here ? "This conversation's step" : null].filter(Boolean).join("\n")}
+              onClick={() => onOpenTask(task.id)}
+            >
+              <span className="chat-task-step-title">{title}</span>
+              {state === "done" ? <Check size={12} aria-label="done" /> : state === "skipped" ? <Minus size={12} aria-label="skipped" /> : state !== "open" && <StateSign state={state} />}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

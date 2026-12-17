@@ -1,9 +1,10 @@
 # Tasks: work with an end, in steps
 
-**Status: steps 1 and 3 of the [order](#order) are built** (#380, #387):
-the `task` field, a task for every skill started and every Inbox item
-reported from a conversation without one, `finish`, Activity listing
-tasks, and the Inbox by task. So is marking a task done (#386). The main
+**Status: steps 1 to 3 of the [order](#order) are built** (#380, #448,
+#387): the `task` field, a task for every skill started and every Inbox
+item reported from a conversation without one, `finish`, Activity listing
+tasks, steps an agent plans and a person changes, and the Inbox by task.
+So is marking a task done (#386). The main
 choices were decided on 2026-12-14 ([Decided so far](#decided-so-far));
 the rest is the design proposed to go with them, not confirmed point by
 point. It builds on
@@ -388,7 +389,8 @@ A task is a page whose `meta.json` has a `task` field, as a skill's has
   that change different steps, or different fields of one, merge without
   a conflict.
 - **Only what someone said is stored:** who does a step, that it's
-  done or skipped (`skipped`, with `at` and `by`), and that the whole
+  done or skipped (`skipped`, with `at` and `by`: by itself, or with
+  every open step as the task is marked done), and that the whole
   task was marked done (`done` on the task). Working, needs you and stuck are worked out from the
   run records and Inbox items, so a device that dies can't leave a step
   "working" for good.
@@ -468,10 +470,11 @@ Each step is useful without the next.
 
 ## As built
 
-Step 1, as it differs from the design above or adds to it:
+Steps 1 and 2, as they differ from the design above or add to it:
 
-- **One step a task.** A started skill's step is the skill; a task made by
-  a report is named after the item, and so is its step.
+- **One step at first.** A started skill's step is the skill; a task made
+  by a report is named after the item, and so is its step. More come from
+  a plan or from the person (below).
 - **The conversation says its task** in a line under its title bar: the
   task's name, and "Done" with what came of it, or "Not done yet" with
   "Mark done". That is where "Needs you: is this done?" is answered for
@@ -480,9 +483,40 @@ Step 1, as it differs from the design above or adds to it:
   <id>`); a report without one makes the task, and the app takes it from
   the report's answer into the conversation. A report that updates an
   item of a task carries on in that task.
-- **What an agent is told:** the task's title, its steps with whether each
-  is done, and the step it's on, with each question; how to work in a task
-  is the built-in skill `tasks`.
+- **What an agent is told,** with each question: the task's title, its
+  steps in their order (each with its id, who does it, whether it's done
+  or skipped, what came of it and the pages it made), the step it's on,
+  and the text of the task's page, up to 4,000 characters. How to work in
+  a task and when to plan is the built-in skill `tasks`.
+- **`plan`** (#448) takes the steps that aren't done yet, in their order:
+  one with an `id` is a step the task has, one without is new, and an open
+  step left out is removed. What's done or skipped stays, before the
+  planned ones. `who` is "me" (the agent, when left out), "person" or
+  another agent's name, and `skill` the title of one of that agent's
+  skills. The conversation's own step has to stay in while it's open. In
+  a conversation without a task it makes one, named `title`, and the
+  conversation works on the first step that's the agent's: the app takes
+  it from the plan's answer, as from a report's.
+- **A person changes the steps in the task's view** (#448): "Add a step"
+  under them, a person's at first; who does a step from its name ("You",
+  or an agent, with one of its skills listed under it); and from a step's
+  "…": rename (a double click on its title too), move up or down, skip,
+  "Open again" for one that's done or skipped, and remove. Only a step
+  nothing was done for can be removed, and never the last; a step with a
+  conversation is skipped. A task marked done is left as it is until it's
+  reopened. Reopening a task opens the steps that marking it done
+  skipped, not one that was skipped by itself before.
+- **"Start"** is on an agent's step without a conversation on this device:
+  it asks the agent for the step's skill, or for the step by its title, in
+  a new conversation on that step beside the task. From then on the step
+  has "New chat on this step" and "Mark done". A person's step has "Mark
+  done". Nothing starts by itself, and no step is "you check" yet (#450).
+- **Where a task of several steps stands:** when its newest
+  conversation's step is done, it waits for the first open step in the
+  order: "Your turn: Record" for a person's, "Next: Thumbnail" for an
+  agent's. Both count as waiting for the person, who starts the agent's
+  too; there is no separate "Ready" state. While that conversation's own
+  step is open, it's "Needs you: is this done?" or stuck, as before.
 - **Activity lists a task only with a conversation on this device;** tasks
   on every device come with step 4. Conversations under a task say whether
   they work or wait; that it finished is the task's row to say.
@@ -491,8 +525,13 @@ Step 1, as it differs from the design above or adds to it:
   this device, with all of the task at its top: where it stands, "Mark as
   done" or "Reopen", what came of it in full, its open Inbox items and all
   its conversations, the open one marked. Without a conversation here it opens as the task's
-  view. In a conversation on a task of several steps, the top is one line:
-  the task's name, which leads to it, and whether this step is done.
+  view. Its top has "Add steps", which opens that view with the
+  conversation beside it. In a conversation on a task of several steps,
+  the top is the task's name, which leads to it, and whether this step is
+  done, and under it the steps as one line (#448): each with a tick, a
+  dash for skipped, or the sign of a conversation at work or waiting on
+  it, this conversation's step in bold. A step in the line leads to the
+  task, not to that step in it. The message box doesn't name the task.
 - **The task's view** (#383) is in Work's main pane, from Activity, "Done
   tasks", search, a link or the task's name at the top of one of its
   conversations. The task is kept as a page, but it isn't shown as one
@@ -511,12 +550,12 @@ Step 1, as it differs from the design above or adds to it:
   shows or hides them. With one conversation it opens that conversation,
   as designed. Under the steps, its open
   Inbox items, which open in the Inbox, and what its agents wrote in it
-  ("Notes"), only when there's something. A task is read-only in the
-  window (its title and text): what's in it is its agents' to write. With
+  ("Notes"), only when there's something. A step that's done links the
+  pages it made, which open beside. A task's title and text are read-only
+  in the window: what's in them is its agents' to write. With
   one step, "Mark as done" is the only way to say it's done. Esc puts away the
-  conversation beside it. No message box of its own yet, no
-  editing of steps, Inbox items or pages under a step: those come with the
-  rest of step 2.
+  conversation beside it. No message box of its own yet, no "New task",
+  no dragging of steps and no Inbox items under a step: those are #449.
 - **Tasks a schedule made are cleared** once done and past their
   agent's Keep time (#382, #437): the conversations on a device that were
   in one stay, listed as conversations of no task.

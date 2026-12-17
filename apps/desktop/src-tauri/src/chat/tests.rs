@@ -804,11 +804,11 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
     let made = ws
         .create_task("Reply to Anna", None, &[docsync::tasks::NewStep::default()], 1)
         .unwrap();
-    let reported = |task: &str, step: &str| Scripted {
+    let called = |tool: &str, task: &str, step: &str| Scripted {
         events: vec![
             Event::Tool {
                 id: "1".into(),
-                name: "report".into(),
+                name: tool.into(),
                 input: json!({ "name": "anna" }),
             },
             Event::ToolDone {
@@ -836,6 +836,7 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
         .unwrap()
     };
     let step = made.steps[0].id.clone();
+    let reported = |task: &str, step: &str| called("report", task, step);
     go(&reported(&made.id, &step), "100");
     let listed = list(root).into_iter().find(|c| c.id == "100").unwrap();
     assert_eq!(
@@ -848,6 +849,12 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
     assert_eq!(listed.reported, ["x"]);
     assert!(is_with(root, "100", &email) && !is_with(root, "100", "other"));
     assert!(is_with(root, "999", "other"));
+
+    // A plan that made a task does the same.
+    go(&called("plan", &made.id, &step), "150");
+    let listed = list(root).into_iter().find(|c| c.id == "150").unwrap();
+    assert_eq!(listed.task.as_deref(), Some(made.id.as_str()));
+    assert!(listed.reported.is_empty());
 
     // Only a task the workspace has.
     go(&reported("../elsewhere", "s"), "200");

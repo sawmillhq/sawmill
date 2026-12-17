@@ -272,7 +272,8 @@ span.page-icon-button {
 }
 
 /* A task (TaskView.tsx): its title with where it stands and "Mark as done", then its steps (TaskSteps.tsx), each
-   with who does it, where it stands and its conversations under it, what it has in the Inbox, and its notes. */
+   with who does it, where it stands and its conversations under it, what it has in the Inbox, and its notes. A
+   step's title, who does it and its "…" are where the person changes it, and "Add a step" is under them. */
 .task-header {
   display: flex;
   align-items: flex-start;
@@ -341,9 +342,81 @@ span.page-icon-button {
   text-decoration: line-through;
 }
 
+.task-step-name {
+  flex: 0 1 240px;
+  padding: 2px 6px;
+  font-weight: 500;
+}
+
 .task-step-who {
   flex: none;
   font-size: 13px;
+}
+
+button.task-step-who {
+  height: 24px;
+  margin: 0 -6px 0 -2px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+button.task-step-who:hover,
+button.task-step-who[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* A skill, under its agent in the list of who does a step. */
+.menu > .task-step-skill {
+  padding-left: 24px;
+}
+
+.task-step-page {
+  flex: none;
+  max-width: 200px;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "…" shows with the pointer on its row, from the keyboard, and while its menu is open. */
+.task-step-more {
+  flex: none;
+  opacity: 0;
+}
+
+.task-step-row:hover .task-step-more,
+.task-step-more:focus-visible,
+.task-step-more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.task-step-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+}
+
+/* Written in place, as a page's title is: the caret shows where it is. */
+.task-step-add-title {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.task-step-add-title::placeholder {
+  color: var(--muted);
 }
 
 /* What came of a step, in full: it's what the task is for. */

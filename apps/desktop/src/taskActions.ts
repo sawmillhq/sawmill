@@ -2,7 +2,7 @@
 // as one, a step the person says is done, and the whole task marked done
 // or opened again.
 import type { ActivityRow } from "./activity.ts";
-import { type OnTask, type PageSummary, type TaskSummary, failed, workspaceApi } from "./api.ts";
+import { type OnTask, type PageSummary, type StepEdit, type TaskSummary, failed, workspaceApi } from "./api.ts";
 import { log } from "./devlog.ts";
 import { ask } from "./Dialogs.tsx";
 import { taskTitle } from "./schedules.ts";
@@ -20,6 +20,24 @@ export function markDone(workspace: string, on: OnTask, reload: (workspace: stri
   workspaceApi(workspace)
     .tasks.done(on)
     .then(() => reload(workspace), (e) => setError(failed("mark it done", e)));
+}
+
+/** What couldn't be done, when a change to a task's steps fails. */
+const EDITS: Record<StepEdit["kind"], string> = {
+  add: "add the step",
+  rename: "rename the step",
+  assign: "change who does the step",
+  move: "move the step",
+  skip: "skip the step",
+  reopen: "open the step again",
+  remove: "remove the step",
+};
+
+/** The person changes the steps of `task` in `workspace`; the workspace is read again after. */
+export function editSteps(workspace: string, task: string, change: StepEdit, reload: (workspace: string) => unknown, setError: (message: string) => void) {
+  workspaceApi(workspace)
+    .tasks.edit(task, change)
+    .then(() => reload(workspace), (e) => setError(failed(EDITS[change.kind], e)));
 }
 
 /** "its 2 Inbox items leave the Inbox, and the conversation at work on it is stopped": what marking a task done ends besides. */

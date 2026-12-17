@@ -1,20 +1,21 @@
 // A task in Work's main pane (tasks-design.md, "The task"). It's kept as a
 // page, but shown for what it is: what's needed to see where it stands at
 // a glance, from the top. Its title with where it stands and "Mark as done"
-// (or "Reopen"), its steps (TaskSteps.tsx), what it has in the Inbox, and
-// what its agents wrote in it, only when there's something. Read-only: what's
-// in it is its agents' to write.
+// (or "Reopen"), its steps (TaskSteps.tsx), which the person adds to and
+// changes there, what it has in the Inbox, and what its agents wrote in it,
+// only when there's something. Its title and text are read-only: what's in
+// them is its agents' to write.
 import { useEffect, useState } from "react";
 import { type ActivityRow, taskDone } from "./activity.ts";
 import { StateSign, WhoIcon, stateLabel } from "./Activity.tsx";
-import type { AgentSummary, InboxItem, TaskSummary } from "./api.ts";
+import type { AgentSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import type { Reader } from "@sawmill/editor";
 import { imageUrl } from "./pageAssets.ts";
 import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
 import { useWorkspace } from "./workspace.ts";
-import { finishTask, markDone, reopenTask } from "./taskActions.ts";
+import { editSteps, finishTask, markDone, reopenTask } from "./taskActions.ts";
 import { TaskSteps } from "./TaskSteps.tsx";
 
 /** Where `task` stands, in a few words: from its row in Activity while it's there. */
@@ -33,6 +34,7 @@ export function TaskView({
   chats,
   items,
   agents,
+  pages,
   showing,
   diskVersion,
   linkable,
@@ -40,6 +42,7 @@ export function TaskView({
   onChat,
   onChanged,
   onOpenItem,
+  onOpenPage,
   onOpenLink,
   onError,
   onLoaded,
@@ -53,6 +56,8 @@ export function TaskView({
   /** Its open Inbox items. */
   items: InboxItem[];
   agents: AgentSummary[];
+  /** The workspace's pages: the agents' skills, and what the steps made. */
+  pages: PageSummary[];
   /** The conversation beside, if any: its row is marked. */
   showing: string | null;
   /** Goes up when files changed on disk: its text is read again. */
@@ -63,6 +68,8 @@ export function TaskView({
   /** A step or the task was said to be done, or it was opened again: the workspace is read again. */
   onChanged: () => void;
   onOpenItem: (item: InboxItem) => void;
+  /** A page a step made, to look at. */
+  onOpenPage: (page: string) => void;
   onOpenLink: (href: string) => void;
   onError: (message: string) => void;
   /** It's on screen. */
@@ -112,7 +119,17 @@ export function TaskView({
           )
         )}
       </header>
-      <TaskSteps task={task} chats={chats} agents={agents} showing={showing} onChat={onChat} onDone={(on) => markDone(workspace, on, onChanged, onError)} />
+      <TaskSteps
+        task={task}
+        chats={chats}
+        agents={agents}
+        pages={pages}
+        showing={showing}
+        onChat={onChat}
+        onDone={(on) => markDone(workspace, on, onChanged, onError)}
+        onEdit={(change) => editSteps(workspace, task.id, change, onChanged, onError)}
+        onOpenPage={onOpenPage}
+      />
       {items.length > 0 && (
         <section className="task-section" aria-label="In the Inbox">
           <h2 className="inbox-group">

@@ -34,8 +34,15 @@ export interface TaskRow {
   chats: ActivityRow[];
   /** The step its newest conversation is on. */
   step: TaskStep | null;
-  /** What it waits for the person for: its open Inbox items, or to be told whether it's done. */
-  needs: "items" | "check" | null;
+  /** The first of its steps that's open, in their order. */
+  next: TaskStep | null;
+  /**
+   * What it waits for the person for: its open Inbox items ("items"), to be
+   * told whether the step its newest conversation left open is done
+   * ("check"), or, with that step done, the next one: theirs to do ("turn")
+   * or an agent's to start ("start").
+   */
+  needs: "items" | "check" | "turn" | "start" | null;
   /** How many of its Inbox items are open. */
   items: number;
 }
@@ -128,9 +135,11 @@ export function oneStepChat(tasks: TaskSummary[] = [], chats: ChatSummary[] = []
   return tasks.find((t) => t.id === id)?.steps.length === 1 ? chats.find((c) => c.task === id) : undefined;
 }
 
+/** Neither done nor skipped. */
+export const stepOpen = (step: TaskStep) => step.done === null && step.skipped === null;
+
 /** Every step is done or skipped, or someone marked the whole task done. */
-export const taskDone = (task: TaskSummary) =>
-  task.done !== null || (task.steps.length > 0 && task.steps.every((s) => s.done !== null || s.skipped !== null));
+export const taskDone = (task: TaskSummary) => task.done !== null || (task.steps.length > 0 && !task.steps.some(stepOpen));
 
 /**
  * The steps a conversation can be added to (TaskJoin.tsx): each open step
@@ -142,7 +151,7 @@ export function joinable(tasks: TaskSummary[], listed = 12): { on: { task: strin
     .filter((task) => !taskDone(task))
     .slice(0, listed)
     .flatMap((task) => {
-      const open = task.steps.filter((step) => step.done === null && step.skipped === null);
+      const open = task.steps.filter(stepOpen);
       return open.map((step) => ({ on: { task: task.id, step: step.id }, title: task.title || "Untitled", step: open.length > 1 ? step.title : null }));
     });
 }
@@ -168,6 +177,10 @@ export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, 
   const asks = chats.some((c) => c.state === "waiting");
   const needs = items > 0 || asks ? "items" : null;
   const working = chats.some((c) => c.state === "working");
+  const step = task.steps.find((s) => s.id === newest.step) ?? null;
+  // Its newest conversation's step is done or skipped: what's next is another step.
+  const stepClosed = !!step && !stepOpen(step);
+  const next = task.steps.find(stepOpen) ?? null;
   const state: ActivityRow["state"] =
     asks || items > 0
       ? "waiting"
@@ -175,16 +188,15 @@ export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, 
         ? "working"
         : allDone
           ? unseen ? "finished" : "done"
-          : newest.failed
+          : newest.failed && !stepClosed
             ? "stuck"
             : "waiting";
-  const step = task.steps.find((s) => s.id === newest.step) ?? null;
   return {
     ...newest,
     // One conversation looks as it does on its own; more are the task's.
     title: chats.length > 1 ? task.title || newest.title : newest.title,
     state,
-    of: { task, chats, step, needs: needs ?? (state === "waiting" ? "check" : null), items },
+    of: { task, chats, step, next, needs: needs ?? (state !== "waiting" ? null : !stepClosed ? "check" : next?.agent ? "start" : "turn"), items },
   };
 }
 

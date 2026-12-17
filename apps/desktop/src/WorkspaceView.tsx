@@ -306,16 +306,17 @@ export function WorkspaceView({
     });
 
   // A page in the main pane. `keepChat`: see `keepChatBeside`.
-  // A task of one step is its conversation, where it has one (activity.ts).
-  const select = (id: string | null, find: string | null = null, keepChat = false) => {
-    const own = id ? oneStepChat(shownTasks, shownChats, id) : undefined;
-    if (own) return fillChat(false, { agent: own.agent, chat: own.id });
-    return afterSave(() => {
+  const showPage = (id: string | null, find: string | null = null, keepChat = false) =>
+    afterSave(() => {
       if (keepChat && id) keepChatBeside();
       side.put("library", null);
       setReveal(find);
       setMain(id ? { kind: "page", page: id } : null);
     });
+  // The same, but a task of one step is its conversation, where it has one (activity.ts).
+  const select = (id: string | null, find: string | null = null, keepChat = false) => {
+    const own = id ? oneStepChat(shownTasks, shownChats, id) : undefined;
+    return own ? fillChat(false, { agent: own.agent, chat: own.id }) : showPage(id, find, keepChat);
   };
 
   // An agent's page.
@@ -641,7 +642,8 @@ export function WorkspaceView({
   // A task (TaskView.tsx), whose conversations open beside it.
   const taskView = (task: TaskSummary) => (
     <TaskView key={task.id} {...taskOf(task.id)} task={task} agents={shownAgents} showing={sideKind === "chat" ? showingChat : null}
-      diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={chatBeside} onOpenLink={openLink} onLoaded={onShown} />
+      pages={shownPages} diskVersion={diskVersion} linkable={linkable} reader={reader} onChat={chatBeside} onOpenPage={(id) => openPage(id)}
+      onOpenLink={openLink} onLoaded={onShown} />
   );
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
@@ -900,7 +902,7 @@ export function WorkspaceView({
             onStarted={clearChatWith}
             onShowing={setShowingChat}
             taskTop={(on, working) => <TaskTop on={on} working={working} {...taskOf(on.task)} chat={showingChat}
-              onOpenTask={(id) => void select(id, null, true)} onOpenChat={openChat} />}
+              onOpenTask={(id) => void showPage(id, null, true)} onOpenChat={openChat} />}
             tasks={shownTasks}
             onJoined={() => {
               void reloadHere();
