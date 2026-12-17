@@ -98,7 +98,7 @@ pub fn start(ws: &Workspace, agent: &str, skill: &str, title: &str, by: &By) -> 
     })
 }
 
-/// Whether `on` names a task of the space and one of its steps.
+/// Whether `on` names a task of the workspace and one of its steps.
 pub fn exists(ws: &Workspace, on: &OnTask) -> bool {
     ws.read_task(&on.task)
         .is_ok_and(|task| task.step(&on.step).is_some())
@@ -173,7 +173,7 @@ pub fn told(ws: &Workspace, on: &OnTask) -> Option<String> {
     Some(text)
 }
 
-/// The space's tasks, the newest first.
+/// The workspace's tasks, the newest first.
 #[tauri::command]
 pub async fn task_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<TaskSummary>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();

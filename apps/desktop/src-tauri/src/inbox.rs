@@ -1,4 +1,4 @@
-//! The Inbox: what a space's agents have for a person
+//! The Inbox: what a workspace's agents have for a person
 //! (`docs/agents-design.md`, "Inbox items"). The items are files in each
 //! agent's folder (`docsync::inbox`), written by the agent through its
 //! tools (`mcp/tools/inbox.rs`); this is what the window needs of them,
@@ -50,7 +50,7 @@ pub struct InboxItem {
     pub step: Option<String>,
 }
 
-/// The space's open items, the last updated first.
+/// The workspace's open items, the last updated first.
 pub fn list(ws: &Workspace) -> Vec<InboxItem> {
     let mut items: Vec<InboxItem> = ws
         .list_agents()
@@ -117,7 +117,7 @@ fn shown(item: &Item) -> Value {
     })
 }
 
-/// The open items of the space, for the Inbox.
+/// The open items of the workspace, for the Inbox.
 #[tauri::command]
 pub async fn inbox_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<InboxItem>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
@@ -296,7 +296,7 @@ fn unanswer(ws: &Workspace, agent: &str, given: &[Given]) {
 /// Answer items of `agent` and hand the answers to the agent, in a
 /// conversation of its own (`chat`) which shows `said` as what was asked.
 /// An answer that doesn't reach the agent isn't one: the items are then
-/// back in the Inbox, unanswered. `edited` tells the space's worker of
+/// back in the Inbox, unanswered. `edited` tells the workspace's worker of
 /// each change to the items.
 // Each is something else the answer needs.
 #[allow(clippy::too_many_arguments)]
@@ -437,7 +437,7 @@ mod tests {
     }
 
     #[test]
-    fn only_an_item_of_the_spaces_own_agents_is_marked_done() {
+    fn only_an_item_of_the_workspaces_own_agents_is_marked_done() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let email = ws.create_agent("Email", "").unwrap();

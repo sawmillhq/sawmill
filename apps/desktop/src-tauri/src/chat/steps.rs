@@ -82,8 +82,9 @@ fn on_device(tool: &str, input: &Value) -> Option<(&'static str, &'static str, O
 /// How much of a command a step shows; asking shows all of it.
 const STEP_WHAT: usize = 120;
 
-/// What asking to use `tool` with `input` says, in the space at `space`.
-pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>, space: &Path) -> Asking {
+/// What asking to use `tool` with `input` says, in the workspace at
+/// `workspace`.
+pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>, workspace: &Path) -> Asking {
     let (does, what) = match on_device(tool, input) {
         // A file or folder whole, but from the home folder ("~/…").
         Some((does, _, what)) if matches!(tool, "Read" | "Write" | "Edit" | "Glob") => (
@@ -102,11 +103,11 @@ pub fn asking(id: String, tool: &str, input: &Value, why: Option<String>, space:
     };
     let why = why.filter(|why| !why.trim().is_empty() && !repeats(why));
     let reading = reading(tool, input);
-    // A space's pages change through the app, never as files.
-    let space = fs::canonicalize(space).unwrap_or_else(|_| space.to_path_buf());
+    // A workspace's pages change through the app, never as files.
+    let workspace = fs::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
     let folder = reading
         .and_then(|path| device::folder_to_give(Path::new(path), device::home_folder().as_deref()))
-        .filter(|folder| !folder.starts_with(&space) && !space.starts_with(folder));
+        .filter(|folder| !folder.starts_with(&workspace) && !workspace.starts_with(folder));
     Asking {
         id,
         does,
@@ -140,7 +141,7 @@ fn shown_path(path: &str, device: Option<&OnDevice>, home: Option<&Path>) -> Str
                 return slashed(inside);
             }
         }
-        // Its code in the space (`agents/<id>/scripts/`).
+        // Its code in the workspace (`agents/<id>/scripts/`).
         if let Some(scripts) = &device.scripts {
             let real = fs::canonicalize(scripts).unwrap_or_else(|_| scripts.clone());
             for scripts in [scripts, &real] {
@@ -365,12 +366,12 @@ mod tests {
 
     /// A workspace, changed through the tools themselves, so the steps are
     /// made from what the tools really take and give.
-    struct Space {
+    struct TestWorkspace {
         server: Server,
         dir: tempfile::TempDir,
     }
 
-    impl Space {
+    impl TestWorkspace {
         fn new() -> Self {
             Self::working_for(For::Anyone)
         }
@@ -425,8 +426,8 @@ mod tests {
 
     #[test]
     fn pages_read_made_and_changed() {
-        let mut space = Space::new();
-        let (created, result) = space.call("create_page", json!({"title": "Roadmap", "text": "Soon."}));
+        let mut workspace = TestWorkspace::new();
+        let (created, result) = workspace.call("create_page", json!({"title": "Roadmap", "text": "Soon."}));
         let id = result["id"].as_str().unwrap().to_string();
         assert_eq!(
             created,
@@ -437,7 +438,7 @@ mod tests {
             }
         );
 
-        let (read, _) = space.call("read_page", json!({"id": id}));
+        let (read, _) = workspace.call("read_page", json!({"id": id}));
         assert_eq!(
             read,
             Step {
@@ -447,7 +448,7 @@ mod tests {
         );
 
         // Renamed in the same call: the step has the new title.
-        let (changed, _) = space.call(
+        let (changed, _) = workspace.call(
             "update_page",
             json!({"id": id, "title": "Plan", "append": "Later."}),
         );
@@ -462,7 +463,7 @@ mod tests {
 
         // Shown in the window: nothing changed. (Here nobody has the
         // workspace open, which is for the tool to say, not the step.)
-        let ws = Workspace::new(space.dir.path());
+        let ws = Workspace::new(workspace.dir.path());
         assert_eq!(
             step(&ws, "show_page", &json!({"id": id}), "{}", false, None),
             Step {
@@ -471,26 +472,26 @@ mod tests {
             }
         );
 
-        let (links, _) = space.call("list_backlinks", json!({"id": id}));
+        let (links, _) = workspace.call("list_backlinks", json!({"id": id}));
         assert_eq!(links.did, "Looked for links to");
         assert_eq!(links.page, Some(id));
 
         assert_eq!(
-            space.call("list_pages", json!({})).0,
+            workspace.call("list_pages", json!({})).0,
             did("Looked through the pages", None)
         );
         assert_eq!(
-            space.call("search", json!({"query": "later"})).0,
+            workspace.call("search", json!({"query": "later"})).0,
             did("Searched for", Some("later"))
         );
-        let (untitled, _) = space.call("create_page", json!({"title": ""}));
+        let (untitled, _) = workspace.call("create_page", json!({"title": ""}));
         assert_eq!(untitled.what.as_deref(), Some("Untitled"));
     }
 
     #[test]
     fn databases_and_their_rows() {
-        let mut space = Space::new();
-        let (created, result) = space.call(
+        let mut workspace = TestWorkspace::new();
+        let (created, result) = workspace.call(
             "create_database",
             json!({"name": "Tasks", "columns": [{"name": "Done", "type": "checkbox"}]}),
         );
@@ -505,7 +506,7 @@ mod tests {
             }
         );
 
-        let (added, result) = space.call(
+        let (added, result) = workspace.call(
             "add_rows",
             json!({"database": db, "rows": [{"Name": "Write"}, {"Name": "Review"}]}),
         );
@@ -517,11 +518,11 @@ mod tests {
                 ..did("Added 2 rows to", Some("Tasks"))
             }
         );
-        let (one, _) = space.call("add_rows", json!({"database": db, "rows": [{"Name": "Ship"}]}));
+        let (one, _) = workspace.call("add_rows", json!({"database": db, "rows": [{"Name": "Ship"}]}));
         assert_eq!(one.did, "Added a row to");
 
         let row = result["rows"][0].as_str().unwrap().to_string();
-        let (changed, _) = space.call("update_row", json!({"row": row, "cells": {"Done": true}}));
+        let (changed, _) = workspace.call("update_row", json!({"row": row, "cells": {"Done": true}}));
         assert_eq!(
             changed,
             Step {
@@ -531,7 +532,7 @@ mod tests {
             }
         );
 
-        let (read, _) = space.call("query_database", json!({"database": db}));
+        let (read, _) = workspace.call("query_database", json!({"database": db}));
         assert_eq!(
             read,
             Step {
@@ -540,15 +541,15 @@ mod tests {
             }
         );
         assert_eq!(
-            space.call("list_databases", json!({})).0,
+            workspace.call("list_databases", json!({})).0,
             did("Looked through the databases", None)
         );
     }
 
     #[test]
     fn a_refused_call_changed_nothing() {
-        let mut space = Space::new();
-        let (read, _) = space.call("read_page", json!({"id": "nosuchpage00"}));
+        let mut workspace = TestWorkspace::new();
+        let (read, _) = workspace.call("read_page", json!({"id": "nosuchpage00"}));
         assert_eq!(
             read,
             Step {
@@ -556,7 +557,7 @@ mod tests {
                 ..did("Read", None)
             }
         );
-        let (created, _) = space.call(
+        let (created, _) = workspace.call(
             "create_page",
             json!({"title": "Under nothing", "parent": "nosuchpage00"}),
         );
@@ -571,8 +572,8 @@ mod tests {
 
     #[test]
     fn a_tool_this_build_does_not_know_never_shows_its_name() {
-        let space = Space::new();
-        let ws = Workspace::new(space.dir.path());
+        let workspace = TestWorkspace::new();
+        let ws = Workspace::new(workspace.dir.path());
         assert_eq!(
             step(&ws, "delete_everything", &json!({}), "", false, None),
             did("Used a tool", None)
@@ -581,8 +582,8 @@ mod tests {
 
     #[test]
     fn what_it_did_on_the_device() {
-        let space = Space::new();
-        let ws = Workspace::new(space.dir.path());
+        let workspace = TestWorkspace::new();
+        let ws = Workspace::new(workspace.dir.path());
         let long = format!("ffmpeg -i in.mov\n  {} out.mp4", "-vf scale=1280:-2 ".repeat(10));
         let ran = step(&ws, "Bash", &json!({ "command": long }), "", false, None);
         assert_eq!(ran.did, "Ran the command");
@@ -597,7 +598,7 @@ mod tests {
         let device = OnDevice {
             access: device::Access::default().with_folder("/Users/ada/Videos".into()),
             home: "/work".into(),
-            scripts: Some("/space/agents/coach/scripts".into()),
+            scripts: Some("/workspace/agents/coach/scripts".into()),
         };
         let shown =
             |tool: &str, input: Value| step(&ws, tool, &input, "", false, Some(&device)).what.unwrap();
@@ -605,7 +606,7 @@ mod tests {
         assert_eq!(
             shown(
                 "Write",
-                json!({ "file_path": "/space/agents/coach/scripts/cut.py" })
+                json!({ "file_path": "/workspace/agents/coach/scripts/cut.py" })
             ),
             "scripts/cut.py"
         );
@@ -657,7 +658,7 @@ mod tests {
             "Glob",
             &input,
             Some("*/*".into()),
-            Path::new("/space"),
+            Path::new("/workspace"),
         );
         assert_eq!(asked.does, "Look through the files in");
         assert_eq!(asked.what.as_deref(), Some("/elsewhere/email"));
@@ -666,17 +667,24 @@ mod tests {
     }
 
     #[test]
-    fn asking_to_read_offers_the_project_folder_but_never_a_space() {
+    fn asking_to_read_offers_the_project_folder_but_never_a_workspace() {
         let dir = tempfile::tempdir().unwrap();
         let project = fs::canonicalize(dir.path()).unwrap().join("email");
         fs::create_dir_all(project.join(".git")).unwrap();
         fs::create_dir_all(project.join("rules")).unwrap();
         fs::write(project.join("rules/auto.yaml"), "").unwrap();
-        let read = |path: &Path, space: &Path| {
-            asking("r1".into(), "Read", &json!({ "file_path": path }), None, space).folder
+        let read = |path: &Path, workspace: &Path| {
+            asking(
+                "r1".into(),
+                "Read",
+                &json!({ "file_path": path }),
+                None,
+                workspace,
+            )
+            .folder
         };
         assert_eq!(
-            read(&project.join("rules/auto.yaml"), Path::new("/space")),
+            read(&project.join("rules/auto.yaml"), Path::new("/workspace")),
             Some(project.clone())
         );
         assert_eq!(read(&project.join("rules/auto.yaml"), &project), None);
@@ -685,7 +693,7 @@ mod tests {
             "Bash",
             &json!({ "command": "ls" }),
             None,
-            Path::new("/space"),
+            Path::new("/workspace"),
         );
         assert_eq!(run.folder, None);
     }
@@ -699,7 +707,7 @@ mod tests {
                 "Bash",
                 &json!({ "command": command }),
                 Some("Tidy up".into()),
-                Path::new("/space")
+                Path::new("/workspace")
             ),
             Asking {
                 id: "r1".into(),
@@ -710,24 +718,24 @@ mod tests {
             }
         );
         assert_eq!(
-            asking("r2".into(), "Odd", &json!({}), None, Path::new("/space")).does,
+            asking("r2".into(), "Odd", &json!({}), None, Path::new("/workspace")).does,
             "Use Odd"
         );
     }
 
     #[test]
     fn an_agent_made_and_changed() {
-        let mut space = Space::working_for(For::NewAgent);
+        let mut workspace = TestWorkspace::working_for(For::NewAgent);
         let changed = |what_it_did: &str, what: Option<&str>| Step {
             changed: true,
             ..did(what_it_did, what)
         };
-        let (made, _) = space.call(
+        let (made, _) = workspace.call(
             "create_agent",
             json!({"name": "Script coach", "description": "Helps with scripts."}),
         );
         assert_eq!(made, changed("Made the agent", Some("Script coach")));
-        let (made, skill) = space.call(
+        let (made, skill) = workspace.call(
             "make_skill",
             json!({"title": "Check the hook", "text": "Read it."}),
         );
@@ -745,60 +753,62 @@ mod tests {
             }
         );
         assert_eq!(
-            space
+            workspace
                 .call("update_page", json!({"id": skill["id"], "append": "Then cut."}))
                 .0,
             at_it(changed("Changed", Some("Check the hook")))
         );
         assert_eq!(
-            space.call("delete_page", json!({"id": skill["id"]})).0,
+            workspace.call("delete_page", json!({"id": skill["id"]})).0,
             changed("Moved to the Trash", Some("Check the hook"))
         );
         assert_eq!(
-            space.call("list_trash", json!({})).0,
+            workspace.call("list_trash", json!({})).0,
             did("Looked in the Trash", None)
         );
-        let (_, trash) = space.call("list_trash", json!({}));
+        let (_, trash) = workspace.call("list_trash", json!({}));
         let key = trash["items"][0]["key"].clone();
         assert_eq!(
-            space.call("restore_from_trash", json!({"key": key})).0,
+            workspace.call("restore_from_trash", json!({"key": key})).0,
             at_it(changed("Restored", Some("Check the hook")))
         );
         // A built-in skill never by its name.
         assert_eq!(
-            space.call("read_skill", json!({"id": "sawmill/scripts"})).0,
+            workspace.call("read_skill", json!({"id": "sawmill/scripts"})).0,
             did("Looked up how to write scripts", None)
         );
         assert_eq!(
-            space.call("update_agent", json!({"name": "Coach"})).0,
+            workspace.call("update_agent", json!({"name": "Coach"})).0,
             changed("Renamed itself", None)
         );
         assert_eq!(
-            space.call("update_agent", json!({"description": "Coaches."})).0,
+            workspace
+                .call("update_agent", json!({"description": "Coaches."}))
+                .0,
             changed("Changed what it does", None)
         );
         assert_eq!(
-            space.call("update_notes", json!({"add": "Be brief."})).0,
+            workspace.call("update_notes", json!({"add": "Be brief."})).0,
             changed("Added a note", None)
         );
         assert_eq!(
-            space.call("update_notes", json!({"text": ""})).0,
+            workspace.call("update_notes", json!({"text": ""})).0,
             changed("Changed its notes", None)
         );
 
         // What it leaves in the Inbox.
         let report = json!({"name": "hook", "title": "Which hook?", "needs": "Pick one"});
         assert_eq!(
-            space.call("report", report.clone()).0,
+            workspace.call("report", report.clone()).0,
             changed("Put in the Inbox", Some("Which hook?"))
         );
         let later = json!({"name": "hook", "title": "Which hook, of three?", "needs": "Pick one"});
         assert_eq!(
-            space.call("report", later).0,
+            workspace.call("report", later).0,
             changed("Updated in the Inbox", Some("Which hook, of three?"))
         );
         assert_eq!(
-            space
+            workspace
                 .call("withdraw", json!({"name": "hook", "why": "Settled."}))
                 .0,
             changed("Took an item out of the Inbox", None)
@@ -807,10 +817,10 @@ mod tests {
 
     #[test]
     fn pages_moved_and_databases_reshaped() {
-        let mut space = Space::new();
-        let (_, result) = space.call("create_page", json!({"title": "Plan"}));
+        let mut workspace = TestWorkspace::new();
+        let (_, result) = workspace.call("create_page", json!({"title": "Plan"}));
         let plan = result["id"].as_str().unwrap().to_string();
-        let (_, result) = space.call("create_page", json!({"title": "Notes"}));
+        let (_, result) = workspace.call("create_page", json!({"title": "Notes"}));
         let notes = result["id"].as_str().unwrap().to_string();
         let on_page = |done: &str, what: &str, page: &str| Step {
             page: Some(page.to_string()),
@@ -818,32 +828,34 @@ mod tests {
             ..did(done, Some(what))
         };
         assert_eq!(
-            space.call("move_page", json!({"id": notes, "parent": plan})).0,
+            workspace
+                .call("move_page", json!({"id": notes, "parent": plan}))
+                .0,
             on_page("Moved", "Notes", &notes)
         );
-        let old = space.call("create_page", json!({"title": "Old"})).1["id"].clone();
+        let old = workspace.call("create_page", json!({"title": "Old"})).1["id"].clone();
         assert_eq!(
-            space.call("delete_page", json!({"id": old})).0,
+            workspace.call("delete_page", json!({"id": old})).0,
             Step {
                 changed: true,
                 ..did("Moved to the Trash", Some("Old"))
             }
         );
-        let (_, trash) = space.call("list_trash", json!({}));
+        let (_, trash) = workspace.call("list_trash", json!({}));
         let key = trash["items"][0]["key"].clone();
         assert_eq!(
-            space.call("restore_from_trash", json!({"key": key})).0,
+            workspace.call("restore_from_trash", json!({"key": key})).0,
             on_page("Restored", "Old", old.as_str().unwrap())
         );
 
-        let (_, result) = space.call(
+        let (_, result) = workspace.call(
             "create_database",
             json!({"name": "Tasks", "columns": [{"name": "Status", "type": "select"}]}),
         );
         let db = result["database"].as_str().unwrap().to_string();
         let page = result["page"].as_str().unwrap().to_string();
         assert_eq!(
-            space
+            workspace
                 .call(
                     "add_column",
                     json!({"database": db, "name": "Due", "type": "date"})
@@ -852,17 +864,19 @@ mod tests {
             on_page("Added a column to", "Tasks", &page)
         );
         assert_eq!(
-            space.call("set_view", json!({"page": page, "type": "board"})).0,
+            workspace
+                .call("set_view", json!({"page": page, "type": "board"}))
+                .0,
             on_page("Set up a view of", "Tasks", &page)
         );
         assert_eq!(
-            space
+            workspace
                 .call("rename_database", json!({"database": db, "name": "Work"}))
                 .0,
             on_page("Renamed the database to", "Work", &page)
         );
         assert_eq!(
-            space.call("update_space", json!({"name": "Studio"})).0,
+            workspace.call("update_space", json!({"name": "Studio"})).0,
             Step {
                 changed: true,
                 ..did("Renamed the workspace to", Some("Studio"))

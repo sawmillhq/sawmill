@@ -166,7 +166,7 @@ pub struct Answer {
 }
 
 /// Who Sawyer is: the built-in assistant, which belongs to no
-/// space. The rules for a page's text come with the MCP server
+/// workspace. The rules for a page's text come with the MCP server
 /// (`mcp::instructions`).
 pub static INSTRUCTIONS: LazyLock<String> = LazyLock::new(|| {
     format!(

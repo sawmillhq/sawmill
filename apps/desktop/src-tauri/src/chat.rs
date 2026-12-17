@@ -4,7 +4,7 @@
 //! Each chat is a file on this device, `.docsync/chats/<id>.json`, which
 //! never syncs: the questions, the answers and what the AI did for each
 //! (`steps.rs`). The window shows one at a time and lists the earlier ones.
-//! A chat is with Sawyer or with one of the space's agents
+//! A chat is with Sawyer or with one of the workspace's agents
 //! (`agents.rs`), and several can be answering at once. A chat with an
 //! agent can also change the agent, and one that starts as "New agent"
 //! makes an agent and is with it from then on.
@@ -342,9 +342,10 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 
 /// Ask `provider` the next question of `chat`, or the first of a new one
 /// with `agent` (`None`: Sawyer), and keep what came of it. A chat
-/// stays with the agent it started with; one that's gone from the space
-/// isn't asked. `sawyer` is what Sawyer may use on this device, for a chat
-/// with Sawyer or one making an agent; an agent's is beside it in the space.
+/// stays with the agent it started with; one that's gone from the
+/// workspace isn't asked. `sawyer` is what Sawyer may use on this device,
+/// for a chat with Sawyer or one making an agent; an agent's is beside it
+/// in the workspace.
 /// `task`: the task and step a new chat works on; one that has started
 /// keeps its own, or the one its first report made.
 // Each is something else the question needs.
@@ -371,7 +372,7 @@ pub(crate) fn ask(
     } else {
         (chat.agent, chat.task)
     };
-    // Only an agent works on a task, and only on one of the space's.
+    // Only an agent works on a task, and only on one of the workspace's.
     if agent.as_deref().is_none_or(|agent| agent == NEW_AGENT)
         || on.as_ref().is_some_and(|on| !tasks::exists(&ws, on))
     {
@@ -624,7 +625,7 @@ fn result_id(result: &str) -> Option<String> {
     result["id"].as_str().map(str::to_string)
 }
 
-/// The place in [`AiState`] for an answer in `chat` of the space at `root`.
+/// The place in [`AiState`] for an answer in `chat` of the workspace at `root`.
 pub(crate) fn answering(root: &Path, chat: &str) -> String {
     format!("chat {chat} in {}", root.display())
 }
@@ -844,7 +845,7 @@ pub async fn chat_answer(
     Ok(())
 }
 
-/// Give `folder` to `agent` in the space at `root`, or to Sawyer, for
+/// Give `folder` to `agent` in the workspace at `root`, or to Sawyer, for
 /// good: the answer that allows it, with the folder where it really is.
 fn give_folder(app: &AppHandle, root: &Path, agent: Option<&str>, folder: PathBuf) -> CmdResult<Reply> {
     match agent {

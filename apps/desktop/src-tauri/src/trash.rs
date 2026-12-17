@@ -1,4 +1,4 @@
-//! The Trash as the window shows it: what was deleted in a space, read from
+//! The Trash as the window shows it: what was deleted in a workspace, read from
 //! its history (`docsync::trash`), and the chats deleted on this device
 //! (`chat::trash`), to restore or delete forever.
 
@@ -89,7 +89,7 @@ pub fn item(ws: &Workspace, deleted: Deleted) -> TrashItem {
     }
 }
 
-/// What's in the space's Trash, the last deleted first.
+/// What's in the workspace's Trash, the last deleted first.
 #[tauri::command]
 pub async fn trash_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<TrashItem>> {
     let (engine, _) = state.engine(&workspace)?;

@@ -16,7 +16,7 @@ macro_rules! builtin {
     };
 }
 
-/// The space and the rules for a page's text, with the MCP server.
+/// The workspace and the rules for a page's text, with the MCP server.
 pub const SAWMILL: Builtin = builtin!("sawmill");
 /// How to answer the person, for everyone who talks with them.
 pub const WORKING: Builtin = builtin!("working");

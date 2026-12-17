@@ -1,7 +1,8 @@
 //! The tools an agent has, one module per kind: pages (`pages.rs`),
 //! databases and their rows (`databases.rs`), folders, moving pages and
-//! naming the space (`arrange.rs`), the Trash (`trash.rs`), adding files to pages
-//! (`files.rs`), changing columns (`columns.rs`) and views (`views.rs`). A
+//! naming the workspace (`arrange.rs`), the Trash (`trash.rs`), adding
+//! files to pages (`files.rs`), changing columns (`columns.rs`) and views
+//! (`views.rs`). A
 //! server started for an agent also has the tools to change that agent
 //! itself (`itself.rs`), for its Inbox items (`inbox.rs`) and to finish its
 //! step of a task (`tasks.rs`). What they share

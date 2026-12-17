@@ -204,7 +204,7 @@ pub struct CreatedRepo {
     manage_url: String,
 }
 
-/// Create a private GitHub repository called `repo` for a space, on the
+/// Create a private GitHub repository called `repo` for a workspace, on the
 /// user's account or in the organization `owner`, and sync with it instead
 /// of wherever it synced before.
 #[tauri::command]
