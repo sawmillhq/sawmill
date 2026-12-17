@@ -149,10 +149,9 @@
   opacity: 1;
 }
 
-/* A tag's own menu, beside the list of options. */
+/* A tag's own menu, beside the list of options: it comes from the list's side. */
 .tag-edit-menu {
-  max-height: calc(100vh - 8px);
-  overflow-y: auto;
+  --page-menu-from: translateX(-4px);
 }
 
 .tag-swatch {
@@ -532,6 +531,8 @@
   position: fixed;
   z-index: 40;
   width: 240px;
+  /* Shortened to fit the window, it scrolls. */
+  overflow-y: auto;
   font-size: 13px;
   font-weight: 400;
   text-align: left;

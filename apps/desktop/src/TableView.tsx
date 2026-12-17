@@ -8,16 +8,16 @@
 //
 // It edits nothing itself: every change goes to `actions`, which saves it
 // and passes the database back in.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, PanelRight, Plus, Trash2, X } from "lucide-react";
+import { useMenuPlacement } from "@sawmill/editor/react";
 import type { Column, Database } from "./api.ts";
 import { ColumnMenu, MenuItem } from "./ColumnMenu.tsx";
 import { Cell, TYPE_ICONS } from "./DatabaseCell.tsx";
 import { titleColumn } from "./boards.ts";
 import { type OpenMode, type Sort, movedPosition, sortRows, typeLabel } from "./databases.ts";
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
-import { type Anchor, useMenuPlace } from "./menuPlace.ts";
 import { keysLabel, modHeld } from "./shortcuts.ts";
 import type { DatabaseActions } from "./useDatabase.ts";
 
@@ -222,17 +222,10 @@ function ColumnHeader({
   const root = useRef<HTMLTableCellElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const close = useCallback(() => onOpen(false), [onOpen]);
   useDismiss(root, open, close);
-
   // The table scrolls sideways, so the menu is fixed to the window, by the header.
-  useLayoutEffect(() => {
-    if (!open || !trigger.current) return setAnchor(null);
-    const r = trigger.current.getBoundingClientRect();
-    setAnchor({ left: r.left, top: r.top, bottom: r.bottom });
-  }, [open]);
-  const place = useMenuPlace(menu, anchor);
+  useMenuPlacement(menu, open ? () => trigger.current!.getBoundingClientRect() : null);
 
   // A column that shows another database's relation sits after this one's own.
   const movable = !column.backlink;
@@ -257,13 +250,12 @@ function ColumnHeader({
         {sort === "asc" && <ArrowUp size={12} aria-label="Sorted ascending" />}
         {sort === "desc" && <ArrowDown size={12} aria-label="Sorted descending" />}
       </button>
-      {open && place && (
+      {open && (
         <div
           ref={menu}
           className="menu db-column-menu"
           role="menu"
           aria-label={`Column ${column.name}`}
-          style={place}
           onKeyDown={(e) => {
             // Arrow keys move through the items, but not out of the name or a choice being typed.
             if (!(e.target instanceof HTMLInputElement)) onMenuKeyDown(e);
