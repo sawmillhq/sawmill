@@ -24,7 +24,7 @@ import { useChatPlace } from "./conversationPlace.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { favoritePages } from "./favorites.ts";
 import type { MainPlace, Place } from "./history.ts";
-import { type ItemRef, chatAbout, lastUpdatedFirst, needsYou, sameItem } from "./inbox.ts";
+import { type ItemRef, chatOf, itemChatStart, lastUpdatedFirst, needsYou, sameItem } from "./inbox.ts";
 import { useInboxAnswers } from "./inboxAnswers.ts";
 import { InboxView } from "./InboxView.tsx";
 import { useNewTabMenu } from "./NewTabMenu.tsx";
@@ -75,7 +75,7 @@ const NO_TASKS: TaskSummary[] = [];
 const NO_ITEMS: InboxItem[] = [];
 
 /** What a chat starts with: who it's with, and an existing chat, a draft or a question to ask. */
-type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask };
+type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask; item?: string };
 
 export function WorkspaceView({
   current,
@@ -210,7 +210,7 @@ export function WorkspaceView({
   const side = useSidePage(mode, selectedPage);
   // An agent's files beside its page, in developer mode; a page in the side pane lies over them.
   const files = useFilesPane(chatMain ? null : openAgent, !!side.shown);
-  const { doneItem, held, heldAnswers } = useInboxAnswers(here, setShownItems, reloadHere, setError);
+  const { doneItem, held, heldAnswers } = useInboxAnswers(here, shownChats, setShownItems, reloadHere, setError);
   const dev = useDevPanel();
   const devSlide = useSlide<HTMLElement>(dev.open);
   // Who is reading: in a conflict block, their own versions say "You".
@@ -450,12 +450,15 @@ export function WorkspaceView({
     () => activity(shownChats, writing, here, seen, { tasks: shownTasks, items: shownItems }),
     [shownChats, writing, here, seen, shownTasks, shownItems],
   );
-  // The tasks that are done, which have left Activity.
-  const done = useMemo(() => doneTasks(shownTasks, activityRows), [shownTasks, activityRows]);
+  // The tasks that are done.
+  const done = useMemo(() => doneTasks(shownTasks), [shownTasks]);
   // The task open in the main pane.
   const openTask = selectedPage ? shownTasks.find((t) => t.id === selectedPage) : undefined;
   const stillAround = (who: Who) => !who.agent || shownAgents.some((a) => a.id === who.agent);
   const lastTalkedTo = talkedToLast(activityRows, stillAround);
+  // An Inbox item's chat, beside it: the one it has, or else a new one about it, on its task.
+  const itemChat = (item: InboxItem) => chatOf(item, here, shownChats, writing);
+  const chatAboutItem = (item: InboxItem) => chatBeside(itemChatStart(item, here, shownChats, writing));
   // In the main pane, with who was talked to last unless it's said who.
   const newChat = (who: Who | null, draft?: string) => {
     const target = who ?? lastTalkedTo;
@@ -781,7 +784,8 @@ export function WorkspaceView({
                   onDone={(item) => void doneItem(item)}
                   onAnswer={(given) => held.hold(given)}
                   onUndo={heldAnswers.length ? () => held.undo() : undefined}
-                  onChat={(item) => chatBeside({ agent: item.agent, draft: chatAbout(item) })}
+                  onChat={chatAboutItem}
+                  hasChat={(item) => !!itemChat(item)}
                   onOpenPage={(id) => openPage(id)}
                   onOpenLink={openLink}
                   tasks={shownTasks}
@@ -897,6 +901,11 @@ export function WorkspaceView({
             onShowing={setShowingChat}
             taskTop={(on, working) => <TaskTop on={on} working={working} {...taskOf(on.task)} chat={showingChat}
               onOpenTask={(id) => void select(id, null, true)} onOpenChat={openChat} />}
+            tasks={shownTasks}
+            onJoined={() => {
+              void reloadHere();
+              listChats(here);
+            }}
           />
         )}
         <SidebarToggle hidden={sidebar.hidden} onToggle={sidebar.toggle} />

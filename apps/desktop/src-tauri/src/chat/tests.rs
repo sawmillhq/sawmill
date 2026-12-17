@@ -292,6 +292,58 @@ fn an_agents_open_items_go_with_the_question_not_its_instructions() {
 }
 
 #[test]
+fn a_chat_started_about_an_item_keeps_it_and_its_agent_is_told_which() {
+    let dir = workspace();
+    let root = dir.path();
+    let ws = Workspace::new(root);
+    let coach = ws.create_agent("Script coach", "").unwrap();
+    let report = docsync::inbox::Report {
+        name: "hook".into(),
+        title: "Which hook?".into(),
+        ..Default::default()
+    };
+    let item = ws.report(&coach, &report, 100).unwrap().id;
+    let provider = Scripted::default();
+    let ask_coach = |chat: &str, question: &str| {
+        ask(
+            &provider,
+            root,
+            chat,
+            Some(&coach),
+            None,
+            None,
+            question.into(),
+            With::Page(None),
+            None,
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    // Not one that isn't the agent's.
+    about_item(root, "100", &coach, "nothing");
+    about_item(root, "100", &coach, &item);
+    ask_coach("100", "Neither, really");
+    // Once it has started, it stays about what it was.
+    about_item(root, "100", &coach, "other");
+    ask_coach("100", "And now?");
+
+    let listed = list(root);
+    assert_eq!(listed[0].item.as_deref(), Some(item.as_str()));
+    let asked = provider.asked.lock().unwrap();
+    for (prompt, ..) in asked.iter() {
+        assert!(prompt.contains("about your Inbox item named “hook”"), "{prompt}");
+    }
+
+    // Once the item is settled, there's nothing to say about it.
+    ws.close_item(&coach, &item, 200).unwrap();
+    drop(asked);
+    ask_coach("100", "Thanks");
+    let prompt = &provider.asked.lock().unwrap()[2].0;
+    assert!(!prompt.contains("Inbox item named"), "{prompt}");
+}
+
+#[test]
 fn a_chat_with_an_agent_stays_with_it() {
     let dir = workspace();
     let root = dir.path();
@@ -790,9 +842,88 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
         (listed.task.as_deref(), listed.step.as_deref()),
         (Some(made.id.as_str()), Some(step.as_str()))
     );
+    // It keeps what it reported, once each: answers to it carry on here.
+    go(&reported(&made.id, &step), "100");
+    let listed = list(root).into_iter().find(|c| c.id == "100").unwrap();
+    assert_eq!(listed.reported, ["x"]);
+    assert!(is_with(root, "100", &email) && !is_with(root, "100", "other"));
+    assert!(is_with(root, "999", "other"));
 
     // Only a task the space has.
     go(&reported("../elsewhere", "s"), "200");
     let listed = list(root).into_iter().find(|c| c.id == "200").unwrap();
     assert_eq!(listed.task, None);
+}
+
+#[test]
+fn a_chat_with_an_agent_joins_a_task_or_makes_one() {
+    let dir = workspace();
+    let root = dir.path();
+    let ws = Workspace::new(root);
+    let email = ws.create_agent("Email", "").unwrap();
+    let provider = Scripted::default();
+    let go = |agent: Option<&str>, chat: &str| {
+        ask(
+            &provider,
+            root,
+            chat,
+            agent,
+            None,
+            None,
+            "Reply to Anna about March".into(),
+            With::Page(None),
+            None,
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    // Not before it started, nor with Sawyer.
+    assert!(join::join(&ws, "100", None, None).is_err());
+    go(None, "200");
+    assert!(join::join(&ws, "200", None, None).is_err());
+
+    go(Some(&email), "100");
+    let task = ws
+        .create_task("Sponsors", None, &[docsync::tasks::NewStep::default()], 1)
+        .unwrap();
+    let on = OnTask {
+        task: task.id.clone(),
+        step: task.steps[0].id.clone(),
+    };
+    ws.finish_step(
+        &on.task,
+        &on.step,
+        &docsync::tasks::Done {
+            at: 1,
+            by: None,
+            result: String::new(),
+            pages: Vec::new(),
+        },
+    )
+    .unwrap();
+    let gone = OnTask {
+        task: "gone".into(),
+        step: "s".into(),
+    };
+    assert!(join::join(&ws, "100", Some(gone), None).is_err());
+    assert_eq!(join::join(&ws, "100", Some(on.clone()), None).unwrap(), on);
+    let listed = list(root).into_iter().find(|c| c.id == "100").unwrap();
+    assert_eq!(listed.task.as_deref(), Some(task.id.as_str()));
+    // The step it joins is open again.
+    assert!(
+        ws.read_task(&on.task)
+            .unwrap()
+            .step(&on.step)
+            .unwrap()
+            .done
+            .is_none()
+    );
+
+    // A new one, named after it, with one step for its agent.
+    go(Some(&email), "300");
+    let made = join::join(&ws, "300", None, None).unwrap();
+    let task = ws.read_task(&made.task).unwrap();
+    assert_eq!(task.title, "Reply to Anna about March");
+    assert_eq!(task.steps[0].agent.as_deref(), Some(email.as_str()));
 }

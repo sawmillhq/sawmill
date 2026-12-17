@@ -248,6 +248,7 @@ pub fn run() {
             chat::chat_ask,
             chat::name::chat_name,
             chat::chat_stop,
+            chat::join::chat_join_task,
             chat::chat_answer,
             chat::chat_steer,
             ai::device::sawyer_device,

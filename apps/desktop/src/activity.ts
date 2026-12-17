@@ -4,7 +4,9 @@
 // those that finished since they were last looked at, then the rest; which
 // of them the sidebar lists; and who was talked to last (product-design.md,
 // "The sidebar"; tasks-design.md, "Activity lists the work"). A task that is
-// done leaves Activity for the list of done tasks.
+// done stays, among what's done, until newer work pushes it out of the
+// sidebar's list, as a finished conversation does; the list of done tasks
+// has them all.
 import type { AgentSummary, ChatSummary, InboxItem, TaskStep, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
@@ -69,7 +71,7 @@ export interface Work {
  * one row for it: those that wait for the person, then those at work, then
  * those that finished since they were last `seen`, then the rest; the
  * newest first within each. A task without a conversation on this device
- * isn't listed, nor one that's done and seen (`doneTasks` lists those).
+ * isn't listed (`doneTasks` lists the done ones).
  */
 export function activity(
   chats: ChatSummary[],
@@ -102,9 +104,7 @@ function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], s
     done.add(task.id);
     // Under it, they say whether they work or wait; that one finished is the task's to say.
     const chats = rows.filter((r) => r.task === task.id).map((r): ActivityRow => (r.state === "finished" ? { ...r, state: "done" } : r));
-    const line = taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen, space);
-    // Done and seen: it's in the list of done tasks.
-    if (line.state !== "done") out.push(line);
+    out.push(taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen, space));
   }
   return out;
 }
@@ -132,17 +132,27 @@ export function oneStepChat(tasks: TaskSummary[] = [], chats: ChatSummary[] = []
 export const taskDone = (task: TaskSummary) =>
   task.done !== null || (task.steps.length > 0 && task.steps.every((s) => s.done !== null || s.skipped !== null));
 
+/**
+ * The steps a conversation can be added to (TaskJoin.tsx): each open step
+ * of the `listed` newest open tasks, named with the task, and with the
+ * step where the task has several open.
+ */
+export function joinable(tasks: TaskSummary[], listed = 12): { on: { task: string; step: string }; title: string; step: string | null }[] {
+  return tasks
+    .filter((task) => !taskDone(task))
+    .slice(0, listed)
+    .flatMap((task) => {
+      const open = task.steps.filter((step) => step.done === null && step.skipped === null);
+      return open.map((step) => ({ on: { task: task.id, step: step.id }, title: task.title || "Untitled", step: open.length > 1 ? step.title : null }));
+    });
+}
+
 /** When a done task was done: when it was marked done, or its last step's. */
 export const doneAt = (task: TaskSummary) => task.done ?? Math.max(task.made, ...task.steps.map((s) => s.done ?? s.skipped ?? 0));
 
-/**
- * The workspace's done tasks that Activity doesn't list (`rows`): those
- * just finished and not seen yet stay there until they are. The last done
- * first.
- */
-export function doneTasks(tasks: TaskSummary[], rows: ActivityRow[]): TaskSummary[] {
-  const listed = new Set(rows.flatMap((r) => (r.of ? [r.of.task.id] : [])));
-  return tasks.filter((task) => taskDone(task) && !listed.has(task.id)).sort((a, b) => doneAt(b) - doneAt(a));
+/** The workspace's done tasks, the last done first. */
+export function doneTasks(tasks: TaskSummary[]): TaskSummary[] {
+  return tasks.filter(taskDone).sort((a, b) => doneAt(b) - doneAt(a));
 }
 
 /**

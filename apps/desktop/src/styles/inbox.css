@@ -397,6 +397,20 @@
   margin-top: 4px;
 }
 
+/* "Other": its choice beside the line it's typed in. */
+.inbox-options .inbox-other {
+  align-items: center;
+  cursor: default;
+}
+
+.inbox-options .inbox-other input {
+  margin-top: 0;
+}
+
+.inbox-other .input {
+  max-width: 420px;
+}
+
 /* The one its agent would choose: in green, as what's fine to go with. */
 .inbox-recommended {
   padding: 1px 7px;

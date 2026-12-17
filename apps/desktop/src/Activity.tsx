@@ -74,13 +74,15 @@ export function ActivityList({
   allOpen: boolean;
   onOpen: (row: ActivityRow) => void;
   onOpenAll: () => void;
-  /** "Done tasks", the tasks that are done, which leave this list: how many, whether it's open, and opening it. */
+  /** "Done tasks", every task that is done: how many, whether it's open, and opening it. */
   done: { count: number; open: boolean; onOpen: () => void };
 }) {
   const expanded = activityListOpen.use() === "on";
   const shown = listed(rows);
-  // The tasks whose conversations are folded out, by their row's key.
-  const [unfoldedTasks, setUnfoldedTasks] = useState<Set<string>>(new Set());
+  // The tasks the person folded out or in, by their row's key. Otherwise a task's conversations are out while the task
+  // or one of them is open, so it's clear which of them shows and the others are a click away.
+  const [folding, setFolding] = useState<Map<string, boolean>>(new Map());
+  const isOpen = (row: ActivityRow) => openTask === row.of?.task.id || !!row.of?.chats.some((chat) => chat.id === showing);
   // A task's row that opens the task (more than one conversation) is on while the task is open, not while its
   // newest conversation is, whose id it has: that conversation's own row under it is.
   const isOn = (row: ActivityRow) =>
@@ -138,14 +140,8 @@ export function ActivityList({
           {shown.rows.map((row) => {
             const key = row.id;
             const under = row.of && row.of.chats.length > 1 ? row.of.chats : null;
-            const unfolded = !!under && unfoldedTasks.has(key);
-            const fold = (to = !unfolded) =>
-              setUnfoldedTasks((now) => {
-                const next = new Set(now);
-                if (to) next.add(key);
-                else next.delete(key);
-                return next;
-              });
+            const unfolded = !!under && (folding.get(key) ?? isOpen(row));
+            const fold = (to = !unfolded) => setFolding((now) => new Map(now).set(key, to));
             return (
               <li key={key}>
                 {under ? (

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type ActivityRow, type Who, activity, doneTasks, listed, seeing, talkedToLast } from "./activity.ts";
+import { type ActivityRow, type Who, activity, doneTasks, joinable, listed, seeing, talkedToLast } from "./activity.ts";
 import type { ChatSummary, InboxItem, TaskSummary } from "./api.ts";
 import { type Answering, NEW_AGENT, asked } from "./chat.ts";
 
@@ -157,38 +157,52 @@ test("where a task stands follows from its step, its conversations and its Inbox
   expect(state([ended], true, [item])).toEqual(["waiting", "items"]);
 });
 
-test("a task that's done leaves Activity once it's seen, for the list of done tasks", () => {
+test("a task that's done stays in Activity among what's done, and is in the list of done tasks", () => {
   const chats = [onTask(chat("1", 100, null, 110)), chat("2", 200, null, 210)];
   const unseen = { since: 0, at: {} };
   const tasks = (t: TaskSummary) => [t];
-  // Its steps done: listed as finished until it's seen.
+  // Its steps done: finished until it's seen, then done, and still listed.
   let rows = activity(chats, [], "/a", unseen, { tasks: tasks(task("t", true)) });
   expect(rows.map((r) => [r.id, r.state])).toEqual([["2", "finished"], ["1", "finished"]]);
-  expect(doneTasks(tasks(task("t", true)), rows)).toEqual([]);
   rows = activity(chats, [], "/a", undefined, { tasks: tasks(task("t", true)) });
-  expect(rows.map((r) => r.id)).toEqual(["2"]);
-  expect(doneTasks(tasks(task("t", true)), rows).map((d) => d.id)).toEqual(["t"]);
+  expect(rows.map((r) => [r.id, r.state])).toEqual([["2", "done"], ["1", "done"]]);
+  expect(doneTasks(tasks(task("t", true))).map((d) => d.id)).toEqual(["t"]);
 
-  // Marked done, with its step skipped: it leaves at once, its conversations with it.
+  // Marked done, with its step skipped: done at once, and still listed.
   const marked: TaskSummary = { ...task("t", false), done: 9, steps: [{ ...task("t", false).steps[0], skipped: 9 }] };
   rows = activity(chats, [], "/a", unseen, { tasks: tasks(marked) });
-  expect(rows.map((r) => r.id)).toEqual(["2"]);
-  expect(doneTasks(tasks(marked), rows)).toEqual([marked]);
-  // Still at work (it was asked on another device, say): it stays until it isn't.
-  rows = activity(chats, [{ ...writing("/a", "1", 120), task: "t", step: "s" }], "/a", unseen, { tasks: tasks(marked) });
-  expect(rows.map((r) => [r.id, r.state])).toContainEqual(["1", "working"]);
-  expect(doneTasks(tasks(marked), rows)).toEqual([]);
-  // An open one is in Activity only.
-  expect(doneTasks(tasks(task("t", false)), [])).toEqual([]);
+  expect(rows.map((r) => [r.id, r.state])).toContainEqual(["1", "done"]);
+  expect(doneTasks(tasks(marked))).toEqual([marked]);
+  // The sidebar lists the last done rows only: it leaves as newer work pushes it out.
+  const newer = Array.from({ length: 8 }, (_, n) => chat(`n${n}`, 300 + n, null, 310 + n));
+  rows = activity([...chats, ...newer], [], "/a", undefined, { tasks: tasks(marked) });
+  expect(listed(rows).rows.map((r) => r.id)).not.toContain("1");
+  // An open one isn't done.
+  expect(doneTasks(tasks(task("t", false)))).toEqual([]);
 });
 
 test("done tasks are listed the last done first", () => {
   const at = (id: string, done: number): TaskSummary => ({ ...task(id, false), done });
   const stepDone = { ...task("s", true), made: 2 };
-  expect(doneTasks([at("old", 3), at("new", 9), stepDone], []).map((d) => d.id)).toEqual(["new", "s", "old"]);
+  expect(doneTasks([at("old", 3), at("new", 9), stepDone]).map((d) => d.id)).toEqual(["new", "s", "old"]);
 });
 
 test("a conversation of a task that isn't in the workspace stays a row of its own", () => {
   const rows = activity([onTask(chat("1", 100))], [], "/a", undefined, { tasks: [] });
   expect(rows.map((r) => [r.id, r.of])).toEqual([["1", undefined]]);
+});
+
+test("a conversation can join an open step of an open task, the newest task first", () => {
+  const step = (id: string, done: number | null = null) => ({ id, title: `Step ${id}`, agent: "mail", skill: null, done, result: null, skipped: null });
+  const tasks: TaskSummary[] = [
+    { id: "new", title: "", made: 3, done: null, steps: [step("a", 1), step("b"), step("c")] },
+    { id: "one", title: "Reply", made: 2, done: null, steps: [step("s")] },
+    { id: "done", title: "Old", made: 1, done: 5, steps: [step("x")] },
+  ];
+  expect(joinable(tasks)).toEqual([
+    { on: { task: "new", step: "b" }, title: "Untitled", step: "Step b" },
+    { on: { task: "new", step: "c" }, title: "Untitled", step: "Step c" },
+    { on: { task: "one", step: "s" }, title: "Reply", step: null },
+  ]);
+  expect(joinable(tasks, 1).map((j) => j.on.task)).toEqual(["new", "new"]);
 });

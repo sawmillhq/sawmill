@@ -661,6 +661,20 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* A task of several steps: its line, and under it its conversations. */
+.chat-task-steps {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.chat-task-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
 .chat-task-title {
   flex: 1;
   overflow: hidden;
@@ -753,8 +767,19 @@
   background: var(--hover);
 }
 
+/* The one showing, as the sidebar marks what's open; its line says "Showing". */
 .chat-task-row.selected {
   background: var(--selected);
+  cursor: default;
+}
+
+.chat-task-row.selected .chat-task-row-title {
+  font-weight: 500;
+}
+
+.chat-task-chats-title {
+  margin: 4px 6px 2px;
+  font-weight: 500;
 }
 
 .chat-task-row-title {

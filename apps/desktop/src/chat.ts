@@ -176,6 +176,8 @@ export interface Answering {
   /** The task and step it works on, when that's known as it starts. */
   task?: string | null;
   step?: string | null;
+  /** The Inbox item of its agent it was started about, by id, if any. */
+  item?: string | null;
   turn: ChatTurn;
   /** What it asks to do on this device, waiting for the person's yes. */
   asking: ChatAsking[];

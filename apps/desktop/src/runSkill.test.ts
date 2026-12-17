@@ -116,6 +116,8 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           startWith,
           onStarted: noop,
           onShowing: noop,
+          tasks: [],
+          onJoined: noop,
           taskTop: (on: OnTask, working: boolean) =>
             createElement(TaskTop, {
               on,
@@ -182,13 +184,13 @@ it("shows all of a task of one step at the top of its conversation: where it sta
   await vi.waitFor(() => expect(top()?.querySelector("button")?.textContent).toBe("Mark as done"));
 });
 
-it("lists all of a task's conversations at the top of each, the open one marked, so the list stays the same", () => {
+it("lists all of a task's conversations at the top of each, the open one marked, so the list stays the same, with several steps too", () => {
   const one: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
   const row = (id: string, title: string, asked: number) =>
     ({ id, title, agent: "mail", asked, answered: asked, task: "t1", step: "s1", failed: false, state: "done" }) as const;
   const chats = [row("3", "Send the declines", 3), row("1", "Run skill “Triage”", 1)];
   const onOpenChat = vi.fn();
-  const top = (chat: string) =>
+  const top = (chat: string, task: TaskSummary = one) =>
     act(() =>
       root.render(
         createElement(
@@ -197,7 +199,7 @@ it("lists all of a task's conversations at the top of each, the open one marked,
           createElement(TaskTop, {
             on: { task: "t1", step: "s1" },
             working: false,
-            task: one,
+            task,
             row: undefined,
             chats,
             chat,
@@ -226,4 +228,11 @@ it("lists all of a task's conversations at the top of each, the open one marked,
   top("1");
   expect(titles()).toEqual(["Send the declines", "Run skill “Triage”"]);
   expect(marked()).toEqual(["Run skill “Triage”"]);
+  // The one showing says so.
+  expect(rows()[1].textContent).toContain("Showing");
+
+  // A task of several steps lists them too, each with its step.
+  top("3", TASK);
+  expect(titles()).toEqual(["Send the declines", "Run skill “Triage”"]);
+  expect(rows()[0].textContent).toContain("Triage · Showing");
 });

@@ -94,6 +94,10 @@ export interface ChatSummary {
   /** The task and step it works on, by id; missing: none. */
   task?: string | null;
   step?: string | null;
+  /** The Inbox item of its agent it was started about, by id; missing: none. */
+  item?: string | null;
+  /** The Inbox items its agent reported in it, by id: answers to them carry on here. */
+  reported?: string[];
   /** Its last answer failed or was stopped. */
   failed?: boolean;
 }

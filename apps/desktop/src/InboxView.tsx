@@ -38,7 +38,9 @@ import {
   type InboxLayout,
   type ItemAnswer,
   type ItemRef,
+  type Chosen,
   type Picks,
+  answerOf,
   answersFor,
   chosenIn,
   decisionOf,
@@ -50,7 +52,6 @@ import {
   keyAction,
   oneStep,
   pickKey,
-  saidOf,
   sameItem,
   shownOne,
   stepFrom,
@@ -74,8 +75,10 @@ interface InboxViewProps {
   onAnswer: (answers: ItemAnswer[]) => void;
   /** Take back the answers just sent, while they can be; undefined when there are none. */
   onUndo?: () => void;
-  /** Start a chat with an item's agent, about the item. */
+  /** Chat with an item's agent about the item: in the chat it has, or a new one. */
   onChat: (item: InboxItem) => void;
+  /** Whether the item has a chat already. */
+  hasChat: (item: InboxItem) => boolean;
   /** Open a page the open item is about. */
   onOpenPage: (id: string) => void;
   onOpenLink: (href: string) => void;
@@ -109,7 +112,7 @@ export function InboxView(props: InboxViewProps) {
   }, [itemAt]);
   // What's chosen in the decisions the person touched, in the list and in an item opened from it.
   const [picks, setPicks] = useState<Picks>({});
-  const onPick = (item: InboxItem, options: string[]) => setPicks((now) => ({ ...now, [pickKey(item)]: options }));
+  const onPick = (item: InboxItem, pick: Chosen) => setPicks((now) => ({ ...now, [pickKey(item)]: pick }));
   // Done on another device, or withdrawn by its agent: back to the list, or
   // one at a time to the item that took its place.
   const openGone = !!open && !items.some((item) => sameItem(item, open));
@@ -144,7 +147,7 @@ export function InboxView(props: InboxViewProps) {
   const sentFrom = useRef<string | null>(null);
   const act = (action: InboxAction) => {
     if (action.kind === "move") setCursor(itemKey(action.to));
-    else if (action.kind === "pick") onPick(action.item, action.options);
+    else if (action.kind === "pick") onPick(action.item, action.pick);
     else if (action.kind === "send") {
       sentFrom.current = cursor;
       onAnswer(action.answers);
@@ -208,7 +211,7 @@ export function InboxView(props: InboxViewProps) {
   }
 
   const all = answersFor(listed, picks);
-  const unchosen = all.answers.filter((answer) => !answer.options.length).length;
+  const unchosen = all.answers.filter((answer) => !answer.options.length && !answer.other).length;
   if (items.length === 0) {
     return <InboxOverview overview={overview(props.tasks, props.rows)} onOpenTask={props.onOpenTask} />;
   }
@@ -222,11 +225,12 @@ export function InboxView(props: InboxViewProps) {
         from={from(item)}
         // Grouped, the line above says it.
         task={grouping ? undefined : taskOf(item, props.tasks)?.title}
-        chosen={decision ? chosenIn(item, decision, picks) : []}
+        chosen={decision ? chosenIn(item, decision, picks) : { options: [] }}
+        hasChat={props.hasChat(item)}
         focused={itemKey(item) === cursor}
         onOpen={() => onOpen(ref)}
-        onPick={(options) => onPick(item, options)}
-        onAnswer={(options) => decision && onAnswer([{ ...ref, options, said: saidOf(decision, options), task: item.task, step: item.step }])}
+        onPick={(pick) => onPick(item, pick)}
+        onAnswer={(pick) => decision && onAnswer([answerOf(item, decision, pick)])}
         onChat={() => onChat(item)}
         onDone={() => onDone(ref)}
         onOpenLink={props.onOpenLink}
@@ -360,6 +364,7 @@ function ItemView({
   onDone,
   onAnswer,
   onChat,
+  hasChat,
   onOpenPage,
   onOpenLink,
   onOpenTask,
@@ -372,7 +377,7 @@ function ItemView({
   /** The task it came from, if it's still there. */
   task: TaskSummary | null;
   picks: Picks;
-  onPick: (item: InboxItem, options: string[]) => void;
+  onPick: (item: InboxItem, pick: Chosen) => void;
   /** One at a time: where the item is among them, and the one a step away, if any. */
   one?: { at: number; of: number; step: (step: -1 | 1) => InboxItem | null };
 }) {
@@ -399,7 +404,7 @@ function ItemView({
           </button>
         )}
         <button className="button" onClick={() => onChat(item)}>
-          <MessageSquare size={15} aria-hidden /> Chat with {from.name}
+          <MessageSquare size={15} aria-hidden /> {hasChat(item) ? "Back to the chat" : `Chat with ${from.name}`}
         </button>
         <button
           // With something to answer, that is what the item is for.
@@ -462,8 +467,8 @@ function ItemView({
           decision={decision}
           chosen={chosenIn(item, decision, picks)}
           to={from.name}
-          onPick={(options) => onPick(item, options)}
-          onAnswer={(options) => onAnswer([{ ...ref, options, said: saidOf(decision, options), task: item.task, step: item.step }])}
+          onPick={(pick) => onPick(item, pick)}
+          onAnswer={(pick) => onAnswer([answerOf(item, decision, pick)])}
         />
       )}
     </article>
