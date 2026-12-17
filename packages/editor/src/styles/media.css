@@ -15,6 +15,8 @@
 .page-editor .ProseMirror .page-image img { display: block; max-width: 100%; cursor: grab; }
 .page-editor .ProseMirror .page-image-sized img { width: 100%; }
 .page-editor .ProseMirror .page-image.ProseMirror-selectednode .page-image-frame { outline: 2px solid var(--page-accent); outline-offset: 2px; }
+/* The tools, handles and crop marks sit on a picture, not on the page, so
+   their dark glass and light marks stay the same in both themes. */
 .page-image-tools {
   position: absolute;
   top: 6px;
@@ -235,6 +237,7 @@
 .page-image-crop-area { position: relative; user-select: none; }
 .page-image-crop-area img { display: block; max-width: min(calc(90vw - 96px), 1200px); max-height: calc(100vh - 240px); }
 .page-image-crop-shade { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* Shade and outline over the picture: fixed in both themes, as above. */
 .page-image-crop-hole { position: absolute; box-shadow: 0 0 0 9999px rgb(12 20 38 / 0.65); }
 .page-image-crop-box { position: absolute; outline: 1px solid rgb(241 241 234 / 0.7); cursor: move; touch-action: none; }
 .page-image-crop-circle { border-radius: 50%; }
