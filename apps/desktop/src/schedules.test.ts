@@ -90,7 +90,7 @@ describe("when a schedule is due", () => {
 });
 
 describe("which schedules start", () => {
-  const mine = (over: Partial<Schedule> = {}): Scheduled => ({ space: "/a", agent: "mail", schedule: schedule(over) });
+  const mine = (over: Partial<Schedule> = {}): Scheduled => ({ workspace: "/a", agent: "mail", schedule: schedule(over) });
 
   it("starts nothing for a schedule it sees for the first time", () => {
     const first = due([mine()], {}, at(10, 9));

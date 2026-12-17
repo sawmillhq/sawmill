@@ -21,7 +21,7 @@ import { log } from "./devlog.ts";
 import type { PageViewHandle } from "./PageView.tsx";
 import { PageIconControl, usePageIcon } from "./IconPicker.tsx";
 import { type Point, Popover } from "./Popover.tsx";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 import { useTabDrag } from "./tabDrag.ts";
 import { TableView } from "./TableView.tsx";
 import { useDatabase } from "./useDatabase.ts";
@@ -87,7 +87,7 @@ export function DatabasePageView({
   onPeekPage?: (id: string) => void;
   ref?: Ref<PageViewHandle>;
 }) {
-  const api = useSpace();
+  const api = useWorkspace();
   const [info, setInfo] = useState(initial.database);
   const [title, setTitle] = useState(initial.title);
   const titleSaved = useRef(initial.title);
@@ -304,7 +304,7 @@ function DatabasePicker({
   onError: (message: string) => void;
 }) {
   const [list, setList] = useState<DatabaseSummary[] | null>(null);
-  const api = useSpace();
+  const api = useWorkspace();
   useEffect(() => {
     api.db
       .list()

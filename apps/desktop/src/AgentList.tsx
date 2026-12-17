@@ -173,19 +173,19 @@ export function AgentList({ workspace, agents, pages, open, selected, onSelect, 
 
   return (
     <section className="agents" aria-label="Agents" ref={section}>
-      <div className="space-header">
+      <div className="section-header">
         <button
-          className="space-toggle"
+          className="section-toggle"
           aria-expanded={expanded}
           onClick={() => agentsOpen.set(expanded ? "off" : "on")}
         >
-          <span className="space-chevron" aria-hidden>
+          <span className="section-chevron" aria-hidden>
             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </span>
           <Bot className="section-icon" size={16} aria-hidden />
-          <span className="space-name">Agents</span>
+          <span className="section-name">Agents</span>
         </button>
-        {newAgent("icon-button space-action", <Plus size={15} />)}
+        {newAgent("icon-button section-action", <Plus size={15} />)}
       </div>
       {expanded && (
         <ul className="tree-level">

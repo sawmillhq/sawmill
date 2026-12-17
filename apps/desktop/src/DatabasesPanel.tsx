@@ -7,13 +7,13 @@ import { Check, Copy, Database as DatabaseIcon, Plus, Trash2, X } from "lucide-r
 import { type Database, type DatabaseSummary, failed } from "./api.ts";
 import { log } from "./devlog.ts";
 import { ask } from "./Dialogs.tsx";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 import { TableView } from "./TableView.tsx";
 import { useDatabase } from "./useDatabase.ts";
 
 export function DatabasesPanel() {
-  const space = useSpace();
-  const dbApi = space.db;
+  const workspace = useWorkspace();
+  const dbApi = workspace.db;
   const [list, setList] = useState<DatabaseSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setErrorState] = useState<string | null>(null);
@@ -42,9 +42,9 @@ export function DatabasesPanel() {
 
   useEffect(() => {
     void refreshList();
-    const unlisten = space.onChanged(() => void refreshList());
+    const unlisten = workspace.onChanged(() => void refreshList());
     return () => void unlisten.then((f) => f());
-  }, [space, refreshList]);
+  }, [workspace, refreshList]);
 
   const create = async () => {
     try {

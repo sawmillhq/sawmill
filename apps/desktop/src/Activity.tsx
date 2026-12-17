@@ -12,11 +12,11 @@ import { chatWhen } from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { activityListOpen } from "./preferences.ts";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 
-/** Sawyer's picture, or an agent's of the workspace below `SpaceContext`. */
+/** Sawyer's picture, or an agent's of the workspace below `WorkspaceContext`. */
 export function WhoIcon({ agents, who, size }: { agents: AgentSummary[]; who: Who; size: number }) {
-  const workspace = useContext(SpaceContext);
+  const workspace = useContext(WorkspaceContext);
   const agent = agentOf(agents, who);
   return agent && workspace ? (
     <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={size} />
@@ -117,15 +117,15 @@ export function ActivityList({
   };
   return (
     <section className="activity" aria-label="Activity">
-      <div className="space-header">
-        <button className="space-toggle" aria-expanded={expanded} onClick={() => activityListOpen.set(expanded ? "off" : "on")}>
+      <div className="section-header">
+        <button className="section-toggle" aria-expanded={expanded} onClick={() => activityListOpen.set(expanded ? "off" : "on")}>
           {(rows.length > 0 || done.count > 0) && (
-            <span className="space-chevron" aria-hidden>
+            <span className="section-chevron" aria-hidden>
               {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             </span>
           )}
           <ActivityIcon className="section-icon" size={16} aria-hidden />
-          <span className="space-name">Activity</span>
+          <span className="section-name">Activity</span>
         </button>
         {!expanded && (
           <span className="activity-signs">

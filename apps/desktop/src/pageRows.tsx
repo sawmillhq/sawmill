@@ -72,7 +72,7 @@ export const inRowControl = (target: EventTarget) => !!(target as HTMLElement).c
  * Page `page`'s menu, acting through `PageRowsContext`: in the title bar,
  * and on a row. `rename` is where its title is edited.
  */
-export function SpacePageMenu({
+export function WorkspacePageMenu({
   page,
   rename,
   inNewTab = false,
@@ -97,7 +97,7 @@ export function SpacePageMenu({
       pages={shared.pages}
       agents={shared.agents}
       folders={shared.folders}
-      space={workspace}
+      workspace={workspace}
       favorite={workspace.favorites.includes(page.id)}
       locked={lock?.locked}
       actions={{
@@ -118,7 +118,7 @@ export function SpacePageMenu({
 export function RowPageMenu({ rows, rowKey, page }: { rows: RowMenus; rowKey: string; page: PageSummary }) {
   const open = rows.menu?.key === rowKey;
   return (
-    <SpacePageMenu
+    <WorkspacePageMenu
       page={page}
       rename={() => rows.setRenaming(rowKey)}
       inNewTab
@@ -131,7 +131,7 @@ export function RowPageMenu({ rows, rowKey, page }: { rows: RowMenus; rowKey: st
 }
 
 /** Agent `agent`'s menu, acting through `PageRowsContext`. `rename` is where its name is edited. */
-export function SpaceAgentMenu({
+export function WorkspaceAgentMenu({
   agent,
   rename,
   inNewTab = false,
@@ -162,7 +162,7 @@ export function SpaceAgentMenu({
 export function RowAgentMenu({ rows, rowKey, agent }: { rows: RowMenus; rowKey: string; agent: AgentSummary }) {
   const open = rows.menu?.key === rowKey;
   return (
-    <SpaceAgentMenu
+    <WorkspaceAgentMenu
       agent={agent}
       rename={() => rows.setRenaming(rowKey)}
       inNewTab

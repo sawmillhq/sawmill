@@ -11,7 +11,7 @@ import { SkillSchedule } from "./SkillSchedule.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const SPACE = "/spaces/team";
+const WORKSPACE = "/workspaces/team";
 const scheduled: Schedule = {
   skill: "triage",
   days: ["mon"],
@@ -68,7 +68,7 @@ function newSchedule() {
   act(() =>
     root.render(
       createElement(NewSchedule, {
-        workspace: { path: SPACE, name: "Team", deviceId: "mac" } as WorkspaceInfo,
+        workspace: { path: WORKSPACE, name: "Team", deviceId: "mac" } as WorkspaceInfo,
         agents: [agent([])],
         pages: [triage],
         onSaved: noop,
@@ -113,7 +113,7 @@ it("saves the prompt on a skill's page once, when it's left", async () => {
   act(() =>
     root.render(
       createElement(SkillSchedule, {
-        space: SPACE,
+        workspace: WORKSPACE,
         here: "mac",
         agent: agent([scheduled]),
         skill: "triage",
@@ -137,7 +137,7 @@ it("saves a changed time on a skill's page when its field is left", async () => 
   act(() =>
     root.render(
       createElement(SkillSchedule, {
-        space: SPACE,
+        workspace: WORKSPACE,
         here: "mac",
         agent: agent([scheduled]),
         skill: "triage",

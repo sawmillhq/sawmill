@@ -13,7 +13,7 @@ import type { Reader } from "@sawmill/editor";
 import { imageUrl } from "./pageAssets.ts";
 import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 import { finishTask, markDone, reopenTask } from "./taskActions.ts";
 import { TaskSteps } from "./TaskSteps.tsx";
 
@@ -60,7 +60,7 @@ export function TaskView({
   linkable: Linkable;
   reader: Reader;
   onChat: Parameters<typeof TaskSteps>[0]["onChat"];
-  /** A step or the task was said to be done, or it was opened again: the space is read again. */
+  /** A step or the task was said to be done, or it was opened again: the workspace is read again. */
   onChanged: () => void;
   onOpenItem: (item: InboxItem) => void;
   onOpenLink: (href: string) => void;
@@ -68,7 +68,7 @@ export function TaskView({
   /** It's on screen. */
   onLoaded?: () => void;
 }) {
-  const api = useSpace();
+  const api = useWorkspace();
   // What its agents wrote in it; null until it's read.
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
@@ -80,7 +80,7 @@ export function TaskView({
     return () => void (current = false);
   }, [api.workspace, task.id, diskVersion]);
   useEffect(() => onLoaded?.(), [onLoaded]);
-  const space = api.workspace;
+  const workspace = api.workspace;
   const done = task.steps.filter((s) => s.done !== null).length;
   const agentsOf = [...new Set(task.steps.map((s) => s.agent).filter((a): a is string => !!a))];
   const state = row && !taskDone(task) ? row.state : null;
@@ -101,18 +101,18 @@ export function TaskView({
           </p>
         </div>
         {task.done !== null ? (
-          <button className="button" title="Open this task again, with the steps that were skipped" onClick={() => reopenTask(space, task.id, onChanged, onError)}>
+          <button className="button" title="Open this task again, with the steps that were skipped" onClick={() => reopenTask(workspace, task.id, onChanged, onError)}>
             Reopen
           </button>
         ) : (
           !taskDone(task) && (
-            <button className="button" title="Say this task is finished: the steps left are skipped" onClick={() => void finishTask(space, task, { items: items.length, chats }, onChanged, onError)}>
+            <button className="button" title="Say this task is finished: the steps left are skipped" onClick={() => void finishTask(workspace, task, { items: items.length, chats }, onChanged, onError)}>
               Mark as done
             </button>
           )
         )}
       </header>
-      <TaskSteps task={task} chats={chats} agents={agents} showing={showing} onChat={onChat} onDone={(on) => markDone(space, on, onChanged, onError)} />
+      <TaskSteps task={task} chats={chats} agents={agents} showing={showing} onChat={onChat} onDone={(on) => markDone(workspace, on, onChanged, onError)} />
       {items.length > 0 && (
         <section className="task-section" aria-label="In the Inbox">
           <h2 className="inbox-group">
@@ -143,7 +143,7 @@ export function TaskView({
             readOnly
             reader={reader}
             onOpenLink={onOpenLink}
-            imageSrc={(src) => imageUrl(space, task.id, src)}
+            imageSrc={(src) => imageUrl(workspace, task.id, src)}
           />
         </section>
       )}

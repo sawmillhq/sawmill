@@ -48,26 +48,27 @@ export function keepLastAgent(workspace: string, agent: string | null) {
   }
 }
 
-const SPACE_KEY = "sawmill.lastSpace";
+// Named from when a workspace was called a space: the name stays, so what was kept still is.
+const WORKSPACE_KEY = "sawmill.lastSpace";
 
 /** The workspace whose page was open last, to start in. */
-export function readLastSpace(): string | null {
+export function readLastWorkspace(): string | null {
   try {
-    return localStorage.getItem(SPACE_KEY);
+    return localStorage.getItem(WORKSPACE_KEY);
   } catch {
     return null;
   }
 }
 
-export function keepLastSpace(workspace: string) {
+export function keepLastWorkspace(workspace: string) {
   try {
-    localStorage.setItem(SPACE_KEY, workspace);
+    localStorage.setItem(WORKSPACE_KEY, workspace);
   } catch {
     // Not kept: the app starts in the first workspace next time.
   }
 }
 
-// Named from when it held whole workspaces, each one below the other in the sidebar.
+// Named from when it held whole spaces (as workspaces were called), each one below the other in the sidebar.
 const COLLAPSED_KEY = "sawmill.collapsedSpaces";
 
 /** The folders whose pages are hidden in the sidebar, by id. */
@@ -103,16 +104,16 @@ export function useCollapsedFolders() {
 
 /**
  * Start where the app was left (`start`: what its selected tab showed,
- * tabs.ts), once `space`'s pages and agents are listed, if it's still
+ * tabs.ts), once `workspace`'s pages and agents are listed, if it's still
  * there. Without one (from before there were tabs), on the page that was
- * open last in `space`, if it's still there, or the agent's page, once the
+ * open last in `workspace`, if it's still there, or the agent's page, once the
  * agents are listed; neither when the conversation filled the window: it
  * starts there then, nor when something was opened meanwhile. True once
- * the space's page list has arrived, and with it the page that was open
+ * the workspace's page list has arrived, and with it the page that was open
  * last.
  */
 export function useStartPlace(
-  space: string,
+  workspace: string,
   pages: PageSummary[] | undefined,
   agents: AgentSummary[] | undefined,
   setMain: Dispatch<SetStateAction<MainPlace | null>>,
@@ -129,12 +130,12 @@ export function useStartPlace(
       return;
     }
     if (chatPlace.get() !== "main") {
-      lastAgent.current = readLastAgent(space);
-      const last = readLastPage(space);
+      lastAgent.current = readLastAgent(workspace);
+      const last = readLastPage(workspace);
       if (!lastAgent.current && last && pages.some((p) => p.id === last)) showLast({ kind: "page", page: last });
     }
     setListed(true);
-  }, [listed, pages, agents, space]);
+  }, [listed, pages, agents, workspace]);
   useEffect(() => {
     const last = lastAgent.current;
     if (!last || !agents) return;
@@ -142,8 +143,8 @@ export function useStartPlace(
     if (agents.some((a) => a.id === last)) showLast({ kind: "agent", agent: last });
     else {
       // It's gone: the last page, then.
-      keepLastAgent(space, null);
-      const page = readLastPage(space);
+      keepLastAgent(workspace, null);
+      const page = readLastPage(workspace);
       if (page && pages?.some((p) => p.id === page)) showLast({ kind: "page", page });
     }
   }, [listed, agents]);
@@ -151,19 +152,19 @@ export function useStartPlace(
 }
 
 /**
- * Notes where the window is in workspace `space` as it changes: the page
+ * Notes where the window is in `workspace` as it changes: the page
  * open (`selected`) and the agent's page open (`agent`).
  */
-export function useKeepPlace(selected: string | null, agent: string | null, space: string) {
+export function useKeepPlace(selected: string | null, agent: string | null, workspace: string) {
   useEffect(() => {
     if (!selected) return;
-    keepLastPage(space, selected);
-    keepLastAgent(space, null);
+    keepLastPage(workspace, selected);
+    keepLastAgent(workspace, null);
   }, [selected]);
   useEffect(() => {
-    if (agent) keepLastAgent(space, agent);
+    if (agent) keepLastAgent(workspace, agent);
   }, [agent]);
-  useEffect(() => keepLastSpace(space), [space]);
+  useEffect(() => keepLastWorkspace(workspace), [workspace]);
 }
 
 /**

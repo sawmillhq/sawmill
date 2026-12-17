@@ -46,15 +46,15 @@ test("highlight splits around the match", () => {
 });
 
 test("a page with an icon shows it", () => {
-  const space = { path: "/work", pages: [{ ...page("r", "Roadmap"), icon: "🚀" }, page("n", "Notes on the roadmap")] };
-  const [titles, text] = searchSections(space, "roadmap", [match("r")]);
+  const workspace = { path: "/work", pages: [{ ...page("r", "Roadmap"), icon: "🚀" }, page("n", "Notes on the roadmap")] };
+  const [titles, text] = searchSections(workspace, "roadmap", [match("r")]);
   expect(titles.results.map((r) => r.pageIcon)).toEqual([{ page: "r", icon: "🚀" }, undefined]);
   expect(text.results[0].pageIcon).toEqual({ page: "r", icon: "🚀" });
 });
 
 test("a database page found by its title shows as a database", () => {
-  const space = { path: "/work", pages: [page("a", "Alpha"), { ...page("d", "Deals"), kind: "database" as const }] };
-  const icons = searchSections(space, "")[0].results.map((r) => [r.title, r.icon]);
+  const workspace = { path: "/work", pages: [page("a", "Alpha"), { ...page("d", "Deals"), kind: "database" as const }] };
+  const icons = searchSections(workspace, "")[0].results.map((r) => [r.title, r.icon]);
   expect(icons).toEqual([["Alpha", "page"], ["Deals", "database"]]);
 });
 

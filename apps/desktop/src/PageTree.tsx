@@ -1,4 +1,4 @@
-// A space's pages in the sidebar, as a tree. Each folder is a section with
+// A workspace's pages in the sidebar, as a tree. Each folder is a section with
 // its row (FolderHeader.tsx) and its pages. Clicking a page opens it and shows
 // the pages inside it; clicking the open page again shows or hides them.
 // Drag a page to move it: onto another page to put it inside, or between
@@ -15,7 +15,7 @@ import { planMove, type PageDrop, type PageMove } from "./pageMoves.ts";
 import { childrenOf } from "./pageTree.ts";
 import { PageIcon } from "./IconPicker.tsx";
 import { inRowControl, type RowMenus, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 import { useFolderDrag } from "./folderOrder.ts";
 import { useTreeDrag, type DropLine, type TreeDrag } from "./treeDrag.tsx";
 import { gapLevel, indexAfter, sideways } from "./treeGaps.ts";
@@ -48,7 +48,7 @@ export function PageTree({
   folderActions,
 }: {
   pages: PageSummary[];
-  /** The space's folders, in order, each a section. */
+  /** The workspace's folders, in order, each a section. */
   folders: FolderInfo[];
   selected: string | null;
   /** The folders whose pages are hidden. */
@@ -97,9 +97,7 @@ export function PageTree({
     const root = tree.current;
     const nav = root?.closest<HTMLElement>(".tree");
     const box = nav?.getBoundingClientRect();
-    // Only within this tree's space: the others' trees are below and above it.
-    const space = root?.closest(".space")?.getBoundingClientRect() ?? box;
-    if (!root || !nav || !box || !space || x < box.left || x > box.right || y > Math.min(box.bottom, space.bottom))
+    if (!root || !nav || !box || x < box.left || x > box.right || y > box.bottom)
       return nowhere;
     const origin = box.top - nav.scrollTop;
     // The folder it's over: the last whose section starts above the pointer.
@@ -179,7 +177,7 @@ export function PageTree({
   };
 
   // The workspace, whose folders these are.
-  const space = useContext(SpaceContext) ?? undefined;
+  const workspace = useContext(WorkspaceContext) ?? undefined;
   const dragged = folders.find((f) => f.id === order.drag?.key);
   return (
     <>
@@ -195,7 +193,7 @@ export function PageTree({
             >
               {folder && (
                 <FolderHeader
-                  space={space ?? ""}
+                  workspace={workspace ?? ""}
                   folder={folder}
                   open={open}
                   only={folders.length < 2}

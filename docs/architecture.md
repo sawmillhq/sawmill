@@ -20,8 +20,8 @@ server, and that server commits each change in the agent's name.
 ## Concepts
 
 A **workspace** is one git repository, divided into **folders**; until
-2026-12-14 the product called it a **space**, and the code still says
-`space` in places (`spaceApi`, `useSpace()`). A **person** is who edits, a **device** is
+2026-12-14 the product called it a **space**, and the Rust side still says
+`space` in places. A **person** is who edits, a **device** is
 an install of the app, and **Sawyer** is the built-in assistant (a chat
 with no agent).
 
@@ -172,13 +172,13 @@ flowchart LR
   windows after the main one ("Open in new window"). `App.tsx` picks the
   workspace the window shows; `WorkspaceView.tsx` holds that workspace's open
   page and the panes, with
-  hooks beside it for what stands on its own (`spaceLists.ts`,
-  `spaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
+  hooks beside it for what stands on its own (`workspaceLists.ts`,
+  `workspaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
   one `Place` (`history.ts`: a page, an agent, the Inbox, Activity, a
   conversation), in tabs (`tabs.ts`), each with its own back and forward;
   `api.ts` wraps every command and event (the databases', agents' and
   AI's in `databaseApi.ts`, `agentApi.ts` and `aiApi.ts` beside it), and
-  `spaceApi(path)` / `useSpace()` scope them to one workspace. Logic sits in plain `.ts` files
+  `workspaceApi(path)` / `useWorkspace()` scope them to one workspace. Logic sits in plain `.ts` files
   beside the components and is unit-tested with Vitest.
 - **The editor** (`packages/editor`): Milkdown/ProseMirror, set up so a
   saved page changes only the lines someone edited
@@ -342,7 +342,7 @@ then asks its agent through the same `chat::ask`.
   (a sync, an agent, another program, the window itself) the watcher sees
   it, the worker waits 300 ms for more and emits `workspace-changed`, and
   the window lists that workspace's pages, agents and Inbox items again
-  (`reload` in `spaceLists.ts`).
+  (`reload` in `workspaceLists.ts`).
 - **The MCP server is another process**, started by Claude Code, which is
   started by the app for each question. Several chats can answer at once,
   each with its own `claude` and its own server.

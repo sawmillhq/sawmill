@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
-import { type AgentSummary, type PageSummary, type WorkspaceInfo, errorText, spaceApi } from "./api.ts";
+import { type AgentSummary, type PageSummary, type WorkspaceInfo, errorText, workspaceApi } from "./api.ts";
 import { ScheduleFields, SchedulePrompt } from "./ScheduleFields.tsx";
 import { cleanTimes, scheduleLabel } from "./schedules.ts";
 
@@ -77,7 +77,7 @@ export function NewSchedule({
     setBusy(true);
     setError(null);
     try {
-      await spaceApi(workspace.path).agents.setSchedule(chosen.agent.id, chosen.skill.id, days, cleanTimes(times), prompt);
+      await workspaceApi(workspace.path).agents.setSchedule(chosen.agent.id, chosen.skill.id, days, cleanTimes(times), prompt);
       onSaved();
       onClose();
     } catch (e) {

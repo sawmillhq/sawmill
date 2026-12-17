@@ -9,16 +9,16 @@ const page = {
 };
 vi.mock("./api.ts", () => ({
   api: {},
-  spaceApi: () => page,
+  workspaceApi: () => page,
   failed: (what: string) => `Couldn't ${what}`,
 }));
 vi.mock("./Dialogs.tsx", () => ({ message: vi.fn() }));
 
-const { spaceActions } = await import("./spaceActions.ts");
+const { workspaceActions } = await import("./workspaceActions.ts");
 
 /** The page actions of workspace "/s", with the open page being "open". */
 const actions = () =>
-  spaceActions("/s", {
+  workspaceActions("/s", {
     flush: async () => void calls.push("flush"),
     reload: async () => (calls.push("reload"), []),
     refresh: async () => [],

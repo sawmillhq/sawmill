@@ -12,29 +12,29 @@ const page = (id: string, parent: string | null = null, kind: PageSummary["kind"
   icon: null,
 });
 
-const space = (path: string, favorites: string[]) => ({ path, name: path, favorites }) as WorkspaceInfo;
+const workspace = (path: string, favorites: string[]) => ({ path, name: path, favorites }) as WorkspaceInfo;
 
 test("favorites show in the order they were added", () => {
   const pages = [page("b1"), page("b2")];
-  expect(favoritePages(space("/b", ["b2", "b1"]), pages).map((f) => f.page.id)).toEqual(["b2", "b1"]);
+  expect(favoritePages(workspace("/b", ["b2", "b1"]), pages).map((f) => f.page.id)).toEqual(["b2", "b1"]);
 });
 
 test("a task isn't a favorite, even one made so before: it's Work's, in Activity", () => {
-  expect(favoritePages(space("/a", ["ep42", "notes"]), [page("ep42", null, "task"), page("notes")]).map((f) => f.page.id)).toEqual(["notes"]);
+  expect(favoritePages(workspace("/a", ["ep42", "notes"]), [page("ep42", null, "task"), page("notes")]).map((f) => f.page.id)).toEqual(["notes"]);
 });
 
 test("a favorite whose page is gone, or whose pages aren't listed yet, doesn't show", () => {
-  expect(favoritePages(space("/a", ["gone", "here"]), [page("here")]).map((f) => f.page.id)).toEqual(["here"]);
-  expect(favoritePages(space("/a", ["here"]), [])).toEqual([]);
+  expect(favoritePages(workspace("/a", ["gone", "here"]), [page("here")]).map((f) => f.page.id)).toEqual(["here"]);
+  expect(favoritePages(workspace("/a", ["here"]), [])).toEqual([]);
 });
 
 test("a favorite knows whether pages are inside it; a database's rows don't count", () => {
   const pages = [page("parent"), page("kid", "parent"), page("db", null, "database"), page("row", "db", "row")];
-  expect(favoritePages(space("/a", ["parent", "db", "row"]), pages).map((f) => f.hasPages)).toEqual([true, false, false]);
+  expect(favoritePages(workspace("/a", ["parent", "db", "row"]), pages).map((f) => f.hasPages)).toEqual([true, false, false]);
 });
 
 test("an agent's skill, or a page under one, names its agent", () => {
   const pages = [{ ...page("skill", null, "skill"), agent: "ag" }, { ...page("under", "skill"), agent: "ag" }, page("plain")];
   const agents = [{ id: "ag", name: "Mail", description: "", icon: null, schedules: [] }];
-  expect(favoritePages(space("/a", ["skill", "under", "plain"]), pages, agents).map((f) => f.agent)).toEqual(["Mail", "Mail", undefined]);
+  expect(favoritePages(workspace("/a", ["skill", "under", "plain"]), pages, agents).map((f) => f.agent)).toEqual(["Mail", "Mail", undefined]);
 });

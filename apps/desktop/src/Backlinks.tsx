@@ -9,13 +9,13 @@ import { type LinkedText, hrefTo } from "./links.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageSection } from "./PageSection.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 
 interface BacklinksProps {
   to: LinkedText;
   /** Changes whenever files changed on disk: read them again. */
   diskVersion: number;
-  /** The space's pages and agents, for the names and icons of what links here. */
+  /** The workspace's pages and agents, for the names and icons of what links here. */
   linkable: Linkable;
   onOpenLink: (href: string) => void;
 }
@@ -31,7 +31,7 @@ interface Shown extends Backlink {
 }
 
 export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksProps) {
-  const api = useSpace();
+  const api = useWorkspace();
   const [links, setLinks] = useState<Backlink[]>([]);
   const key = JSON.stringify(to);
   useEffect(() => {

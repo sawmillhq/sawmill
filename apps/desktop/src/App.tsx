@@ -9,13 +9,13 @@ import type { Mode } from "./modes.ts";
 import { message } from "./Dialogs.tsx";
 import { UpdateDialog } from "./UpdateDialog.tsx";
 import { Welcome } from "./Welcome.tsx";
-import { readLastSpace } from "./windowPlace.ts";
+import { readLastWorkspace } from "./windowPlace.ts";
 import { openedFor, runsSchedules, useWindows } from "./windows.ts";
 import { WorkspaceView } from "./WorkspaceView.tsx";
 
 export function App() {
-  // Every space on this device, opened at start; null until then.
-  const [spaces, setSpaces] = useState<WorkspaceEntry[] | null>(null);
+  // Every workspace on this device, opened at start; null until then.
+  const [workspaces, setWorkspaces] = useState<WorkspaceEntry[] | null>(null);
   // The workspace this window shows: the one it was opened for, or the one
   // last worked in (one that isn't open: the first that is).
   const [chosen, setChosen] = useState<string | null>(null);
@@ -39,19 +39,19 @@ export function App() {
     const shown = api.windowList().then(openedFor, () => null);
     api.openWorkspaces().then(
       async (list) => {
-        setChosen((await shown) ?? readLastSpace());
-        setSpaces(list);
+        setChosen((await shown) ?? readLastWorkspace());
+        setWorkspaces(list);
       },
       (e) => {
         log("error", "ui", `Couldn't open the workspaces: ${errorText(e)}`);
-        setSpaces([]);
+        setWorkspaces([]);
       },
     );
   }, []);
 
   const refresh = useCallback(async () => {
     const list = await api.listWorkspaces();
-    setSpaces(list);
+    setWorkspaces(list);
     return list;
   }, []);
 
@@ -64,7 +64,7 @@ export function App() {
     [refresh],
   );
 
-  const open = spaces?.flatMap((s) => (s.info ? [s.info] : [])) ?? [];
+  const open = workspaces?.flatMap((s) => (s.info ? [s.info] : [])) ?? [];
   const current = open.find((w) => w.path === chosen) ?? open[0];
   // Noted, so that another window asked for it comes forward rather than show it too.
   useEffect(() => {
@@ -79,7 +79,7 @@ export function App() {
     setChosen(path);
   };
 
-  if (!spaces) return <div className="splash" />;
+  if (!workspaces) return <div className="splash" />;
   return (
     <>
       {current ? (
@@ -87,8 +87,8 @@ export function App() {
           // Each workspace starts afresh in the window, with its own tabs and lists.
           key={current.path}
           current={current}
-          spaces={spaces}
-          setSpaces={setSpaces}
+          workspaces={workspaces}
+          setWorkspaces={setWorkspaces}
           refresh={refresh}
           onAdded={opened}
           onSwitch={(path) => void switchTo(path)}

@@ -4,13 +4,13 @@
 // first where that matters, and says in the window's banner what couldn't
 // be done.
 
-import { type WorkspaceEntry, type WorkspaceInfo, type PageSummary, api, failed, spaceApi } from "./api.ts";
+import { type WorkspaceEntry, type WorkspaceInfo, type PageSummary, api, failed, workspaceApi } from "./api.ts";
 import { message } from "./Dialogs.tsx";
 import { importNotice } from "./importing.ts";
 import type { PageMove } from "./pageMoves.ts";
 import type { PageActions } from "./pageRows.tsx";
 
-export interface SpaceActionsDeps {
+export interface WorkspaceActionsDeps {
   /** Save the open page. */
   flush: () => Promise<void> | undefined;
   /** Read the workspace's lists again. */
@@ -27,10 +27,10 @@ export interface SpaceActionsDeps {
   removeOpen: (id: string) => boolean;
 }
 
-/** What's done in workspace `space` (its folder). */
-export function spaceActions(space: string, deps: SpaceActionsDeps) {
+/** What's done in `workspace` (its folder). */
+export function workspaceActions(workspace: string, deps: WorkspaceActionsDeps) {
   const { flush, reload, refresh, updateInfo, setError, show, reread, removeOpen } = deps;
-  const at = spaceApi(space);
+  const at = workspaceApi(workspace);
   /** A page, or a page showing a database: a new one, or `database` when given; at the top of `folder` when given. */
   const create = async (
     parent: string | null,
@@ -112,7 +112,7 @@ export function spaceActions(space: string, deps: SpaceActionsDeps) {
   // Closing, moving, deleting or locating a workspace: save the open page
   // first, so its last edits land where they belong, then list the
   // workspaces again (with none open, the welcome screen shows).
-  const changeSpaces = async (change: () => Promise<unknown>) => {
+  const changeWorkspaces = async (change: () => Promise<unknown>) => {
     try {
       await flush();
       await change();
@@ -124,7 +124,7 @@ export function spaceActions(space: string, deps: SpaceActionsDeps) {
 
   const setFavorite = (id: string, favorite: boolean) =>
     void api
-      .setFavorite(space, id, favorite)
+      .setFavorite(workspace, id, favorite)
       .then(updateInfo, (e) => setError(failed(favorite ? "add it to Favorites" : "take it out of Favorites", e)));
 
   // What a page's menu does, in the title bar and on its row (PageMenu.tsx).
@@ -137,5 +137,5 @@ export function spaceActions(space: string, deps: SpaceActionsDeps) {
     remove: (id) => void (removeOpen(id) || removePage(id)),
   };
 
-  return { create, movePage, importPages, changeSpaces, setFavorite, pageActions };
+  return { create, movePage, importPages, changeWorkspaces, setFavorite, pageActions };
 }

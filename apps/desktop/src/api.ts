@@ -9,7 +9,7 @@ import { type OnTask, taskApi } from "./taskApi.ts";
 import { type AiChoice, type AiChoosable, askApi } from "./aiApi.ts";
 import { type CellValue, type Column, type ColumnChange, type ColumnType, type Related, databaseApi } from "./databaseApi.ts";
 
-// The space's databases, agents, Inbox and AI have files of their own; their types come from here too.
+// The workspace's databases, agents, Inbox and AI have files of their own; their types come from here too.
 export type * from "./agentApi.ts";
 export type * from "./taskApi.ts";
 export type * from "./aiApi.ts";
@@ -74,7 +74,7 @@ export interface CloudFolders {
   workspaces: FoundWorkspace[];
 }
 
-/** A workspace this device knows: a space in the sidebar. */
+/** A workspace this device knows: a workspace in the sidebar. */
 /** A window and the workspace it shows: none yet while it starts. */
 export interface ShownWindow {
   label: string;
@@ -84,13 +84,13 @@ export interface ShownWindow {
 }
 
 export interface WorkspaceEntry {
-  /** As the app opened it, when it's open: what names the space in every call. */
+  /** As the app opened it, when it's open: what names the workspace in every call. */
   path: string;
   /** Read fresh when the folder is there, else the name last seen. */
   name: string;
   /** The folder is gone or no longer holds a workspace: offer "Locate…". */
   missing: boolean;
-  /** The space as it's open; null while it's closed (missing, or it didn't open). */
+  /** The workspace as it’s open; null while it's closed (missing, or it didn't open). */
   info: WorkspaceInfo | null;
   /** Milliseconds since the Unix epoch. */
   lastOpened: number;
@@ -130,7 +130,7 @@ export interface FolderInfo {
   icon: string | null;
 }
 
-/** Something deleted, in a space's Trash (src-tauri/src/trash.rs). */
+/** Something deleted, in a workspace's Trash (src-tauri/src/trash.rs). */
 export interface TrashItem {
   /** What names it, to restore it or delete it forever. */
   key: string;
@@ -298,7 +298,7 @@ export interface GitHubAccess {
   allRepositories: boolean;
   /** Install it, or choose its repositories. */
   manageUrl: string;
-  /** Organizations it's installed on, where new spaces can go too. */
+  /** Organizations it's installed on, where new workspaces can go too. */
   organizations: GitHubOrganization[];
   /** Install it on another account, such as an organization the user owns. */
   installUrl: string;
@@ -349,9 +349,9 @@ interface CreatedRepo {
   manageUrl: string;
 }
 
-/** What concerns the app as a whole: the list of spaces, making and joining them, GitHub. */
+/** What concerns the app as a whole: the list of workspaces, making and joining them, GitHub. */
 export const api = {
-  /** Open every space on this device's list that isn't open yet; the list, in the sidebar's order. */
+  /** Open every workspace on this device's list that isn't open yet; the list, in the sidebar's order. */
   openWorkspaces: () => invoke<WorkspaceEntry[]>("open_workspaces"),
   /**
    * Whether to ask before opening this folder: it holds a workspace that
@@ -359,7 +359,7 @@ export const api = {
    */
   workspaceAsksTrust: (path: string) => invoke<boolean>("workspace_asks_trust", { path }),
   /**
-   * Open a space and add it to the list (or open it again where it was).
+   * Open a workspace and add it to the list (or open it again where it was).
    * `trusted`: the person agreed to open a workspace from elsewhere; a
    * folder the person chose goes through `openFolder` (trust.ts) instead.
    */
@@ -378,7 +378,7 @@ export const api = {
   setPersonName: (name: string) => invoke<void>("set_person_name", { name }),
   /** Known workspaces, in the sidebar's order, with what's open. */
   listWorkspaces: () => invoke<WorkspaceEntry[]>("list_workspaces"),
-  /** Add a page to this person's favorites in a space, on all their devices, or take it off them. */
+  /** Add a page to this person's favorites in a workspace, on all their devices, or take it off them. */
   setFavorite: (workspace: string, page: string, favorite: boolean) =>
     invoke<WorkspaceInfo>("set_favorite", { workspace, page, favorite }),
   /** Take a workspace off the list; its files stay where they are. */
@@ -428,27 +428,27 @@ export const api = {
   videoFullscreen: (on: boolean) => invoke<void>("video_fullscreen", { on }),
 };
 
-const spaces = new Map<string, ReturnType<typeof makeSpaceApi>>();
+const workspaces = new Map<string, ReturnType<typeof makeWorkspaceApi>>();
 
 /**
- * What concerns one space, named by its folder (`WorkspaceInfo.path`): its
- * pages, databases, chats and sync. The same object each time for a space,
+ * What concerns one workspace, named by its folder (`WorkspaceInfo.path`): its
+ * pages, databases, chats and sync. The same object each time for a workspace,
  * so it can be a dependency of an effect.
  */
-export function spaceApi(workspace: string) {
-  let found = spaces.get(workspace);
-  if (!found) spaces.set(workspace, (found = makeSpaceApi(workspace)));
+export function workspaceApi(workspace: string) {
+  let found = workspaces.get(workspace);
+  if (!found) workspaces.set(workspace, (found = makeWorkspaceApi(workspace)));
   return found;
 }
 
-export type SpaceApi = ReturnType<typeof spaceApi>;
+export type WorkspaceApi = ReturnType<typeof workspaceApi>;
 
-/** A command of one space: its folder goes with the arguments. */
+/** A command of one workspace: its folder goes with the arguments. */
 export type Call = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-/** Save a file in a page's or an agent's `assets/`, or the space's own; returns the link to it. */
+/** Save a file in a page's or an agent's `assets/`, or the workspace's own; returns the link to it. */
 export type AddAsset = (file: File, to: { page?: string; agent?: string }) => Promise<string>;
 
-function makeSpaceApi(workspace: string) {
+function makeWorkspaceApi(workspace: string) {
   const call: Call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { workspace, ...args });
   // A file's bytes go as the body, so what else the command needs goes in headers.
   const addAsset: AddAsset = async (file, to) =>
@@ -457,7 +457,7 @@ function makeSpaceApi(workspace: string) {
     });
   const api = {
     workspace,
-    /** The space, read fresh: a sync may have renamed it. */
+    /** The workspace, read fresh: a sync may have renamed it. */
     workspaceInfo: () => call<WorkspaceInfo>("workspace_info"),
     showWorkspaceFolder: () => call<void>("show_workspace_folder"),
     /** A new window of the device's terminal, in the workspace's folder. */
@@ -485,7 +485,7 @@ function makeSpaceApi(workspace: string) {
     githubCreateRepo: (repo: string, owner: string | null) => call<CreatedRepo>("github_create_repo", { repo, owner }),
     syncStatus: () => call<SyncStatus | null>("sync_status"),
     syncNow: () => call<void>("sync_now"),
-    /** Files changed on disk in this space: a sync pulled changes in, or another program edited them. */
+    /** Files changed on disk in this workspace: a sync pulled changes in, or another program edited them. */
     onChanged: (handler: () => void): Promise<UnlistenFn> =>
       listen<string>("workspace-changed", (e) => e.payload === workspace && handler()),
     listPages: () => call<PageSummary[]>("list_pages"),
@@ -581,7 +581,7 @@ function makeSpaceApi(workspace: string) {
     resolveConflict: (id: string, index: number, keep: number) => call<Page>("resolve_conflict", { id, index, keep }),
   };
   /**
-   * Chats with Sawyer or the space's agents, kept on this device
+   * Chats with Sawyer or the workspace's agents, kept on this device
    * (src-tauri/src/chat.rs). Several can be answering at once.
    */
   const chatApi = {
@@ -729,10 +729,10 @@ export const updates = {
 const listenHere: typeof listen = (event, handler) => getCurrentWebviewWindow().listen(event, handler);
 
 export const events = {
-  /** A space's sync status changed. */
+  /** A workspace's sync status changed. */
   onSyncStatus: (handler: (workspace: string, status: SyncStatus) => void): Promise<UnlistenFn> =>
     listen<{ workspace: string; status: SyncStatus }>("sync-status", (e) => handler(e.payload.workspace, e.payload.status)),
-  /** Files changed on disk in a space: a sync pulled changes in, or another program edited them. */
+  /** Files changed on disk in a workspace: a sync pulled changes in, or another program edited them. */
   onWorkspaceChanged: (handler: (workspace: string) => void): Promise<UnlistenFn> =>
     listen<string>("workspace-changed", (e) => handler(e.payload)),
   /** Where the workspace is kept changed: this device followed a move, or can't yet. */

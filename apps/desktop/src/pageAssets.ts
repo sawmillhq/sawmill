@@ -25,14 +25,14 @@ export function assetPath(pageId: string, src: string): string | null {
   return parts.length ? parts.join("/") : null;
 }
 
-/** The address the editor loads an image in page `pageId` of the space `workspace` from. */
+/** The address the editor loads an image in page `pageId` of the workspace in folder `workspace` from. */
 export function imageUrl(workspace: string, pageId: string, src: string): string {
   const path = assetPath(pageId, src);
   return path === null ? src : fileUrl(workspace, `pages/${path}`);
 }
 
 /**
- * The address of the file at `path` in the space `workspace`: in `pages/`,
+ * The address of the file at `path` in the workspace in folder `workspace`: in `pages/`,
  * or in the workspace's own `assets/` (its icon).
  */
 export function fileUrl(workspace: string, path: string): string {
@@ -43,7 +43,7 @@ export function fileUrl(workspace: string, path: string): string {
 const views = new Map<string, number>();
 
 /**
- * Counts one more view showing the page `key` stands for (its space and id),
+ * Counts one more view showing the page `key` stands for (its workspace and id),
  * and returns what to call when that view closes.
  */
 export function openPageView(key: string): () => void {

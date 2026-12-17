@@ -2,24 +2,24 @@
 // as one, a step the person says is done, and the whole task marked done
 // or opened again.
 import type { ActivityRow } from "./activity.ts";
-import { type OnTask, type PageSummary, type TaskSummary, failed, spaceApi } from "./api.ts";
+import { type OnTask, type PageSummary, type TaskSummary, failed, workspaceApi } from "./api.ts";
 import { log } from "./devlog.ts";
 import { ask } from "./Dialogs.tsx";
 import { taskTitle } from "./schedules.ts";
 
 /** Start `skill` of `agent` as a task of its own, by the person: `then` gets the step its conversation works on. */
-export function startSkill(space: string, agent: string, skill: PageSummary, then: (task: OnTask) => void, setError: (message: string) => void) {
+export function startSkill(workspace: string, agent: string, skill: PageSummary, then: (task: OnTask) => void, setError: (message: string) => void) {
   log("info", "agents", `Running skill ${skill.id} of agent ${agent}`);
-  spaceApi(space)
+  workspaceApi(workspace)
     .tasks.start(agent, skill.id, taskTitle(skill.title), false)
     .then(then, (e) => setError(failed("start the skill", e)));
 }
 
-/** The person says the step `on` of a task in `space` is done; the space is read again after. */
-export function markDone(space: string, on: OnTask, reload: (space: string) => unknown, setError: (message: string) => void) {
-  spaceApi(space)
+/** The person says the step `on` of a task in `workspace` is done; the workspace is read again after. */
+export function markDone(workspace: string, on: OnTask, reload: (workspace: string) => unknown, setError: (message: string) => void) {
+  workspaceApi(workspace)
     .tasks.done(on)
-    .then(() => reload(space), (e) => setError(failed("mark it done", e)));
+    .then(() => reload(workspace), (e) => setError(failed("mark it done", e)));
 }
 
 /** "its 2 Inbox items leave the Inbox, and the conversation at work on it is stopped": what marking a task done ends besides. */
@@ -34,23 +34,23 @@ export function whatEnds(items: number, working: number): string | null {
 }
 
 /**
- * The person marks `task` of `space` done, whatever its steps say: asked
+ * The person marks `task` of `workspace` done, whatever its steps say: asked
  * first when it ends something still open (its `items` in the Inbox, its
- * `chats` at work on this device, which are stopped). The space is read
+ * `chats` at work on this device, which are stopped). The workspace is read
  * again after.
  */
 export async function finishTask(
-  space: string,
+  workspace: string,
   task: TaskSummary,
   open: { items: number; chats: ActivityRow[] },
-  reload: (space: string) => unknown,
+  reload: (workspace: string) => unknown,
   setError: (message: string) => void,
 ) {
   const working = open.chats.filter((c) => c.state === "working" || c.state === "waiting");
   const ends = whatEnds(open.items, working.length);
   const title = task.title || "Untitled";
   if (ends && !(await ask(`${ends} The steps not done yet are skipped.`, { title: `Mark “${title}” as done?`, okLabel: "Mark as done" }))) return;
-  const api = spaceApi(space);
+  const api = workspaceApi(workspace);
   try {
     await Promise.all(working.map((c) => api.chat.stop(c.id)));
     await api.tasks.finish(task.id);
@@ -58,12 +58,12 @@ export async function finishTask(
   } catch (e) {
     setError(failed("mark the task as done", e));
   }
-  await reload(space);
+  await reload(workspace);
 }
 
-/** The person opens `task` of `space` again, which was marked done. */
-export function reopenTask(space: string, task: string, reload: (space: string) => unknown, setError: (message: string) => void) {
-  spaceApi(space)
+/** The person opens `task` of `workspace` again, which was marked done. */
+export function reopenTask(workspace: string, task: string, reload: (workspace: string) => unknown, setError: (message: string) => void) {
+  workspaceApi(workspace)
     .tasks.reopen(task)
-    .then(() => reload(space), (e) => setError(failed("open the task again", e)));
+    .then(() => reload(workspace), (e) => setError(failed("open the task again", e)));
 }

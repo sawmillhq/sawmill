@@ -414,12 +414,12 @@ For the `architecture` skill:
   command about one takes `workspace: PathBuf` (its folder, as
   `WorkspaceInfo.path` has it) and finds it with `state.engine(&workspace)`
   or `state.with(...)`; events about one carry it too. In the window, use
-  `useSpace()` (space.ts) rather than `spaceApi(path)` where a component
-  shows the open page's space: `SpaceContext` says which. A command with
+  `useWorkspace()` (workspace.ts) rather than `workspaceApi(path)` where a component
+  shows the open page's space: `WorkspaceContext` says which. A command with
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
 - A window shows one space (`windows.rs`), though every window lists all
-  of them (`useSpaceLists`, for the switch's counts and the schedules):
+  of them (`useWorkspaceLists`, for the switch's counts and the schedules):
   what it shows takes `current`, and the views below `WorkspaceView` take
   that workspace's lists, not records keyed by path. Places and tabs
   carry no space; `readTabs` drops the one older saved tabs have. There can be
@@ -647,7 +647,7 @@ For the `architecture` skill:
   share `ai::ONCE` (`ai_stop`). In the window they live in `answers`
   (ChatPanel.tsx), not in the panel's state, so they outlast a remount
   (the panel is keyed by space).
-- Mounting ChatPanel alone needs `SpaceContext` set and an alias for
+- Mounting ChatPanel alone needs `WorkspaceContext` set and an alias for
   `@tauri-apps/api` too, and `<Dialogs />` beside it to see its questions.
   Alias only what the scratch file imports itself: the app's files find
   their own packages, and a pattern such as `micromark*` also catches the

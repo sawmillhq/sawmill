@@ -13,7 +13,7 @@ import { type ActivityRow, taskDone } from "./activity.ts";
 import { StateSign } from "./Activity.tsx";
 import type { InboxItem, OnTask, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 import { finishTask, markDone, reopenTask } from "./taskActions.ts";
 import { taskStanding } from "./TaskView.tsx";
 
@@ -33,13 +33,13 @@ export interface TaskTopProps {
   onOpenTask: (task: string) => void;
   onOpenChat: (chat: ActivityRow) => void;
   onOpenItem: (item: InboxItem) => void;
-  /** Something of the task was said to be done, or it was opened again: the space is read again. */
+  /** Something of the task was said to be done, or it was opened again: the workspace is read again. */
   onChanged: () => void;
   onError: (message: string) => void;
 }
 
 export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask, onOpenChat, onOpenItem, onChanged, onError }: TaskTopProps) {
-  const space = useContext(SpaceContext)!;
+  const workspace = useContext(WorkspaceContext)!;
   if (!task) return null;
   const step = task.steps.find((s) => s.id === on.step);
   const title = task.title || "Untitled";
@@ -63,7 +63,7 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
             !working && (
               <>
                 <span className="muted">Not done yet</span>
-                <button className="button chat-task-button" onClick={() => markDone(space, on, onChanged, onError)}>
+                <button className="button chat-task-button" onClick={() => markDone(workspace, on, onChanged, onError)}>
                   Mark done
                 </button>
               </>
@@ -86,7 +86,7 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
           </p>
         </div>
         {task.done !== null ? (
-          <button className="button chat-task-button" title="Open this task again" onClick={() => reopenTask(space, task.id, onChanged, onError)}>
+          <button className="button chat-task-button" title="Open this task again" onClick={() => reopenTask(workspace, task.id, onChanged, onError)}>
             Reopen
           </button>
         ) : (
@@ -94,7 +94,7 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
             <button
               className="button chat-task-button"
               title="Say this task is finished"
-              onClick={() => void finishTask(space, task, { items: items.length, chats }, onChanged, onError)}
+              onClick={() => void finishTask(workspace, task, { items: items.length, chats }, onChanged, onError)}
             >
               Mark as done
             </button>

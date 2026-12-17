@@ -10,7 +10,7 @@ import { linkTarget } from "./links.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { ancestry } from "./pageTree.ts";
 import { PageSummaryIcon } from "./PageTree.tsx";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 
 /** How much of a page's text the card shows, at most. */
 const EXCERPT = 200;
@@ -30,7 +30,7 @@ export function useLinkPreview(linkable: Linkable): RenderLinkPreview {
 }
 
 function PagePreview({ page, linkable }: { page: PageSummary; linkable: Linkable }) {
-  const api = useSpace();
+  const api = useWorkspace();
   const [excerpt, setExcerpt] = useState<string | null>(null);
   const database = page.kind === "database";
   useEffect(() => {
@@ -59,7 +59,7 @@ function PagePreview({ page, linkable }: { page: PageSummary; linkable: Linkable
 }
 
 function AgentCard({ agent }: { agent: AgentSummary }) {
-  const api = useSpace();
+  const api = useWorkspace();
   return (
     <Card icon={<AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={18} />} title={agent.name} where="Agent">
       {agent.description && <span className="link-preview-text">{agent.description}</span>}

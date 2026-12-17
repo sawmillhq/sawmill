@@ -1,4 +1,4 @@
-// The connected AI (src-tauri/src/ai.rs): connecting it on this device, and asking it about a space.
+// The connected AI (src-tauri/src/ai.rs): connecting it on this device, and asking it about a workspace.
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { DeviceAccess } from "./agentApi.ts";
 import type { Call } from "./api.ts";
@@ -85,7 +85,7 @@ export const aiApi = {
   setSawyerDevice: (access: DeviceAccess) => invoke<DeviceAccess>("sawyer_set_device", { access }),
 };
 
-/** The connected AI, asked about this space. */
+/** The connected AI, asked about this workspace. */
 export function askApi(call: Call) {
   return {
     /**

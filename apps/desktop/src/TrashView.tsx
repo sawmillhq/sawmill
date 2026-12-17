@@ -6,7 +6,7 @@
 // and "Empty Trash" all of it.
 import { useEffect, useMemo, useState } from "react";
 import { Bot, FileText, Folder, MessageSquare, RotateCcw, Search as SearchIcon, Sheet, Table2, Trash2, Zap } from "lucide-react";
-import { type TrashItem, failed, spaceApi } from "./api.ts";
+import { type TrashItem, failed, workspaceApi } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
 import { PageIcon } from "./IconPicker.tsx";
 import { matches, trashLine } from "./trash.ts";
@@ -32,13 +32,13 @@ export function TrashView({
   const [query, setQuery] = useState("");
   // Restored or deleted forever: gone from the list right away.
   const [done, setDone] = useState<Set<string>>(new Set());
-  const space = spaceApi(workspace);
+  const at = workspaceApi(workspace);
 
   // The Trash, read again when the files change (a sync, an agent).
   useEffect(() => {
-    const read = () => space.trash().then(setDeleted, (e) => onError(failed("read the Trash", e)));
+    const read = () => at.trash().then(setDeleted, (e) => onError(failed("read the Trash", e)));
     void read();
-    const unlisten = space.onChanged(() => void read());
+    const unlisten = at.onChanged(() => void read());
     return () => void unlisten.then((stop) => stop());
   }, [workspace]);
 
@@ -48,7 +48,7 @@ export function TrashView({
   const restore = async (item: TrashItem) => {
     setDone((now) => new Set(now).add(item.key));
     try {
-      await space.restore(item.key);
+      await at.restore(item.key);
       onRestored(item);
     } catch (e) {
       setDone((now) => new Set([...now].filter((key) => key !== item.key)));
@@ -61,7 +61,7 @@ export function TrashView({
     const keys = going.map((item) => item.key);
     setDone((now) => new Set([...now, ...keys]));
     try {
-      await space.deleteForever(keys);
+      await at.deleteForever(keys);
     } catch (e) {
       setDone((now) => new Set([...now].filter((key) => !keys.includes(key))));
       onError(failed(what, e));

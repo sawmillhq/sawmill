@@ -208,8 +208,8 @@ function asPlace(place: Place): Place {
  */
 function placeIn(place: Place, workspace: string): boolean {
   const kept = place as Place & { space?: unknown; item?: { space?: unknown } | null };
-  const space = place.kind === "inbox" ? kept.item?.space : kept.space;
-  return space === undefined || space === workspace;
+  const said = place.kind === "inbox" ? kept.item?.space : kept.space;
+  return said === undefined || said === workspace;
 }
 
 /**

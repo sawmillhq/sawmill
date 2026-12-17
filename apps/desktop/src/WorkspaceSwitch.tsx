@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { type WorkspaceEntry, type WorkspaceInfo, api, failed, spaceApi } from "./api.ts";
+import { type WorkspaceEntry, type WorkspaceInfo, api, failed, workspaceApi } from "./api.ts";
 import { pickFolder, useDismiss } from "./menu.ts";
 import { MenuItem } from "./PageMenu.tsx";
 import { type Point, Popover } from "./Popover.tsx";
@@ -53,20 +53,20 @@ async function pickMarkdown(folder: boolean): Promise<string[]> {
  */
 export function WorkspaceSwitch({
   info,
-  spaces,
+  workspaces,
   inboxCounts,
   onSwitch,
   onAddWorkspace,
   onImport,
   onRenamed,
   onOpenSettings,
-  onSpacesChange,
+  onWorkspacesChange,
   onError,
 }: {
   /** The workspace the window shows. */
   info: WorkspaceInfo;
   /** Every workspace on this device, in order; open ones have `info`. */
-  spaces: WorkspaceEntry[];
+  workspaces: WorkspaceEntry[];
   /** How many Inbox items each open workspace has for the person, by its folder. */
   inboxCounts: Record<string, number>;
   /** Show another workspace in this window. */
@@ -76,7 +76,7 @@ export function WorkspaceSwitch({
   onRenamed: (w: WorkspaceInfo) => void;
   onOpenSettings: () => void;
   /** Saves the open page, makes the change, then lists the workspaces again. */
-  onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
+  onWorkspacesChange: (change: () => Promise<unknown>) => Promise<void>;
   onError: (message: string) => void;
 }) {
   // Open, and where: under "…", or at the pointer after a right-click.
@@ -95,7 +95,7 @@ export function WorkspaceSwitch({
     setRenaming(false);
     if (!name) return;
     try {
-      onRenamed(await spaceApi(info.path).renameWorkspace(name));
+      onRenamed(await workspaceApi(info.path).renameWorkspace(name));
     } catch (e) {
       onError(failed("rename the workspace", e));
     }
@@ -104,7 +104,7 @@ export function WorkspaceSwitch({
   const setIcon = async (icon: string | null) => {
     setPickingIcon(false);
     try {
-      onRenamed(await spaceApi(info.path).setWorkspaceIcon(icon));
+      onRenamed(await workspaceApi(info.path).setWorkspaceIcon(icon));
     } catch (e) {
       onError(failed("change the workspace's icon", e));
     }
@@ -112,13 +112,13 @@ export function WorkspaceSwitch({
 
   const locate = async (entry: WorkspaceEntry) => {
     const path = await pickFolder(`Where is “${entry.name}” now?`);
-    if (path) await onSpacesChange(() => locateFolder(entry.path, path));
+    if (path) await onWorkspacesChange(() => locateFolder(entry.path, path));
   };
 
   const openWindow = (path: string) => void api.windowOpen(path).catch((e) => onError(failed("open the workspace in a new window", e)));
 
   const openFolder = (how: "show" | "terminal") => {
-    const at = spaceApi(info.path);
+    const at = workspaceApi(info.path);
     (how === "show" ? at.showWorkspaceFolder() : at.openWorkspaceTerminal()).catch((e) =>
       onError(failed(how === "show" ? "show the workspace's folder" : "open a terminal in the workspace's folder", e)),
     );
@@ -139,11 +139,11 @@ export function WorkspaceSwitch({
             role="menuitem"
             className="menu-item"
             aria-label={entry.missing ? `Locate “${entry.name}”` : `Open “${entry.name}” again`}
-            onClick={() => (close(), entry.missing ? void locate(entry) : void onSpacesChange(() => api.openWorkspace(entry.path)))}
+            onClick={() => (close(), entry.missing ? void locate(entry) : void onWorkspacesChange(() => api.openWorkspace(entry.path)))}
           >
             <WorkspaceAvatar name={entry.name} size={18} />
             <span className="menu-label">{entry.name}</span>
-            <span className="space-note">{entry.missing ? "Not found" : "Didn't open"}</span>
+            <span className="workspace-note">{entry.missing ? "Not found" : "Didn't open"}</span>
             {entry.missing ? <FolderSearch size={14} aria-hidden /> : <RotateCw size={14} aria-hidden />}
           </button>
           <button
@@ -151,7 +151,7 @@ export function WorkspaceSwitch({
             className="icon-button"
             title="Remove from this device's list (doesn't delete anything)"
             aria-label={`Remove “${entry.name}”`}
-            onClick={() => (close(), void onSpacesChange(() => api.forgetWorkspace(entry.path)))}
+            onClick={() => (close(), void onWorkspacesChange(() => api.forgetWorkspace(entry.path)))}
           >
             <X size={14} />
           </button>
@@ -192,7 +192,7 @@ export function WorkspaceSwitch({
 
   if (renaming) {
     return (
-      <div className="space-header workspace-switch">
+      <div className="section-header workspace-switch">
         <NameInput name={info.name} label="Workspace name" className="workspace-name" onDone={(name) => void rename(name)} />
       </div>
     );
@@ -200,7 +200,7 @@ export function WorkspaceSwitch({
 
   return (
     <div
-      className="space-header workspace-switch"
+      className="section-header workspace-switch"
       ref={root}
       onContextMenu={(e) => {
         if ((e.target as HTMLElement).closest(".menu")) return;
@@ -216,7 +216,7 @@ export function WorkspaceSwitch({
         onOpenChange={(open) => setMenu(open ? { at: null } : null)}
         trigger={(toggle, expanded) => (
           <button
-            className="space-toggle"
+            className="section-toggle"
             title="Switch workspace, and more for this one"
             aria-label={elsewhere ? `${info.name}: switch workspace, ${elsewhere} in other workspaces' Inbox` : `${info.name}: switch workspace`}
             aria-haspopup="menu"
@@ -224,7 +224,7 @@ export function WorkspaceSwitch({
             onClick={toggle}
           >
             <WorkspaceAvatar name={info.name} icon={info.icon} workspace={info.path} size={18} />
-            <span className="space-name">{info.name}</span>
+            <span className="section-name">{info.name}</span>
             {elsewhere > 0 && <span className="sidebar-count" aria-hidden>{elsewhere}</span>}
             <ChevronsUpDown size={13} className="switch-chevron" aria-hidden />
           </button>
@@ -233,7 +233,7 @@ export function WorkspaceSwitch({
         {(close) => (
           <>
             <div className="db-menu-title">Workspaces</div>
-            {spaces.map((entry) => row(entry, close))}
+            {workspaces.map((entry) => row(entry, close))}
             {item(<Plus size={14} />, "Add workspace…", onAddWorkspace)}
             <div className="menu-separator" role="separator" />
             <div className="db-menu-title">{info.name}</div>
@@ -254,10 +254,10 @@ export function WorkspaceSwitch({
           anchor={root}
           hasIcon={!!info.icon}
           onPick={(icon) => void setIcon(icon)}
-          onSaveImage={spaceApi(info.path).addWorkspaceAsset}
+          onSaveImage={workspaceApi(info.path).addWorkspaceAsset}
         />
       )}
-      {deleting && <DeleteWorkspace workspace={info.path} onDelete={onSpacesChange} onClose={() => setDeleting(false)} />}
+      {deleting && <DeleteWorkspace workspace={info.path} onDelete={onWorkspacesChange} onClose={() => setDeleting(false)} />}
     </div>
   );
 }

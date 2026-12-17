@@ -51,11 +51,11 @@ export interface Seen {
 }
 
 /** A conversation among every workspace's on this device, in a word: `Seen` is kept for them all. */
-const seenKey = (space: string, chat: string) => `${space}\n${chat}`;
+const seenKey = (workspace: string, chat: string) => `${workspace}\n${chat}`;
 
-/** Whether the person has seen how `row`'s last answer ended; `space`: the workspace it's in. */
-const seenEnd = (row: ActivityRow, seen: Seen, space: string) =>
-  !row.answered || row.answered <= Math.max(seen.since, seen.at[seenKey(space, row.id)] ?? 0);
+/** Whether the person has seen how `row`'s last answer ended; `workspace`: the workspace it's in. */
+const seenEnd = (row: ActivityRow, seen: Seen, workspace: string) =>
+  !row.answered || row.answered <= Math.max(seen.since, seen.at[seenKey(workspace, row.id)] ?? 0);
 
 /** What the window knows of the workspace's work. */
 export interface Work {
@@ -66,7 +66,7 @@ export interface Work {
 }
 
 /**
- * The conversations of workspace `space` (`chats`, the newest first)
+ * The conversations of `workspace` (`chats`, the newest first)
  * with the answers being written added, in one list, those of a task as
  * one row for it: those that wait for the person, then those at work, then
  * those that finished since they were last `seen`, then the rest; the
@@ -76,22 +76,22 @@ export interface Work {
 export function activity(
   chats: ChatSummary[],
   writing: Answering[],
-  space: string,
+  workspace: string,
   seen: Seen = { since: Infinity, at: {} },
   work: Work = {},
 ): ActivityRow[] {
   const rank = { waiting: 0, stuck: 0, working: 1, finished: 2, done: 3 } as const;
-  const rows = chatsWithAnswers(chats, writing, space).map(({ answering, asking, ...chat }): ActivityRow => {
+  const rows = chatsWithAnswers(chats, writing, workspace).map(({ answering, asking, ...chat }): ActivityRow => {
     const row: ActivityRow = { ...chat, state: asking ? "waiting" : answering ? "working" : "done" };
-    return row.state === "done" && !seenEnd(row, seen, space) ? { ...row, state: "finished" } : row;
+    return row.state === "done" && !seenEnd(row, seen, workspace) ? { ...row, state: "finished" } : row;
   });
-  return byTask(rows, work.tasks ?? [], work.items ?? [], seen, space).sort(
+  return byTask(rows, work.tasks ?? [], work.items ?? [], seen, workspace).sort(
     (a, b) => rank[a.state] - rank[b.state] || b.asked - a.asked,
   );
 }
 
 /** `rows` (the newest first) with those of each of `tasks` as one row for it, in the place of its newest. */
-function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], seen: Seen, space: string): ActivityRow[] {
+function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], seen: Seen, workspace: string): ActivityRow[] {
   const out: ActivityRow[] = [];
   const done = new Set<string>();
   for (const row of rows) {
@@ -104,7 +104,7 @@ function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], s
     done.add(task.id);
     // Under it, they say whether they work or wait; that one finished is the task's to say.
     const chats = rows.filter((r) => r.task === task.id).map((r): ActivityRow => (r.state === "finished" ? { ...r, state: "done" } : r));
-    out.push(taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen, space));
+    out.push(taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen, workspace));
   }
   return out;
 }
@@ -157,13 +157,13 @@ export function doneTasks(tasks: TaskSummary[]): TaskSummary[] {
 
 /**
  * A task's row, from its conversations (the newest first) and how many of
- * its Inbox items are open; `space`: the workspace it's in.
+ * its Inbox items are open; `workspace`: the workspace it's in.
  */
-export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen, space: string): ActivityRow {
+export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen, workspace: string): ActivityRow {
   const newest = chats[0];
   // Done since the person last saw it: its newest conversation's end, unseen.
   // Marked done by the person, it's seen as it is.
-  const unseen = task.done === null && !seenEnd(newest, seen, space);
+  const unseen = task.done === null && !seenEnd(newest, seen, workspace);
   const allDone = taskDone(task);
   const asks = chats.some((c) => c.state === "waiting");
   const needs = items > 0 || asks ? "items" : null;
@@ -189,13 +189,13 @@ export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, 
 }
 
 /**
- * What `seen` becomes once `row` of workspace `space` is looked at: its
+ * What `seen` becomes once `row` of `workspace` is looked at: its
  * answer seen as it ended. The same object when nothing changes. Keeps the
  * last `kept`.
  */
-export function seeing(seen: Seen, row: ActivityRow, space: string, kept = 200): Seen {
-  if (seenEnd(row, seen, space)) return seen;
-  const at = Object.entries({ ...seen.at, [seenKey(space, row.id)]: row.answered! })
+export function seeing(seen: Seen, row: ActivityRow, workspace: string, kept = 200): Seen {
+  if (seenEnd(row, seen, workspace)) return seen;
+  const at = Object.entries({ ...seen.at, [seenKey(workspace, row.id)]: row.answered! })
     .sort((a, b) => b[1] - a[1])
     .slice(0, kept);
   return { ...seen, at: Object.fromEntries(at) };
@@ -276,10 +276,10 @@ export const seenChats = (() => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    /** `row` of workspace `space` is in view: its answer is seen. */
-    see: (row: ActivityRow | null | undefined, space: string) => {
+    /** `row` of `workspace` is in view: its answer is seen. */
+    see: (row: ActivityRow | null | undefined, workspace: string) => {
       if (!row) return;
-      const next = seeing(get(), row, space);
+      const next = seeing(get(), row, workspace);
       if (next === seen) return;
       seen = next;
       save(next);
