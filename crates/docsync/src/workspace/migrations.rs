@@ -81,6 +81,7 @@ impl Workspace {
                                 options: Vec::new(),
                                 colors: Default::default(),
                                 database: None,
+                                finished: Vec::new(),
                             }
                         }
                     };

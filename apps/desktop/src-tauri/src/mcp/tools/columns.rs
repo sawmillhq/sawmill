@@ -2,10 +2,10 @@
 //! the user sees them, never by id.
 
 use docsync::Workspace;
-use docsync::database::{Column, ColumnChange};
+use docsync::database::{Column, ColumnChange, ColumnType, Schema};
 use serde_json::{Value, json};
 
-use super::{Tools, cells_for, column_in, column_list, optional, page_kind, required, schema_of};
+use super::{For, Tools, cells_for, column_in, column_list, optional, page_kind, required, schema_of};
 use crate::commands::{CmdResult, text};
 use crate::databases::{self, clean_options, column_type, name_of};
 use crate::page_properties::Kind;
@@ -20,6 +20,7 @@ pub(super) fn definitions() -> Vec<Value> {
     });
     let options = json!({ "type": "array", "items": { "type": "string" }, "description": "A select or multi-select column's choices, in order: all of them." });
     let linked = json!({ "type": "string", "description": "A relation column's: the id of the database it links to (it may be this one)." });
+    let finished = finished_schema();
     let with = |more: Value| {
         let mut properties = database.clone();
         properties
@@ -39,6 +40,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     "type": with_description(&kinds, "“text” if left out."),
                     "options": options,
                     "linked_database": linked,
+                    "finished": finished,
                 })),
                 "required": ["database", "name"],
             },
@@ -56,6 +58,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     "type": kinds,
                     "options": options,
                     "linked_database": linked,
+                    "finished": finished,
                 })),
                 "required": ["database", "column"],
             },
@@ -98,6 +101,7 @@ impl Tools {
         let kind = column_type(optional(args, "type").unwrap_or("text"))?;
         let options = options(args)?;
         let linked = optional(args, "linked_database").map(String::from);
+        let finished = finished(args)?;
         if kind == docsync::database::ColumnType::Relation && linked.is_none() {
             return Err("Say which database a relation links to, with its id in “linked_database”.".into());
         }
@@ -105,19 +109,21 @@ impl Tools {
         if column_in(&schema.columns, &name).is_some() {
             return Err(format!("“{}” has a column “{name}” already.", schema.name));
         }
+        let change = ColumnChange {
+            options,
+            database: linked,
+            finished,
+            ..Default::default()
+        };
+        let owner = self.finished_owner(&schema, &new_column(&name, kind, &change), &change)?;
         self.edit(&format!("Add “{name}” to “{}”", schema.name), |edit| {
             let ws = edit.workspace();
-            let change = ColumnChange {
-                options,
-                database: linked,
-                ..Default::default()
-            };
             databases::check_linked_database(ws, &change)?;
             let id = ws.add_column(db, &name, kind).map_err(text)?;
             if change != ColumnChange::default() {
                 ws.update_column(db, &id, &change).map_err(text)?;
             }
-            Ok(())
+            take_table(ws, db, owner.as_deref())
         })?;
         Ok(json!({ "column": name, "type": kind.as_str() }))
     }
@@ -136,10 +142,14 @@ impl Tools {
             position: None,
             options: options(args)?,
             database: optional(args, "linked_database").map(String::from),
+            finished: finished(args)?,
         };
         if change == ColumnChange::default() {
-            return Err("Nothing to change: give a name, a type or options.".into());
+            return Err("Nothing to change: give a name, a type, options or finished ones.".into());
         }
+        let mut changed = column.clone();
+        change.apply(&mut changed);
+        let owner = self.finished_owner(&schema_of(&self.ws(), db)?, &changed, &change)?;
         if let Some(name) = &change.name
             && column_in(&columns, name).is_some_and(|other| other.id != column.id)
         {
@@ -149,7 +159,8 @@ impl Tools {
             let ws = edit.workspace();
             databases::check_title_change(ws, db, &column.id, Some(&change))?;
             databases::check_linked_database(ws, &change)?;
-            ws.update_column(db, &column.id, &change).map_err(text)
+            ws.update_column(db, &column.id, &change).map_err(text)?;
+            take_table(ws, db, owner.as_deref())
         })?;
         let changed = schema_of(&self.ws(), db)?
             .columns
@@ -168,6 +179,89 @@ impl Tools {
         })?;
         Ok(json!({ "database": db, "name": name }))
     }
+
+    /// Check the finished choices `change` gives a column, as it will be
+    /// after it: only a select column has them, and only in a table of the
+    /// agent these tools work for, which giving them makes its own. Returns
+    /// that agent when `change` gives some.
+    pub(super) fn finished_owner(
+        &self,
+        schema: &Schema,
+        column: &Column,
+        change: &ColumnChange,
+    ) -> CmdResult<Option<String>> {
+        let Some(finished) = &change.finished else {
+            return Ok(None);
+        };
+        let For::Agent(agent) = &self.who else {
+            return Err("Only an agent's own tables have finished choices.".into());
+        };
+        if schema.agent.as_ref().is_some_and(|owner| owner != agent) {
+            return Err(format!("“{}” is another agent's table.", schema.name));
+        }
+        if !column.finished.is_empty() && column.kind != ColumnType::Select {
+            return Err("Only a select column's choices can be finished ones.".into());
+        }
+        if let Some(missing) = column.finished.iter().find(|f| !column.options.contains(f)) {
+            return Err(format!(
+                "“{missing}” isn't one of “{}”'s choices: {}.",
+                column.name,
+                column.options.join(", ")
+            ));
+        }
+        Ok((!finished.is_empty()).then(|| agent.clone()))
+    }
+}
+
+/// A column to be added, as `change` leaves it.
+pub(super) fn new_column(name: &str, kind: ColumnType, change: &ColumnChange) -> Column {
+    let mut column = Column {
+        id: String::new(),
+        name: name.to_string(),
+        kind,
+        position: None,
+        options: Vec::new(),
+        colors: Default::default(),
+        database: None,
+        finished: Vec::new(),
+    };
+    change.apply(&mut column);
+    column
+}
+
+/// Make database `db` the own table of `agent`, if there is one.
+pub(super) fn take_table(ws: &Workspace, db: &str, agent: Option<&str>) -> CmdResult<()> {
+    match agent {
+        Some(agent) => ws.set_database_agent(db, Some(agent)).map_err(text),
+        None => Ok(()),
+    }
+}
+
+/// How the tools describe the “finished” argument.
+pub(super) fn finished_schema() -> Value {
+    json!({
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "A select column's choices that mean a row is done with, such as “Sent” and \
+                        “Skipped” in a queue of drafts. Only for your own tables: rows with one of \
+                        them are cleared after your Keep time, so they don't pile up. Giving them \
+                        makes the table yours. [] for none.",
+    })
+}
+
+/// The “finished” argument: a select column's finished choices.
+pub(super) fn finished(args: &Value) -> CmdResult<Option<Vec<String>>> {
+    let Some(finished) = args.get("finished").filter(|f| !f.is_null()) else {
+        return Ok(None);
+    };
+    let wrong = "“finished” is a list of the column's choices, as text.";
+    let finished = finished
+        .as_array()
+        .ok_or(wrong)?
+        .iter()
+        .map(|f| f.as_str().map(str::to_string).ok_or(wrong))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Some(clean_options(finished)))
 }
 
 /// The “options” argument: a select column's choices.
@@ -195,6 +289,9 @@ fn column_json(column: &Column) -> Value {
     }
     if let Some(database) = &column.database {
         entry["linked_database"] = database.clone().into();
+    }
+    if !column.finished.is_empty() {
+        entry["finished"] = column.finished.clone().into();
     }
     entry
 }

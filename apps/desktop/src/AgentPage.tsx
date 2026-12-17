@@ -7,9 +7,10 @@
 // besides the pages is set here too (DeviceSettings.tsx). In developer mode
 // its files open beside it (FilesPane.tsx).
 import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { FolderTree, MessageSquare } from "lucide-react";
+import { ChevronDown, FolderTree, MessageSquare } from "lucide-react";
 import type { PageEditor } from "@sawmill/editor";
 import { type AgentDetails, type DeviceAccess, type WorkspaceInfo, failed } from "./api.ts";
+import type { Keep } from "./agentApi.ts";
 import { Backlinks } from "./Backlinks.tsx";
 import { log } from "./devlog.ts";
 import { PageBody } from "./PageBody.tsx";
@@ -80,7 +81,7 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
       </div>
     );
 
-  const change = async (field: "name" | "icon", value: string | null) => {
+  const change = async (field: "name" | "icon" | "keep", value: string | null) => {
     const before = agent;
     setAgent({ ...agent, [field]: value });
     try {
@@ -88,7 +89,7 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
       onChanged();
     } catch (e) {
       setAgent(before);
-      onError(failed(field === "name" ? "rename the agent" : "change the agent's picture", e));
+      onError(failed(field === "name" ? "rename the agent" : field === "icon" ? "change the agent's picture" : "change how long the agent keeps things", e));
     }
   };
 
@@ -109,6 +110,19 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
         <WorkspaceAvatar name={space.name} icon={space.icon} workspace={space.path} size={16} />
         <span>{space.name}</span>
       </p>
+      <label className="agent-page-home" title="Its runs, closed Inbox items, finished rows of its tables and the tasks its schedules made are cleared after this.">
+        <span className="muted">Keep finished work</span>
+        <span className="select-picker">
+          <select className="input" value={agent.keep} onChange={(e) => void change("keep", e.target.value)}>
+            {KEEP.map(([keep, label]) => (
+              <option key={keep} value={keep}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden />
+        </span>
+      </label>
       <div className="row">
         <button className="button primary" onClick={onChat}>
           <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
@@ -141,6 +155,15 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
     </article>
   );
 }
+
+/** The choices for how long an agent keeps what it finished, as the agent's Keep field has them. */
+const KEEP: [Keep, string][] = [
+  ["7d", "For 7 days"],
+  ["30d", "For 30 days"],
+  ["90d", "For 90 days"],
+  ["1y", "For a year"],
+  ["always", "Always"],
+];
 
 /**
  * The agent's notes, edited as a page is (PageBody.tsx): saved as they're

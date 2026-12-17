@@ -20,7 +20,7 @@ const scheduled: Schedule = {
   deviceName: "Mac",
   prompt: "",
 };
-const agent = (schedules: Schedule[]): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
+const agent = (schedules: Schedule[]): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules, keep: "90d" });
 const triage: PageSummary = {
   id: "triage",
   title: "Triage",

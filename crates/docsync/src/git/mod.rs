@@ -113,6 +113,8 @@ pub struct CommitInfo {
     /// devices were recorded).
     pub committer: String,
     pub committer_email: String,
+    /// The first line of its message.
+    pub summary: String,
 }
 
 /// Whether the reason a fetch or push failed with [`crate::Error::Network`]

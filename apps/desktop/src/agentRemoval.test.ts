@@ -14,7 +14,7 @@ vi.mock("./Dialogs.tsx", () => ({ ask: async () => (calls.push("ask"), true) }))
 
 const { agentActions } = await import("./agentRemoval.ts");
 
-const agent = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
+const agent = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [], keep: "90d" as const });
 const actions = () =>
   agentActions({
     space: "/s",

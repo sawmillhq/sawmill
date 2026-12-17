@@ -15,7 +15,7 @@ import { TaskTop } from "./TaskTop.tsx";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SPACE = "/spaces/team";
-const agent: AgentSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
+const agent: AgentSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [], keep: "90d" };
 const page = (id: string, title: string, kind: PageSummary["kind"], parent: string | null = null): PageSummary => ({
   id,
   title,

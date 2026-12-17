@@ -113,6 +113,7 @@ impl Workspace {
             options: Vec::new(),
             colors: BTreeMap::new(),
             database: None,
+            finished: Vec::new(),
         };
         let columns: Map<String, Value> = std::iter::once(title)
             .chain(columns.iter().enumerate().map(|(i, col)| Column {
@@ -123,6 +124,7 @@ impl Workspace {
                 options: Vec::new(),
                 colors: BTreeMap::new(),
                 database: None,
+                finished: Vec::new(),
             }))
             .map(|column| (column.id.clone(), column.to_json()))
             .collect();
@@ -169,6 +171,7 @@ impl Workspace {
             options: Vec::new(),
             colors: BTreeMap::new(),
             database: None,
+            finished: Vec::new(),
         };
         self.edit_columns(db, |columns| {
             columns.insert(id.clone(), column.to_json());
@@ -211,13 +214,6 @@ impl Workspace {
         if !matches!(current.kind, ColumnType::Select | ColumnType::MultiSelect) {
             return Err(self.schema_error(db, format!("column {column} has no choices")));
         }
-        let mut options: Vec<String> = Vec::new();
-        for o in &current.options {
-            let o = if o == option { to } else { Some(o.as_str()) };
-            if let Some(o) = o.filter(|o| !options.iter().any(|x| x == o)) {
-                options.push(o.to_string());
-            }
-        }
         let mut colors = current.colors.clone();
         if let Some(color) = colors.remove(option)
             && let Some(to) = to
@@ -225,8 +221,9 @@ impl Workspace {
             colors.entry(to.to_string()).or_insert(color);
         }
         let mut renamed = current.clone();
-        renamed.options = options;
+        renamed.options = renamed_choice(&current.options, option, to);
         renamed.colors = colors;
+        renamed.finished = renamed_choice(&current.finished, option, to);
         self.edit_columns(db, |columns| {
             columns.insert(column.to_string(), renamed.to_json());
         })?;
@@ -464,4 +461,17 @@ impl Workspace {
         let dir = self.database_dir(id);
         fs::remove_dir_all(&dir).at(&dir)
     }
+}
+
+/// `choices` with `option` renamed to `to`, or left out with `None`, each
+/// choice once.
+fn renamed_choice(choices: &[String], option: &str, to: Option<&str>) -> Vec<String> {
+    let mut renamed: Vec<String> = Vec::new();
+    for c in choices {
+        let c = if c == option { to } else { Some(c.as_str()) };
+        if let Some(c) = c.filter(|c| !renamed.iter().any(|x| x == c)) {
+            renamed.push(c.to_string());
+        }
+    }
+    renamed
 }

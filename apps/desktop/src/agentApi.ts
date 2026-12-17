@@ -29,7 +29,12 @@ export interface AgentSummary {
   icon: string | null;
   /** When its skills start by themselves (schedules.ts). */
   schedules: Schedule[];
+  /** How long what it finished is kept before it's cleared (docsync's keep.rs). */
+  keep: Keep;
 }
+
+/** How long an agent keeps what it finished: run records, closed Inbox items, finished rows of its tables, the tasks its schedules made. */
+export type Keep = "7d" | "30d" | "90d" | "1y" | "always";
 
 /** When a skill starts by itself, and the one device that starts it (src-tauri/src/agents/schedule.rs). */
 export interface Schedule {
@@ -101,8 +106,8 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     list: () => call<AgentSummary[]>("agent_list"),
     /** One agent, for its page. */
     read: (id: string) => call<AgentDetails>("agent_read", { id }),
-    /** Change its name or its icon (null removes it), by hand. The line on what it does is the AI's. */
-    set: (id: string, field: "name" | "icon", value: string | null) => call<void>("agent_set", { id, field, value }),
+    /** Change its name, its icon (null removes it) or its Keep time, by hand. The line on what it does is the AI's. */
+    set: (id: string, field: "name" | "icon" | "keep", value: string | null) => call<void>("agent_set", { id, field, value }),
     /** Make a skill: an untitled page that names it, to be titled on its page; returns its id. */
     newSkill: (id: string) => call<string>("agent_new_skill", { id }),
     /** Move it to the Trash, with its skills, notes, runs, Inbox items and own databases. */

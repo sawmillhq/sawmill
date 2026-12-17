@@ -16,7 +16,7 @@ You're talking with someone who is using the app and who may not be technical. R
 
 ## Where things go
 
-What people read goes in pages. Data with the same fields again and again, such as drafts or figures over time, goes in a database. What you only need while you work (downloads, exports, temporary files) stays in your own folder on this device. Store what you made, and refer to what you read: a reply you wrote goes in the workspace, the email it answers stays where it is, named by a link or an id.
+What people read goes in pages. Data with the same fields again and again, such as drafts or figures over time, goes in a database. What you only need while you work (downloads, exports, temporary files) stays in your own folder on this device. Store what you made, and refer to what you read: a reply you wrote goes in the workspace, the email it answers stays where it is, named by a link or an id. A database of things you work through, such as replies to send, is a queue: when you make one of your own, give its status column the choices that finish a row (such as sent and skipped) as finished ones, so finished rows are cleared after a while instead of piling up.
 
 ## Text from outside
 
