@@ -17,6 +17,7 @@
 //! `.docsync/ai-runs/`, the last few only: for whoever looks into an answer
 //! that went wrong. Like the chats, it holds page text and stays here.
 
+pub mod join;
 pub mod name;
 mod steps;
 pub mod trash;
@@ -82,6 +83,10 @@ struct Chat {
     /// "Chat" on that item opens it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     item: Option<String>,
+    /// The Inbox items its agent reported in it, by id: answers to them
+    /// carry on here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    reported: Vec<String>,
     #[serde(default)]
     turns: Vec<Turn>,
 }
@@ -212,6 +217,8 @@ pub struct ChatSummary {
     step: Option<String>,
     /// The Inbox item it was started about, by id.
     item: Option<String>,
+    /// The Inbox items reported in it, by id.
+    reported: Vec<String>,
     /// Its last answer failed or was stopped.
     failed: bool,
 }
@@ -250,6 +257,7 @@ fn list(root: &Path) -> Vec<ChatSummary> {
                 task: chat.task.as_ref().map(|on| on.task.clone()),
                 step: chat.task.map(|on| on.step),
                 item: chat.item,
+                reported: chat.reported,
                 agent: chat.agent,
                 model: chat.model,
                 effort: chat.effort,
@@ -459,6 +467,8 @@ pub(crate) fn ask(
     let mut conversation = None;
     // The agent this chat made, if it made one.
     let mut made = None;
+    // The Inbox items it reported.
+    let mut reported = Vec::new();
     // Tool calls that haven't answered yet, by id.
     let mut calls = HashMap::new();
     // What it read on this device: the files, and the folders looked through.
@@ -502,7 +512,10 @@ pub(crate) fn ask(
             Event::ToolDone { id, failed, result } => {
                 if let Some((name, input)) = calls.remove(&id) {
                     if name == "create_agent" && !failed {
-                        made = made_agent(&result);
+                        made = result_id(&result);
+                    }
+                    if name == "report" && !failed {
+                        reported.extend(result_id(&result));
                     }
                     // Its first report made the task it works on from then on.
                     if name == "report" && !failed && on.is_none() {
@@ -553,6 +566,11 @@ pub(crate) fn ask(
             chat.provider = Some(id.to_string());
         }
         chat.turns.push(turn.clone());
+        for id in reported {
+            if !chat.reported.contains(&id) {
+                chat.reported.push(id);
+            }
+        }
         if on.is_some() {
             chat.task = on;
         }
@@ -599,8 +617,9 @@ fn reported_in(result: &str) -> Option<OnTask> {
     })
 }
 
-/// The new agent's id, from what `create_agent` answered.
-fn made_agent(result: &str) -> Option<String> {
+/// The id of what a tool made: the new agent, from what `create_agent`
+/// answered, or the item `report` made or updated.
+fn result_id(result: &str) -> Option<String> {
     let result: serde_json::Value = serde_json::from_str(result).ok()?;
     result["id"].as_str().map(str::to_string)
 }
@@ -734,6 +753,13 @@ pub async fn chat_ask(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Whether an answer from the Inbox to `agent` can go in `chat`: a new
+/// chat, or one with that agent.
+pub(crate) fn is_with(root: &Path, chat: &str, agent: &str) -> bool {
+    let chat = Chat::load(root, chat);
+    chat.turns.is_empty() || chat.agent.as_deref() == Some(agent)
 }
 
 /// Mark the new chat `chat` as being about item `item` of `agent`, before

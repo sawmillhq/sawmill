@@ -74,7 +74,7 @@ export function ActivityList({
   allOpen: boolean;
   onOpen: (row: ActivityRow) => void;
   onOpenAll: () => void;
-  /** "Done tasks", the tasks that are done, which leave this list: how many, whether it's open, and opening it. */
+  /** "Done tasks", every task that is done: how many, whether it's open, and opening it. */
   done: { count: number; open: boolean; onOpen: () => void };
 }) {
   const expanded = activityListOpen.use() === "on";

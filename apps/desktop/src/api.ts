@@ -646,6 +646,8 @@ function makeSpaceApi(workspace: string) {
     /** Say whether the answer being written in `chat`, with `agent` (null: Sawyer), may do what it asked (`ChatAsking`). */
     answer: (chat: string, asking: string, reply: ChatReply, agent: string | null) =>
       call<void>("chat_answer", { chat, asking, yes: reply.yes, agent, folder: reply.folder ?? null }),
+    /** Put `chat` on the task and step `on`, or on a new task made from it when null: what it's on comes back. */
+    joinTask: (chat: string, on: OnTask | null) => call<OnTask>("chat_join_task", { chat, on }),
     /** Move a chat to the Trash; it was only ever on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
   };

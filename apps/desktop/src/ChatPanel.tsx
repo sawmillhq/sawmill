@@ -13,7 +13,7 @@
 // is in chat.ts.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, Clock, Copy, FileText, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, aiApi, errorText, failed } from "./api.ts";
+import { type AgentSummary, type AiChoice, type AiChoosable, type ChatAsking, type ChatReply, type ChatSaid, type ChatStep, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { SpaceContext, useSpace } from "./space.ts";
@@ -35,6 +35,7 @@ import { SawSpinner } from "./Graphics.tsx";
 import { ModelMenu } from "./ModelMenu.tsx";
 import { Popover } from "./Popover.tsx";
 import { Resizer } from "./Resizer.tsx";
+import { TaskJoin } from "./TaskJoin.tsx";
 import { tip } from "./shortcuts.ts";
 import { CHAT_WIDTH } from "./sidebarLayout.ts";
 import { useEscCloses } from "./SidePage.tsx";
@@ -140,6 +141,10 @@ interface ChatPanelProps {
   onShowing: (chat: string | null) => void;
   /** At its top, the task it works on (TaskTop.tsx), with whether an answer is being written. */
   taskTop: (on: OnTask, working: boolean) => ReactNode;
+  /** The workspace's tasks, which a conversation with an agent can be added to (TaskJoin.tsx). */
+  tasks: TaskSummary[];
+  /** A conversation was added to a task, maybe a new one. */
+  onJoined: () => void;
 }
 
 export function ChatPanel(props: ChatPanelProps) {
@@ -375,6 +380,15 @@ export function ChatPanel(props: ChatPanelProps) {
     begin(question, agent, chat, chat ? null : on, chat ? null : item);
   };
 
+  /** Put the chat showing on a task's step, or on a new task made from it (null). */
+  const joinTask = (to: OnTask | null) => {
+    if (!chat) return;
+    chatApi.joinTask(chat, to).then((now) => {
+      setOn(now);
+      props.onJoined();
+    }, fail);
+  };
+
   /** Talk to someone else: in a new chat, unless this one hasn't started. */
   const choose = (who: string | null) => {
     if (who === agent) return;
@@ -491,6 +505,8 @@ export function ChatPanel(props: ChatPanelProps) {
               </Popover>
             }
           >
+            {/* Only an agent works on a task, in a chat that has started. */}
+            {chat && !on && agent && agent !== NEW_AGENT && <TaskJoin tasks={props.tasks} onJoin={joinTask} />}
             {/* Filling the window, a new chat is the sidebar's "New chat". */}
             {!main && (
               <>

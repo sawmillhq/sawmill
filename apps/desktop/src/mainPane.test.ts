@@ -123,7 +123,8 @@ beforeEach(() => {
         case "chat_list":
           return { chats: space.chats, ai: "Claude Code" };
         case "task_list":
-          return space.tasks ?? [];
+          // A new list each time, as the Rust side sends.
+          return structuredClone(space.tasks ?? []);
         case "task_finish":
         case "task_reopen": {
           const task = space.tasks!.find((t) => t.id === (args as { task: string }).task)!;
@@ -569,7 +570,7 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
   await showing("page", "Work");
 });
 
-it("marks a task as done, which skips its open steps and moves it from Activity to the done tasks, until it's reopened", async () => {
+it("marks a task as done, which skips its open steps and lists it with the done tasks, still in Activity, until it's reopened", async () => {
   SPACES[SPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
   SPACES[SPACE].chats.push(
     { ...chat("c1", "Write the script", 5), agent: "mail", task: "ep42", step: "script" },
@@ -601,7 +602,9 @@ it("marks a task as done, which skips its open steps and moves it from Activity 
 
   // Nothing open in it: no question.
   await click(labelled("Mark as done"));
-  await vi.waitFor(() => expect(inActivity()).toBeNull());
+  await vi.waitFor(() => expect(doneTasks()).toBeDefined());
+  // It stays in Activity, among what's done, until newer work pushes it out.
+  expect(inActivity()).not.toBeNull();
   expect(document.querySelector(".task-standing")?.textContent).toContain("Done, 1 skipped");
   const steps = () => [...document.querySelectorAll(".main-scroll .task-step")].map((s) => s.textContent);
   expect(steps()[0]).toContain("Done: 1,840 words");
@@ -629,7 +632,7 @@ it("opens a task of one step as its conversation, with all of the task at its to
   ];
   await start();
   await click(button("Work"));
-  // Done and seen: not in Activity, but under "Done tasks".
+  // Done and seen: under "Done tasks" too.
   const doneTasks = () => [...document.querySelectorAll<HTMLButtonElement>(".activity .activity-all")].find((b) => b.textContent === "Done tasks");
   await vi.waitFor(() => expect(doneTasks()).toBeDefined());
   await click(doneTasks()!);

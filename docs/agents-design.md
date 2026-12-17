@@ -828,7 +828,8 @@ conversation.
   the Inbox.
 - **The answer goes to the agent.** Answering closes the item, with the
   answer on it, and hands the answer to the agent, which carries on from
-  it in a conversation of its own. Nobody has to open that conversation:
+  it in the conversation that reported the item, when it's on this
+  device and free, or else in a conversation of its own (#428). Nobody has to open that conversation:
   what the agent has to show for it goes in the Inbox again.
 - **On the device where it's answered.** That device asks the agent, with
   the item as its context, so an answer never waits for another device to

@@ -339,9 +339,9 @@ fn relay(
 }
 
 /// Answer the decisions of items of `agent` from the Inbox: one, or
-/// several at once. The agent carries on from them in the new chat `chat`,
-/// on this device; what it does comes through `on_progress`, as a chat's
-/// answer does.
+/// several at once. The agent carries on from them in `chat`, on this
+/// device: the one they were reported in, or a new one. What it does
+/// comes through `on_progress`, as a chat's answer does.
 // Each is something else the answer needs.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
@@ -359,6 +359,9 @@ pub async fn inbox_answer(
     let (engine, edited) = state.engine(&workspace)?;
     let root = engine.root().to_path_buf();
     chat::check_id(&chat)?;
+    if !chat::is_with(&root, &chat, &agent) {
+        return Err("That conversation is with another agent.".into());
+    }
     let settings = commands::load_settings(&app);
     let provider = ai::connected(&settings, Use::Text).ok_or(ai::NOT_CONNECTED)?;
     // The agent carries on in a new chat, with the chats' model.

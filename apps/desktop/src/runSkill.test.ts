@@ -116,6 +116,8 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           startWith,
           onStarted: noop,
           onShowing: noop,
+          tasks: [],
+          onJoined: noop,
           taskTop: (on: OnTask, working: boolean) =>
             createElement(TaskTop, {
               on,

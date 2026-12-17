@@ -335,6 +335,31 @@ export function byAgent(answers: ItemAnswer[]): ItemAnswer[][] {
 export const chatAbout = (item: InboxItem) => `About “${item.title}”: `;
 
 /**
+ * The chat answers to items of one agent carry on in (`answers`): the one
+ * they were all reported in, in `workspace`, unless it's answering now.
+ * Null: a new one.
+ */
+export function answersChat(answers: ItemAnswer[], workspace: string, chats: ChatSummary[], writing: Answering[]): string | null {
+  const { agent } = answers[0] ?? {};
+  const found = chats.find(
+    (chat) => chat.agent === agent && answers.every((answer) => chat.reported?.includes(answer.id)),
+  );
+  const busy = found && writing.some((a) => a.workspace === workspace && a.chat === found.id);
+  return found && !busy ? found.id : null;
+}
+
+/**
+ * What the chat about `item` starts with: the one it has (`chatOf`), or
+ * else a new one with its agent about it, on its task.
+ */
+export function itemChatStart(item: InboxItem, workspace: string, chats: ChatSummary[], writing: Answering[]) {
+  const chat = chatOf(item, workspace, chats, writing);
+  if (chat) return { agent: item.agent, chat };
+  const task = item.task && item.step ? { task: item.task, step: item.step } : undefined;
+  return { agent: item.agent, draft: chatAbout(item), item: item.id, task };
+}
+
+/**
  * The chat started about `item` in `workspace`, if it has one: the one
  * being answered first, as it's listed once its first answer is in, or the
  * one asked in last among `chats`.

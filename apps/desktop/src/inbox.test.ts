@@ -7,7 +7,9 @@ import {
   blockOf,
   byAgent,
   chatAbout,
+  answersChat,
   chatOf,
+  itemChatStart,
   chosenIn,
   decisionOf,
   needsYou,
@@ -315,4 +317,23 @@ test("one at a time steps to the item before or after, and stops at either end",
   expect(stepFrom(items, items[0], -1)).toBeNull();
   expect(stepFrom(items, items[2], 1)).toBeNull();
   expect([oneStep("arrowleft"), oneStep("k"), oneStep("arrowright"), oneStep("j"), oneStep("d")]).toEqual([-1, -1, 1, 1, 0]);
+});
+
+test("a chat about an item is on the item's task, and answers carry on where the items were reported", () => {
+  const hook = item("hook", { agent: "coach", title: "Hook", task: "ep42", step: "s1" });
+  expect(itemChatStart(hook, "/ws", [], [])).toEqual({ agent: "coach", draft: "About “Hook”: ", item: "hook", task: { task: "ep42", step: "s1" } });
+  expect(itemChatStart({ ...hook, task: null, step: null }, "/ws", [], []).task).toBeUndefined();
+  const chat = (id: string, more = {}) => ({ id, title: "", asked: 0, agent: "coach", ...more });
+  expect(itemChatStart(hook, "/ws", [chat("5", { item: "hook" })], [])).toEqual({ agent: "coach", chat: "5" });
+
+  const answer = (id: string) => ({ agent: "coach", id, options: ["A"], said: "" });
+  const chats = [chat("1", { reported: ["hook"] }), chat("2", { reported: ["hook", "title"] })];
+  expect(answersChat([answer("hook"), answer("title")], "/ws", chats, [])).toBe("2");
+  expect(answersChat([answer("hook")], "/ws", chats, [])).toBe("1");
+  // Not one where they weren't all reported, nor another agent's.
+  expect(answersChat([answer("other")], "/ws", chats, [])).toBeNull();
+  expect(answersChat([{ ...answer("hook"), agent: "mail" }], "/ws", chats, [])).toBeNull();
+  // Not while it's answering: a new one then.
+  const busy = { workspace: "/ws", chat: "1", agent: "coach", turn: { question: "", asked: 0, answer: "", steps: [], stopped: false }, asking: [] };
+  expect(answersChat([answer("hook")], "/ws", chats, [busy])).toBeNull();
 });

@@ -94,7 +94,10 @@ agent or on another day. The task is the memory the conversations share.
   task is named after the skill and what it's about: "Triage the inbox,
   Mon 8:00", "Check the hook: Ep. 42". It has one step, the skill.
 - **A person makes one:** "New task" in Work, with a title and, if they
-  like, steps. Or "Make it a task" on a conversation, which joins it.
+  like, steps. Or "Add to a task" on a conversation with an agent that
+  works on none (#428): it joins an open step of one of the tasks, or
+  "New task" makes a task of it, with one step for
+  its agent.
 - **An agent makes one** in a conversation, when what was asked takes
   several steps or won't end in this conversation. It says so, and the
   steps show in the conversation.
@@ -150,8 +153,8 @@ steps say. Scheduled tasks work the same way.
   was really done.
 - **What's still open of it is asked about first:** its open Inbox items
   leave the Inbox, and its conversations at work are stopped.
-- **It leaves Activity at once,** for "Done tasks" ([Activity lists the
-  work](#activity-lists-the-work)).
+- **It's done at once,** and listed under "Done tasks" ([Activity lists
+  the work](#activity-lists-the-work)).
 - **"Reopen" undoes it,** skipped steps and all, and so does a new
   conversation in it, as "Done can be undone" above.
 - **It's kept as what someone said:** a `done` field in the task (when,
@@ -186,9 +189,11 @@ finished since it was seen, then the last others.
 - **"All activity"** lists every task and chat still going on, and the
   chats that finished, to search and filter by state, agent and space.
 - **"Done tasks"**, under it, lists the tasks that are done, the last
-  done first: Activity shows only what is still going on. A task done by
-  its steps stays in Activity, with its tick, until it's seen; one marked
-  done leaves at once. It opens from there, and can be reopened.
+  done first. It opens from there, and can be reopened. Decided on
+  2026-12-17 (#428): a done task also stays in Activity, among what's
+  done, as a finished conversation does, and leaves the sidebar only as
+  newer work pushes it out of the last few listed. It used to leave once
+  seen, which happened at whatever click next updated the sidebar.
 
 ### The task
 
@@ -257,7 +262,10 @@ The message box says "About: Ep. 42 · Edit".
   ([agents-design.md](agents-design.md#open-issues)): the task is the
   group, and "Send all" can be per task.
 - **An answer carries on in the task,** in a conversation on the item's
-  step. When the last answer's work is finished, the task is done, and
+  step: from 2026-12-17 (#428) the one the items were reported in, when
+  it's on this device and not answering, so the agent has its context
+  and the task one conversation more at most. A chat about an item is
+  on its task too. When the last answer's work is finished, the task is done, and
   that is where to look for whether every reply went out.
 - **The empty Inbox's overview** lists tasks, not conversations: done
   today, at work, ready for their next step.

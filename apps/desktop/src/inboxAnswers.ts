@@ -2,14 +2,15 @@
 // an answer waits a moment before it goes, so it can be taken back.
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { type InboxItem, type PageSummary, failed, spaceApi } from "./api.ts";
+import { type ChatSummary, type InboxItem, type PageSummary, failed, spaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 import { newChatId } from "./chat.ts";
-import { type ItemAnswer, type ItemRef, Held, byAgent, sameItem } from "./inbox.ts";
+import { type ItemAnswer, type ItemRef, Held, answersChat, byAgent, sameItem } from "./inbox.ts";
 
-/** The Inbox's items of workspace `space` (its folder), as they're done and answered. */
+/** The Inbox's items of workspace `space` (its folder), as they're done and answered; `chats`: its chats. */
 export function useInboxAnswers(
   space: string,
+  chats: ChatSummary[],
   setInboxItems: (update: (now: InboxItem[]) => InboxItem[]) => void,
   reload: () => Promise<PageSummary[]>,
   setError: (message: string | null) => void,
@@ -27,14 +28,16 @@ export function useInboxAnswers(
   };
 
   // Items' decisions answered, one or several at once: each agent carries
-  // on from its answers in a chat of its own, which nobody has to open. If
-  // they don't get through, the items are back and the window says why.
+  // on from its answers in the chat it reported them in, or else a new one,
+  // which nobody has to open. If they don't get through, the items are back
+  // and the window says why.
   const relays = useRef(new Set<string>());
   const sendAnswers = (given: ItemAnswer[]) => {
     for (const group of byAgent(given)) {
       const { agent } = group[0];
       group.forEach(dropItem);
-      const chat = newChatId();
+      const kept = answersChat(group, space, chats, answers.all());
+      const chat = kept ?? newChatId();
       relays.current.add(`${space}\n${chat}`);
       const said = group.map((one) => one.said).join("\n");
       // It carries on in the items' task, which the Rust side finds from them too.
@@ -53,7 +56,8 @@ export function useInboxAnswers(
         said,
         null,
       );
-      answers.name(where, said, spaceApi(space).chat.name);
+      // A new one is named after them; the one they were reported in has its name.
+      if (!kept) answers.name(where, said, spaceApi(space).chat.name);
     }
   };
   // An answer waits a moment before it goes, out of the list already, so it can be taken back.
