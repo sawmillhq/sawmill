@@ -235,7 +235,7 @@ for the email agent that is in daily use, and "Steps" comes before the
 video pipeline, which needs it.
 
 - [x] **Tasks around what exists** (#380, #384); clearing scheduled tasks is #382.
-- [x] **Steps** (#383, #448): an agent plans them, a person adds and changes them.
+- [x] **Steps** (#383, #448, #452): an agent plans them, a person adds and changes them.
 - [ ] **A task a person makes.** (#449) "New task" in Work, its title
       and text to write, its message box, and steps moved by dragging.
 - [ ] **"You check" and steps that start by themselves.** (#450)
