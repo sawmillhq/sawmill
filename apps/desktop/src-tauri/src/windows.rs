@@ -28,7 +28,7 @@ use crate::{devlog, new_windows, workspaces};
 /// The window made at start.
 pub const MAIN: &str = "main";
 /// How the labels of the windows after it start (capabilities/default.json).
-const MORE: &str = "space-";
+const MORE: &str = "workspace-";
 
 /// A window and the workspace it shows (none yet while it starts).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -510,17 +510,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_window_has_the_capability() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/capabilities/default.json");
+        let capability: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let named: Vec<&str> = capability["windows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|w| w.as_str())
+            .collect();
+        let windows = Windows::default();
+        windows.add(MAIN, None, None);
+        let second = windows.next_label();
+        for label in [MAIN, second.as_str()] {
+            let covered = named.iter().any(|n| {
+                n.strip_suffix('*')
+                    .map_or(*n == label, |prefix| label.starts_with(prefix))
+            });
+            assert!(covered, "{label} isn't among the capability's windows {named:?}");
+        }
+    }
+
+    #[test]
     fn a_workspace_shows_in_one_window_only() {
         let windows = Windows::default();
         windows.add(MAIN, None, None);
         assert!(windows.show(MAIN, Path::new("/a")));
         let second = windows.next_label();
-        assert_eq!(second, "space-1");
+        assert_eq!(second, "workspace-1");
         windows.add(&second, Some("/b".into()), None);
         // The second window can't take what the first shows, nor the first the second's.
         assert!(!windows.show(&second, Path::new("/a")));
         assert!(!windows.show(MAIN, Path::new("/b")));
-        assert_eq!(windows.showing(Path::new("/b"), None).as_deref(), Some("space-1"));
+        assert_eq!(
+            windows.showing(Path::new("/b"), None).as_deref(),
+            Some("workspace-1")
+        );
         // A window may show again what it shows.
         assert!(windows.show(MAIN, Path::new("/a")));
         // Once the first moves on, the second can take its workspace.
@@ -655,7 +681,7 @@ mod tests {
         let third = windows.next_label();
         windows.add(&third, Some("/c".into()), None);
         let labels: Vec<_> = windows.list().into_iter().map(|w| w.label).collect();
-        assert_eq!(labels, ["space-1", "space-2"]);
+        assert_eq!(labels, ["workspace-1", "workspace-2"]);
         assert_eq!(windows.showing(Path::new("/a"), None), None);
     }
 }

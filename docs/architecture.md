@@ -349,7 +349,7 @@ then asks its agent through the same `chat::ask`.
 
 ## Security boundaries
 
-- **The windows** (`main`, and `space-*` for those opened after it) may
+- **The windows** (`main`, and `workspace-*` for those opened after it) may
   call the app's commands, open web and mail links and the file pickers,
   nothing more (`src-tauri/capabilities/default.json`,
   the CSP in `tauri.conf.json`).

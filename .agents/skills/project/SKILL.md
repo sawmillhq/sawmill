@@ -428,7 +428,7 @@ For the `architecture` skill:
   carry no space; `readTabs` drops the one older saved tabs have. There can be
   several windows: an event for one window only goes out with `emit_to`
   and is heard with `listenHere` (api.ts), as `listen` alone hears what's
-  sent to any window. A new window's label starts `space-`, which the
+  sent to any window. A new window's label starts `workspace-`, which the
   capability names; the window opened first runs every space's schedules.
 - Only a top-level page of Library's tree names a folder (`folder` in
   its `meta.json`, `docsync::folders`): a page under another, a row, a
