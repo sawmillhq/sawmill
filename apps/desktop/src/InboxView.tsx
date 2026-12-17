@@ -60,7 +60,7 @@ import {
 import { InboxOverview } from "./InboxOverview.tsx";
 import { byTask, inboxByTask, overview, stepsDone, taskOf } from "./inboxTasks.ts";
 import { keysLabel, modHeld } from "./shortcuts.ts";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 
 interface InboxViewProps {
   /** The workspace's items, the last updated first. */
@@ -381,7 +381,7 @@ function ItemView({
   /** One at a time: where the item is among them, and the one a step away, if any. */
   one?: { at: number; of: number; step: (step: -1 | 1) => InboxItem | null };
 }) {
-  const workspace = useContext(SpaceContext)!;
+  const workspace = useContext(WorkspaceContext)!;
   const ref = refOf(item);
   // A page that's gone since has nothing to open.
   const about = item.about.flatMap((id) => pages.find((page) => page.id === id) ?? []);

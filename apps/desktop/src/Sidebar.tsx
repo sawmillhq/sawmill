@@ -5,7 +5,7 @@ import { type ActivityRow, type Who, whoName } from "./activity.ts";
 import { AgentList } from "./AgentList.tsx";
 import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpdates.ts";
 import { ASSISTANT } from "./chat.ts";
-import { type AgentSummary, type FolderInfo, type PageSummary, type SyncStatus, type WorkspaceEntry, type WorkspaceInfo, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, type FolderInfo, type PageSummary, type SyncStatus, type WorkspaceEntry, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
 import type { Favorite } from "./favorites.ts";
 import type { Mode } from "./modes.ts";
@@ -14,7 +14,7 @@ import { PageTree } from "./PageTree.tsx";
 import { Resizer } from "./Resizer.tsx";
 import { SHORTCUTS, keysLabel, tip } from "./shortcuts.ts";
 import { SIDEBAR_WIDTH } from "./sidebarLayout.ts";
-import { type SpaceSync, SyncStatusBar } from "./SyncStatusBar.tsx";
+import { type WorkspaceSync, SyncStatusBar } from "./SyncStatusBar.tsx";
 import { SidebarTitleBar } from "./TitleBar.tsx";
 import { WorkspaceSwitch } from "./WorkspaceSwitch.tsx";
 
@@ -23,13 +23,13 @@ interface SidebarProps {
   mode: Mode;
   /** To where the other mode was left. */
   onMode: (mode: Mode) => void;
-  /** Every space on this device, in order; open ones have `info`. */
-  spaces: WorkspaceEntry[];
-  /** The space the window shows: the sidebar lists only its own. */
+  /** Every workspace on this device, in order; open ones have `info`. */
+  workspaces: WorkspaceEntry[];
+  /** The workspace the window shows: the sidebar lists only its own. */
   current: WorkspaceInfo;
-  /** How many Inbox items each open space has for the person, by its folder, for the switch. */
+  /** How many Inbox items each open workspace has for the person, by its folder, for the switch. */
   inboxCounts: Record<string, number>;
-  /** Show another space in the window. */
+  /** Show another workspace in the window. */
   onSwitch: (path: string) => void;
   /** The workspace's pages; its agents' skills too. */
   pages: PageSummary[];
@@ -93,7 +93,7 @@ interface SidebarProps {
   onImport: (sources: string[]) => void;
   onWorkspaceChange: (w: WorkspaceInfo) => void;
   /** Saves the open page, makes the change, then lists the workspaces again. */
-  onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
+  onWorkspacesChange: (change: () => Promise<unknown>) => Promise<void>;
   onAddWorkspace: () => void;
   onError: (message: string) => void;
   /** Settings, on a section when one is given. */
@@ -158,7 +158,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
  * how far it's scrolled while the other shows.
  */
 export function Sidebar(props: SidebarProps) {
-  const { spaces, current, pages, selected, mode } = props;
+  const { workspaces, current, pages, selected, mode } = props;
   const path = current.path;
   // Library's trees leave out the agents' skills, which are under their agent in Work, and the tasks, in Activity.
   const library = useMemo(() => pages.filter((p) => !p.agent && p.kind !== "task"), [pages]);
@@ -167,17 +167,17 @@ export function Sidebar(props: SidebarProps) {
   const newFolder = (name: string | null) => {
     setNaming(false);
     if (!name) return;
-    spaceApi(path)
+    workspaceApi(path)
       .folders.create(name)
       .catch((e) => props.onError(failed("make the folder", e)))
       .finally(props.onFoldersChanged);
   };
   const reorderFolders = (order: string[]) =>
-    void spaceApi(path)
+    void workspaceApi(path)
       .folders.reorder(order)
       .catch((e) => props.onError(failed("keep the folders in that order", e)))
       .finally(props.onFoldersChanged);
-  const open: SpaceSync[] = [{ workspace: current, status: props.status }];
+  const open: WorkspaceSync[] = [{ workspace: current, status: props.status }];
   return (
     // Hidden, it stays in the page (so it can slide closed and open) but
     // can't be clicked or tabbed into.
@@ -310,21 +310,21 @@ export function Sidebar(props: SidebarProps) {
           <div className="sidebar-footer">
             <WorkspaceSwitch
               info={current}
-              spaces={spaces}
+              workspaces={workspaces}
               inboxCounts={props.inboxCounts}
               onSwitch={props.onSwitch}
               onAddWorkspace={props.onAddWorkspace}
               onImport={props.onImport}
               onRenamed={props.onWorkspaceChange}
               onOpenSettings={() => props.onOpenSettings("workspace")}
-              onSpacesChange={props.onSpacesChange}
+              onWorkspacesChange={props.onWorkspacesChange}
               onError={props.onError}
             />
             <SyncStatusBar
-              spaces={open}
+              workspaces={open}
               current={path}
               onWorkspaceChange={props.onWorkspaceChange}
-              onSpacesChange={props.onSpacesChange}
+              onWorkspacesChange={props.onWorkspacesChange}
               onOpenSettings={() => props.onOpenSettings("workspace")}
             />
             <UpdateButton />

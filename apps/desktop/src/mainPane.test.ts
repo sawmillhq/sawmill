@@ -14,8 +14,8 @@ import { isMac } from "./shortcuts.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const SPACE = "/spaces/team";
-const HOME = "/spaces/home";
+const WORKSPACE = "/workspaces/team";
+const HOME = "/workspaces/home";
 const info = (path: string, name: string): WorkspaceInfo => ({
   path,
   name,
@@ -42,18 +42,18 @@ const page = (id: string, title: string, agent?: string): PageSummary => ({
 });
 const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
 const chat = (id: string, title: string, asked: number): Partial<ChatSummary> => ({ id, title, asked, agent: null });
-// Each space's pages, agents, chats and tasks: a page is only there in its own.
-const SPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
-  [SPACE]: { name: "Team", pages: [], agents: [mail], chats: [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)] },
+// Each workspace's pages, agents, chats and tasks: a page is only there in its own.
+const WORKSPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
+  [WORKSPACE]: { name: "Team", pages: [], agents: [mail], chats: [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)] },
   [HOME]: { name: "Home", pages: [], agents: [], chats: [chat("h1", "Seeds to buy", 1)] },
 };
-/** Asked for a page in a space that doesn't have it, as when the window reads one in the wrong space. */
+/** Asked for a page in a workspace that doesn't have it, as when the window reads one in the wrong workspace. */
 let missing: string[] = [];
 /** What was asked of the backend about files, beyond reading them. */
 let fileCalls: unknown[] = [];
 /** The display options set, as [page, key, value]. */
 let displays: unknown[][] = [];
-/** Each space's Inbox items. */
+/** Each workspace's Inbox items. */
 let inbox: Record<string, unknown[]> = {};
 /** The windows open, and what each shows. */
 let windows: { label: string; workspace: string | null }[] = [];
@@ -69,26 +69,26 @@ beforeEach(() => {
   displays = [];
   windows = [{ label: "main", workspace: null }];
   inbox = {};
-  SPACES[SPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
-  SPACES[HOME].pages = [page("garden", "Garden")];
-  SPACES[SPACE].chats = [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)];
-  SPACES[SPACE].tasks = [];
+  WORKSPACES[WORKSPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
+  WORKSPACES[HOME].pages = [page("garden", "Garden")];
+  WORKSPACES[WORKSPACE].chats = [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)];
+  WORKSPACES[WORKSPACE].tasks = [];
   // Where the window was left: on the page, from before there were tabs.
-  localStorage.setItem("sawmill.lastSpace", SPACE);
-  localStorage.setItem(`sawmill.lastPage.${SPACE}`, "notes");
+  localStorage.setItem("sawmill.lastSpace", WORKSPACE);
+  localStorage.setItem(`sawmill.lastPage.${WORKSPACE}`, "notes");
   mockWindows("main");
   mockIPC(
     (cmd, args) => {
       const { workspace = "", id = "" } = (args ?? {}) as { workspace?: string; id?: string };
-      const space = SPACES[workspace];
+      const lists = WORKSPACES[workspace];
       switch (cmd) {
         case "open_workspaces":
         case "list_workspaces":
-          return Object.entries(SPACES).map(([path, { name }]) => ({ path, name, missing: false, info: info(path, name), lastOpened: 0 }));
+          return Object.entries(WORKSPACES).map(([path, { name }]) => ({ path, name, missing: false, info: info(path, name), lastOpened: 0 }));
         case "list_pages":
-          return space.pages;
+          return lists.pages;
         case "read_page": {
-          const found = space.pages.find((p) => p.id === id);
+          const found = lists.pages.find((p) => p.id === id);
           if (!found) {
             missing.push(`${id} in ${workspace}`);
             throw `page ${id} doesn't exist`;
@@ -96,10 +96,10 @@ beforeEach(() => {
           return { id, title: found.title, body: "Some notes.", conflicts: [], icon: null, display: {}, database: null, row: null, metaChanged: false };
         }
         case "delete_page":
-          space.pages = space.pages.filter((p) => p.id !== id);
+          lists.pages = lists.pages.filter((p) => p.id !== id);
           return null;
         case "agent_list":
-          return space.agents;
+          return lists.agents;
         case "agent_read":
           return { ...mail, notes: "" };
         case "agent_files":
@@ -121,13 +121,13 @@ beforeEach(() => {
           return null;
         }
         case "chat_list":
-          return { chats: space.chats, ai: "Claude Code" };
+          return { chats: lists.chats, ai: "Claude Code" };
         case "task_list":
           // A new list each time, as the Rust side sends.
-          return structuredClone(space.tasks ?? []);
+          return structuredClone(lists.tasks ?? []);
         case "task_finish":
         case "task_reopen": {
-          const task = space.tasks!.find((t) => t.id === (args as { task: string }).task)!;
+          const task = lists.tasks!.find((t) => t.id === (args as { task: string }).task)!;
           const finish = cmd === "task_finish";
           task.done = finish ? 9 : null;
           task.steps = task.steps.map((s) => ({ ...s, skipped: finish && s.done === null ? 9 : null }));
@@ -311,7 +311,7 @@ it("opens chats from Activity, each a place to go back to", async () => {
   await showing("page", "Library");
   await click(button("Forward"));
   await vi.waitFor(() => expect(openChat()).toBe("Plan the week"));
-  // No page was read in a space it isn't in, and nothing went wrong.
+  // No page was read in a workspace it isn't in, and nothing went wrong.
   expect(missing).toEqual([]);
   expect(document.querySelector(".banner-error")).toBeNull();
 });
@@ -320,7 +320,7 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
   const activityRow = (title: string) => document.querySelector<HTMLButtonElement>(`.activity button[aria-label^='${title}']`);
   const treeRow = (title: string) => [...document.querySelectorAll(".tree-row")].some((row) => row.textContent?.includes(title));
   const switchTo = async (name: string) => {
-    await click(document.querySelector<HTMLButtonElement>(".workspace-switch .space-toggle"));
+    await click(document.querySelector<HTMLButtonElement>(".workspace-switch .section-toggle"));
     await click(button(name));
   };
   inbox[HOME] = [{ id: "1", agent: "mail", title: "Buy seeds?", summary: "", needs: "A yes or no", about: [], blocks: [], decision: null, changed: null, made: 1, updated: 1 }];
@@ -336,7 +336,7 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
 
   // Home opens in Work too, the mode the window was in: on its Inbox, as it has no tab of Work.
   await switchTo("Home, 1 in the Inbox");
-  await vi.waitFor(() => expect(document.querySelector(".workspace-switch .space-name")?.textContent).toBe("Home"));
+  await vi.waitFor(() => expect(document.querySelector(".workspace-switch .section-name")?.textContent).toBe("Home"));
   await showing("inbox", "Work");
   await vi.waitFor(() => expect(activityRow("Seeds to buy")).not.toBeNull());
   expect(activityRow("Plan the week")).toBeNull();
@@ -351,7 +351,7 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
   await click(button("Work"));
   await showing("chat", "Work");
   await vi.waitFor(() => expect(document.querySelector(".activity [aria-current='page']")?.getAttribute("aria-label")).toBe("Plan the week"));
-  expect(windows).toEqual([{ label: "main", workspace: SPACE }]);
+  expect(windows).toEqual([{ label: "main", workspace: WORKSPACE }]);
   expect(missing).toEqual([]);
   expect(document.querySelector(".banner-error")).toBeNull();
 });
@@ -359,13 +359,13 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
 it("opens the tabs kept when each place said its workspace, as they were", async () => {
   const tab = (place: object) => ({ places: [place], at: 0 });
   localStorage.setItem(
-    `sawmill.tabs.${SPACE}`,
+    `sawmill.tabs.${WORKSPACE}`,
     JSON.stringify({
       at: 2,
       tabs: [
-        tab({ kind: "page", space: SPACE, page: "notes" }),
-        tab({ kind: "agent", space: SPACE, agent: "mail" }),
-        tab({ kind: "chat", space: SPACE, chat: "t1", agent: null }),
+        tab({ kind: "page", space: WORKSPACE, page: "notes" }),
+        tab({ kind: "agent", space: WORKSPACE, agent: "mail" }),
+        tab({ kind: "chat", space: WORKSPACE, chat: "t1", agent: null }),
       ],
     }),
   );
@@ -410,7 +410,7 @@ describe("moving the page to the Trash", () => {
   });
 
   it("leaves a skill's agent in its tab", async () => {
-    localStorage.setItem(`sawmill.lastPage.${SPACE}`, "triage");
+    localStorage.setItem(`sawmill.lastPage.${WORKSPACE}`, "triage");
     await act(async () => root.render(createElement("div", null, createElement(App), createElement(Dialogs))));
     await showing("page", "Work");
     await trash();
@@ -502,12 +502,12 @@ it("opens an agent's files beside its page, and the developer panel, in develope
 });
 
 it("opens a task from Activity in Work's main pane, with its steps, their conversations and its text", async () => {
-  SPACES[SPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
-  SPACES[SPACE].chats.push(
+  WORKSPACES[WORKSPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
+  WORKSPACES[WORKSPACE].chats.push(
     { ...chat("c1", "Write the script", 5), agent: "mail", task: "ep42", step: "script" },
     { ...chat("c2", "Check the hook", 4), agent: "mail", task: "ep42", step: "hook" },
   );
-  SPACES[SPACE].tasks = [
+  WORKSPACES[WORKSPACE].tasks = [
     {
       id: "ep42",
       title: "Ep. 42",
@@ -571,12 +571,12 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
 });
 
 it("marks a task as done, which skips its open steps and lists it with the done tasks, still in Activity, until it's reopened", async () => {
-  SPACES[SPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
-  SPACES[SPACE].chats.push(
+  WORKSPACES[WORKSPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" });
+  WORKSPACES[WORKSPACE].chats.push(
     { ...chat("c1", "Write the script", 5), agent: "mail", task: "ep42", step: "script" },
     { ...chat("c2", "Check the hook", 4), agent: "mail", task: "ep42", step: "hook" },
   );
-  SPACES[SPACE].tasks = [
+  WORKSPACES[WORKSPACE].tasks = [
     {
       id: "ep42",
       title: "Ep. 42",
@@ -628,10 +628,10 @@ it("marks a task as done, which skips its open steps and lists it with the done 
 });
 
 it("opens a task of one step as its conversation, with all of the task at its top, also once it's done", async () => {
-  SPACES[SPACE].pages.push({ ...page("rev", "Revise a script"), kind: "task" });
-  SPACES[SPACE].chats.push({ ...chat("c9", "Revise a script", 6), agent: "mail", task: "rev", step: "s" });
+  WORKSPACES[WORKSPACE].pages.push({ ...page("rev", "Revise a script"), kind: "task" });
+  WORKSPACES[WORKSPACE].chats.push({ ...chat("c9", "Revise a script", 6), agent: "mail", task: "rev", step: "s" });
   const result = "Reworked “5 Things Every Python Developer Should Know” for the channel, with a new hook and a shorter middle part";
-  SPACES[SPACE].tasks = [
+  WORKSPACES[WORKSPACE].tasks = [
     { id: "rev", title: "Revise a script", made: 1, done: null, steps: [{ id: "s", title: "Revise a script", agent: "mail", skill: null, done: 3, result, skipped: null }] },
   ];
   await start();

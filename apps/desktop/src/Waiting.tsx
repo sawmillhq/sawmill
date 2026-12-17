@@ -1,5 +1,5 @@
 // Waiting without flashing: most things the app waits for (a page read, a
-// space made) take a moment, and a spinner or "Working…" that shows for that
+// workspace made) take a moment, and a spinner or "Working…" that shows for that
 // moment only flickers. They show once the wait has lasted a while.
 import { useEffect, useState } from "react";
 import { SawSpinner } from "./Graphics.tsx";

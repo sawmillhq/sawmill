@@ -27,11 +27,11 @@ export function useBadge(count: number) {
 }
 
 /** Calls `show` when an AI agent shows a page (show.rs), with the latest `show` each time. */
-export function useShownPages(show: (space: string, id: string) => void) {
+export function useShownPages(show: (workspace: string, id: string) => void) {
   const latest = useRef(show);
   latest.current = show;
   useEffect(() => {
-    const unlisten = events.onShowPage((space, id) => latest.current(space, id));
+    const unlisten = events.onShowPage((workspace, id) => latest.current(workspace, id));
     return () => void unlisten.then((f) => f());
   }, []);
 }

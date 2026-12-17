@@ -167,7 +167,7 @@ export function newChatId(now = Date.now()): string {
   return String(now).padStart(13, "0");
 }
 
-/** An answer being written, in which space and chat. */
+/** An answer being written, in which workspace and chat. */
 export interface Answering {
   workspace: string;
   chat: string;
@@ -229,7 +229,7 @@ export class Answers {
     return () => void this.ended.delete(listener);
   }
 
-  /** Hear of each chat that was given a name, by its space. */
+  /** Hear of each chat that was given a name, by its workspace. */
   onNamed(listener: (workspace: string) => void) {
     this.renamed.add(listener);
     return () => void this.renamed.delete(listener);

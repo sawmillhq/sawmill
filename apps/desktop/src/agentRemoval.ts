@@ -4,14 +4,14 @@
 // gone. Its skills are pages: one goes as a page does
 // (PageView.tsx).
 
-import { type AgentSummary, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, failed, workspaceApi } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
 import type { AgentActions } from "./pageRows.tsx";
 import { agentInstead } from "./navigation.ts";
 
 export interface AgentRemovalDeps {
   /** The workspace's folder, and its agents. */
-  space: string;
+  workspace: string;
   agents: AgentSummary[];
   selectAgent: (id: string) => Promise<void>;
   openInbox: () => Promise<void>;
@@ -26,7 +26,7 @@ export interface AgentRemovalDeps {
  */
 export function agentRemoval(
   shown: string | null,
-  { space, agents, selectAgent, openInbox, reload, setError }: AgentRemovalDeps,
+  { workspace, agents, selectAgent, openInbox, reload, setError }: AgentRemovalDeps,
   open = true,
 ): (() => void) | undefined {
   if (!shown) return undefined;
@@ -47,7 +47,7 @@ export function agentRemoval(
         else await openInbox();
       }
       try {
-        await spaceApi(space).agents.remove(agent);
+        await workspaceApi(workspace).agents.remove(agent);
         void reload();
       } catch (e) {
         if (open) void selectAgent(agent);
@@ -66,10 +66,10 @@ export function agentActions(
     agentChanged: () => void;
   },
 ): AgentActions {
-  const { space, open, chat, newSkill, agentChanged, reload, setError } = deps;
+  const { workspace, open, chat, newSkill, agentChanged, reload, setError } = deps;
   return {
     rename: (id, name) =>
-      void spaceApi(space)
+      void workspaceApi(workspace)
         .agents.set(id, "name", name)
         .catch((e) => setError(failed("rename the agent", e)))
         // An agent's page, if one is open, shows the new name too.

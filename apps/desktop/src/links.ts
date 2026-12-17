@@ -1,10 +1,10 @@
-// Links between the texts of a space (pages, its agents' skills among
+// Links between the texts of a workspace (pages, its agents' skills among
 // them, and an agent's notes), and what clicking a link in one does: open
 // a page or an agent here, or the address in the browser (or mail app).
 import type { AgentSummary, PageSummary } from "./api.ts";
 
 /**
- * A text of the space that links and is linked to: a page (an agent's
+ * A text of the workspace that links and is linked to: a page (an agent's
  * skill, and a page under one, are pages too), or an agent's notes.
  */
 export type LinkedText = { page: string } | { agent: string };
@@ -13,7 +13,7 @@ export type LinkedText = { page: string } | { agent: string };
  * The address that the text of `from` links to `to` by: the way from its
  * file to the other's, so the link also works on GitHub, in other editors
  * and for agents. From a page to a page, `../<id>/page.md`; otherwise up to
- * the space's top and down, so the address always names the agent.
+ * the workspace's top and down, so the address always names the agent.
  */
 export function hrefTo(to: LinkedText, from: LinkedText): string {
   if ("page" in to && "page" in from) return `../${to.page}/page.md`;

@@ -15,7 +15,7 @@ import type { LinkedText } from "./links.ts";
 import { useLinkPreview } from "./LinkPreview.tsx";
 import { keepOpenToggles, readOpenToggles } from "./openToggles.ts";
 import { type Linkable, usePageLinks } from "./pageLinks.tsx";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 import { writeOnBelow } from "./writeOnBelow.ts";
 
 type Passed = "markdown" | "onReady" | "onChange" | "onOpenLink" | "reader" | "imageSrc" | "addImage" | "downloadImage" | "readOnly";
@@ -32,7 +32,7 @@ interface PageBodyProps extends Pick<PageEditorViewProps, Passed> {
 const togglesOf = (place: LinkedText) => ("page" in place ? place.page : ["agent", place.agent, "", ""].join("\n"));
 
 export function PageBody({ place, linkable, onError, onReady, ...passed }: PageBodyProps) {
-  const api = useSpace();
+  const api = useWorkspace();
   // The connected AI, for the writing commands on selected text. Without
   // one a command says where to connect it.
   const writer = useMemo<Writer>(() => ({ rewrite: api.ai.write, stop: () => void aiApi.stop() }), [api]);

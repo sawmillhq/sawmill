@@ -7,7 +7,7 @@
 // (schedules.ts, `useSchedules`).
 import { useMemo } from "react";
 import { Play } from "lucide-react";
-import { type AgentSummary, type PageSummary, type WorkspaceInfo, errorText, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, type PageSummary, type WorkspaceInfo, errorText, failed, workspaceApi } from "./api.ts";
 import { log } from "./devlog.ts";
 import { skillOf } from "./pageTree.ts";
 import { SkillSchedule } from "./SkillSchedule.tsx";
@@ -34,7 +34,7 @@ interface SkillPagesDeps {
 export function useSkillPages({ workspace, pages, agents, selected, reload, select, agentChanged, setError, run }: SkillPagesDeps) {
   // The skill the open page is or is under, which has its agent.
   const openSkill = selected ? skillOf(pages, selected) : undefined;
-  const space = workspace.path;
+  const path = workspace.path;
   const [skill, agent] = [openSkill?.id, openSkill?.agent];
   // On the skill's own page: its agent's line, and its schedule.
   const skillAgent = skill === selected ? agents.find((a) => a.id === agent) : undefined;
@@ -43,11 +43,11 @@ export function useSkillPages({ workspace, pages, agents, selected, reload, sele
     () =>
       skill && agent
         ? () =>
-            void spaceApi(space)
+            void workspaceApi(path)
               .agents.summarize(agent, skill)
               .then(agentChanged, (e) => log("warn", "ai", `No new line for agent ${agent} after skill ${skill}: ${errorText(e)}`))
         : undefined,
-    [space, skill, agent, agentChanged],
+    [path, skill, agent, agentChanged],
   );
   return {
     openSkill,
@@ -62,14 +62,14 @@ export function useSkillPages({ workspace, pages, agents, selected, reload, sele
               <Play size={14} aria-hidden /> Run
             </button>
           </div>
-          <SkillSchedule space={space} here={workspace.deviceId} agent={skillAgent} skill={openSkill.id} onChanged={agentChanged} onError={setError} />
+          <SkillSchedule workspace={path} here={workspace.deviceId} agent={skillAgent} skill={openSkill.id} onChanged={agentChanged} onError={setError} />
         </>
       ),
     },
     /** A new skill of `agent`, or with `parent` a page under one: made untitled, and opened to be titled. */
     newSkill: async (agent: string, parent?: string) => {
       try {
-        const id = await (parent ? spaceApi(space).createPage("", parent) : spaceApi(space).agents.newSkill(agent));
+        const id = await (parent ? workspaceApi(path).createPage("", parent) : workspaceApi(path).agents.newSkill(agent));
         await reload();
         await select(id);
       } catch (e) {

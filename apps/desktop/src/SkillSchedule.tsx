@@ -6,20 +6,20 @@
 // (schedules.ts).
 import { useEffect, useRef, useState } from "react";
 import { Clock, Laptop, Trash2 } from "lucide-react";
-import { type AgentSummary, failed, spaceApi } from "./api.ts";
+import { type AgentSummary, failed, workspaceApi } from "./api.ts";
 import { Popover } from "./Popover.tsx";
 import { ScheduleFields, SchedulePrompt } from "./ScheduleFields.tsx";
 import { cleanTimes, scheduleLabel } from "./schedules.ts";
 
 export function SkillSchedule({
-  space,
+  workspace,
   here,
   agent,
   skill,
   onChanged,
   onError,
 }: {
-  space: string;
+  workspace: string;
   /** This device's id (`WorkspaceInfo.deviceId`). */
   here: string;
   agent: AgentSummary;
@@ -48,7 +48,7 @@ export function SkillSchedule({
     sent.current = saved;
   }, [saved]);
 
-  const api = spaceApi(space).agents;
+  const api = workspaceApi(workspace).agents;
   const act = (what: string, call: () => Promise<void>) =>
     call().then(onChanged, (e) => onError(failed(what, e)));
   const save = (d: string[], t: string[], p = prompt) => {

@@ -1,10 +1,10 @@
-// A folder's row in a space's page tree, above its pages: clicking it shows
+// A folder's row in a workspace's page tree, above its pages: clicking it shows
 // or hides them, "+" asks what to add at its top, and "…" or a right-click
 // has the rest (renaming, its icon, deleting it with its pages; not the
 // last folder, as a workspace always has one).
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Ellipsis, Folder, Pencil, Plus, SmilePlus, Trash2 } from "lucide-react";
-import { type FolderInfo, failed, spaceApi } from "./api.ts";
+import { type FolderInfo, failed, workspaceApi } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
 import { IconPicker, PlainIcon } from "./IconPicker.tsx";
 import { useDismiss } from "./menu.ts";
@@ -16,9 +16,9 @@ import { NameInput } from "./WorkspaceName.tsx";
 export interface FolderActions {
   /** Add a page or database at the folder's top. */
   add: (folder: string) => void;
-  /** A folder changed: list the space's folders and pages again. */
+  /** A folder changed: list the workspace's folders and pages again. */
   changed: () => void;
-  /** Put the space's folders in this order, by id. */
+  /** Put the workspace's folders in this order, by id. */
   reorder: (order: string[]) => void;
   onError: (message: string) => void;
 }
@@ -29,7 +29,7 @@ export function FolderIcon({ icon, size }: { icon: string | null; size: number }
 }
 
 export function FolderHeader({
-  space,
+  workspace,
   folder,
   open,
   only,
@@ -37,11 +37,11 @@ export function FolderHeader({
   onToggle,
   actions,
 }: {
-  space: string;
+  workspace: string;
   folder: FolderInfo;
   /** Its pages show. */
   open: boolean;
-  /** It's the space's last folder, which can't be deleted. */
+  /** It's the workspace's last folder, which can't be deleted. */
   only: boolean;
   /** A page dragged onto it would go in it. */
   dropTarget: boolean;
@@ -54,7 +54,7 @@ export function FolderHeader({
   const root = useRef<HTMLDivElement>(null);
   const closePicker = useCallback(() => setPickingIcon(false), []);
   useDismiss(root, pickingIcon, closePicker);
-  const at = spaceApi(space).folders;
+  const at = workspaceApi(workspace).folders;
   const name = folder.name || "Untitled";
 
   const change = async (what: string, change: () => Promise<unknown>) => {
@@ -108,13 +108,13 @@ export function FolderHeader({
       }}
     >
       <button className="folder-toggle" aria-expanded={open} title={name} onClick={onToggle}>
-        <span className="space-chevron" aria-hidden>
+        <span className="section-chevron" aria-hidden>
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         </span>
         <span className="tree-icon" aria-hidden>
           <FolderIcon icon={folder.icon} size={16} />
         </span>
-        <span className="space-name">{name}</span>
+        <span className="section-name">{name}</span>
       </button>
       <Popover
         label={name}
@@ -123,7 +123,7 @@ export function FolderHeader({
         onOpenChange={(open) => setMenu(open ? { at: null } : null)}
         trigger={(toggle, expanded) => (
           <button
-            className="icon-button space-action"
+            className="icon-button section-action"
             title="More"
             aria-label={`More for “${name}”`}
             aria-haspopup="menu"
@@ -149,7 +149,7 @@ export function FolderHeader({
         )}
       </Popover>
       <button
-        className="icon-button space-action"
+        className="icon-button section-action"
         title="Add a page or database"
         aria-label={`Add to “${name}”`}
         onClick={() => actions.add(folder.id)}

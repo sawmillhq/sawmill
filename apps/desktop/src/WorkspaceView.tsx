@@ -11,7 +11,7 @@ import { useAddPage } from "./AddPageDialog.tsx";
 import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, spaceApi } from "./api.ts";
+import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, workspaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
@@ -55,12 +55,12 @@ import { TaskTop } from "./TaskTop.tsx";
 import { TaskView } from "./TaskView.tsx";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 import { TabBar } from "./TabBar.tsx";
 import { placeExists, placeOf, startPlace, useTabs } from "./tabs.ts";
-import { spaceActions } from "./spaceActions.ts";
-import { useSpaceLists } from "./spaceLists.ts";
-import { PageRowsContext, SpaceAgentMenu, SpacePageMenu } from "./pageRows.tsx";
+import { workspaceActions } from "./workspaceActions.ts";
+import { useWorkspaceLists } from "./workspaceLists.ts";
+import { PageRowsContext, WorkspaceAgentMenu, WorkspacePageMenu } from "./pageRows.tsx";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
@@ -79,8 +79,8 @@ type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: str
 
 export function WorkspaceView({
   current,
-  spaces,
-  setSpaces,
+  workspaces,
+  setWorkspaces,
   refresh,
   onAdded,
   onSwitch,
@@ -91,12 +91,12 @@ export function WorkspaceView({
 }: {
   /** The workspace the window shows. */
   current: WorkspaceInfo;
-  /** Every space on this device, in order, for the switch; at least one is open. */
-  spaces: WorkspaceEntry[];
-  setSpaces: (update: (now: WorkspaceEntry[] | null) => WorkspaceEntry[] | null) => void;
-  /** List the spaces again. */
+  /** Every workspace on this device, in order, for the switch; at least one is open. */
+  workspaces: WorkspaceEntry[];
+  setWorkspaces: (update: (now: WorkspaceEntry[] | null) => WorkspaceEntry[] | null) => void;
+  /** List the workspaces again. */
   refresh: () => Promise<WorkspaceEntry[]>;
-  /** A space was added (on the welcome screen over this one). */
+  /** A workspace was added (on the welcome screen over this one). */
   onAdded: (w: WorkspaceInfo) => void;
   /** Show another workspace in the window. */
   onSwitch: (path: string) => void;
@@ -111,7 +111,7 @@ export function WorkspaceView({
 }) {
   // Every open workspace keeps syncing, and its Inbox counts on the switch;
   // the window shows only `current` (product-design.md, "One workspace in a window").
-  const all = spaces.flatMap((s) => (s.info ? [s.info] : []));
+  const all = workspaces.flatMap((s) => (s.info ? [s.info] : []));
   // What the main pane holds, unless the conversation fills it: a page (an
   // agent's skill too), an agent's page, the Inbox, a list, a new tab.
   const [main, setMain] = useState<MainPlace | null>(null);
@@ -171,7 +171,7 @@ export function WorkspaceView({
   }, []);
   // Every open workspace's lists, for the switch's Inbox counts and the schedules.
   const allPaths = all.map((w) => w.path).join("\n");
-  const { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useSpaceLists(allPaths, setError);
+  const { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useWorkspaceLists(allPaths, setError);
   // What the window shows: the current workspace's lists (undefined until they're read).
   const here = current.path;
   const listedPages = pages[here];
@@ -226,11 +226,11 @@ export function WorkspaceView({
   const agentPage = useRef<AgentPageHandle>(null);
   const sidePageRef = useRef<PageViewHandle>(null);
 
-  /** A space's info changed: a rename, a move, who is signed in. */
+  /** A workspace's info changed: a rename, a move, who is signed in. */
   const updateInfo = useCallback(
     (w: WorkspaceInfo) =>
-      setSpaces((now) => now?.map((s) => (s.info?.path === w.path ? { ...s, name: w.name, info: w } : s)) ?? now),
-    [setSpaces],
+      setWorkspaces((now) => now?.map((s) => (s.info?.path === w.path ? { ...s, name: w.name, info: w } : s)) ?? now),
+    [setWorkspaces],
   );
 
   const listed = useStartPlace(here, listedPages, listedAgents, setMain, {
@@ -241,10 +241,10 @@ export function WorkspaceView({
 
   useEffect(() => {
     const unlisten = [
-      events.onWorkspaceChanged((space) => {
-        log("debug", "ui", `Workspace changed on disk: reloading ${space}`);
-        void reload(space);
-        if (space === here) setDiskVersion((n) => n + 1);
+      events.onWorkspaceChanged((workspace) => {
+        log("debug", "ui", `Workspace changed on disk: reloading ${workspace}`);
+        void reload(workspace);
+        if (workspace === here) setDiskVersion((n) => n + 1);
         // Another device may have renamed it.
         void refresh();
       }),
@@ -270,7 +270,7 @@ export function WorkspaceView({
   useEffect(() => () => void (saveOpen.current = async () => {}), [saveOpen]);
 
   // An AI agent shows a page of this window's workspace: it may have just made it, so the list first.
-  useShownPages((space, id) => space === here && void reloadHere().then((list) => openPage(id, null, list)));
+  useShownPages((workspace, id) => workspace === here && void reloadHere().then((list) => openPage(id, null, list)));
   useSaveOnLeave(useCallback(() => void page.current?.flush(), []));
 
   useCloseGone(selectedPage, openAgent, { pages: listedPages, agents: listedAgents }, () => setMain(null));
@@ -368,7 +368,7 @@ export function WorkspaceView({
   // The chat that makes an agent, filling the window as a new chat does.
   const newAgent = () => void fillChat(false, { agent: NEW_AGENT });
 
-  const { create, movePage, importPages, changeSpaces, pageActions } = spaceActions(here, {
+  const { create, movePage, importPages, changeWorkspaces, pageActions } = workspaceActions(here, {
     flush: async () => page.current?.flush(),
     reload: reloadHere,
     refresh,
@@ -407,7 +407,7 @@ export function WorkspaceView({
     run: runSkill,
   });
   // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or agent.
-  const agentDeps = { space: here, agents: shownAgents, selectAgent, openInbox, reload: reloadHere, setError };
+  const agentDeps = { workspace: here, agents: shownAgents, selectAgent, openInbox, reload: reloadHere, setError };
   const removeShown = selectedPage ? () => void page.current?.remove() : agentRemoval(openAgent, agentDeps);
   const agentMenus = agentActions({ ...agentDeps, open: openAgent, chat: (agent) => newChat({ agent }), newSkill, agentChanged });
   // A page that is asked for: beside what Work holds, or in Library's main
@@ -604,7 +604,7 @@ export function WorkspaceView({
     deletePage: removeShown,
     syncNow: () => {
       log("info", "ui", "Save and sync requested from the keyboard");
-      void page.current?.flush().then(() => all.forEach((w) => void spaceApi(w.path).syncNow()));
+      void page.current?.flush().then(() => all.forEach((w) => void workspaceApi(w.path).syncNow()));
     },
     // The side pane's page fills the window; a row that does goes back
     // beside its database; or the conversation beside fills the window.
@@ -670,7 +670,7 @@ export function WorkspaceView({
   );
 
   return (
-    <SpaceContext.Provider value={here}>
+    <WorkspaceContext.Provider value={here}>
       <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, workspace: current, pages: shownPages, agents: shownAgents, folders: shownFolders, openInNewTab }}>
       <div
         inert={adding}
@@ -680,7 +680,7 @@ export function WorkspaceView({
         <Sidebar
           mode={sidebarMode.shown}
           onMode={switchMode}
-          spaces={spaces}
+          workspaces={workspaces}
           current={current}
           inboxCounts={inboxCounts}
           onSwitch={onSwitch}
@@ -717,7 +717,7 @@ export function WorkspaceView({
           onMove={(id, move) => void movePage(id, move)}
           onImport={(sources) => void importPages(sources)}
           onWorkspaceChange={updateInfo}
-          onSpacesChange={changeSpaces}
+          onWorkspacesChange={changeWorkspaces}
           onAddWorkspace={() => void Promise.resolve(page.current?.flush()).then(() => setAdding(true))}
           onError={setError}
           onOpenSettings={openSettings}
@@ -736,7 +736,7 @@ export function WorkspaceView({
             {tabBar}
             {main?.kind !== "new" && (
               <PageTitleBar
-                space={current}
+                workspace={current}
                 trail={selectedPage ? trail(shownPages, selectedPage) : []}
                 agent={openSkill?.agent ? shownAgents.find((a) => a.id === openSkill.agent) : undefined}
                 onAgent={(id) => void selectAgent(id)}
@@ -747,8 +747,8 @@ export function WorkspaceView({
                 display={openTask ? undefined : openDisplay}
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
                 // None for a task yet: what's done to a page (favorites, duplicating, moving) isn't for one.
-                menu={openTask ? undefined : openPageSummary ? <SpacePageMenu page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
-                  : openAgentSummary && <SpaceAgentMenu agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
+                menu={openTask ? undefined : openPageSummary ? <WorkspacePageMenu page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
+                  : openAgentSummary && <WorkspaceAgentMenu agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
               />
             )}
             {notices}
@@ -797,7 +797,7 @@ export function WorkspaceView({
                   key={openAgent}
                   ref={agentPage}
                   id={openAgent}
-                  space={current}
+                  workspace={current}
                   diskVersion={diskVersion}
                   onChat={() => chatBeside({ agent: openAgent })}
                   files={{ open: !!files.shown, toggle: files.toggle }}
@@ -888,7 +888,7 @@ export function WorkspaceView({
             pages={shownPages}
             // What the conversation is about: the page in the other pane, or in Work's main pane a skill or a task.
             page={mode === "work" ? (side.shown ?? (openSkill || openTask ? selectedPage : null)) : selectedPage}
-            spaceName={current.name}
+            workspaceName={current.name}
             aiVersion={aiVersion}
             onBeforeAsk={flush}
             onOpenLink={(href) => void openLink(href, chatMain)}
@@ -933,16 +933,16 @@ export function WorkspaceView({
         )}
         {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
         {dialog === "settings" && (
-          <SpaceContext.Provider value={here}>
+          <WorkspaceContext.Provider value={here}>
             <Settings
               section={settingsSection}
               workspace={current}
               onWorkspaceChange={updateInfo}
-              onSpacesChange={changeSpaces}
+              onWorkspacesChange={changeWorkspaces}
               onShowShortcuts={() => setDialog("shortcuts")}
               onClose={() => setDialog(null)}
             />
-          </SpaceContext.Provider>
+          </WorkspaceContext.Provider>
         )}
       </div>
       </PageRowsContext.Provider>
@@ -955,6 +955,6 @@ export function WorkspaceView({
           onCancel={() => setAdding(false)}
         />
       )}
-    </SpaceContext.Provider>
+    </WorkspaceContext.Provider>
   );
 }

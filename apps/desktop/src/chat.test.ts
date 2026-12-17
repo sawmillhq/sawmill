@@ -265,7 +265,7 @@ test("a new chat gets a name from the AI, on its answer while it's written and i
   const ask = () => new Promise<ChatTurn>((resolve) => (done = resolve));
   const where = { workspace: "/a", chat: "1", agent: null };
   const named: string[] = [];
-  answers.onNamed((space) => named.push(space));
+  answers.onNamed((workspace) => named.push(workspace));
   const answering = answers.ask(ask, where, "Can you help me reply to Anna about March?", null);
   answers.name(where, "Can you help me reply to Anna about March?", async () => "Sponsorship reply to Anna");
   await new Promise((resolve) => setTimeout(resolve));

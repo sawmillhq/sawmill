@@ -1,4 +1,4 @@
-// The space's tasks (src-tauri/src/tasks.rs): pages with steps that gather
+// The workspace's tasks (src-tauri/src/tasks.rs): pages with steps that gather
 // the conversations and Inbox items of one piece of work (tasks-design.md).
 import type { Call } from "./api.ts";
 

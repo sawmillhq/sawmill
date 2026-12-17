@@ -20,7 +20,7 @@ import { WorkspaceAvatar } from "./Graphics.tsx";
 import { DeviceSettings } from "./DeviceSettings.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
 import { useKeptPlace } from "./pageScroll.ts";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 import { Waiting } from "./Waiting.tsx";
 
 /** What the title bar's menu does to the open agent's page. */
@@ -31,8 +31,8 @@ export interface AgentPageHandle {
 
 interface AgentPageProps {
   id: string;
-  /** The space it lives in. */
-  space: WorkspaceInfo;
+  /** The workspace it lives in. */
+  workspace: WorkspaceInfo;
   /** Goes up when files change on disk: the agent may have changed itself. */
   diskVersion: number;
   /** Start a new chat with it. */
@@ -47,7 +47,7 @@ interface AgentPageProps {
   linkable: Linkable;
 }
 
-export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
+export function AgentPage({ id, workspace, diskVersion, onChat, files, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
   const nameField = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({
     rename: () => {
@@ -55,7 +55,7 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
       nameField.current?.select();
     },
   }));
-  const agents = useSpace().agents;
+  const agents = useWorkspace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
     agents.read(id).then(setAgent, (e) => onError(failed("read the agent", e)));
@@ -71,7 +71,7 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
   const saveDevice = useCallback((access: DeviceAccess) => agents.setDevice(id, access), [agents, id]);
   const developer = developerMode.use() === "on";
   const loaded = !!agent && agent.id === id && initialNotes !== null;
-  useKeptPlace(`agent\n${space.path}\n${id}`, loaded);
+  useKeptPlace(`agent\n${workspace.path}\n${id}`, loaded);
 
   if (!loaded)
     return (
@@ -96,7 +96,7 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
     <article className="page agent-page">
       <IconControl
         hasIcon={!!agent.icon}
-        picture={<AgentIcon icon={agent.icon} agent={id} workspace={space.path} size={56} />}
+        picture={<AgentIcon icon={agent.icon} agent={id} workspace={workspace.path} size={56} />}
         onChange={(icon) => change("icon", icon)}
         onSaveImage={(file) => agents.addAsset(id, file)}
       />
@@ -106,8 +106,8 @@ export function AgentPage({ id, space, diskVersion, onChat, files, onChanged, on
       {agent.description && <p className="agent-page-about">{agent.description}</p>}
       <p className="agent-page-home">
         <span className="muted">Lives in</span>
-        <WorkspaceAvatar name={space.name} icon={space.icon} workspace={space.path} size={16} />
-        <span>{space.name}</span>
+        <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={16} />
+        <span>{workspace.name}</span>
       </p>
       <div className="row">
         <button className="button primary" onClick={onChat}>
@@ -169,7 +169,7 @@ function NotesEditor({
   onError: (message: string) => void;
   linkable: Linkable;
 }) {
-  const agents = useSpace().agents;
+  const agents = useWorkspace().agents;
   const changed = useRef(false);
   const [saver] = useState(
     () =>

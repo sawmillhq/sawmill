@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type GitHubAccess, type GitHubUser, type RemoteWorkspace, api, spaceApi, errorText } from "./api.ts";
+import { type GitHubAccess, type GitHubUser, type RemoteWorkspace, api, workspaceApi, errorText } from "./api.ts";
 import { message } from "./Dialogs.tsx";
 import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 import { type Intent, type StepProps, joinable, repoName, workspacesOn } from "./welcome.ts";
@@ -189,7 +189,7 @@ export function GitHubPanel({ name, known, busy, run, intent, change }: StepProp
         }
         return created.workspace;
       }
-      const created = await spaceApi(change!.path).githubCreateRepo(repoTyped, chosen);
+      const created = await workspaceApi(change!.path).githubCreateRepo(repoTyped, chosen);
       if (!created.reachable) await oneMoreStep(created.fullName, created.manageUrl);
       return created.workspace;
     }, intent === "new" ? `Making “${name}” on GitHub…` : `Moving “${name}” to GitHub…`);
@@ -296,10 +296,10 @@ export function UrlForm({ name, busy, run, intent, change }: StepProps & { inten
     run(async () => {
       const target = url.trim();
       if (intent === "join") return api.joinWorkspace(target);
-      if (intent === "change") return spaceApi(change!.path).setRemote(target);
+      if (intent === "change") return workspaceApi(change!.path).setRemote(target);
       const workspace = await api.createWorkspace(name);
       try {
-        return await spaceApi(workspace.path).setRemote(target);
+        return await workspaceApi(workspace.path).setRemote(target);
       } catch (e) {
         await message(`“${workspace.name}” is only on this device for now: ${errorText(e)}`, {
           title: "Couldn't use that repository",

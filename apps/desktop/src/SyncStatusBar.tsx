@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CloudAlert, CloudCheck, CloudOff, Laptop, RefreshCw, Settings } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type GitHubAccess, type SyncStatus, type WorkspaceInfo, api as appApi, errorText, spaceApi } from "./api.ts";
+import { type GitHubAccess, type SyncStatus, type WorkspaceInfo, api as appApi, errorText, workspaceApi } from "./api.ts";
 import { pickFolder, useDismiss } from "./menu.ts";
 import { tip } from "./shortcuts.ts";
 import { accessAdvice, folderName, isFolderRemote, isGitHubRemote } from "./remotes.ts";
@@ -43,7 +43,7 @@ function describe(
   }
 }
 
-/** A space's changes aren't reaching other devices, or its folder is in danger: worth a mark on its row. */
+/** A workspace's changes aren't reaching other devices, or its folder is in danger: worth a mark on its row. */
 function syncTrouble(workspace: WorkspaceInfo, status: SyncStatus | null): boolean {
   return (
     !!workspace.insideCloud ||
@@ -54,8 +54,8 @@ function syncTrouble(workspace: WorkspaceInfo, status: SyncStatus | null): boole
   );
 }
 
-/** One open space and how its sync stands. */
-export interface SpaceSync {
+/** One open workspace and how its sync stands. */
+export interface WorkspaceSync {
   workspace: WorkspaceInfo;
   status: SyncStatus | null;
 }
@@ -80,36 +80,36 @@ function SyncIcon({
 
 /**
  * Sync state at the bottom of the sidebar, a small icon beside the
- * workspace for every space, its words in its tooltip:
- * the first space with trouble when there is one (named, when there are
+ * workspace switch for every open workspace, its words in its tooltip:
+ * the first workspace with trouble when there is one (named, when there are
  * several), else the open page's. Click it for a short popup: how things
  * stand, anything that needs doing, and Sync now. Everything else about
  * the workspace (where it's kept, its folder, the account) is in Settings.
  */
 export function SyncStatusBar({
-  spaces,
+  workspaces,
   current,
   onWorkspaceChange,
-  onSpacesChange,
+  onWorkspacesChange,
   onOpenSettings,
 }: {
-  /** The open spaces; never empty. */
-  spaces: SpaceSync[];
-  /** The open page's space. */
+  /** The open workspaces; never empty. */
+  workspaces: WorkspaceSync[];
+  /** The open page's workspace. */
   current: string;
   onWorkspaceChange: (w: WorkspaceInfo) => void;
   /** Saves the open page, makes the change, then lists the workspaces again. */
-  onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
-  /** Opens the settings of the space shown. */
+  onWorkspacesChange: (change: () => Promise<unknown>) => Promise<void>;
+  /** Opens the settings of the workspace shown. */
   onOpenSettings: (workspace: string) => void;
 }) {
   const shown =
-    spaces.find((s) => syncTrouble(s.workspace, s.status)) ??
-    spaces.find((s) => s.workspace.path === current) ??
-    spaces[0]!;
+    workspaces.find((s) => syncTrouble(s.workspace, s.status)) ??
+    workspaces.find((s) => s.workspace.path === current) ??
+    workspaces[0]!;
   const { workspace, status } = shown;
-  const named = spaces.length > 1 && syncTrouble(workspace, status);
-  const api = spaceApi(workspace.path);
+  const named = workspaces.length > 1 && syncTrouble(workspace, status);
+  const api = workspaceApi(workspace.path);
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -241,7 +241,7 @@ export function SyncStatusBar({
                 className="button primary"
                 onClick={() => {
                   setOpen(false);
-                  void onSpacesChange(() => api.moveOutOfCloud());
+                  void onWorkspacesChange(() => api.moveOutOfCloud());
                 }}
               >
                 {workspace.remote
@@ -251,11 +251,11 @@ export function SyncStatusBar({
             </div>
           )}
           <div className="sync-actions">
-            {spaces.some((s) => s.workspace.remote) && (
+            {workspaces.some((s) => s.workspace.remote) && (
               <button
                 className="button small"
                 title={tip("Sync now", "syncNow")}
-                onClick={() => spaces.forEach((s) => s.workspace.remote && void spaceApi(s.workspace.path).syncNow())}
+                onClick={() => workspaces.forEach((s) => s.workspace.remote && void workspaceApi(s.workspace.path).syncNow())}
               >
                 <RefreshCw size={13} aria-hidden /> Sync now
               </button>

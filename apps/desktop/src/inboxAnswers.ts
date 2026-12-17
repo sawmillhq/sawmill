@@ -2,14 +2,14 @@
 // an answer waits a moment before it goes, so it can be taken back.
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { type ChatSummary, type InboxItem, type PageSummary, failed, spaceApi } from "./api.ts";
+import { type ChatSummary, type InboxItem, type PageSummary, failed, workspaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 import { newChatId } from "./chat.ts";
 import { type ItemAnswer, type ItemRef, Held, answersChat, byAgent, sameItem } from "./inbox.ts";
 
-/** The Inbox's items of workspace `space` (its folder), as they're done and answered; `chats`: its chats. */
+/** The Inbox's items of `workspace` (its folder), as they're done and answered; `chats`: its chats. */
 export function useInboxAnswers(
-  space: string,
+  workspace: string,
   chats: ChatSummary[],
   setInboxItems: (update: (now: InboxItem[]) => InboxItem[]) => void,
   reload: () => Promise<PageSummary[]>,
@@ -20,7 +20,7 @@ export function useInboxAnswers(
   const doneItem = async (item: ItemRef) => {
     dropItem(item);
     try {
-      await spaceApi(space).inbox.done(item.agent, item.id);
+      await workspaceApi(workspace).inbox.done(item.agent, item.id);
     } catch (e) {
       setError(failed("take it out of the Inbox", e));
       void reload();
@@ -36,16 +36,16 @@ export function useInboxAnswers(
     for (const group of byAgent(given)) {
       const { agent } = group[0];
       group.forEach(dropItem);
-      const kept = answersChat(group, space, chats, answers.all());
+      const kept = answersChat(group, workspace, chats, answers.all());
       const chat = kept ?? newChatId();
-      relays.current.add(`${space}\n${chat}`);
+      relays.current.add(`${workspace}\n${chat}`);
       const said = group.map((one) => one.said).join("\n");
       // It carries on in the items' task, which the Rust side finds from them too.
       const { task, step } = group[0];
-      const where = { workspace: space, chat, agent, task, step };
+      const where = { workspace: workspace, chat, agent, task, step };
       void answers.ask(
         (chat, _agent, _question, _page, onProgress) =>
-          spaceApi(space).inbox.answer(
+          workspaceApi(workspace).inbox.answer(
             chat,
             agent,
             group.map((one) => ({ id: one.id, options: one.options, ...(one.other ? { other: one.other } : {}) })),
@@ -57,7 +57,7 @@ export function useInboxAnswers(
         null,
       );
       // A new one is named after them; the one they were reported in has its name.
-      if (!kept) answers.name(where, said, spaceApi(space).chat.name);
+      if (!kept) answers.name(where, said, workspaceApi(workspace).chat.name);
     }
   };
   // An answer waits a moment before it goes, out of the list already, so it can be taken back.

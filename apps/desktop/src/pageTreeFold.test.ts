@@ -42,7 +42,7 @@ it("offers a chevron only on a page with pages under it, and folds them", () => 
   act(() => root.unmount());
 });
 
-it("shows each folder with its row and its own pages, even a space's only one", () => {
+it("shows each folder with its row and its own pages, even a workspace's only one", () => {
   const host = document.createElement("div");
   const root = createRoot(host);
   const pages = [page("Plans", null, "a"), page("Trip", "Plans", "a"), page("Deals", null, "b")];

@@ -22,15 +22,15 @@ import { errorText, failed } from "./api.ts";
 import { type IconChoice, isImageIcon, isNamedIcon, searchIcons, useIconList, useIconPicture } from "./icons.ts";
 import { useDismiss } from "./menu.ts";
 import { fileUrl, imageUrl } from "./pageAssets.ts";
-import { SpaceContext, useSpace } from "./space.ts";
+import { WorkspaceContext, useWorkspace } from "./workspace.ts";
 import { useLongWait } from "./Waiting.tsx";
 
-/** Bigger files would weigh on every device's copy of the space. */
+/** Bigger files would weigh on every device's copy of the workspace. */
 const MAX_UPLOAD = 5 * 1024 * 1024;
 
 /** The icon of page `page`, `size` pixels square. */
 export function PageIcon({ icon, page, size }: { icon: string; page: string; size: number }) {
-  const workspace = useContext(SpaceContext);
+  const workspace = useContext(WorkspaceContext);
   return <Icon icon={icon} size={size} image={workspace && imageUrl(workspace, page, icon)} />;
 }
 
@@ -39,12 +39,12 @@ export function PlainIcon({ icon, size }: { icon: string; size: number }) {
   return <Icon icon={icon} size={size} image={null} />;
 }
 
-/** The icon of the space in folder `workspace`, `size` pixels square. */
+/** The icon of the workspace in folder `workspace`, `size` pixels square. */
 export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspace: string; size: number }) {
   return <Icon icon={icon} size={size} image={fileUrl(workspace, icon)} />;
 }
 
-/** The icon of agent `agent` of the space in folder `workspace`, or a robot when it has none. */
+/** The icon of agent `agent` of the workspace in folder `workspace`, or a robot when it has none. */
 export function AgentIcon({
   icon,
   agent,
@@ -89,7 +89,7 @@ export function usePageIcon(
   initial: string | null,
   { onSaved, onError }: { onSaved: () => void; onError: (message: string) => void },
 ) {
-  const api = useSpace();
+  const api = useWorkspace();
   const [icon, setIcon] = useState(initial);
   const change = async (next: string | null) => {
     const before = icon;
@@ -121,7 +121,7 @@ export function PageIconControl({
   /** Shown, not changed: no picker, and no "Add icon". */
   readOnly?: boolean;
 }) {
-  const api = useSpace();
+  const api = useWorkspace();
   if (readOnly)
     return icon ? (
       <div className="page-icon-bar">

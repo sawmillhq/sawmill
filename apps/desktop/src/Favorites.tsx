@@ -20,17 +20,17 @@ export function Favorites({ favorites, selected, onSelect }: FavoritesProps) {
   if (!favorites.length) return null;
   return (
     <section className="favorites" aria-label="Favorites">
-      <div className="space-header">
+      <div className="section-header">
         <button
-          className="space-toggle"
+          className="section-toggle"
           aria-expanded={expanded}
           onClick={() => favoritesOpen.set(expanded ? "off" : "on")}
         >
-          <span className="space-chevron" aria-hidden>
+          <span className="section-chevron" aria-hidden>
             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           </span>
           <Star className="section-icon" size={16} aria-hidden />
-          <span className="space-name">Favorites</span>
+          <span className="section-name">Favorites</span>
         </button>
       </div>
       {expanded && (

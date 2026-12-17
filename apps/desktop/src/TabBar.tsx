@@ -12,7 +12,7 @@ import type { Place } from "./history.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { tip } from "./shortcuts.ts";
-import { SpaceContext } from "./space.ts";
+import { WorkspaceContext } from "./workspace.ts";
 import { useTabDrag } from "./tabDrag.ts";
 import { placeOf, type useTabs } from "./tabs.ts";
 import { NavButtons, type NavProps } from "./TitleBar.tsx";
@@ -37,9 +37,9 @@ function label(place: Place | null, { workspace, pages, agents, chats }: Lists):
         title: page?.title || "Untitled",
         // The page's own picture is a file in the workspace.
         icon: page && (
-          <SpaceContext.Provider value={workspace}>
+          <WorkspaceContext.Provider value={workspace}>
             <PageSummaryIcon page={page} size={ICON} />
-          </SpaceContext.Provider>
+          </WorkspaceContext.Provider>
         ),
       };
     }

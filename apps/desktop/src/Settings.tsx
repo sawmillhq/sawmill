@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { AiSettings } from "./AiSettings.tsx";
-import { type DevInfo, type WorkspaceInfo, api, devApi, errorText, failed, spaceApi } from "./api.ts";
+import { type DevInfo, type WorkspaceInfo, api, devApi, errorText, failed, workspaceApi } from "./api.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { showInFolderLabel } from "./fileManager.ts";
 import { FontChoices } from "./PageStyleMenu.tsx";
@@ -33,7 +33,7 @@ interface SettingsProps {
   /** A workspace changed: its new info. */
   onWorkspaceChange: (w: WorkspaceInfo) => void;
   /** Saves the open page, makes the change, then lists the workspaces again. */
-  onSpacesChange: (change: () => Promise<unknown>) => Promise<void>;
+  onWorkspacesChange: (change: () => Promise<unknown>) => Promise<void>;
   onShowShortcuts: () => void;
   onClose: () => void;
 }
@@ -109,7 +109,7 @@ function WorkspaceIconButton({
   onWorkspaceChange,
   onError,
 }: Pick<SettingsProps, "workspace" | "onWorkspaceChange"> & { onError: (message: string) => void }) {
-  const space = spaceApi(workspace.path);
+  const at = workspaceApi(workspace.path);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -117,7 +117,7 @@ function WorkspaceIconButton({
   const pick = async (icon: string | null) => {
     setOpen(false);
     try {
-      onWorkspaceChange(await space.setWorkspaceIcon(icon));
+      onWorkspaceChange(await at.setWorkspaceIcon(icon));
     } catch (e) {
       onError(failed("change the workspace's icon", e));
     }
@@ -134,7 +134,7 @@ function WorkspaceIconButton({
       >
         <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={32} />
       </button>
-      {open && <IconPicker anchor={anchor} hasIcon={!!workspace.icon} onPick={(i) => void pick(i)} onSaveImage={space.addWorkspaceAsset} />}
+      {open && <IconPicker anchor={anchor} hasIcon={!!workspace.icon} onPick={(i) => void pick(i)} onSaveImage={at.addWorkspaceAsset} />}
     </span>
   );
 }
@@ -150,7 +150,7 @@ function DeviceName({ workspace, onWorkspaceChange }: Pick<SettingsProps, "works
     try {
       setProblem(null);
       await api.setDeviceName(name);
-      const changed = await spaceApi(workspace.path).workspaceInfo();
+      const changed = await workspaceApi(workspace.path).workspaceInfo();
       // Cleared: back to the computer's own name.
       setName(changed.device);
       onWorkspaceChange(changed);
@@ -261,11 +261,11 @@ function ThemePreview({ theme }: { theme: Theme }) {
 function WorkspaceSettings({
   workspace,
   onWorkspaceChange,
-  onSpacesChange,
+  onWorkspacesChange,
   onClose,
   setCovered,
 }: SettingsProps & { setCovered: (covered: boolean) => void }) {
-  const space = spaceApi(workspace.path);
+  const at = workspaceApi(workspace.path);
   const [name, setName] = useState(workspace.name);
   const [problem, setProblem] = useState<string | null>(null);
   const [folderProblem, setFolderProblem] = useState<string | null>(null);
@@ -285,7 +285,7 @@ function WorkspaceSettings({
     if (!next) return setName(workspace.name);
     try {
       setProblem(null);
-      onWorkspaceChange(await space.renameWorkspace(next));
+      onWorkspaceChange(await at.renameWorkspace(next));
     } catch (e) {
       setProblem(errorText(e));
     }
@@ -295,7 +295,7 @@ function WorkspaceSettings({
   // Settings, which was about this one.
   const leave = (change: () => Promise<unknown>) => {
     onClose();
-    void onSpacesChange(change);
+    void onWorkspacesChange(change);
   };
 
   return (
@@ -328,10 +328,10 @@ function WorkspaceSettings({
         </button>
       </Row>
       <Row label="Folder" hint={<span className="settings-path" title={workspace.path}>{workspace.path}</span>}>
-        <button className="button" onClick={() => openFolder(space.showWorkspaceFolder, "show the folder")}>
+        <button className="button" onClick={() => openFolder(at.showWorkspaceFolder, "show the folder")}>
           {showInFolderLabel()}
         </button>
-        <button className="button" onClick={() => openFolder(space.openWorkspaceTerminal, "open a terminal there")}>
+        <button className="button" onClick={() => openFolder(at.openWorkspaceTerminal, "open a terminal there")}>
           Open in terminal
         </button>
         <button
@@ -340,7 +340,7 @@ function WorkspaceSettings({
           onClick={() =>
             void (async () => {
               const parent = await pickFolder(`Move “${workspace.name}” into…`);
-              if (parent) leave(() => space.moveWorkspace(parent));
+              if (parent) leave(() => at.moveWorkspace(parent));
             })()
           }
         >
@@ -350,7 +350,7 @@ function WorkspaceSettings({
       {folderProblem && <p className="error small">{folderProblem}</p>}
       <h3 className="settings-subtitle">Leave this workspace</h3>
       <Row label="Close workspace" hint="Takes it out of the sidebar. Its files stay on this device; add it again with “Add workspace…”.">
-        <button className="button" onClick={() => leave(space.closeWorkspace)}>
+        <button className="button" onClick={() => leave(at.closeWorkspace)}>
           Close
         </button>
       </Row>
@@ -377,7 +377,7 @@ function WorkspaceSettings({
           workspace={workspace.path}
           onDelete={async (deleted) => {
             onClose();
-            await onSpacesChange(deleted);
+            await onWorkspacesChange(deleted);
           }}
           onClose={() => setDeleting(false)}
         />
@@ -397,7 +397,7 @@ function PersonName({ workspace, onWorkspaceChange }: Pick<SettingsProps, "works
     try {
       setProblem(null);
       await api.setPersonName(name);
-      const changed = await spaceApi(workspace.path).workspaceInfo();
+      const changed = await workspaceApi(workspace.path).workspaceInfo();
       // Cleared: back to the name from GitHub or Git, if there is one.
       setName(changed.person ?? "");
       onWorkspaceChange(changed);
@@ -443,7 +443,7 @@ function Account({
   // Signing in or out can change the name filled in.
   const setUser = (u: Parameters<typeof setUserState>[0]) => {
     setUserState(u);
-    void spaceApi(workspace.path).workspaceInfo().then(onWorkspaceChange);
+    void workspaceApi(workspace.path).workspaceInfo().then(onWorkspaceChange);
   };
 
   return (
@@ -530,7 +530,7 @@ function About({ onShowShortcuts }: { onShowShortcuts: () => void }) {
       </Row>
       <Row
         label="Developer mode"
-        hint={`An agent's files on its page, and the developer panel (${keysLabel(SHORTCUTS.toggleDevPanel.keys)}): a live log of what the app does, to copy into a bug report, and the space's databases.`}
+        hint={`An agent's files on its page, and the developer panel (${keysLabel(SHORTCUTS.toggleDevPanel.keys)}): a live log of what the app does, to copy into a bug report, and the workspace's databases.`}
       >
         <Switch label="Developer mode" checked={developer} onChange={(on) => developerMode.set(on ? "on" : "off")} />
       </Row>

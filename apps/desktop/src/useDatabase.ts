@@ -14,7 +14,7 @@ import {
   errorText,
 } from "./api.ts";
 import { newColumnName, renamedColors, renamedOptions, withChoice } from "./databases.ts";
-import { useSpace } from "./space.ts";
+import { useWorkspace } from "./workspace.ts";
 
 /** `cells` with one set, or emptied with null. */
 function withCell(cells: Row["cells"], column: string, value: CellValue | null): Row["cells"] {
@@ -61,8 +61,8 @@ export function useDatabase(
     onSaved?: () => void;
   },
 ) {
-  const space = useSpace();
-  const dbApi = space.db;
+  const workspace = useWorkspace();
+  const dbApi = workspace.db;
   const [db, setDb] = useState<Database | null>(null);
   // Why it couldn't be read (deleted, most likely); null when it could.
   const [problem, setProblem] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export function useDatabase(
       return;
     }
     try {
-      const fresh = await space.db.read(current);
+      const fresh = await workspace.db.read(current);
       if (read !== reads.current) return;
       setDb(fresh);
       setProblem(null);
@@ -90,7 +90,7 @@ export function useDatabase(
       setDb(null);
       setProblem(errorText(e));
     }
-  }, [space]);
+  }, [workspace]);
 
   useEffect(() => {
     setDb((d) => (d?.id === id ? d : null));
@@ -98,9 +98,9 @@ export function useDatabase(
   }, [id, refresh]);
 
   useEffect(() => {
-    const unlisten = space.onChanged(() => void refresh());
+    const unlisten = workspace.onChanged(() => void refresh());
     return () => void unlisten.then((f) => f());
-  }, [space, refresh]);
+  }, [workspace, refresh]);
 
   /** Show `local` at once, save with `save`, then read back what's on disk. */
   const edit = async <T,>(local: ((d: Database) => Database) | null, save: () => Promise<T>): Promise<T | null> => {

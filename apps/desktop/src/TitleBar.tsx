@@ -6,14 +6,13 @@
 // windowChrome.ts); on macOS the window's own buttons sit in its top left
 // corner. The button that shows and hides the sidebar stays in one place,
 // right of those, whether the sidebar is open or not.
-import { Fragment, type ReactNode, useContext } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Lock, Maximize2, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import type { AgentSummary, PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon, PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
 import { tip } from "./shortcuts.ts";
-import { SpaceContext } from "./space.ts";
 import { WINDOW_DRAG } from "./windowChrome.ts";
 
 function TitleBar({ className, children }: { className?: string; children?: ReactNode }) {
@@ -128,7 +127,7 @@ export function SidePaneButtons({
  * "…" menu (PageMenu.tsx, AgentMenu.tsx).
  */
 export function PageTitleBar({
-  space: workspace,
+  workspace,
   trail,
   agent,
   onAgent,
@@ -140,7 +139,7 @@ export function PageTitleBar({
   menu,
 }: {
   /** The workspace the open page is in: the breadcrumb starts with it. */
-  space: { path: string; name: string; icon: string | null };
+  workspace: { path: string; name: string; icon: string | null };
   /** The open page and its ancestors, outermost first; empty with no page open. */
   trail: PageSummary[];
   /** The agent whose skill the open page is, or is under: before the trail, and opened by `onAgent`. */
@@ -157,20 +156,19 @@ export function PageTitleBar({
   /** "…": what else can be done with the open page or agent. */
   menu?: ReactNode;
 }) {
-  const space = useContext(SpaceContext);
   return (
     <TitleBar>
       <nav className="breadcrumb" aria-label="Page location">
         {/* Not for an agent's skill or page: where the agent lives means little to the person. */}
         {!agent && trail.length > 0 && (
-          <span className="breadcrumb-item breadcrumb-space" title={workspace.name}>
+          <span className="breadcrumb-item breadcrumb-workspace" title={workspace.name}>
             <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={16} />
             <span className="breadcrumb-title">{workspace.name}</span>
           </span>
         )}
-        {agent && space && (
+        {agent && (
           <button className="breadcrumb-item" title={agent.name} onClick={() => onAgent?.(agent.id)}>
-            <AgentIcon icon={agent.icon} agent={agent.id} workspace={space} size={16} />
+            <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
             <span className="breadcrumb-title">{agent.name}</span>
           </button>
         )}

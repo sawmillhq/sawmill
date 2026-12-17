@@ -1,4 +1,4 @@
-// The commands for a space's databases (src-tauri/src/databases.rs), and what they read and write.
+// The commands for a workspace's databases (src-tauri/src/databases.rs), and what they read and write.
 import type { Call } from "./api.ts";
 
 /**
@@ -94,7 +94,7 @@ export interface ColumnChange {
   database?: string;
 }
 
-/** The space's databases: their columns and rows. */
+/** The workspace's databases: their columns and rows. */
 export function databaseApi(call: Call) {
   return {
     list: () => call<DatabaseSummary[]>("list_databases"),
