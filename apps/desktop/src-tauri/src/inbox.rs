@@ -149,19 +149,32 @@ pub async fn inbox_done(
     .await
 }
 
-/// What a person answers an item with: its id, and the options they chose,
-/// by their labels.
+/// What a person answers an item with: its id, the options they chose,
+/// by their labels, and what they wrote under “Other”, where the item
+/// offers it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Given {
     pub id: String,
     pub options: Vec<String>,
+    #[serde(default)]
+    pub other: Option<String>,
 }
 
-/// Answer the decision of item `id` of `agent`: the answer goes on the
-/// item, which leaves the Inbox, and what its agent is told of it comes
-/// back, as a part of what it's asked with ([`answer_all`]). Refused when
-/// the item is gone or doesn't offer what was chosen.
-pub fn answer(ws: &Workspace, agent: &str, id: &str, options: &[String]) -> CmdResult<String> {
+/// The longest answer in the person's own words, in characters.
+const MAX_OTHER: usize = 2000;
+
+/// Answer the decision of item `id` of `agent` with `options`, and `other`
+/// in the person's own words: the answer goes on the item, which leaves
+/// the Inbox, and what its agent is told of it comes back, as a part of
+/// what it's asked with ([`answer_all`]). Refused when the item is gone or
+/// doesn't offer what was chosen.
+pub fn answer(
+    ws: &Workspace,
+    agent: &str,
+    id: &str,
+    options: &[String],
+    other: Option<&str>,
+) -> CmdResult<String> {
     agents::read(ws, agent).ok_or("This agent isn't in the workspace any more.")?;
     let item = ws
         .read_item(agent, id)
@@ -183,13 +196,28 @@ pub fn answer(ws: &Workspace, agent: &str, id: &str, options: &[String]) -> CmdR
         .into_iter()
         .filter(|label| options.iter().any(|chosen| chosen == label))
         .collect();
-    if chosen.len() > 1 && decision["multiple"] != true {
+    let other = other.map(str::trim).filter(|other| !other.is_empty());
+    if other.is_some() && decision["other"] != true {
+        return Err("This item asks you to choose one of its options.".into());
+    }
+    if other.is_some_and(|other| other.chars().count() > MAX_OTHER) {
+        return Err(format!(
+            "An answer in your own words is at most {MAX_OTHER} characters."
+        ));
+    }
+    let several = chosen.len() + usize::from(other.is_some());
+    if several > 1 && decision["multiple"] != true {
         return Err("This item asks for one of its options.".into());
     }
-    let said = match chosen[..] {
-        [] => return Err("Choose one of the item's options first.".into()),
-        [one] => format!("They chose: {one}"),
-        _ => format!("They chose:\n- {}", chosen.join("\n- ")),
+    let said = match (&chosen[..], other) {
+        ([], None) => return Err("Choose one of the item's options first.".into()),
+        ([one], None) => format!("They chose: {one}"),
+        ([], Some(other)) => format!("None of your options; they answered in their own words: {other}"),
+        (_, None) => format!("They chose:\n- {}", chosen.join("\n- ")),
+        (_, Some(other)) => format!(
+            "They chose:\n- {}\nAnd added, in their own words: {other}",
+            chosen.join("\n- ")
+        ),
     };
     let told = format!(
         "Your item “{}” (name “{}”):\n<item>\n{}\n</item>\nYou asked: {}\n{}",
@@ -199,7 +227,11 @@ pub fn answer(ws: &Workspace, agent: &str, id: &str, options: &[String]) -> CmdR
         decision["question"].as_str().unwrap_or_default(),
         said,
     );
-    ws.answer_item(agent, id, json!({ "options": chosen }), now_secs())
+    let mut answer = json!({ "options": chosen });
+    if let Some(other) = other {
+        answer["other"] = other.into();
+    }
+    ws.answer_item(agent, id, answer, now_secs())
         .map_err(|e| e.to_string())?;
     Ok(told)
 }
@@ -209,7 +241,7 @@ pub fn answer(ws: &Workspace, agent: &str, id: &str, options: &[String]) -> CmdR
 pub fn answer_all(ws: &Workspace, agent: &str, given: &[Given]) -> CmdResult<String> {
     let mut told = Vec::new();
     for (n, one) in given.iter().enumerate() {
-        match answer(ws, agent, &one.id, &one.options) {
+        match answer(ws, agent, &one.id, &one.options, one.other.as_deref()) {
             Ok(part) => told.push(part),
             Err(e) => {
                 unanswer(ws, agent, &given[..n]);
@@ -446,12 +478,12 @@ mod tests {
             chose(&[]),
         ];
         for wrong in wrong {
-            assert!(answer(&ws, &coach, &id, &wrong).is_err(), "{wrong:?}");
+            assert!(answer(&ws, &coach, &id, &wrong, None).is_err(), "{wrong:?}");
         }
-        assert!(answer(&ws, "nobody", &id, &chose(&["Use A"])).is_err());
+        assert!(answer(&ws, "nobody", &id, &chose(&["Use A"]), None).is_err());
         assert_eq!(list(&ws).len(), 1);
 
-        let prompt = answer(&ws, &coach, &id, &chose(&["Use B"])).unwrap();
+        let prompt = answer(&ws, &coach, &id, &chose(&["Use B"]), None).unwrap();
         assert!(prompt.contains("“Hook for Ep. 42” (name “hook”)"), "{prompt}");
         assert!(
             prompt.contains("You asked: Which hook?\nThey chose: Use B"),
@@ -463,7 +495,7 @@ mod tests {
             Some(json!({ "options": ["Use B"] }))
         );
         // Answered once.
-        assert!(answer(&ws, &coach, &id, &chose(&["Use A"])).is_err());
+        assert!(answer(&ws, &coach, &id, &chose(&["Use A"]), None).is_err());
 
         // Several, where the item says so, in its order.
         let mut asks = report("extras", "Extras for Ep. 42");
@@ -473,7 +505,14 @@ mod tests {
             "multiple": true,
         }));
         let id = ws.report(&coach, &asks, 100).unwrap().id;
-        let prompt = answer(&ws, &coach, &id, &chose(&["Thumbnail", "Chapters", "Thumbnail"])).unwrap();
+        let prompt = answer(
+            &ws,
+            &coach,
+            &id,
+            &chose(&["Thumbnail", "Chapters", "Thumbnail"]),
+            None,
+        )
+        .unwrap();
         assert!(
             prompt.contains("They chose:\n- Chapters\n- Thumbnail"),
             "{prompt}"
@@ -481,6 +520,57 @@ mod tests {
         assert_eq!(
             ws.read_item(&coach, &id).unwrap().answer,
             Some(json!({ "options": ["Chapters", "Thumbnail"] }))
+        );
+    }
+
+    #[test]
+    fn an_answer_in_the_persons_own_words_goes_only_where_the_item_offers_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let (coach, id) = asking(&ws);
+        assert!(answer(&ws, &coach, &id, &[], Some("Neither: open with the joke")).is_err());
+
+        let mut asks = report("date", "Date for the call");
+        asks.decision = Some(json!({
+            "question": "Which day?",
+            "options": [{ "label": "Monday" }, { "label": "Tuesday" }],
+            "other": true,
+        }));
+        let date = ws.report(&coach, &asks, 100).unwrap().id;
+        // One answer, where it asks for one: an option or their own words, not both.
+        assert!(answer(&ws, &coach, &date, &chose(&["Monday"]), Some("Friday")).is_err());
+        // Blank is no answer.
+        assert!(answer(&ws, &coach, &date, &[], Some("  ")).is_err());
+        let prompt = answer(&ws, &coach, &date, &[], Some(" Friday after 3 ")).unwrap();
+        assert!(
+            prompt.contains("You asked: Which day?\nNone of your options; they answered in their own words: Friday after 3"),
+            "{prompt}"
+        );
+        assert_eq!(
+            ws.read_item(&coach, &date).unwrap().answer,
+            Some(json!({ "options": [], "other": "Friday after 3" }))
+        );
+
+        // Where several can be chosen, their words come with them.
+        let mut asks = report("extras", "Extras");
+        asks.decision = Some(json!({
+            "question": "Which extras?",
+            "options": [{ "label": "Chapters" }, { "label": "Captions" }],
+            "multiple": true,
+            "other": true,
+        }));
+        let extras = ws.report(&coach, &asks, 100).unwrap().id;
+        let prompt = answer(
+            &ws,
+            &coach,
+            &extras,
+            &chose(&["Captions"]),
+            Some("And a pinned comment"),
+        )
+        .unwrap();
+        assert!(
+            prompt.contains("They chose:\n- Captions\nAnd added, in their own words: And a pinned comment"),
+            "{prompt}"
         );
     }
 
@@ -523,6 +613,7 @@ mod tests {
         let given = [Given {
             id: id.clone(),
             options: chose(&["Use A"]),
+            other: None,
         }];
         let edits = std::cell::Cell::new(0);
         let send = |provider: &Says, chat: &str| {
@@ -576,6 +667,7 @@ mod tests {
             [(&hook, "Use A"), (&title, title_is)].map(|(id, label)| Given {
                 id: id.clone(),
                 options: chose(&[label]),
+                other: None,
             })
         };
 

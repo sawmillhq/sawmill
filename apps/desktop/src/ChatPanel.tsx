@@ -133,7 +133,7 @@ interface ChatPanelProps {
    * what the question starts with if it's about something, or with `ask`
    * asked at once (a skill's "Run"). Null: none asked for.
    */
-  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask } | null;
+  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask; item?: string } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
   /** The chat showing changed; null: a new one, not asked in yet. */
@@ -171,12 +171,16 @@ export function ChatPanel(props: ChatPanelProps) {
   const [agent, setAgent] = useState<string | null>(null);
   // The task and step it works on, if any.
   const [on, setOn] = useState<OnTask | null>(null);
+  // The Inbox item a new chat is about, if any: its first question says so.
+  const [item, setItem] = useState<string | null>(null);
   // Its questions and answers; null while they're read.
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
   // The answer being written in it, if any.
   const inChat = chat ? answers.in(workspace, chat) : undefined;
   const writing = inChat?.turn;
   const [draft, setDraft] = useState("");
+  // The draft a chat was started with, as long as nothing was typed into it since.
+  const putDraft = useRef<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const emoji = useEmojiInput(input, draft, setDraft);
@@ -189,6 +193,7 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const open = (opened: Pick<ChatSummary, "id" | "agent" | "model" | "effort" | "fast" | "task" | "step">) => {
     setChat(opened.id);
+    setItem(null);
     setAgent(opened.agent);
     setOn(onTask(opened));
     setChatChoice(choiceOf(opened));
@@ -199,11 +204,12 @@ export function ChatPanel(props: ChatPanelProps) {
     chatApi.read(opened.id).then(setTurns, fail);
   };
 
-  /** A new chat with `withAgent`, on `task` if it's given. */
-  const startNew = (withAgent = agent, task: OnTask | null = null) => {
+  /** A new chat with `withAgent`, on `task` and about the Inbox item `about` if they're given. */
+  const startNew = (withAgent = agent, task: OnTask | null = null, about: string | null = null) => {
     setChat(null);
     setAgent(withAgent);
     setOn(task);
+    setItem(about);
     setChatChoice({});
     setPicked({});
     setTurns([]);
@@ -212,24 +218,34 @@ export function ChatPanel(props: ChatPanelProps) {
   };
 
   // With the model, effort and speed picked, if they were: otherwise the chat's own, or the chats'.
-  // A new chat on a task's step (a skill started) says which.
+  // A new chat on a task's step (a skill started), or about an Inbox item, says which.
   const askOn =
-    (task: OnTask | null = null): typeof chatApi.ask =>
+    (task: OnTask | null = null, about: string | null = null): typeof chatApi.ask =>
     (chat, agent, question, page, onProgress) =>
-      chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null, task);
+      chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null, task, about);
   const askWith = askOn();
 
-  /** Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it, on `task` if it's given. */
-  const begin = (question: string, withAgent: string | null, inChat: string | null = null, task: OnTask | null = null) => {
+  /**
+   * Ask `question` of `withAgent` in `inChat`, or in a new chat that's named after it, on `task` and about the
+   * Inbox item `about` if they're given.
+   */
+  const begin = (
+    question: string,
+    withAgent: string | null,
+    inChat: string | null = null,
+    task: OnTask | null = null,
+    about: string | null = null,
+  ) => {
     const id = inChat ?? newChatId();
     setChat(id);
     setAgent(withAgent);
     if (!inChat) setTurns([]);
     if (!inChat) setOn(task);
+    setItem(null);
     setProblem(null);
     following.current = true;
-    const where = { workspace, chat: id, agent: withAgent, ...task };
-    void answers.ask(askOn(task), where, question, page, onBeforeAsk);
+    const where = { workspace, chat: id, agent: withAgent, ...task, ...(about ? { item: about } : {}) };
+    void answers.ask(askOn(task, about), where, question, page, onBeforeAsk);
     if (!inChat) answers.name(where, question, chatApi.name);
   };
 
@@ -285,9 +301,11 @@ export function ChatPanel(props: ChatPanelProps) {
       onStarted();
       return;
     }
-    startNew(startWith.agent, startWith.task ?? null);
+    startNew(startWith.agent, startWith.task ?? null, startWith.item ?? null);
     // What it's about, unless a question is being written already.
-    if (startWith.draft) setDraft((now) => now || startWith.draft!);
+    // Unless it's only the draft put in before (Chat on another Inbox item).
+    if (startWith.draft) setDraft((now) => (now && now !== putDraft.current ? now : startWith.draft!));
+    putDraft.current = startWith.draft ?? null;
     // It may be new since the agents were listed.
     void listAgents();
     onStarted();
@@ -354,14 +372,18 @@ export function ChatPanel(props: ChatPanelProps) {
     }
     setDraft("");
     // A new chat started on a task's step is asked on it.
-    begin(question, agent, chat, chat ? null : on);
+    begin(question, agent, chat, chat ? null : on, chat ? null : item);
   };
 
   /** Talk to someone else: in a new chat, unless this one hasn't started. */
   const choose = (who: string | null) => {
     if (who === agent) return;
     if (chat || turns?.length) startNew(who);
-    else setAgent(who);
+    else {
+      setAgent(who);
+      // An item is its own agent's.
+      setItem(null);
+    }
   };
 
   const shown = [...(turns ?? []), ...(writing ? [writing] : [])];

@@ -45,7 +45,7 @@ export function useInboxAnswers(
           spaceApi(space).inbox.answer(
             chat,
             agent,
-            group.map((one) => ({ id: one.id, options: one.options })),
+            group.map((one) => ({ id: one.id, options: one.options, ...(one.other ? { other: one.other } : {}) })),
             said,
             onProgress,
           ),

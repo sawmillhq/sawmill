@@ -755,10 +755,15 @@ conversation to understand it:
 decision, and it is answered in the item itself, without opening a
 conversation.
 
-- **Options, and nothing to type.** A question with up to five options,
-  each with a line on what it means when that helps; one alone is
-  something to agree to ("Send it"). Several can be chosen when the agent
-  says so.
+- **Options, and a line of your own where it's offered.** A question
+  with up to five options, each with a line on what it means when that
+  helps; one alone is something to agree to ("Send it"). Several can be
+  chosen when the agent says so. From 2026-12-17 the agent can also offer
+  "Other" (`"other": true`): one more choice with a line beside it, to
+  answer in the person's own words (another date, a name, a change to a
+  draft). It is sent with the other answers, faster than a chat, and the
+  agent reads it as "none of your options" or, where several can be
+  chosen, as something added to them (#426).
 - **Chosen, then sent.** Several options are radio buttons, or checkboxes
   where several can be chosen, with a small "Send" below them. Choosing
   sends nothing, so a choice can be changed first. One option alone is a
@@ -769,9 +774,12 @@ conversation.
   what it's about. From 2026-12-10 that conversation is in the item
   itself: a message box under its decision, and what's said there shows
   under it. The agent knows its open items in every conversation,
-  and updates or withdraws the item once it's settled there. An item
-  never asks for an answer to type: that is what the conversation is
-  for.
+  and updates or withdraws the item once it's settled there. From
+  2026-12-17 the chat stays with the item (#426): the chat keeps the
+  item's id, the agent is told which item it's about while the item is
+  open, and "Chat" on the item opens that chat again ("Back to the chat")
+  rather than a new one, so chatting about another item doesn't lose it.
+  More than a line or two to say is still what the conversation is for.
 - **The agent says what it would choose.** Where there is a choice, the
   agent marks the option it recommends (each of them, where several can
   be chosen). It shows with a green "Recommended" label and is chosen
@@ -784,6 +792,13 @@ conversation.
   chose or was advised. An agent gets its answers as one message, in one
   conversation, all of them or none: if they don't arrive, every one of
   its items is back. A lone button to agree with isn't pressed by it.
+- **A choice lasts while the question does.** What the person chose in an
+  item stays chosen when its agent updates the item, as long as the
+  question and the options' labels are the same; once they change, the
+  item starts from what the agent recommends again (2026-12-17, #426).
+  Agents never number items ("Reply 2 of 6"): the Inbox mixes several
+  agents' items, and one that goes would make the agent rewrite all the
+  others. `report` refuses such a title.
 - **One thing per item.** Two questions are two items, so each can be
   answered, or left, by itself. And an item that asks something is about
   that one thing in all it says: its title names it ("Reply to Anna de

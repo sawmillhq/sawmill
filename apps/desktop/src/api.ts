@@ -607,7 +607,8 @@ function makeSpaceApi(workspace: string) {
      * the end, also when the answer failed or was stopped (`stop`): it says
      * so itself. `model`, `effort` and `fast` are the ones picked for it; without
      * them, the chat's own, or the chats' in Settings. `task`: the task
-     * and step a new chat works on.
+     * and step a new chat works on; `item`: the Inbox item of its agent
+     * it's about, by id.
      */
     ask: (
       chat: string,
@@ -619,6 +620,7 @@ function makeSpaceApi(workspace: string) {
       effort: string | null = null,
       fast: boolean | null = null,
       task: OnTask | null = null,
+      item: string | null = null,
     ) => {
       const channel = new Channel<ChatProgress>();
       channel.onmessage = onProgress;
@@ -626,6 +628,7 @@ function makeSpaceApi(workspace: string) {
         chat,
         agent,
         task,
+        item,
         question,
         page,
         model,

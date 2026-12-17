@@ -151,7 +151,7 @@ export function inboxApi(call: Call) {
     answer: (
       chat: string,
       agent: string,
-      answers: { id: string; options: string[] }[],
+      answers: { id: string; options: string[]; other?: string }[],
       said: string,
       onProgress: (progress: ChatProgress) => void,
     ) => {

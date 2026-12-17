@@ -292,6 +292,58 @@ fn an_agents_open_items_go_with_the_question_not_its_instructions() {
 }
 
 #[test]
+fn a_chat_started_about_an_item_keeps_it_and_its_agent_is_told_which() {
+    let dir = workspace();
+    let root = dir.path();
+    let ws = Workspace::new(root);
+    let coach = ws.create_agent("Script coach", "").unwrap();
+    let report = docsync::inbox::Report {
+        name: "hook".into(),
+        title: "Which hook?".into(),
+        ..Default::default()
+    };
+    let item = ws.report(&coach, &report, 100).unwrap().id;
+    let provider = Scripted::default();
+    let ask_coach = |chat: &str, question: &str| {
+        ask(
+            &provider,
+            root,
+            chat,
+            Some(&coach),
+            None,
+            None,
+            question.into(),
+            With::Page(None),
+            None,
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    // Not one that isn't the agent's.
+    about_item(root, "100", &coach, "nothing");
+    about_item(root, "100", &coach, &item);
+    ask_coach("100", "Neither, really");
+    // Once it has started, it stays about what it was.
+    about_item(root, "100", &coach, "other");
+    ask_coach("100", "And now?");
+
+    let listed = list(root);
+    assert_eq!(listed[0].item.as_deref(), Some(item.as_str()));
+    let asked = provider.asked.lock().unwrap();
+    for (prompt, ..) in asked.iter() {
+        assert!(prompt.contains("about your Inbox item named “hook”"), "{prompt}");
+    }
+
+    // Once the item is settled, there's nothing to say about it.
+    ws.close_item(&coach, &item, 200).unwrap();
+    drop(asked);
+    ask_coach("100", "Thanks");
+    let prompt = &provider.asked.lock().unwrap()[2].0;
+    assert!(!prompt.contains("Inbox item named"), "{prompt}");
+}
+
+#[test]
 fn a_chat_with_an_agent_stays_with_it() {
     let dir = workspace();
     let root = dir.path();

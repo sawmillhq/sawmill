@@ -24,7 +24,7 @@ import { useChatPlace } from "./conversationPlace.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { favoritePages } from "./favorites.ts";
 import type { MainPlace, Place } from "./history.ts";
-import { type ItemRef, chatAbout, lastUpdatedFirst, needsYou, sameItem } from "./inbox.ts";
+import { type ItemRef, chatAbout, chatOf, lastUpdatedFirst, needsYou, sameItem } from "./inbox.ts";
 import { useInboxAnswers } from "./inboxAnswers.ts";
 import { InboxView } from "./InboxView.tsx";
 import { useNewTabMenu } from "./NewTabMenu.tsx";
@@ -75,7 +75,7 @@ const NO_TASKS: TaskSummary[] = [];
 const NO_ITEMS: InboxItem[] = [];
 
 /** What a chat starts with: who it's with, and an existing chat, a draft or a question to ask. */
-type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask };
+type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask; item?: string };
 
 export function WorkspaceView({
   current,
@@ -456,6 +456,13 @@ export function WorkspaceView({
   const openTask = selectedPage ? shownTasks.find((t) => t.id === selectedPage) : undefined;
   const stillAround = (who: Who) => !who.agent || shownAgents.some((a) => a.id === who.agent);
   const lastTalkedTo = talkedToLast(activityRows, stillAround);
+  // An Inbox item's chat, beside it: the one it has, or else a new one about it, on its task.
+  const itemChat = (item: InboxItem) => chatOf(item, here, shownChats, writing);
+  const chatAboutItem = (item: InboxItem) => {
+    const chat = itemChat(item);
+    const task = item.task && item.step ? { task: item.task, step: item.step } : undefined;
+    chatBeside(chat ? { agent: item.agent, chat } : { agent: item.agent, draft: chatAbout(item), item: item.id, task });
+  };
   // In the main pane, with who was talked to last unless it's said who.
   const newChat = (who: Who | null, draft?: string) => {
     const target = who ?? lastTalkedTo;
@@ -781,7 +788,8 @@ export function WorkspaceView({
                   onDone={(item) => void doneItem(item)}
                   onAnswer={(given) => held.hold(given)}
                   onUndo={heldAnswers.length ? () => held.undo() : undefined}
-                  onChat={(item) => chatBeside({ agent: item.agent, draft: chatAbout(item) })}
+                  onChat={chatAboutItem}
+                  hasChat={(item) => !!itemChat(item)}
                   onOpenPage={(id) => openPage(id)}
                   onOpenLink={openLink}
                   tasks={shownTasks}

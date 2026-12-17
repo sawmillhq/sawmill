@@ -7,6 +7,7 @@ import {
   blockOf,
   byAgent,
   chatAbout,
+  chatOf,
   chosenIn,
   decisionOf,
   needsYou,
@@ -61,7 +62,9 @@ test("a decision is read as written: options to choose from", () => {
     question: "Which hook?",
     options: [{ label: "Use A", detail: "Safer" }, { label: "Use B" }],
     multiple: false,
+    other: false,
   });
+  expect(decisionOf({ question: "Which day?", options: [{ label: "Monday" }], other: true })?.other).toBe(true);
   // Several can be chosen only where there are several.
   const several = { question: "Which?", multiple: true, options: [{ label: "A" }, { label: "B" }] };
   expect(decisionOf(several)?.multiple).toBe(true);
@@ -99,7 +102,7 @@ test("what an agent recommends is chosen until the person chooses, and all of it
   expect(before.ready).toBe(false);
 
   // The person's choice counts over the recommendation, also when it's none of them.
-  const picks = { [pickKey(open)]: ["A"], [pickKey(hook)]: ["A"], [pickKey(extras)]: ["B", "gone"] };
+  const picks = { [pickKey(open)]: { options: ["A"] }, [pickKey(hook)]: { options: ["A"] }, [pickKey(extras)]: { options: ["B", "gone"] } };
   const after = answersFor(items, picks);
   expect(after.answers.map((a) => [a.id, a.options, a.said])).toEqual([
     ["extras", ["B"], "Which ones? B"],
@@ -107,13 +110,76 @@ test("what an agent recommends is chosen until the person chooses, and all of it
     ["open", ["A"], "Which? A"],
   ]);
   expect(after.ready).toBe(true);
-  expect(answersFor(items, { ...picks, [pickKey(extras)]: [] }).ready).toBe(false);
-  // An item its agent has updated since starts from what it recommends again.
-  expect(chosenIn({ ...hook, updated: 200 }, decisionOf(hook.decision)!, picks)).toEqual(["B"]);
+  expect(answersFor(items, { ...picks, [pickKey(extras)]: { options: [] } }).ready).toBe(false);
+  // An item its agent has updated since keeps the choice, while it asks the same.
+  const touched = { ...hook, updated: 200, title: "Hook, with a new draft", blocks: [{ type: "text", text: "New draft" }] };
+  expect(chosenIn(touched, decisionOf(hook.decision)!, picks)).toEqual({ options: ["A"] });
+  // Once it asks something else, it starts from what it recommends again.
+  for (const asks of [
+    { question: "Which hook now?", options: ab },
+    { question: "Which?", options: [...ab, { label: "C" }] },
+  ]) {
+    const changed = { ...touched, decision: asks };
+    expect(chosenIn(changed, decisionOf(asks)!, picks)).toEqual({ options: ["B"] });
+  }
   // Nothing to choose in any of them is nothing to send.
   expect(answersFor(items.slice(0, 1), {}).ready).toBe(false);
 
   expect(byAgent(after.answers).map((group) => group.map((a) => a.id))).toEqual([["extras"], ["hook", "open"]]);
+});
+
+test("Other is an answer in the person's own words, once something is typed there", () => {
+  const asks = { question: "Which day?", options: [{ label: "Monday", recommended: true }, { label: "Tuesday" }], other: true };
+  const items = [item("day", { decision: asks }), item("agree", { decision: { question: "Send?", options: [{ label: "Send" }], other: true } })];
+  const [day, agree] = items;
+  // Chosen, but empty: not yet.
+  const empty = { [pickKey(day)]: { options: [], other: "" }, [pickKey(agree)]: { options: ["Send"] } };
+  expect(answersFor(items, empty).ready).toBe(false);
+  const typed = { ...empty, [pickKey(day)]: { options: [], other: "  Friday after 3 " } };
+  const all = answersFor(items, typed);
+  expect(all.ready).toBe(true);
+  // With Other, even a lone option is one to choose, sent with the rest.
+  expect(all.answers).toMatchObject([
+    { id: "day", options: [], other: "Friday after 3", said: "Which day? Friday after 3" },
+    { id: "agree", options: ["Send"], said: "Send? Send" },
+  ]);
+  expect(all.answers[1].other).toBeUndefined();
+  // Not where the item doesn't offer it.
+  const without = item("plain", { decision: { ...asks, other: false } });
+  expect(chosenIn(without, decisionOf(without.decision)!, { [pickKey(without)]: { options: [], other: "x" } })).toEqual({ options: [] });
+
+  // Its number is the one after the last option: in place of an option, or beside them where several can be chosen.
+  const on = (key: string, of: InboxItem, picks = {}) => keyAction(key, false, [of], itemKey(of), picks);
+  expect(on("3", day)).toEqual({ kind: "pick", item: day, pick: { options: [], other: "" } });
+  expect(on("1", day, typed)).toEqual({ kind: "pick", item: day, pick: { options: ["Monday"] } });
+  expect(on("enter", day, typed)).toMatchObject({ kind: "send", answers: [{ other: "Friday after 3" }] });
+  expect(on("enter", day, empty)).toBeNull();
+  const several = item("extras", { decision: { ...asks, multiple: true } });
+  expect(on("3", several)).toEqual({ kind: "pick", item: several, pick: { options: ["Monday"], other: "" } });
+  expect(on("3", several, { [pickKey(several)]: { options: ["Monday"], other: "x" } })).toEqual({
+    kind: "pick",
+    item: several,
+    pick: { options: ["Monday"] },
+  });
+});
+
+test("an item's chat is found again: one being answered, or the last asked in", () => {
+  const hook = item("hook", { agent: "coach" });
+  const chat = (id: string, more = {}) => ({ id, title: "", asked: 0, agent: "coach", item: "hook", ...more });
+  expect(chatOf(hook, "/ws", [], [])).toBeNull();
+  // Another agent's item of the same id, or a chat about nothing, isn't it.
+  expect(chatOf(hook, "/ws", [chat("1", { agent: "email" }), chat("2", { item: null })], [])).toBeNull();
+  expect(chatOf(hook, "/ws", [chat("3"), chat("2")], [])).toBe("3");
+  const writing = (workspace: string) => ({
+    workspace,
+    chat: "9",
+    agent: "coach",
+    item: "hook",
+    turn: { question: "", asked: 0, answer: "", steps: [], stopped: false },
+    asking: [],
+  });
+  expect(chatOf(hook, "/ws", [chat("3")], [writing("/ws")])).toBe("9");
+  expect(chatOf(hook, "/ws", [chat("3")], [writing("/other")])).toBe("3");
 });
 
 test("the keyboard moves between cards, chooses, sends, opens, chats and marks done", () => {
@@ -137,21 +203,21 @@ test("the keyboard moves between cards, chooses, sends, opens, chats and marks d
   for (const key of ["1", "enter", "o", "c", "d"]) expect(on(key, null)).toBeNull();
 
   // A number chooses one, or ticks and unticks where several can be chosen.
-  expect(on("3", a)).toEqual({ kind: "pick", item: a, options: ["C"] });
+  expect(on("3", a)).toEqual({ kind: "pick", item: a, pick: { options: ["C"] } });
   expect(on("4", a)).toBeNull();
-  expect(on("2", b)).toEqual({ kind: "pick", item: b, options: ["Y"] });
-  expect(on("2", b, { [pickKey(b)]: ["X", "Y"] })).toEqual({ kind: "pick", item: b, options: ["X"] });
+  expect(on("2", b)).toEqual({ kind: "pick", item: b, pick: { options: ["Y"] } });
+  expect(on("2", b, { [pickKey(b)]: { options: ["X", "Y"] } })).toEqual({ kind: "pick", item: b, pick: { options: ["X"] } });
   expect(on("1", c)).toBeNull();
 
   // Enter sends what's chosen: the recommendation, the person's choice, or the one thing to agree to.
   expect(on("enter", a)).toMatchObject({ kind: "send", answers: [{ id: "a", options: ["B"], said: "Which? B" }] });
-  expect(on("enter", a, { [pickKey(a)]: ["C"] })).toMatchObject({ kind: "send", answers: [{ options: ["C"] }] });
+  expect(on("enter", a, { [pickKey(a)]: { options: ["C"] } })).toMatchObject({ kind: "send", answers: [{ options: ["C"] }] });
   expect(on("enter", b)).toBeNull();
   expect(on("enter", c)).toMatchObject({ kind: "send", answers: [{ id: "c", options: ["Send it"] }] });
   expect(on("enter", d)).toBeNull();
   // ⌘Enter sends all, once something is chosen in each.
   expect(on("enter", null, {}, true)).toBeNull();
-  expect(on("enter", null, { [pickKey(b)]: ["X"] }, true)).toMatchObject({
+  expect(on("enter", null, { [pickKey(b)]: { options: ["X"] } }, true)).toMatchObject({
     kind: "send",
     answers: [{ id: "a", options: ["B"] }, { id: "b", options: ["X"] }],
   });

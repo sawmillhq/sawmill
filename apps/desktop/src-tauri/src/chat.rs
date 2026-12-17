@@ -78,6 +78,10 @@ struct Chat {
     /// The task and step it works on (`tasks.rs`), if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     task: Option<OnTask>,
+    /// The Inbox item of its agent it was started about, by id, if any:
+    /// "Chat" on that item opens it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    item: Option<String>,
     #[serde(default)]
     turns: Vec<Turn>,
 }
@@ -206,6 +210,8 @@ pub struct ChatSummary {
     /// The task and step it works on, by id.
     task: Option<String>,
     step: Option<String>,
+    /// The Inbox item it was started about, by id.
+    item: Option<String>,
     /// Its last answer failed or was stopped.
     failed: bool,
 }
@@ -243,6 +249,7 @@ fn list(root: &Path) -> Vec<ChatSummary> {
                     .is_some_and(|turn| turn.problem.is_some() || turn.stopped),
                 task: chat.task.as_ref().map(|on| on.task.clone()),
                 step: chat.task.map(|on| on.step),
+                item: chat.item,
                 agent: chat.agent,
                 model: chat.model,
                 effort: chat.effort,
@@ -411,6 +418,21 @@ pub(crate) fn ask(
             None => prompt,
         },
         _ => prompt,
+    };
+    // The item it's about, while it's open: the agent updates or withdraws
+    // that one as it's settled here.
+    let about = chat
+        .item
+        .as_deref()
+        .zip(agent.as_deref())
+        .and_then(|(item, agent)| ws.read_item(agent, item).ok())
+        .filter(docsync::inbox::Item::is_open);
+    let prompt = match about {
+        Some(item) => format!(
+            "[This conversation is about your Inbox item named “{}”.]\n\n{prompt}",
+            item.name
+        ),
+        None => prompt,
     };
     let prompt = match on.as_ref().and_then(|on| tasks::told(&ws, on)) {
         Some(told) => format!("[{told}]\n\n{prompt}"),
@@ -641,10 +663,10 @@ pub async fn chat_read(state: State<'_, AppState>, workspace: PathBuf, chat: Str
 }
 
 /// Ask the next question of `chat`, or the first of a new chat with
-/// `agent` (`None`: Sawyer). `on_progress` gets the answer as it's
-/// written; the turn comes back at the end, also when the answer failed or
-/// was stopped (`chat_stop`): it says so itself. Other chats can be asked
-/// meanwhile.
+/// `agent` (`None`: Sawyer), about its Inbox item `item` if it's given.
+/// `on_progress` gets the answer as it's written; the turn comes back at
+/// the end, also when the answer failed or was stopped (`chat_stop`): it
+/// says so itself. Other chats can be asked meanwhile.
 // A command takes its arguments one by one, as the window sends them.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
@@ -656,6 +678,7 @@ pub async fn chat_ask(
     chat: String,
     agent: Option<String>,
     task: Option<OnTask>,
+    item: Option<String>,
     question: String,
     page: Option<String>,
     model: Option<String>,
@@ -690,6 +713,9 @@ pub async fn chat_ask(
         model,
     };
     let answering = ai.begin(&answering(&root, &chat))?;
+    if let (Some(item), Some(agent)) = (item, agent.as_deref()) {
+        about_item(&root, &chat, agent, &item);
+    }
     tauri::async_runtime::spawn_blocking(move || {
         ask(
             provider,
@@ -708,6 +734,17 @@ pub async fn chat_ask(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Mark the new chat `chat` as being about item `item` of `agent`, before
+/// its first question: one that has started keeps what it's about.
+fn about_item(root: &Path, chat: &str, agent: &str, item: &str) {
+    if !Chat::load(root, chat).turns.is_empty() || Workspace::new(root).read_item(agent, item).is_err() {
+        return;
+    }
+    if let Err(e) = Chat::change(root, chat, |chat| chat.item = Some(item.to_string())) {
+        crate::devlog::warn("ai", format!("Couldn't keep what the chat is about: {e}"));
+    }
 }
 
 /// Stop the answer being written in `chat`, if there is one.

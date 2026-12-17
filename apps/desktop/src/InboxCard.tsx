@@ -2,12 +2,12 @@
 // item says (its summary, why it needs you, its text and facts, long text
 // folded), and what it asks, to answer right there (InboxView.tsx). The
 // blocks and the decision are drawn the same in the item opened.
-import { type MouseEvent, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, MessageSquare } from "lucide-react";
 import type { AgentSummary, InboxItem } from "./api.ts";
 import { answerHtml } from "./chat.ts";
 import { AgentIcon } from "./IconPicker.tsx";
-import { type Decision, blockOf, decisionOf, itemWhen, wasUpdated } from "./inbox.ts";
+import { type Decision, type Chosen, blockOf, decisionOf, isAnswer, isChoice, itemWhen, wasUpdated } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
 import { SpaceContext } from "./space.ts";
 
@@ -29,18 +29,21 @@ export function Card({
   onDone,
   onOpenLink,
   task,
+  hasChat,
 }: {
   item: InboxItem;
   from: From;
   /** The title of the task it came from, to name on its line; none when it's said elsewhere. */
   task?: string;
   /** What's chosen in its decision. */
-  chosen: string[];
+  chosen: Chosen;
+  /** It has a chat already, which "Chat" opens again. */
+  hasChat: boolean;
   /** The keyboard is on it. */
   focused: boolean;
   onOpen: () => void;
-  onPick: (options: string[]) => void;
-  onAnswer: (options: string[]) => void;
+  onPick: (pick: Chosen) => void;
+  onAnswer: (pick: Chosen) => void;
   onChat: () => void;
   onDone: () => void;
   onOpenLink: (href: string) => void;
@@ -91,7 +94,16 @@ export function Card({
           </Folded>
         )}
         {decision && (
-          <DecisionView card decision={decision} chosen={chosen} to={name} onPick={onPick} onAnswer={onAnswer} onChat={onChat} />
+          <DecisionView
+            card
+            decision={decision}
+            chosen={chosen}
+            to={name}
+            onPick={onPick}
+            onAnswer={onAnswer}
+            onChat={onChat}
+            hasChat={hasChat}
+          />
         )}
       </div>
     </li>
@@ -156,45 +168,64 @@ export function BlockView({ block: raw, onOpenLink }: { block: unknown; onOpenLi
 /**
  * The one thing an item asks. Several options are one to choose, or boxes
  * to tick where several can be chosen, with `chosen` chosen: what its
- * agent recommends, until the person chooses. "Send" sends it. One option
- * alone is a button, something to agree to, and a click answers. The
- * answer goes to the agent `to`. As a `card` it's part of the item's card
- * in the list, with a quiet button to chat with the agent instead.
+ * agent recommends, until the person chooses. Where the agent offers it,
+ * "Other" is one more, with a line to answer in their own words. "Send"
+ * sends it. One option alone is a button, something to agree to, and a
+ * click answers. The answer goes to the agent `to`. As a `card` it's part
+ * of the item's card in the list, with a quiet button to chat with the
+ * agent instead, or to go back to the chat about it (`hasChat`).
  */
 export function DecisionView({
   decision,
   chosen,
   to,
   card,
+  hasChat,
   onPick,
   onAnswer,
   onChat,
 }: {
   decision: Decision;
-  chosen: string[];
+  chosen: Chosen;
   to: string;
   card?: boolean;
-  onPick: (options: string[]) => void;
-  onAnswer: (options: string[]) => void;
+  hasChat?: boolean;
+  onPick: (pick: Chosen) => void;
+  onAnswer: (pick: Chosen) => void;
   onChat?: () => void;
 }) {
   const name = useId();
   const { options, multiple } = decision;
   const pick = (label: string, on: boolean) =>
-    onPick(multiple ? (on ? [...chosen, label] : chosen.filter((other) => other !== label)) : [label]);
+    onPick(
+      multiple
+        ? { ...chosen, options: on ? [...chosen.options, label] : chosen.options.filter((other) => other !== label) }
+        : { options: [label] },
+    );
+  // "Other" chosen, with what's typed; where only one can be chosen, in place of an option.
+  const other = (text: string | undefined) =>
+    onPick(text === undefined ? { options: chosen.options } : { options: multiple ? chosen.options : [], other: text });
+  // Choosing "Other" puts the keyboard in its line.
+  const otherField = useRef<HTMLInputElement>(null);
+  const otherChosen = chosen.other !== undefined;
+  const wasChosen = useRef(otherChosen);
+  useEffect(() => {
+    if (otherChosen && !wasChosen.current) otherField.current?.focus();
+    wasChosen.current = otherChosen;
+  }, [otherChosen]);
   const enter = keysLabel("enter");
   const Question = card ? "h3" : "h2";
   return (
     <section className="inbox-decision" aria-label="Your answer">
       <Question className="inbox-question">{decision.question}</Question>
-      {options.length > 1 && (
+      {isChoice(decision) && (
         <div className="inbox-options" role={multiple ? "group" : "radiogroup"} aria-label={decision.question}>
           {options.map((option) => (
             <label key={option.label} className="check">
               <input
                 type={multiple ? "checkbox" : "radio"}
                 name={name}
-                checked={chosen.includes(option.label)}
+                checked={chosen.options.includes(option.label)}
                 onChange={(e) => pick(option.label, e.target.checked)}
               />
               <span>
@@ -204,25 +235,54 @@ export function DecisionView({
               </span>
             </label>
           ))}
+          {decision.other && (
+            <div className="check inbox-other">
+              <input
+                type={multiple ? "checkbox" : "radio"}
+                name={name}
+                aria-label="Other"
+                checked={otherChosen}
+                onChange={(e) => other(e.target.checked ? (chosen.other ?? "") : undefined)}
+              />
+              <input
+                ref={otherField}
+                className="input"
+                placeholder="Other: say it in your own words…"
+                aria-label="Other, in your own words"
+                value={chosen.other ?? ""}
+                onChange={(e) => other(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && isAnswer(chosen)) {
+                    e.preventDefault();
+                    onAnswer(chosen);
+                  } else if (e.key === "Escape") e.currentTarget.blur();
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
       <div className="inbox-actions">
-        {options.length === 1 ? (
+        {!isChoice(decision) ? (
           <>
-            <button className="button primary" title={`${options[0].label} (${enter})`} onClick={() => onAnswer([options[0].label])}>
+            <button className="button primary" title={`${options[0].label} (${enter})`} onClick={() => onAnswer({ options: [options[0].label] })}>
               {options[0].label}
             </button>
             {options[0].detail && <span className="muted">{options[0].detail}</span>}
           </>
         ) : (
           // Quiet: with several cards, "Send all" below them is the main button.
-          <button className="button small" title={`Send (${enter})`} disabled={!chosen.length} onClick={() => onAnswer(chosen)}>
+          <button className="button small" title={`Send (${enter})`} disabled={!isAnswer(chosen)} onClick={() => onAnswer(chosen)}>
             Send
           </button>
         )}
         {onChat && (
-          <button className="link inbox-chat" title={`When none of this will do: chat with ${to} about it (C)`} onClick={onChat}>
-            <MessageSquare size={14} aria-hidden /> Chat
+          <button
+            className="link inbox-chat"
+            title={hasChat ? `Back to your chat with ${to} about it (C)` : `When none of this will do: chat with ${to} about it (C)`}
+            onClick={onChat}
+          >
+            <MessageSquare size={14} aria-hidden /> {hasChat ? "Back to the chat" : "Chat"}
           </button>
         )}
       </div>

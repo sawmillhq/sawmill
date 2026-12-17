@@ -1,8 +1,8 @@
 // The Inbox's logic, apart from how it looks (InboxView.tsx): the
 // workspace's items in one list, an item's blocks as the window draws them,
 // and when it was made or updated in words (agents-design.md, "Inbox items").
-import type { InboxItem } from "./api.ts";
-import { chatWhen } from "./chat.ts";
+import type { ChatSummary, InboxItem } from "./api.ts";
+import { type Answering, chatWhen } from "./chat.ts";
 import { devicePref } from "./devicePref.ts";
 
 /** Which item is open: ids alone, so it stays open while the list is read again. */
@@ -76,17 +76,22 @@ export const needsYou = (item: InboxItem) => !!item.needs || !!decisionOf(item.d
 /**
  * The one thing an item asks: options to choose one of, or several when
  * `multiple`; one alone is something to agree to. Where there's a choice,
- * its agent may say which it recommends.
+ * its agent may say which it recommends. With `other`, the person can also
+ * choose "Other" and answer in their own words.
  */
 export interface Decision {
   question: string;
   options: { label: string; detail?: string; recommended?: true }[];
   multiple: boolean;
+  other: boolean;
 }
+
+/** Whether a decision is a choice to make, rather than one button to agree with. */
+export const isChoice = (decision: Decision) => decision.options.length > 1 || decision.other;
 
 /** An item's decision as written by its agent; null when it asks nothing this version can show. */
 export function decisionOf(raw: unknown): Decision | null {
-  const asked = (raw ?? {}) as { question?: unknown; options?: unknown; multiple?: unknown };
+  const asked = (raw ?? {}) as { question?: unknown; options?: unknown; multiple?: unknown; other?: unknown };
   if (typeof asked.question !== "string") return null;
   const written = (Array.isArray(asked.options) ? asked.options : []).filter(
     (option: { label?: unknown } | null) => typeof option?.label === "string",
@@ -100,17 +105,46 @@ export function decisionOf(raw: unknown): Decision | null {
     ...(typeof option.detail === "string" ? { detail: option.detail } : {}),
     ...(written.length > 1 && recommended.includes(option) ? { recommended: true as const } : {}),
   }));
-  return { question: asked.question, options, multiple };
+  return { question: asked.question, options, multiple, other: asked.other === true };
 }
+
+/**
+ * What's chosen in a decision: options, by their labels, and `other` when
+ * "Other" is, with what's typed there (maybe nothing yet).
+ */
+export interface Chosen {
+  options: string[];
+  other?: string;
+}
+
+/** Whether a pick is an answer to send: something chosen, and "Other" not left empty. */
+export const isAnswer = (pick: Chosen) =>
+  (pick.options.length > 0 || pick.other !== undefined) && (pick.other === undefined || pick.other.trim() !== "");
 
 /** An answer as the agent's chat shows it, on one line with what was asked: "Which hook? Use A". */
-export function saidOf(decision: Decision, options: string[]): string {
-  return `${decision.question} ${options.join(", ")}`;
+export function saidOf(decision: Decision, pick: Chosen): string {
+  const other = pick.other?.trim();
+  return `${decision.question} ${[...pick.options, ...(other ? [other] : [])].join(", ")}`;
 }
 
-/** An item's answer on its way to its agent: the options chosen, by their labels, and `said`, the answer as the agent's chat shows it. */
+/** The answer `pick` gives to `item`'s `decision`, on its way to the item's agent. */
+export function answerOf(item: InboxItem, decision: Decision, pick: Chosen): ItemAnswer {
+  const other = pick.other?.trim();
+  return {
+    agent: item.agent,
+    id: item.id,
+    options: pick.options,
+    ...(other ? { other } : {}),
+    said: saidOf(decision, pick),
+    task: item.task,
+    step: item.step,
+  };
+}
+
+/** An item's answer on its way to its agent: the options chosen, by their labels, what was typed under "Other", and `said`, the answer as the agent's chat shows it. */
 export interface ItemAnswer extends ItemRef {
   options: string[];
+  other?: string;
   said: string;
   /** The task the item came from, and its step: the answer carries on there. */
   task?: string | null;
@@ -121,20 +155,30 @@ export interface ItemAnswer extends ItemRef {
  * What the person chose in the decisions they touched, by `pickKey`. One
  * they haven't touched has what its agent recommends chosen.
  */
-export type Picks = Record<string, string[]>;
-
-/** An item as it stands now: once its agent updates it, what was chosen in it before no longer counts. */
-export const pickKey = (item: InboxItem) => `${itemKey(item)}\n${item.updated}`;
+export type Picks = Record<string, Chosen>;
 
 /**
- * The options chosen in an item's decision: the person's choice, or else
- * what its agent recommends; none when neither. In the item's order, and
- * only what it offers.
+ * An item's decision as it stands: what was chosen in it lasts while its
+ * agent asks the same thing with the same options, also when it updates
+ * the rest of the item, and no longer counts once that changes.
  */
-export function chosenIn(item: InboxItem, decision: Decision, picks: Picks): string[] {
-  const picked =
-    picks[pickKey(item)] ?? decision.options.filter((option) => option.recommended).map((option) => option.label);
-  return decision.options.map((option) => option.label).filter((label) => picked.includes(label));
+export function pickKey(item: InboxItem): string {
+  const decision = decisionOf(item.decision);
+  const asks = decision && [decision.question, decision.multiple, decision.other, ...decision.options.map((o) => o.label)];
+  return `${itemKey(item)}\n${JSON.stringify(asks)}`;
+}
+
+/**
+ * What's chosen in an item's decision: the person's choice, or else what
+ * its agent recommends; nothing when neither. Options in the item's order,
+ * and only what it offers.
+ */
+export function chosenIn(item: InboxItem, decision: Decision, picks: Picks): Chosen {
+  const picked = picks[pickKey(item)] ?? {
+    options: decision.options.filter((option) => option.recommended).map((option) => option.label),
+  };
+  const options = decision.options.map((option) => option.label).filter((label) => picked.options.includes(label));
+  return decision.other && picked.other !== undefined ? { options, other: picked.other } : { options };
 }
 
 /**
@@ -143,19 +187,21 @@ export function chosenIn(item: InboxItem, decision: Decision, picks: Picks): str
  * one. An item with one option alone, to agree to, is answered by itself.
  */
 export function answersFor(items: InboxItem[], picks: Picks): { answers: ItemAnswer[]; ready: boolean } {
+  let ready = true;
   const answers = items.flatMap((item) => {
     const decision = decisionOf(item.decision);
-    if (!decision || decision.options.length < 2) return [];
-    const options = chosenIn(item, decision, picks);
-    return [{ agent: item.agent, id: item.id, options, said: saidOf(decision, options), task: item.task, step: item.step }];
+    if (!decision || !isChoice(decision)) return [];
+    const pick = chosenIn(item, decision, picks);
+    if (!isAnswer(pick)) ready = false;
+    return [answerOf(item, decision, pick)];
   });
-  return { answers, ready: answers.length > 0 && answers.every((answer) => answer.options.length > 0) };
+  return { answers, ready: ready && answers.length > 0 };
 }
 
 /** What a key does in the Inbox: the keyboard on another card, a choice made, answers sent, or an item opened, chatted about or marked done. */
 export type InboxAction =
   | { kind: "move"; to: InboxItem }
-  | { kind: "pick"; item: InboxItem; options: string[] }
+  | { kind: "pick"; item: InboxItem; pick: Chosen }
   | { kind: "send"; answers: ItemAnswer[] }
   | { kind: "open" | "chat" | "done"; item: InboxItem };
 
@@ -195,20 +241,31 @@ export function keyAction(
   const { options } = decision;
   if (key === "enter") {
     // One alone is what Enter agrees to.
-    const answer = options.length === 1 ? [options[0].label] : chosen;
-    if (!answer.length) return null;
-    const { agent, id, task, step } = item;
-    return { kind: "send", answers: [{ agent, id, options: answer, said: saidOf(decision, answer), task, step }] };
+    const answer = isChoice(decision) ? chosen : { options: [options[0].label] };
+    return isAnswer(answer) ? { kind: "send", answers: [answerOf(item, decision, answer)] } : null;
   }
-  const option = options.length > 1 && /^[1-9]$/.test(key) ? options[Number(key) - 1] : undefined;
+  const n = isChoice(decision) && /^[1-9]$/.test(key) ? Number(key) : 0;
+  // The number after the last option is "Other".
+  if (decision.other && n === options.length + 1) {
+    const pick = !decision.multiple
+      ? { options: [], other: chosen.other ?? "" }
+      : chosen.other === undefined
+        ? { ...chosen, other: "" }
+        : { options: chosen.options };
+    return { kind: "pick", item, pick };
+  }
+  const option = n ? options[n - 1] : undefined;
   if (!option) return null;
   // Where several can be chosen, its number ticks it or unticks it.
-  const picked = !decision.multiple
-    ? [option.label]
-    : chosen.includes(option.label)
-      ? chosen.filter((label) => label !== option.label)
-      : [...chosen, option.label];
-  return { kind: "pick", item, options: picked };
+  const pick = !decision.multiple
+    ? { options: [option.label] }
+    : {
+        ...chosen,
+        options: chosen.options.includes(option.label)
+          ? chosen.options.filter((label) => label !== option.label)
+          : [...chosen.options, option.label],
+      };
+  return { kind: "pick", item, pick };
 }
 
 /** How long an answer waits before it goes to its agent, so it can be taken back. */
@@ -276,6 +333,17 @@ export function byAgent(answers: ItemAnswer[]): ItemAnswer[][] {
 
 /** What the chat with an item's agent starts with, so the agent knows which item it's about. */
 export const chatAbout = (item: InboxItem) => `About “${item.title}”: `;
+
+/**
+ * The chat started about `item` in `workspace`, if it has one: the one
+ * being answered first, as it's listed once its first answer is in, or the
+ * one asked in last among `chats`.
+ */
+export function chatOf(item: InboxItem, workspace: string, chats: ChatSummary[], writing: Answering[]): string | null {
+  const about = (chat: { agent: string | null; item?: string | null }) => chat.agent === item.agent && chat.item === item.id;
+  const answering = writing.find((a) => a.workspace === workspace && about(a));
+  return answering?.chat ?? chats.find(about)?.id ?? null;
+}
 
 /**
  * A block of an item, as the window draws it. Blocks are written by an

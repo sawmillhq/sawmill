@@ -25,6 +25,29 @@ const MAX_OPTIONS: usize = 5;
 /// The longest an option's label is, in characters: what to pick, in a few words.
 const MAX_LABEL: usize = 40;
 
+/// Whether a title numbers its item among others, as “Reply 2 of 6” or
+/// “Reply (2/6)” do: the next item that goes would make the agent number
+/// all the others again, and the person's choices in them would go too.
+fn numbered(title: &str) -> bool {
+    let words: Vec<&str> = title
+        .split_whitespace()
+        .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric() && c != '/'))
+        .collect();
+    let number = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
+    let n_of_m = words
+        .windows(3)
+        .any(|w| number(w[0]) && w[1].eq_ignore_ascii_case("of") && number(w[2]));
+    let n_slash_m = title.split_whitespace().any(|word| {
+        let inner = word
+            .strip_prefix(['(', '['])
+            .and_then(|word| word.trim_end_matches([',', '.', ':']).strip_suffix([')', ']']));
+        inner
+            .and_then(|inner| inner.split_once('/'))
+            .is_some_and(|(n, m)| number(n) && number(m))
+    });
+    n_of_m || n_slash_m
+}
+
 /// The tools for `who`, as `tools/list` gives them.
 pub fn definitions(who: &For) -> Vec<Value> {
     if *who == For::Anyone {
@@ -46,7 +69,7 @@ pub fn definitions(who: &For) -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "name": line("Your name for the item: lowercase letters, digits and hyphens, such as “reply-anna-de-vries”. Each thing that needs the person gets an item of its own."),
-                    "title": line("What it is, in a few words: “Reply to Anna de Vries”. With a decision it names the one thing to decide, never a batch such as “6 replies to approve”."),
+                    "title": line("What it is, in a few words: “Reply to Anna de Vries”. With a decision it names the one thing to decide, never a batch such as “6 replies to approve”. Never number items (“Reply 2 of 6”): the Inbox holds items of other agents too, and one that goes would make you renumber the rest."),
                     "summary": line("One line for the list: “She asks whether the March slot is still open”."),
                     "needs": line("Why it waits for the person, in a line: “Sending an email asks first”. An item without a decision needs it, and says there what they have to do."),
                     "about": {
@@ -87,8 +110,13 @@ pub fn definitions(who: &For) -> Vec<Value> {
                                         it shows as recommended and is chosen for them already, \
                                         to change or to send as it is. A single \
                                         option is something to agree to (“Agreed”, “Send it”). \
-                                        The options are all they can answer with: when none \
-                                        suits them, they start a conversation with you instead.",
+                                        With \"other\": true they can also pick “Other” and \
+                                        type an answer in their own words, a line or two: offer \
+                                        it when a short answer of theirs may well fit better \
+                                        than your options (a different date, a name, a tweak \
+                                        to a draft). Without it the options are all they can \
+                                        answer with, and when none suits them they start a \
+                                        conversation with you instead.",
                     },
                     "changed": line("When you change an item: what is different from before, in a line, such as “4 new since 8:00”."),
                 },
@@ -230,6 +258,9 @@ fn decision(decision: &Value) -> CmdResult<Value> {
     if multiple {
         kept["multiple"] = true.into();
     }
+    if decision["other"] == true {
+        kept["other"] = true.into();
+    }
     Ok(kept)
 }
 
@@ -251,6 +282,12 @@ impl Tools {
         let agent = self.agent()?;
         let name = item_name(args)?;
         let title = line(args, "title")?.ok_or("Give the item a “title”.")?;
+        if numbered(&title) {
+            return Err(format!(
+                "“{title}” numbers the item among others: leave the number out. The Inbox shows \
+                 other agents' items too, and renumbering the rest when one goes changes them all."
+            ));
+        }
         let ws = self.ws();
         let mut about = Vec::new();
         for page in args["about"].as_array().into_iter().flatten() {
@@ -435,7 +472,28 @@ fn item_name(args: &Value) -> CmdResult<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::utc;
+    use super::{numbered, utc};
+
+    #[test]
+    fn a_title_that_numbers_its_item_is_found() {
+        for title in [
+            "Reply 2 of 6",
+            "Reply to Anna (2/6)",
+            "Hook [1/3]: which opening",
+            "Item 3 OF 4",
+        ] {
+            assert!(numbered(title), "{title}");
+        }
+        for title in [
+            "Reply to Anna de Vries",
+            "Pick one of 3 hooks",
+            "Invoice 12/2026",
+            "Top 10 of the week",
+            "Ep. 42",
+        ] {
+            assert!(!numbered(title), "{title}");
+        }
+    }
 
     #[test]
     fn times_are_written_as_dates_in_utc() {
