@@ -14,9 +14,26 @@ export interface TaskStep {
   done: number | null;
   /** What came of it, in a line. */
   result: string | null;
-  /** When it was skipped, as its task was marked done; null otherwise. */
+  /** The pages it made or changed, by id. */
+  pages: string[];
+  /** When it was skipped, by itself or as its task was marked done; null otherwise. */
   skipped: number | null;
 }
+
+/** Who does a step: a person (no agent), or an agent with, if it's one of them, a skill of its own. */
+export interface StepWho {
+  agent: string | null;
+  skill: string | null;
+}
+
+/** A change to a task's steps, as the person makes it in the task's view (`StepEdit` in tasks.rs). */
+export type StepEdit =
+  | ({ kind: "add"; title: string } & StepWho)
+  | { kind: "rename"; step: string; title: string }
+  | ({ kind: "assign"; step: string } & StepWho)
+  /** To place `to` among the other steps, counted from 0. */
+  | { kind: "move"; step: string; to: number }
+  | { kind: "skip" | "reopen" | "remove"; step: string };
 
 /** A task, as Activity lists it. Its id is its page's. */
 export interface TaskSummary {
@@ -45,6 +62,8 @@ export function taskApi(call: Call) {
       call<OnTask>("task_start", { agent, skill, title, scheduled }),
     /** The person says the step is done. */
     done: (on: OnTask) => call<void>("task_done", { task: on.task, step: on.step }),
+    /** The person changes the task's steps. */
+    edit: (task: string, change: StepEdit) => call<void>("task_edit", { task, change }),
     /** The person marks the whole task done: its open steps are skipped, its Inbox items leave the Inbox. */
     finish: (task: string) => call<void>("task_finish", { task }),
     /** The person opens a task marked done again, with its skipped steps. */

@@ -518,8 +518,8 @@ pub(crate) fn ask(
                     if name == "report" && !failed {
                         reported.extend(result_id(&result));
                     }
-                    // Its first report made the task it works on from then on.
-                    if name == "report" && !failed && on.is_none() {
+                    // Its first report, or its plan, made the task it works on from then on.
+                    if (name == "report" || name == "plan") && !failed && on.is_none() {
                         on = reported_in(&result).filter(|on| tasks::exists(&ws, on));
                     }
                     let step = steps::Step {
@@ -609,7 +609,8 @@ fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read
     }
 }
 
-/// The task and step a report went to, from what `report` answered.
+/// The task and step a report went to, or a plan made, from what
+/// `report` or `plan` answered.
 fn reported_in(result: &str) -> Option<OnTask> {
     let result: serde_json::Value = serde_json::from_str(result).ok()?;
     Some(OnTask {

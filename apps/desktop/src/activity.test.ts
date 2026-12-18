@@ -115,7 +115,7 @@ const task = (id: string, done: boolean): TaskSummary => ({
   title: `Task ${id}`,
   made: 1,
   done: null,
-  steps: [{ id: "s", title: "Triage", agent: "mail", skill: "triage", done: done ? 5 : null, result: done ? "14 archived" : null, skipped: null }],
+  steps: [{ id: "s", title: "Triage", agent: "mail", skill: "triage", done: done ? 5 : null, result: done ? "14 archived" : null, pages: [], skipped: null }],
 });
 const onTask = (c: ChatSummary, failed = false): ChatSummary => ({ ...c, agent: "mail", task: "t", step: "s", failed });
 const item = { task: "t" } as InboxItem;
@@ -157,6 +157,24 @@ test("where a task stands follows from its step, its conversations and its Inbox
   expect(state([ended], true, [item])).toEqual(["waiting", "items"]);
 });
 
+test("with its conversation's step done, a task of several steps waits for the next one: the person's turn, or an agent's to start", () => {
+  const seen = { since: 0, at: {} };
+  const step = (id: string, agent: string | null, done = false) => ({ ...task("t", done).steps[0], id, title: `Step ${id}`, agent });
+  const standing = (steps: TaskSummary["steps"], failed = false) => {
+    const [row] = activity([onTask(chat("1", 100, null, 110), failed)], [], "/a", seen, { tasks: [{ ...task("t", false), steps }] });
+    return [row.state, row.of?.needs, row.of?.next?.id];
+  };
+  // The conversation's own step, "s", is done.
+  expect(standing([step("s", "mail", true), step("record", null), step("edit", "cutter")])).toEqual(["waiting", "turn", "record"]);
+  expect(standing([step("s", "mail", true), step("edit", "cutter"), step("record", null)])).toEqual(["waiting", "start", "edit"]);
+  // A step before it is still open: that one is next.
+  expect(standing([step("script", null), step("s", "mail", true)])).toEqual(["waiting", "turn", "script"]);
+  // Its own step still open: is it done? And stuck only while it is.
+  expect(standing([step("s", "mail"), step("edit", "cutter")])).toEqual(["waiting", "check", "s"]);
+  expect(standing([step("s", "mail"), step("edit", "cutter")], true)).toEqual(["stuck", null, "s"]);
+  expect(standing([step("s", "mail", true), step("edit", "cutter")], true)).toEqual(["waiting", "start", "edit"]);
+});
+
 test("a task that's done stays in Activity among what's done, and is in the list of done tasks", () => {
   const chats = [onTask(chat("1", 100, null, 110)), chat("2", 200, null, 210)];
   const unseen = { since: 0, at: {} };
@@ -193,7 +211,7 @@ test("a conversation of a task that isn't in the workspace stays a row of its ow
 });
 
 test("a conversation can join an open step of an open task, the newest task first", () => {
-  const step = (id: string, done: number | null = null) => ({ id, title: `Step ${id}`, agent: "mail", skill: null, done, result: null, skipped: null });
+  const step = (id: string, done: number | null = null) => ({ id, title: `Step ${id}`, agent: "mail", skill: null, done, result: null, pages: [], skipped: null });
   const tasks: TaskSummary[] = [
     { id: "new", title: "", made: 3, done: null, steps: [step("a", 1), step("b"), step("c")] },
     { id: "one", title: "Reply", made: 2, done: null, steps: [step("s")] },

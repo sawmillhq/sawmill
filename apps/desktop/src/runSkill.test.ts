@@ -73,8 +73,8 @@ const TASK = {
   made: 1,
   done: null,
   steps: [
-    { id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null, skipped: null },
-    { id: "s2", title: "Report", agent: "mail", skill: null, done: null, result: null, skipped: null },
+    { id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null, pages: [], skipped: null },
+    { id: "s2", title: "Report", agent: "mail", skill: null, done: null, result: null, pages: [], skipped: null },
   ],
 };
 
@@ -146,6 +146,9 @@ it("asks the agent to do the skill in a new chat on its task's step, beside the 
   expect(asked[0]).toMatchObject({ workspace: WORKSPACE, agent: "mail", question, page: "triage", task: { task: "t1", step: "s1" } });
   // The conversation says which task it works on; while it answers, it can't be marked done.
   expect(document.querySelector(".chat-task-title")?.textContent).toBe("Triage, Mon 8:00");
+  // Its steps are one line, with this conversation's marked.
+  const line = [...document.querySelectorAll(".chat-task-step")];
+  expect(line.map((step) => [step.textContent, step.getAttribute("aria-current")])).toEqual([["Triage", "step"], ["Report", null]]);
   expect(document.querySelector(".chat-task-button")).toBeNull();
   expect(document.querySelector(".chat-picker")?.textContent).toBe("Mail");
 });
@@ -180,8 +183,12 @@ it("shows all of a task of one step at the top of its conversation: where it sta
   // Done by its step: nothing to mark, and no link to a task that is this.
   expect(top()!.querySelector("button")).toBeNull();
   const open: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
-  await showChat({ agent: "mail", task: { task: "t1", step: "s1" } }, undefined, open);
-  await vi.waitFor(() => expect(top()?.querySelector("button")?.textContent).toBe("Mark as done"));
+  const onOpenTask = vi.fn();
+  await showChat({ agent: "mail", task: { task: "t1", step: "s1" } }, onOpenTask, open);
+  await vi.waitFor(() => expect(top()?.querySelector(".chat-task-button")?.textContent).toBe("Mark as done"));
+  // While it's open it can get more steps, in the task's own view.
+  act(() => top()!.querySelector<HTMLButtonElement>(".chat-task-standing button")!.click());
+  expect(onOpenTask).toHaveBeenCalledWith("t1");
 });
 
 it("lists all of a task's conversations at the top of each, the open one marked, so the list stays the same, with several steps too", () => {

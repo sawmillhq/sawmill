@@ -18,6 +18,11 @@
 //! steps say: its open steps are then skipped).
 //! Whether a task is at work or waits for someone is worked out from its
 //! conversations and Inbox items, which name it.
+//!
+//! Steps are added, named, given to someone, moved, skipped and removed
+//! one at a time, as a person does in the window, or planned as a whole,
+//! as an agent does ([`Workspace::plan_steps`]): the plan is the steps not
+//! done yet, in their order, and what's done or skipped stays as it is.
 
 use serde_json::{Map, Value, json};
 
@@ -127,6 +132,16 @@ pub struct NewStep {
     pub skill: Option<String>,
 }
 
+/// A step of a plan: one of the task's by `id`, as it should be from now
+/// on, or a new one without.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Planned {
+    pub id: Option<String>,
+    pub title: String,
+    pub agent: Option<String>,
+    pub skill: Option<String>,
+}
+
 /// A task, from its page.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Task {
@@ -197,13 +212,13 @@ impl Workspace {
         let id = new_id();
         let mut kept = Map::new();
         for (n, step) in steps.iter().enumerate() {
-            let mut fields = json!({ "title": step.title, "position": n + 1 });
-            if let Some(agent) = &step.agent {
-                fields["agent"] = agent.as_str().into();
-            }
-            if let Some(skill) = &step.skill {
-                fields["skill"] = skill.as_str().into();
-            }
+            let position = (n + 1) as f64;
+            let fields = step_fields(
+                &step.title,
+                position,
+                step.agent.as_deref(),
+                step.skill.as_deref(),
+            );
             kept.insert(new_id(), fields);
         }
         let mut task = json!({ "made": now, "steps": kept });
@@ -257,11 +272,173 @@ impl Workspace {
         })
     }
 
-    /// Open a step that was done again.
+    /// Open a step that was done or skipped again.
     pub fn reopen_step(&self, task: &str, step: &str) -> Result<()> {
         self.change_step(task, step, |fields| {
             fields.remove("done");
+            fields.remove("skipped");
         })
+    }
+
+    /// Leave step `step` out: it isn't needed. One that's done stays done.
+    pub fn skip_step(&self, task: &str, step: &str, said: &Said) -> Result<()> {
+        self.change_step(task, step, |fields| {
+            if !fields.contains_key("done") {
+                fields.insert("skipped".into(), said.to_json());
+            }
+        })
+    }
+
+    /// Add a step after the others; its id comes back.
+    pub fn add_step(&self, task: &str, step: &NewStep) -> Result<String> {
+        let last = self
+            .read_task(task)?
+            .steps
+            .last()
+            .map_or(0.0, |step| step.position);
+        let id = new_id();
+        let fields = step_fields(
+            &step.title,
+            last + 1.0,
+            step.agent.as_deref(),
+            step.skill.as_deref(),
+        );
+        self.change_task(task, |task| {
+            if let Some(steps) = steps_of(task) {
+                steps.insert(id.clone(), fields);
+            }
+        })?;
+        Ok(id)
+    }
+
+    /// Give step `step` another title.
+    pub fn rename_step(&self, task: &str, step: &str, title: &str) -> Result<()> {
+        self.change_step(task, step, |fields| {
+            fields.insert("title".into(), title.into());
+        })
+    }
+
+    /// Say who does step `step`: `agent`, with `skill` of its skills if
+    /// it's one, or a person without an agent.
+    pub fn assign_step(
+        &self,
+        task: &str,
+        step: &str,
+        agent: Option<&str>,
+        skill: Option<&str>,
+    ) -> Result<()> {
+        self.change_step(task, step, |fields| set_who(fields, agent, skill))
+    }
+
+    /// Put step `step` at place `to` among the others, counted from 0. One
+    /// position changes, halfway between its new neighbours; where they
+    /// leave no room, the steps are numbered again.
+    pub fn move_step(&self, task: &str, step: &str, to: usize) -> Result<()> {
+        let read = self.read_task(task)?;
+        if read.step(step).is_none() {
+            return Err(self.no_step(task, step));
+        }
+        let others: Vec<&Step> = read.steps.iter().filter(|other| other.id != step).collect();
+        let to = to.min(others.len());
+        let before = to.checked_sub(1).map(|n| others[n].position);
+        let after = others.get(to).map(|other| other.position);
+        let position = match (before, after) {
+            (Some(before), Some(after)) => (before + after) / 2.0,
+            (Some(before), None) => before + 1.0,
+            (None, Some(after)) => after - 1.0,
+            (None, None) => 1.0,
+        };
+        if before.is_none_or(|before| before < position) && after.is_none_or(|after| position < after) {
+            return self.change_step(task, step, |fields| {
+                fields.insert("position".into(), number(position));
+            });
+        }
+        let mut order: Vec<&str> = others.iter().map(|other| other.id.as_str()).collect();
+        order.insert(to, step);
+        self.change_task(task, |task| {
+            for (n, id) in order.iter().enumerate() {
+                if let Some(fields) = steps_of(task).and_then(|steps| steps.get_mut(*id)) {
+                    fields["position"] = (n + 1).into();
+                }
+            }
+        })
+    }
+
+    /// Take step `step` out of the task. A task keeps one step at least.
+    pub fn remove_step(&self, task: &str, step: &str) -> Result<()> {
+        let read = self.read_task(task)?;
+        if read.step(step).is_none() {
+            return Err(self.no_step(task, step));
+        }
+        if read.steps.len() < 2 {
+            return Err(Error::InvalidData {
+                path: self.page_dir(task).join(PAGE_META).display().to_string(),
+                message: "a task keeps one step at least".into(),
+            });
+        }
+        self.change_task(task, |task| {
+            if let Some(steps) = steps_of(task) {
+                steps.remove(step);
+            }
+        })
+    }
+
+    /// Plan the steps of task `task` that aren't done yet: `plan` is all of
+    /// them from now on, in their order. One with an id is the task's step
+    /// of that id, changed; one without is new; an open step the plan
+    /// leaves out is removed. What's done or skipped stays as it is, before
+    /// the planned ones. The ids of the planned steps come back, in the
+    /// plan's order. An error when the plan names a step the task hasn't,
+    /// one that's done or skipped, or one twice.
+    pub fn plan_steps(&self, task: &str, plan: &[Planned]) -> Result<Vec<String>> {
+        let read = self.read_task(task)?;
+        let wrong = |message: String| Error::InvalidData {
+            path: self.page_dir(task).join(PAGE_META).display().to_string(),
+            message,
+        };
+        let mut ids: Vec<String> = Vec::new();
+        for planned in plan {
+            let id = match &planned.id {
+                None => new_id(),
+                Some(id) if ids.contains(id) => {
+                    return Err(wrong(format!("step {id:?} is in the plan twice")));
+                }
+                Some(id) => match read.step(id) {
+                    None => return Err(wrong(format!("the task has no step {id:?}"))),
+                    Some(step) if step.is_closed() => {
+                        return Err(wrong(format!("step {id:?} is done or skipped already")));
+                    }
+                    Some(_) => id.clone(),
+                },
+            };
+            ids.push(id);
+        }
+        let closed = read.steps.iter().filter(|step| step.is_closed());
+        let first = closed.map(|step| step.position).fold(0.0, f64::max).floor() + 1.0;
+        self.change_task(task, |task| {
+            let Some(steps) = steps_of(task) else { return };
+            for step in read.steps.iter().filter(|step| !step.is_closed()) {
+                if !ids.contains(&step.id) {
+                    steps.remove(&step.id);
+                }
+            }
+            for (n, (id, planned)) in ids.iter().zip(plan).enumerate() {
+                let (agent, skill) = (planned.agent.as_deref(), planned.skill.as_deref());
+                let position = first + n as f64;
+                // One of the task's keeps what else it holds.
+                match steps.get_mut(id).and_then(Value::as_object_mut) {
+                    Some(fields) => {
+                        fields.insert("title".into(), planned.title.as_str().into());
+                        fields.insert("position".into(), number(position));
+                        set_who(fields, agent, skill);
+                    }
+                    None => {
+                        steps.insert(id.clone(), step_fields(&planned.title, position, agent, skill));
+                    }
+                }
+            }
+        })?;
+        Ok(ids)
     }
 
     /// Mark task `task` done, whatever its steps say: those still open are
@@ -281,18 +458,28 @@ impl Workspace {
         })
     }
 
-    /// Open a task that was marked done again: its skipped steps are open
-    /// again too.
+    /// Open a task that was marked done again: the steps that skipped are
+    /// open again too. One skipped by itself before stays skipped.
     pub fn reopen_task(&self, task: &str) -> Result<()> {
         self.change_task(task, |fields| {
-            fields.remove("done");
-            let steps = fields.get_mut("steps").and_then(Value::as_object_mut);
-            for step in steps.into_iter().flat_map(|steps| steps.values_mut()) {
-                if let Some(step) = step.as_object_mut() {
+            let Some(done) = fields.remove("done") else { return };
+            for step in steps_of(fields).into_iter().flat_map(|steps| steps.values_mut()) {
+                if let Some(step) = step.as_object_mut()
+                    && step
+                        .get("skipped")
+                        .is_some_and(|skipped| skipped["at"] == done["at"])
+                {
                     step.remove("skipped");
                 }
             }
         })
+    }
+
+    fn no_step(&self, task: &str, step: &str) -> Error {
+        Error::InvalidData {
+            path: self.page_dir(task).join(PAGE_META).display().to_string(),
+            message: format!("the task has no step {step:?}"),
+        }
     }
 
     fn change_task(&self, task: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
@@ -312,10 +499,7 @@ impl Workspace {
     ) -> Result<()> {
         let path = self.page_dir(task).join(PAGE_META);
         if self.read_task(task)?.step(step).is_none() {
-            return Err(Error::InvalidData {
-                path: path.display().to_string(),
-                message: format!("the task has no step {step:?}"),
-            });
+            return Err(self.no_step(task, step));
         }
         self.update_json(&path, |meta| {
             if let Some(fields) = meta
@@ -328,6 +512,40 @@ impl Workspace {
             }
         })
     }
+}
+
+/// A new step's fields.
+fn step_fields(title: &str, position: f64, agent: Option<&str>, skill: Option<&str>) -> Value {
+    let mut fields = Map::new();
+    fields.insert("title".into(), title.into());
+    fields.insert("position".into(), number(position));
+    set_who(&mut fields, agent, skill);
+    fields.into()
+}
+
+/// Who does a step, in its fields: `agent`, with `skill` of its skills if
+/// it's one; a person's step has neither.
+fn set_who(fields: &mut Map<String, Value>, agent: Option<&str>, skill: Option<&str>) {
+    for (key, value) in [("agent", agent), ("skill", skill.filter(|_| agent.is_some()))] {
+        match value {
+            Some(value) => fields.insert(key.into(), value.into()),
+            None => fields.remove(key),
+        };
+    }
+}
+
+/// A position as it's written: a whole one without a fraction.
+fn number(position: f64) -> Value {
+    if position.fract() == 0.0 && position.abs() < 1e15 {
+        (position as i64).into()
+    } else {
+        position.into()
+    }
+}
+
+/// The steps in a page's `task` field.
+fn steps_of(task: &mut Map<String, Value>) -> Option<&mut Map<String, Value>> {
+    task.get_mut("steps").and_then(Value::as_object_mut)
 }
 
 #[cfg(test)]
@@ -454,6 +672,19 @@ mod tests {
             None
         );
 
+        // A step skipped by itself, before the task was marked done, stays skipped.
+        ws.reopen_task(&task.id).unwrap();
+        let earlier = Said { at: 310, by: None };
+        ws.skip_step(&task.id, &edit, &earlier).unwrap();
+        ws.finish_task(&task.id, &Said { at: 320, by: None }).unwrap();
+        ws.reopen_task(&task.id).unwrap();
+        assert_eq!(
+            ws.read_task(&task.id).unwrap().step(&edit).unwrap().skipped,
+            Some(earlier)
+        );
+        ws.reopen_step(&task.id, &edit).unwrap();
+        ws.finish_task(&task.id, &said).unwrap();
+
         ws.reopen_task(&task.id).unwrap();
         let task = ws.read_task(&task.id).unwrap();
         assert_eq!(task.done, None);
@@ -464,5 +695,191 @@ mod tests {
         assert!(ws.finish_task("..", &said).is_err());
         let page = ws.create_page("Notes", None).unwrap();
         assert!(ws.finish_task(&page, &said).is_err());
+    }
+
+    #[test]
+    fn steps_are_added_changed_moved_skipped_and_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let task = ws
+            .create_task("Ep. 42", None, &[step("Script", "coach")], 100)
+            .unwrap();
+        let script = task.steps[0].id.clone();
+        let titles = |ws: &Workspace| -> Vec<String> {
+            let task = ws.read_task(&task.id).unwrap();
+            task.steps.iter().map(|s| s.title.clone()).collect()
+        };
+
+        // A person's step, then an agent's with its skill.
+        let record = ws
+            .add_step(
+                &task.id,
+                &NewStep {
+                    title: "Record".into(),
+                    ..NewStep::default()
+                },
+            )
+            .unwrap();
+        let edit = ws.add_step(&task.id, &step("Edit", "editor")).unwrap();
+        assert_eq!(titles(&ws), ["Script", "Record", "Edit"]);
+        ws.rename_step(&task.id, &record, "Record it").unwrap();
+        ws.assign_step(&task.id, &edit, Some("cutter"), Some("cut"))
+            .unwrap();
+        let read = ws.read_task(&task.id).unwrap();
+        assert_eq!(read.step(&record).unwrap().agent, None);
+        let cut = read.step(&edit).unwrap();
+        assert_eq!(
+            (cut.agent.as_deref(), cut.skill.as_deref()),
+            (Some("cutter"), Some("cut"))
+        );
+        // A person has no skill to start.
+        ws.assign_step(&task.id, &edit, None, Some("cut")).unwrap();
+        let read = ws.read_task(&task.id).unwrap();
+        assert_eq!(
+            (
+                read.step(&edit).unwrap().agent.as_deref(),
+                read.step(&edit).unwrap().skill.as_deref()
+            ),
+            (None, None)
+        );
+
+        // Moved to the front, between two, and to the end.
+        ws.move_step(&task.id, &edit, 0).unwrap();
+        assert_eq!(titles(&ws), ["Edit", "Script", "Record it"]);
+        ws.move_step(&task.id, &edit, 1).unwrap();
+        assert_eq!(titles(&ws), ["Script", "Edit", "Record it"]);
+        ws.move_step(&task.id, &script, 9).unwrap();
+        assert_eq!(titles(&ws), ["Edit", "Record it", "Script"]);
+        // Only the moved step's position changed.
+        assert_eq!(
+            ws.read_task(&task.id).unwrap().step(&record).unwrap().position,
+            2.0
+        );
+        assert!(ws.move_step(&task.id, "nostep", 0).is_err());
+
+        // Skipped, and opened again; a done step isn't skipped.
+        let said = Said {
+            at: 200,
+            by: Some(By::Person("me".into())),
+        };
+        ws.skip_step(&task.id, &record, &said).unwrap();
+        assert_eq!(
+            ws.read_task(&task.id).unwrap().step(&record).unwrap().skipped,
+            Some(said.clone())
+        );
+        ws.reopen_step(&task.id, &record).unwrap();
+        assert_eq!(
+            ws.read_task(&task.id).unwrap().step(&record).unwrap().skipped,
+            None
+        );
+        let done = Done {
+            at: 300,
+            by: None,
+            result: String::new(),
+            pages: vec![],
+        };
+        ws.finish_step(&task.id, &script, &done).unwrap();
+        ws.skip_step(&task.id, &script, &said).unwrap();
+        assert_eq!(
+            ws.read_task(&task.id).unwrap().step(&script).unwrap().skipped,
+            None
+        );
+
+        // Removed, down to the last one, which stays.
+        ws.remove_step(&task.id, &edit).unwrap();
+        ws.remove_step(&task.id, &record).unwrap();
+        assert_eq!(titles(&ws), ["Script"]);
+        assert!(ws.remove_step(&task.id, &script).is_err());
+        assert!(ws.remove_step(&task.id, &edit).is_err());
+        assert!(ws.add_step("..", &NewStep::default()).is_err());
+    }
+
+    #[test]
+    fn steps_moved_where_no_room_is_left_are_numbered_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let task = ws
+            .create_task(
+                "Ep. 42",
+                None,
+                &[step("A", "x"), step("B", "x"), step("C", "x")],
+                100,
+            )
+            .unwrap();
+        // Two devices each added a step at the same place.
+        let meta = ws.page_dir(&task.id).join(PAGE_META);
+        ws.update_json(&meta, |meta| {
+            for step in meta[PAGE_TASK]["steps"].as_object_mut().unwrap().values_mut() {
+                step["position"] = 1.into();
+            }
+        })
+        .unwrap();
+        let read = ws.read_task(&task.id).unwrap();
+        let last = read.steps[2].id.clone();
+        ws.move_step(&task.id, &last, 1).unwrap();
+        let read = ws.read_task(&task.id).unwrap();
+        assert_eq!(read.steps[1].id, last);
+        let positions: Vec<f64> = read.steps.iter().map(|s| s.position).collect();
+        assert_eq!(positions, [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_plan_is_the_steps_not_done_yet_and_leaves_what_is_done() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let task = ws
+            .create_task(
+                "Ep. 42",
+                None,
+                &[
+                    step("Script", "coach"),
+                    step("Edit", "editor"),
+                    step("Shorts", "shorts"),
+                ],
+                100,
+            )
+            .unwrap();
+        let [script, edit, shorts] = [0, 1, 2].map(|n| task.steps[n].id.clone());
+        let done = Done {
+            at: 150,
+            by: None,
+            result: "1,840 words".into(),
+            pages: vec![],
+        };
+        ws.finish_step(&task.id, &script, &done).unwrap();
+
+        let planned = |id: Option<&str>, title: &str, agent: Option<&str>| Planned {
+            id: id.map(String::from),
+            title: title.into(),
+            agent: agent.map(String::from),
+            skill: None,
+        };
+        // A step before Edit, Edit renamed and given to a person, Shorts left out.
+        let ids = ws
+            .plan_steps(
+                &task.id,
+                &[
+                    planned(None, "Record", None),
+                    planned(Some(&edit), "Rough cut", None),
+                ],
+            )
+            .unwrap();
+        assert_eq!(ids[1], edit);
+        let read = ws.read_task(&task.id).unwrap();
+        let titles: Vec<&str> = read.steps.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(titles, ["Script", "Record", "Rough cut"]);
+        assert_eq!(read.step(&script).unwrap().done, Some(done));
+        assert_eq!(read.step(&edit).unwrap().agent, None);
+        assert!(read.step(&shorts).is_none());
+
+        // Not a step that's done, one the task hasn't, or one twice; nothing changes then.
+        for wrong in [
+            vec![planned(Some(&script), "Script again", None)],
+            vec![planned(Some("nostep"), "x", None)],
+            vec![planned(Some(&edit), "x", None), planned(Some(&edit), "y", None)],
+        ] {
+            assert!(ws.plan_steps(&task.id, &wrong).is_err(), "{wrong:?}");
+        }
+        assert_eq!(ws.read_task(&task.id).unwrap(), read);
     }
 }

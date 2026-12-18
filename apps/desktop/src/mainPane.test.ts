@@ -514,9 +514,9 @@ it("opens a task from Activity in Work's main pane, with its steps, their conver
       made: 1,
       done: null,
       steps: [
-        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words", skipped: null },
-        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null, skipped: null },
-        { id: "record", title: "Record", agent: null, skill: null, done: null, result: null, skipped: null },
+        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words", pages: [], skipped: null },
+        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null, pages: [], skipped: null },
+        { id: "record", title: "Record", agent: null, skill: null, done: null, result: null, pages: [], skipped: null },
       ],
     },
   ];
@@ -583,8 +583,8 @@ it("marks a task as done, which skips its open steps and lists it with the done 
       made: 1,
       done: null,
       steps: [
-        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words", skipped: null },
-        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null, skipped: null },
+        { id: "script", title: "Script", agent: "mail", skill: null, done: 2, result: "1,840 words", pages: [], skipped: null },
+        { id: "hook", title: "Hook check", agent: "mail", skill: null, done: null, result: null, pages: [], skipped: null },
       ],
     },
   ];
@@ -632,7 +632,7 @@ it("opens a task of one step as its conversation, with all of the task at its to
   WORKSPACES[WORKSPACE].chats.push({ ...chat("c9", "Revise a script", 6), agent: "mail", task: "rev", step: "s" });
   const result = "Reworked “5 Things Every Python Developer Should Know” for the channel, with a new hook and a shorter middle part";
   WORKSPACES[WORKSPACE].tasks = [
-    { id: "rev", title: "Revise a script", made: 1, done: null, steps: [{ id: "s", title: "Revise a script", agent: "mail", skill: null, done: 3, result, skipped: null }] },
+    { id: "rev", title: "Revise a script", made: 1, done: null, steps: [{ id: "s", title: "Revise a script", agent: "mail", skill: null, done: 3, result, pages: [], skipped: null }] },
   ];
   await start();
   await click(button("Work"));

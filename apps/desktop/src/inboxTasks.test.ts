@@ -26,6 +26,7 @@ const step = (id: string, done: number | null = null, result: string | null = nu
   skill: null,
   done,
   result,
+  pages: [],
   skipped: null,
 });
 

@@ -6,12 +6,14 @@
 //! question and finishes with `finish`. Where a task stands is worked out
 //! in the window, from its conversations and items (activity.ts). A person
 //! can mark a whole task done, whatever its steps say, which skips the
-//! steps left and closes its Inbox items, and open it again.
+//! steps left and closes its Inbox items, and open it again. Its steps are
+//! the person's to add and change (`StepEdit`), and its agents' to plan
+//! (`mcp/tools/tasks.rs`).
 
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::tasks::{By, Done, NewStep, Said, Task};
+use docsync::tasks::{By, Done, NewStep, Said, Step, Task};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -51,7 +53,10 @@ pub struct StepSummary {
     /// what came of it; null while it's open.
     done: Option<i64>,
     result: Option<String>,
-    /// When it was skipped, as its task was marked done; null otherwise.
+    /// The pages it made or changed, by id.
+    pages: Vec<String>,
+    /// When it was skipped, by itself or as its task was marked done; null
+    /// otherwise.
     skipped: Option<i64>,
 }
 
@@ -67,7 +72,12 @@ impl From<Task> for TaskSummary {
                 .into_iter()
                 .map(|step| StepSummary {
                     done: step.done.as_ref().map(|done| done.at),
-                    result: step.done.map(|done| done.result).filter(|r| !r.is_empty()),
+                    result: step
+                        .done
+                        .as_ref()
+                        .map(|done| done.result.clone())
+                        .filter(|r| !r.is_empty()),
+                    pages: step.done.map(|done| done.pages).unwrap_or_default(),
                     skipped: step.skipped.map(|said| said.at),
                     id: step.id,
                     title: step.title,
@@ -145,13 +155,134 @@ pub fn finish(ws: &Workspace, task: &str, by: Option<By>) -> CmdResult<()> {
         .map_err(|e| e.to_string())
 }
 
+/// The longest a step's title is, in characters.
+const MAX_TITLE: usize = 80;
+
+/// As much of a task's text as goes with each question, in characters.
+const MAX_TOLD_TEXT: usize = 4000;
+
+/// A step's title as it's kept: one line, with something in it.
+pub fn step_title(title: &str) -> CmdResult<String> {
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    if title.is_empty() {
+        return Err("A step needs a title.".into());
+    }
+    if title.chars().count() > MAX_TITLE {
+        return Err(format!(
+            "A step's title is at most {MAX_TITLE} characters: the rest goes in the task's page."
+        ));
+    }
+    Ok(title)
+}
+
+/// Refuse who does a step unless it's a person (no agent), or an agent of
+/// the workspace with, if one is named, a skill of its own. The ids come
+/// from the window or an AI and name folders.
+pub fn check_who(ws: &Workspace, agent: Option<&str>, skill: Option<&str>) -> CmdResult<()> {
+    match (agent, skill) {
+        (None, _) => Ok(()),
+        (Some(agent), _) if !ws.list_agents().unwrap_or_default().iter().any(|id| id == agent) => {
+            Err("This agent isn't in the workspace any more.".into())
+        }
+        (Some(_), None) => Ok(()),
+        (Some(agent), Some(skill)) => ws
+            .read_skill(agent, skill)
+            .map(drop)
+            .map_err(|_| "This skill isn't its agent's any more.".into()),
+    }
+}
+
+/// A change to the steps of a task, as the person makes it in the task's
+/// view.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StepEdit {
+    /// A new step after the others: a person's without an agent.
+    Add {
+        title: String,
+        agent: Option<String>,
+        skill: Option<String>,
+    },
+    Rename {
+        step: String,
+        title: String,
+    },
+    /// Who does it: a person (no agent), or an agent and one of its skills.
+    Assign {
+        step: String,
+        agent: Option<String>,
+        skill: Option<String>,
+    },
+    /// To place `to` among the other steps, counted from 0.
+    Move {
+        step: String,
+        to: usize,
+    },
+    Skip {
+        step: String,
+    },
+    /// A step that was done or skipped is open again.
+    Reopen {
+        step: String,
+    },
+    Remove {
+        step: String,
+    },
+}
+
+/// Make `change` to the steps of task `task`, said by `by`.
+pub fn edit(ws: &Workspace, task: &str, change: StepEdit, by: Option<By>) -> CmdResult<()> {
+    let read = ws
+        .read_task(task)
+        .map_err(|_| "This task isn't in the workspace any more.")?;
+    let gone = |_| "This step isn't in its task any more.".to_string();
+    match change {
+        StepEdit::Add { title, agent, skill } => {
+            check_who(ws, agent.as_deref(), skill.as_deref())?;
+            let step = NewStep {
+                title: step_title(&title)?,
+                skill: skill.filter(|_| agent.is_some()),
+                agent,
+            };
+            ws.add_step(task, &step).map(drop).map_err(|e| e.to_string())
+        }
+        StepEdit::Rename { step, title } => ws.rename_step(task, &step, &step_title(&title)?).map_err(gone),
+        StepEdit::Assign { step, agent, skill } => {
+            check_who(ws, agent.as_deref(), skill.as_deref())?;
+            ws.assign_step(task, &step, agent.as_deref(), skill.as_deref())
+                .map_err(gone)
+        }
+        StepEdit::Move { step, to } => ws.move_step(task, &step, to).map_err(gone),
+        StepEdit::Skip { step } => {
+            let said = Said { at: now_secs(), by };
+            ws.skip_step(task, &step, &said).map_err(gone)
+        }
+        StepEdit::Reopen { step } => ws.reopen_step(task, &step).map_err(gone),
+        StepEdit::Remove { .. } if read.steps.len() < 2 => Err("A task keeps one step at least.".into()),
+        StepEdit::Remove { step } => ws.remove_step(task, &step).map_err(gone),
+    }
+}
+
+/// Who does `step`, as an agent is told: an agent's name, or the person.
+fn who_does(ws: &Workspace, step: &Step) -> String {
+    match &step.agent {
+        None => "the person".into(),
+        Some(agent) => match ws.read_agent(agent) {
+            Ok(agent) if !agent.name.is_empty() => format!("the agent “{}”", agent.name),
+            _ => "an agent".into(),
+        },
+    }
+}
+
 /// What the agent is told with each question of a conversation on `on`:
-/// the task, its steps and the one it's on. None when the task is gone.
+/// the task's title and text, every step (who does it, whether it's done,
+/// what came of it and the pages it made) and the one it's on. None when
+/// the task is gone.
 pub fn told(ws: &Workspace, on: &OnTask) -> Option<String> {
     let task = ws.read_task(&on.task).ok()?;
     let step = task.step(&on.step)?;
     let mut text = format!(
-        "This conversation works on the step “{}” of the task “{}” (page id {}). Its steps:",
+        "This conversation works on the step “{}” of the task “{}” (page id {}). Its steps, in their order:",
         step.title,
         if task.title.is_empty() {
             "Untitled"
@@ -161,14 +292,48 @@ pub fn told(ws: &Workspace, on: &OnTask) -> Option<String> {
         task.id
     );
     for one in &task.steps {
-        let state = match &one.done {
+        let mut state = match &one.done {
             Some(done) if done.result.is_empty() => "done".to_string(),
             Some(done) => format!("done: {}", done.result),
             None if one.skipped.is_some() => "skipped".to_string(),
             None => "open".to_string(),
         };
-        let this = if one.id == step.id { " (this one)" } else { "" };
-        text.push_str(&format!("\n- {}{this}: {state}", one.title));
+        let pages: Vec<String> = one
+            .done
+            .iter()
+            .flat_map(|done| &done.pages)
+            // An id names a folder, and another device may have written it.
+            .filter(|id| !id.is_empty() && !id.contains(['/', '\\', '.']))
+            .filter_map(|id| {
+                let meta = ws.read_page_meta(id).ok()?;
+                Some(format!(
+                    "“{}” (page id {id})",
+                    docsync::workspace::page_name(&meta)
+                ))
+            })
+            .collect();
+        if !pages.is_empty() {
+            state.push_str(&format!("; its pages: {}", pages.join(", ")));
+        }
+        let this = if one.id == step.id { ", this one" } else { "" };
+        text.push_str(&format!(
+            "\n- {} (step id {}, by {}{this}): {state}",
+            one.title,
+            one.id,
+            who_does(ws, one)
+        ));
+    }
+    let body = ws.read_body(&task.id).unwrap_or_default();
+    let body = body.trim();
+    if !body.is_empty() {
+        text.push_str("\nThe text of the task's page:\n");
+        match body.char_indices().nth(MAX_TOLD_TEXT) {
+            None => text.push_str(body),
+            Some((end, _)) => {
+                text.push_str(&body[..end]);
+                text.push_str("…\n(It goes on: read the page for the rest.)");
+            }
+        }
     }
     Some(text)
 }
@@ -242,6 +407,24 @@ pub async fn task_done(
     .await
 }
 
+/// The person changes the steps of task `task` (`edit`).
+#[tauri::command]
+pub async fn task_edit(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    task: String,
+    change: StepEdit,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("task_edit", move || {
+        let by = engine.writer().person_id.map(By::Person);
+        edit(&Workspace::new(engine.root()), &task, change, by)?;
+        edited();
+        Ok(())
+    })
+    .await
+}
+
 /// The person marks task `task` done (`finish`).
 #[tauri::command]
 pub async fn task_finish(state: State<'_, AppState>, workspace: PathBuf, task: String) -> CmdResult<()> {
@@ -306,7 +489,13 @@ mod tests {
             text.contains("the step “Triage the inbox” of the task “Triage the inbox, Mon 8:00”"),
             "{text}"
         );
-        assert!(text.contains("- Triage the inbox (this one): open"), "{text}");
+        assert!(
+            text.contains(&format!(
+                "- Triage the inbox (step id {}, by the agent “Email”, this one): open",
+                on.step
+            )),
+            "{text}"
+        );
 
         let done = Done {
             at: 1,
@@ -315,7 +504,7 @@ mod tests {
             pages: vec![],
         };
         ws.finish_step(&on.task, &on.step, &done).unwrap();
-        assert!(told(&ws, &on).unwrap().contains("(this one): done: 14 archived"));
+        assert!(told(&ws, &on).unwrap().contains(", this one): done: 14 archived"));
         reopen(&ws, &on);
         assert!(!ws.read_task(&on.task).unwrap().all_done());
     }
@@ -364,5 +553,139 @@ mod tests {
         reopen(&ws, &on);
         let task = ws.read_task(&on.task).unwrap();
         assert!(task.done.is_none() && task.steps[0].skipped.is_none());
+    }
+
+    #[test]
+    fn an_agent_is_told_the_text_who_does_each_step_and_what_came_of_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let editor = ws.create_agent("Video editor", "").unwrap();
+        let script = ws.create_page("Script for Ep. 42", None).unwrap();
+        let steps = [
+            NewStep {
+                title: "Script".into(),
+                ..NewStep::default()
+            },
+            NewStep {
+                title: "Edit".into(),
+                agent: Some(editor.clone()),
+                skill: None,
+            },
+        ];
+        let task = ws.create_task("Ep. 42", None, &steps, 100).unwrap();
+        ws.write_body(&task.id, "Aim for 12 minutes.\n").unwrap();
+        let done = Done {
+            at: 150,
+            by: None,
+            result: "1,840 words".into(),
+            pages: vec![script.clone(), "gone".into()],
+        };
+        ws.finish_step(&task.id, &task.steps[0].id, &done).unwrap();
+        let on = OnTask {
+            task: task.id.clone(),
+            step: task.steps[1].id.clone(),
+        };
+        let text = told(&ws, &on).unwrap();
+        let lines: Vec<&str> = text.lines().skip(1).collect();
+        assert_eq!(
+            lines,
+            [
+                format!(
+                    "- Script (step id {}, by the person): done: 1,840 words; its pages: “Script for Ep. 42” (page id {script})",
+                    task.steps[0].id
+                )
+                .as_str(),
+                format!(
+                    "- Edit (step id {}, by the agent “Video editor”, this one): open",
+                    on.step
+                )
+                .as_str(),
+                "The text of the task's page:",
+                "Aim for 12 minutes.",
+            ]
+        );
+
+        // A long text is cut, and says so.
+        ws.write_body(&task.id, &"é".repeat(MAX_TOLD_TEXT + 10)).unwrap();
+        let text = told(&ws, &on).unwrap();
+        assert!(
+            text.ends_with("é…\n(It goes on: read the page for the rest.)"),
+            "{}",
+            &text[text.len() - 80..]
+        );
+    }
+
+    #[test]
+    fn a_person_changes_the_steps_only_to_what_the_workspace_has() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let email = ws.create_agent("Email", "").unwrap();
+        let other = ws.create_agent("Other", "").unwrap();
+        let skill = ws.create_skill(&email, "Triage", "Read it all.").unwrap();
+        let on = start(&ws, &email, &skill, "Triage, Mon 8:00", &By::Person("me".into())).unwrap();
+        let me = || Some(By::Person("me".into()));
+        let add = |title: &str, agent: Option<&str>, skill: Option<&str>| StepEdit::Add {
+            title: title.into(),
+            agent: agent.map(String::from),
+            skill: skill.map(String::from),
+        };
+
+        edit(&ws, &on.task, add("  Check\n the replies ", None, None), me()).unwrap();
+        edit(&ws, &on.task, add("Send", Some(&email), Some(&skill)), me()).unwrap();
+        // No title, an agent the workspace hasn't, or a skill that's another agent's.
+        assert!(edit(&ws, &on.task, add(" ", None, None), me()).is_err());
+        assert!(edit(&ws, &on.task, add("x", Some("../x"), None), me()).is_err());
+        assert!(edit(&ws, &on.task, add("x", Some(&other), Some(&skill)), me()).is_err());
+        assert!(edit(&ws, "nothing", add("x", None, None), me()).is_err());
+        let task = ws.read_task(&on.task).unwrap();
+        let titles: Vec<&str> = task.steps.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(titles, ["Triage", "Check the replies", "Send"]);
+        let [check, send] = [1, 2].map(|n| task.steps[n].id.clone());
+
+        let assign = StepEdit::Assign {
+            step: check.clone(),
+            agent: Some(other.clone()),
+            skill: Some(skill.clone()),
+        };
+        assert!(edit(&ws, &on.task, assign, me()).is_err());
+        let assign = StepEdit::Assign {
+            step: check.clone(),
+            agent: Some(other.clone()),
+            skill: None,
+        };
+        edit(&ws, &on.task, assign, me()).unwrap();
+        edit(
+            &ws,
+            &on.task,
+            StepEdit::Move {
+                step: send.clone(),
+                to: 0,
+            },
+            me(),
+        )
+        .unwrap();
+        edit(&ws, &on.task, StepEdit::Skip { step: check.clone() }, me()).unwrap();
+        let task = ws.read_task(&on.task).unwrap();
+        assert_eq!(task.steps[0].id, send);
+        let skipped = task.step(&check).unwrap();
+        assert_eq!(skipped.agent.as_deref(), Some(other.as_str()));
+        assert_eq!(skipped.skipped.as_ref().and_then(|said| said.by.clone()), me());
+
+        edit(&ws, &on.task, StepEdit::Reopen { step: check.clone() }, me()).unwrap();
+        edit(&ws, &on.task, StepEdit::Remove { step: check.clone() }, me()).unwrap();
+        edit(&ws, &on.task, StepEdit::Remove { step: send }, me()).unwrap();
+        assert!(
+            edit(
+                &ws,
+                &on.task,
+                StepEdit::Remove {
+                    step: on.step.clone()
+                },
+                me()
+            )
+            .is_err()
+        );
+        assert!(edit(&ws, &on.task, StepEdit::Remove { step: check }, me()).is_err());
+        assert_eq!(ws.read_task(&on.task).unwrap().steps.len(), 1);
     }
 }

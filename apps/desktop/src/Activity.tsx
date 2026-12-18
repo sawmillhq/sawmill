@@ -31,6 +31,8 @@ const STATE = { waiting: "waits for you", working: "at work", stuck: "stuck", fi
 /** What a row says of where it stands, in a word or a few. */
 export function stateLabel(row: ActivityRow): string {
   if (row.of?.needs === "check") return "needs you: is this done?";
+  if (row.of?.needs === "turn") return `your turn: ${row.of.next?.title || "Untitled"}`;
+  if (row.of?.needs === "start") return `next: ${row.of.next?.title || "Untitled"}`;
   if (row.of?.needs === "items" && row.of.items > 0) return row.of.items === 1 ? "1 in the Inbox" : `${row.of.items} in the Inbox`;
   return STATE[row.state];
 }

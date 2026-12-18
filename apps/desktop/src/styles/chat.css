@@ -686,6 +686,54 @@
   white-space: nowrap;
 }
 
+/* Its steps as one line, each with where it stands; this conversation's stands out. They wrap when there are many. */
+.chat-task-step-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-task-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 180px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.chat-task-step:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.chat-task-step.current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chat-task-step.done svg {
+  color: var(--green);
+}
+
+.chat-task-step.skipped .chat-task-step-title {
+  text-decoration: line-through;
+}
+
+.chat-task-step-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-task-done {
   display: inline-flex;
   align-items: center;

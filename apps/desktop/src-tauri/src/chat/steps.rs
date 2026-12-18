@@ -323,6 +323,21 @@ pub fn step(
             changed: true,
             ..only("Took an item out of the Inbox")
         },
+        // Its task: the steps it planned, and its own step done.
+        "plan" => Step {
+            what: input["title"].as_str().map(str::to_string),
+            changed: true,
+            ..only(if input["title"].is_string() {
+                "Planned the task"
+            } else {
+                "Planned the steps left"
+            })
+        },
+        "finish" => Step {
+            what: input["result"].as_str().map(shortened),
+            changed: true,
+            ..only("Finished its step")
+        },
         other => match on_device(other, input) {
             Some((_, did, what)) => {
                 let home = device::home_folder();
@@ -813,6 +828,19 @@ mod tests {
                 .call("withdraw", json!({"name": "hook", "why": "Settled."}))
                 .0,
             changed("Took an item out of the Inbox", None)
+        );
+
+        // Its task, which the report made: the steps left, and its own done.
+        let step = workspace.call("report", report).1["step"].clone();
+        let plan =
+            json!({"steps": [{"id": step, "title": "Pick the hook"}, {"title": "Record", "who": "person"}]});
+        assert_eq!(
+            workspace.call("plan", plan).0,
+            changed("Planned the steps left", None)
+        );
+        assert_eq!(
+            workspace.call("finish", json!({"result": "The second hook"})).0,
+            changed("Finished its step", Some("The second hook"))
         );
     }
 
