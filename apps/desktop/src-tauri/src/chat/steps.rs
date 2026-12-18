@@ -599,6 +599,7 @@ mod tests {
             access: device::Access::default().with_folder("/Users/ada/Videos".into()),
             home: "/work".into(),
             scripts: Some("/workspace/agents/coach/scripts".into()),
+            secrets: Vec::new(),
         };
         let shown =
             |tool: &str, input: Value| step(&ws, tool, &input, "", false, Some(&device)).what.unwrap();

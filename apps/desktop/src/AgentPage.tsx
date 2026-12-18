@@ -4,7 +4,8 @@
 // Work's sidebar, opened in the page view from there. Its name
 // and icon are changed here by hand; the line on what it does is the AI's,
 // never edited by hand (agents-design.md). What it may use on this device
-// besides the pages is set here too (DeviceSettings.tsx). In developer mode
+// besides the pages is set here too (DeviceSettings.tsx), and so are the
+// credentials its scripts need (SecretSettings.tsx). In developer mode
 // its files open beside it (FilesPane.tsx).
 import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ChevronDown, FolderTree, MessageSquare } from "lucide-react";
@@ -18,6 +19,7 @@ import type { Linkable } from "./pageLinks.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { developerMode } from "./preferences.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
+import { SecretSettings } from "./SecretSettings.tsx";
 import { DeviceSettings } from "./DeviceSettings.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
 import { useKeptPlace } from "./pageScroll.ts";
@@ -137,6 +139,10 @@ export function AgentPage({ id, workspace, diskVersion, onChat, files, onChanged
       <h2>On this device</h2>
       <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
       <DeviceSettings name={agent.name} load={loadDevice} save={saveDevice} onError={onError} />
+
+      <h2>Secrets</h2>
+      <p className="agent-page-about">The keys and passwords {agent.name}'s scripts need. Each stays in this device's keychain: it isn't shown again, and every device has its own.</p>
+      <SecretSettings agent={id} name={agent.name} diskVersion={diskVersion} onError={onError} />
 
       <h2>Notes</h2>
       <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>

@@ -109,6 +109,13 @@ pub fn run() {
                 .then(|| app.path().app_config_dir().ok())
                 .flatten()
                 .map(|dir| dir.join("dev-sign-in.json"));
+            // Agents' secrets too, beside it.
+            agents::secrets::init(
+                &app.config().identifier,
+                dev_file
+                    .as_ref()
+                    .map(|file| file.with_file_name("dev-secrets.json")),
+            );
             github::init(&app.config().identifier, dev_file, move || {
                 handle.state::<commands::AppState>().account_changed();
                 let _ = handle.emit("account-changed", ());
@@ -266,6 +273,10 @@ pub fn run() {
             agents::files::agent_file_save,
             agents::files::agent_file_reveal,
             agents::device::agent_set_device,
+            agents::secrets::agent_secrets,
+            agents::secrets::agent_add_secret,
+            agents::secrets::agent_set_secret,
+            agents::secrets::agent_remove_secret,
             agents::schedule::agent_set_schedule,
             agents::schedule::agent_take_schedule,
             agents::summary::agent_summarize,

@@ -15,7 +15,7 @@ Write code when a job is done again and again the same way, or needs a program: 
 ## Writing it
 
 - **What's there first:** the language's own library and the programs on the device. Add a package only when nothing there does the job, list it with its version in the folder's requirements file, and say why.
-- **No secrets in code.** A script reads a password, token or key from the environment, and the skill that runs it says which ones it needs, for the person to set.
+- **No secrets in code.** A script reads a password, token or key from the environment. Ask for each with add_secret, named by its variable, and tell the person to fill it in on your page, under “Secrets”; the skill that runs the script says which ones it needs. Never ask for its value in the conversation.
 - **Nothing of this device in it:** no paths of one device or one person; take them as arguments, from the environment or relative to the script.
 - **Pages and databases only through the sawmill tools.** A script reads and makes data; you put what it made in the workspace with the tools, never by writing a page's files.
 - **The simplest version that does the job:** clear names, nothing unused, and errors that say in plain words what went wrong and what to do about it.

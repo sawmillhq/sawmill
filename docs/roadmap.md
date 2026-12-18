@@ -145,7 +145,10 @@ Right after step 4 and in this order, so both can be used daily.
       through a connection can be set to wait for approval, which the app
       then enforces. Until then an agent asks because its skill says so,
       with an Inbox item's decision as the approval
-      ([agents-design.md](agents-design.md#asks-first)).
+      ([agents-design.md](agents-design.md#asks-first)). Built (#447): an
+      agent's secrets, which it asks for with `add_secret` or the person
+      adds, and fills in on its page; its scripts get them as environment
+      variables ([agents-design.md](agents-design.md#secrets)).
 - [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
       agents; "New agent" asks which space it lives in.
 - [x] **Skills in the page editor.** (#184, #185) An agent's skills under
@@ -161,7 +164,8 @@ Right after step 4 and in this order, so both can be used daily.
       menu ([agents-design.md](agents-design.md#the-agent-page)). Built:
       name, icon, where it lives, how long finished items are kept, what
       it may use on this device, the notes, and delete. The other
-      properties come with the items they show ("Connections").
+      properties come with the items they show ("Connections", of which
+      the secrets are built).
 - [x] **Inbox: items an agent reports.** (#201, PR #208)
 - [x] **Inbox: one decision per item.** (#205, PR #208)
 - [x] **Inbox: answer from the list.** (#206, PR #208)

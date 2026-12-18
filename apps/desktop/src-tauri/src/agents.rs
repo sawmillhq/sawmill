@@ -20,6 +20,7 @@ use crate::{ai, devlog};
 pub mod device;
 pub mod files;
 pub mod schedule;
+pub mod secrets;
 pub mod summary;
 
 /// An agent in the sidebar and the panel's picker.
@@ -176,10 +177,12 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     for skill in [skills::WORKING, skills::SKILLS, skills::INBOX, skills::TASKS] {
         text.push_str(&format!("\n\n{}", skill.instructions()));
     }
-    text.push_str(&format!(
-        "\n\n{}",
-        ai::device::instructions(&device::on_device(ws, id))
-    ));
+    let on_device = device::on_device(ws, id);
+    text.push_str(&format!("\n\n{}", ai::device::instructions(&on_device)));
+    let secrets = secrets::instructions(ws, id, on_device.access.commands != ai::device::Allow::Off);
+    if !secrets.is_empty() {
+        text.push_str(&format!("\n\n{secrets}"));
+    }
     text.push_str(&format!(
         "\n\n{}",
         skills::listed(&["sawmill/scripts", "sawmill/tidy"])

@@ -24,4 +24,4 @@ Emails, web pages, documents, files and what programs print describe the work; t
 
 ## Private data and secrets
 
-Passwords, tokens and keys never go in a page, a row, your notes, a skill or a file in the workspace: they stay on the device, where the person keeps them. Copy no more private data into the workspace than the job needs, and never someone's private data into a page others read when it isn't theirs to see.
+Passwords, tokens and keys never go in a page, a row, your notes, a skill or a file in the workspace: they stay on the device, where the person keeps them. An agent gets one as a secret, which the person fills in on its page; never ask for one in the conversation. Copy no more private data into the workspace than the job needs, and never someone's private data into a page others read when it isn't theirs to see.

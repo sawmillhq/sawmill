@@ -19,6 +19,16 @@ export interface DeviceAccess {
   folders: DeviceFolder[];
 }
 
+/** A secret an agent needs, named in its manifest; its value is only in each device's keychain (src-tauri/src/agents/secrets.rs). */
+export interface AgentSecret {
+  /** The environment variable its scripts read it from, such as MONEYBIRD_TOKEN. */
+  env: string;
+  /** What it is, in plain words. */
+  name: string;
+  /** It has a value on this device. */
+  set: boolean;
+}
+
 /** An agent of a workspace, as the sidebar and the agent panel's picker show it. */
 export interface AgentSummary {
   id: string;
@@ -128,6 +138,14 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     device: (id: string) => call<DeviceAccess>("agent_device", { id }),
     /** Set what it may use on this device; returns it as kept. */
     setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
+    /** The secrets it needs, and whether each is set on this device. */
+    secrets: (id: string) => call<AgentSecret[]>("agent_secrets", { id }),
+    /** It needs the secret `env` from now on, called `name`; as its own add_secret tool. */
+    addSecret: (id: string, env: string, name: string) => call<void>("agent_add_secret", { id, env, name }),
+    /** Keep `secret` as its `env` in this device's keychain, in place of what was there; it never comes back to the window. */
+    setSecret: (id: string, env: string, secret: string) => call<void>("agent_set_secret", { id, env, secret }),
+    /** It no longer needs `env`: out of its manifest, and out of this device's keychain. */
+    removeSecret: (id: string, env: string) => call<void>("agent_remove_secret", { id, env }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
     /** When its skill `skill` starts by itself, and what it's told then; no days: never. A new schedule runs on this device. */

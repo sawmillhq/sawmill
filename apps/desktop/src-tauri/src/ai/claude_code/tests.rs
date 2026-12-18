@@ -238,6 +238,7 @@ fn ending_without_a_result_gives_what_it_printed_last() {
 #[cfg(unix)]
 mod with_a_program {
     use super::*;
+    use crate::agents::secrets::Secret;
     use crate::ai::device::{Access, Folder};
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
@@ -252,6 +253,7 @@ case "$1 $2" in
     printf '%s\0' "$@" > "$here/arguments"
     echo run >> "$here/runs"
     pwd > "$here/folder"
+    printf '%s' "${BOOKS_TOKEN-unset}" > "$here/secret"
     read -r question
     printf '%s' "$question" > "$here/question"
     case " $* " in *" --resume gone "*)
@@ -544,6 +546,7 @@ esac
             },
             home: home.clone(),
             scripts: Some(workspace.path().join("agents").join("abc").join("scripts")),
+            secrets: vec![("BOOKS_TOKEN".into(), Secret::new("s3cret"))],
         });
         for yes in [true, false] {
             let stop = Stop::default();
@@ -613,6 +616,41 @@ esac
                 "mcp__sawmill",
             ]
         );
+    }
+
+    #[test]
+    fn its_secrets_reach_its_commands_only_when_it_may_use_them() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        let mut request = request(workspace.path(), Conversation::New);
+        for (commands, seen) in [
+            (Allow::Ask, "s3cret"),
+            (Allow::Always, "s3cret"),
+            (Allow::Off, "unset"),
+        ] {
+            request.device = Some(OnDevice {
+                access: Access {
+                    commands,
+                    ..Access::default()
+                },
+                home: workspace.path().join("work"),
+                scripts: None,
+                secrets: vec![("BOOKS_TOKEN".into(), Secret::new("s3cret"))],
+            });
+            // The stand-in asks for a command: answer it.
+            let stop = Stop::default();
+            installed
+                .claude
+                .ask(&request, &stop, &mut |event| {
+                    if let Event::Permission { id, .. } = &event {
+                        stop.answer(id, Reply::No);
+                    }
+                })
+                .unwrap();
+            assert_eq!(installed.saved("secret"), seen, "{commands:?}");
+            // Never in its arguments.
+            assert!(!installed.arguments().iter().any(|a| a.contains("s3cret")));
+        }
     }
 
     #[test]

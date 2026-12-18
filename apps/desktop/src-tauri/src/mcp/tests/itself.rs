@@ -28,6 +28,7 @@ fn only_an_agent_can_change_itself() {
         "update_agent",
         "make_skill",
         "read_skill",
+        "add_secret",
         "update_notes",
         "report",
         "list_reports",
@@ -57,6 +58,7 @@ fn a_new_agent_is_made_then_changed() {
         "update_agent",
         "make_skill",
         "read_skill",
+        "add_secret",
         "update_notes",
         "report",
         "list_reports",
@@ -193,6 +195,30 @@ fn an_agent_changes_only_itself() {
     assert_eq!(ws.read_agent(&other).unwrap().name, "Email");
     assert_eq!(ws.read_notes(&other).unwrap(), "");
     assert_eq!(ws.list_agents().unwrap().len(), 2);
+}
+
+#[test]
+fn an_agent_asks_for_a_secret_by_its_name_only() {
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Books", "").unwrap()));
+    let ws = agent.ws();
+    let id = ws.list_agents().unwrap().remove(0);
+    let added = agent.ask(
+        "add_secret",
+        json!({ "env": "MONEYBIRD_TOKEN", "name": "Moneybird API token" }),
+    );
+    assert!(added["next"].as_str().unwrap().contains("your page"));
+    let secrets = ws.agent_secrets(&id).unwrap();
+    assert_eq!(secrets.len(), 1);
+    assert_eq!(secrets[0].name, "Moneybird API token");
+    for bad in [
+        json!({ "env": "ANTHROPIC_API_KEY", "name": "Key" }),
+        json!({ "env": "token", "name": "Key" }),
+        json!({ "env": "BANK_KEY", "name": " " }),
+    ] {
+        assert!(agent.call("add_secret", bad).is_err());
+    }
+    assert_eq!(ws.agent_secrets(&id).unwrap().len(), 1);
+    assert!(agent.history()[0].ends_with("| Add secret MONEYBIRD_TOKEN"));
 }
 
 #[test]

@@ -27,6 +27,7 @@ pub mod links;
 mod merge;
 pub mod schedule;
 pub mod scripts;
+pub mod secrets;
 pub mod skills;
 pub mod tasks;
 pub mod text_merge;

@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::agents::secrets::Secret;
 use crate::commands::{self, CmdResult};
 use crate::devlog;
 
@@ -60,6 +61,10 @@ pub struct OnDevice {
     pub access: Access,
     pub home: PathBuf,
     pub scripts: Option<PathBuf>,
+    /// An agent's secrets on this device, by the variable its scripts
+    /// read each from (`agents::secrets`). They go into the
+    /// environment of its commands, so only when it may use commands.
+    pub secrets: Vec<(String, Secret)>,
 }
 
 impl Access {
@@ -75,6 +80,7 @@ impl Access {
             access: self,
             home,
             scripts: None,
+            secrets: Vec::new(),
         }
     }
 
@@ -338,6 +344,7 @@ mod tests {
             access: more,
             home: "/work".into(),
             scripts: Some("/Workspace/agents/abc/scripts".into()),
+            secrets: Vec::new(),
         });
         assert!(
             text.contains("goes in /Workspace/agents/abc/scripts, which is part of the workspace"),

@@ -403,6 +403,12 @@ fn on_device(command: &mut Command, device: &OnDevice) -> Result<Vec<String>, St
         "--permission-prompt-tool",
         "stdio",
     ]);
+    // What its scripts read their credentials from.
+    if access.commands != Allow::Off {
+        for (env, secret) in &device.secrets {
+            command.env(env, secret.expose());
+        }
+    }
     for folder in &access.folders {
         command.arg(format!("--add-dir={}", folder.path.display()));
         if folder.always {

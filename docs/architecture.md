@@ -328,6 +328,7 @@ then asks its agent through the same `chat::ask`.
 | The windows: which workspace each shows, where it was, its zoom | `windows.json` in the config folder | no | `windows.rs` |
 | Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |
+| Agents' secrets: their values (which ones an agent needs is in its `agent.json`) | the keychain (`dev-secrets.json` in debug builds) | no | `agents/secrets.rs` |
 | Theme, fonts, panel widths, open tabs | the window's local storage (`devicePref.ts`) | no | the window |
 | Open workspaces, workers, answers in the making | memory (`AppState`, `AiState`) | no | the backend |
 
@@ -363,7 +364,8 @@ then asks its agent through the same `chat::ask`.
   device's list opens only after the person says so (`check_trust`), and
   git never checks out symlinks (`core.symlinks`).
 - **Credentials** stay in the keychain and reach git only when github.com
-  asks for them.
+  asks for them. An agent's secrets reach only the harness started
+  for it, as environment variables, when it may use commands.
 
 What counts as a security problem is in [SECURITY.md](../SECURITY.md).
 
