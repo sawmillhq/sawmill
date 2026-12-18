@@ -4,7 +4,7 @@
 //! keychain of the device it was set on, and never syncs.
 //!
 //! All of them are one keychain item, so macOS asks at most once for it
-//! after an update: JSON of agent id → variable → value. Debug builds keep
+//! after an update: JSON of workspace id → agent id → variable → value. Debug builds keep
 //! it in a file instead, as the sign-in (`github::init`). It's read the
 //! first time an agent needs it, never on the way to the first page.
 //!
@@ -12,6 +12,9 @@
 //! there into the environment of the harness an agent runs on, for its
 //! scripts, when it may use commands. The window only hears whether one is
 //! set; nothing here logs it.
+//!
+//! A value nothing asks for any more is taken out ([`sweep`]): of a secret
+//! that was deleted on another device, or of an agent that was deleted.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -50,8 +53,14 @@ impl fmt::Debug for Secret {
     }
 }
 
-/// Agent id → variable → secret.
-type Secrets = BTreeMap<String, BTreeMap<String, String>>;
+/// Workspace → agent id → variable → value.
+type Secrets = BTreeMap<String, BTreeMap<String, BTreeMap<String, String>>>;
+
+/// What a workspace's values are kept under: its id, which is the same
+/// wherever its folder goes (the folder itself for one without an id yet).
+fn home(ws: &Workspace) -> String {
+    ws.id().unwrap_or_else(|| ws.root().display().to_string())
+}
 
 /// Where the secrets are kept on this device.
 pub struct Store {
@@ -145,19 +154,20 @@ impl Store {
         Ok(result)
     }
 
-    /// The variables agent `agent` has a secret for here.
-    pub fn set_here(&self, agent: &str) -> CmdResult<Vec<String>> {
+    /// The variables each agent of workspace `home` has a value for here.
+    pub fn held(&self, home: &str) -> CmdResult<BTreeMap<String, Vec<String>>> {
         self.with(false, |s| {
-            s.get(agent)
-                .map(|m| m.keys().cloned().collect())
-                .unwrap_or_default()
+            let agents = s.get(home).into_iter().flatten();
+            agents
+                .map(|(agent, mine)| (agent.clone(), mine.keys().cloned().collect()))
+                .collect()
         })
     }
 
     /// The value of each of `envs` set here, by its variable.
-    pub fn secrets(&self, agent: &str, envs: &[String]) -> CmdResult<Vec<(String, Secret)>> {
+    pub fn secrets(&self, home: &str, agent: &str, envs: &[String]) -> CmdResult<Vec<(String, Secret)>> {
         self.with(false, |s| {
-            let Some(mine) = s.get(agent) else {
+            let Some(mine) = s.get(home).and_then(|agents| agents.get(agent)) else {
                 return Vec::new();
             };
             envs.iter()
@@ -166,26 +176,86 @@ impl Store {
         })
     }
 
-    pub fn set(&self, agent: &str, env: &str, secret: &str) -> CmdResult<()> {
+    pub fn set(&self, home: &str, agent: &str, env: &str, secret: &str) -> CmdResult<()> {
         self.with(true, |s| {
-            s.entry(agent.to_string())
+            s.entry(home.to_string())
+                .or_default()
+                .entry(agent.to_string())
                 .or_default()
                 .insert(env.to_string(), secret.to_string());
         })
     }
 
-    pub fn forget(&self, agent: &str, env: &str) -> CmdResult<()> {
-        if !self.set_here(agent)?.iter().any(|e| e == env) {
+    /// Take these (agent, variable) values of workspace `home` out.
+    pub fn forget(&self, home: &str, gone: &[(String, String)]) -> CmdResult<()> {
+        let held = self.held(home)?;
+        if !gone
+            .iter()
+            .any(|(agent, env)| held.get(agent).is_some_and(|envs| envs.contains(env)))
+        {
             return Ok(());
         }
         self.with(true, |s| {
-            if let Some(mine) = s.get_mut(agent) {
-                mine.remove(env);
-                if mine.is_empty() {
-                    s.remove(agent);
+            let Some(agents) = s.get_mut(home) else { return };
+            for (agent, env) in gone {
+                if let Some(mine) = agents.get_mut(agent) {
+                    mine.remove(env);
+                    if mine.is_empty() {
+                        agents.remove(agent);
+                    }
                 }
             }
+            if agents.is_empty() {
+                s.remove(home);
+            }
         })
+    }
+}
+
+/// Take out the values of this workspace that nothing asks for any more:
+/// of a secret its agent no longer names (deleted on another device), and
+/// of an agent that isn't there (deleted; brought back from the Trash, its
+/// secrets are filled in again). An agent whose manifest can't be read
+/// keeps its own. Runs where the keychain is read anyway.
+fn sweep(ws: &Workspace, store: &Store) {
+    let home = home(ws);
+    let stale = || -> CmdResult<Vec<(String, String)>> {
+        let held = store.held(&home)?;
+        if held.is_empty() {
+            return Ok(Vec::new());
+        }
+        let agents = ws.list_agents().map_err(text)?;
+        let mut stale = Vec::new();
+        for (agent, envs) in held {
+            let named: Vec<String> = if !agents.contains(&agent) {
+                Vec::new()
+            } else if let Ok(named) = ws.agent_secrets(&agent) {
+                named.into_iter().map(|s| s.env).collect()
+            } else {
+                continue;
+            };
+            stale.extend(
+                envs.into_iter()
+                    .filter(|env| !named.contains(env))
+                    .map(|env| (agent.clone(), env)),
+            );
+        }
+        Ok(stale)
+    };
+    let swept = stale().and_then(|stale| {
+        store.forget(&home, &stale)?;
+        Ok(stale)
+    });
+    match swept {
+        Ok(stale) => {
+            for (agent, env) in stale {
+                devlog::info(
+                    "secrets",
+                    format!("Agent {agent}: {env} isn't needed any more, taken out"),
+                );
+            }
+        }
+        Err(e) => devlog::warn("secrets", format!("Couldn't clean up secrets: {e}")),
     }
 }
 
@@ -215,8 +285,11 @@ pub struct AgentSecret {
 fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<AgentSecret>> {
     let needed = ws.agent_secrets(id).map_err(|_| GONE)?;
     let set = match store {
-        Some(store) if !needed.is_empty() => store.set_here(id)?,
-        _ => Vec::new(),
+        Some(store) => {
+            sweep(ws, store);
+            store.held(&home(ws))?.remove(id).unwrap_or_default()
+        }
+        None => Vec::new(),
     };
     Ok(needed
         .into_iter()
@@ -239,11 +312,12 @@ pub fn secrets(ws: &Workspace, id: &str) -> Vec<(String, Secret)> {
         .into_iter()
         .map(|c| c.env)
         .collect();
+    let Ok(store) = store() else { return Vec::new() };
+    sweep(ws, store);
     if needed.is_empty() {
         return Vec::new();
     }
-    let Ok(store) = store() else { return Vec::new() };
-    store.secrets(id, &needed).unwrap_or_else(|e| {
+    store.secrets(&home(ws), id, &needed).unwrap_or_else(|e| {
         devlog::warn("secrets", format!("Agent {id} runs without its secrets: {e}"));
         Vec::new()
     })
@@ -301,7 +375,7 @@ pub(crate) fn set(ws: &Workspace, store: &Store, id: &str, env: &str, secret: &s
     if secret.is_empty() {
         return Err("Fill in the key or password.".into());
     }
-    store.set(id, env, secret)?;
+    store.set(&home(ws), id, env, secret)?;
     devlog::info("secrets", format!("Agent {id}: {env} set on this device"));
     Ok(())
 }
@@ -314,7 +388,7 @@ pub(crate) fn remove(ws: &Workspace, store: &Store, id: &str, env: &str) -> CmdR
         return Err(GONE.into());
     }
     ws.remove_agent_secret(id, env).map_err(text)?;
-    store.forget(id, env)?;
+    store.forget(&home(ws), &[(id.to_string(), env.to_string())])?;
     devlog::info("secrets", format!("Agent {id}: {env} removed"));
     Ok(())
 }
@@ -431,7 +505,9 @@ mod tests {
         );
         // Read back by a new store, as after a restart.
         let again = Store::new("test", store.dev_file.clone());
-        let secrets = again.secrets(&id, &["MONEYBIRD_TOKEN".into()]).unwrap();
+        let secrets = again
+            .secrets(&home(&ws), &id, &["MONEYBIRD_TOKEN".into()])
+            .unwrap();
         assert_eq!(secrets[0].1.expose(), "s3cret");
         assert_eq!(format!("{:?}", secrets[0].1), "Secret(…)");
         // Nothing of it in the workspace.
@@ -445,17 +521,19 @@ mod tests {
         // Replaced, then removed: out of the manifest and the keychain.
         set(&ws, &again, &id, "MONEYBIRD_TOKEN", "other").unwrap();
         assert_eq!(
-            again.secrets(&id, &["MONEYBIRD_TOKEN".into()]).unwrap()[0]
+            again
+                .secrets(&home(&ws), &id, &["MONEYBIRD_TOKEN".into()])
+                .unwrap()[0]
                 .1
                 .expose(),
             "other"
         );
         remove(&ws, &again, &id, "MONEYBIRD_TOKEN").unwrap();
         assert!(listed_here(&again).is_empty());
-        assert!(again.set_here(&id).unwrap().is_empty());
+        assert!(again.held(&home(&ws)).unwrap().is_empty());
         assert!(
             again
-                .secrets(&id, &["MONEYBIRD_TOKEN".into()])
+                .secrets(&home(&ws), &id, &["MONEYBIRD_TOKEN".into()])
                 .unwrap()
                 .is_empty()
         );
@@ -479,7 +557,7 @@ mod tests {
                 .unwrap_err()
                 .contains("isn't in")
         );
-        assert!(store.set_here(&id).unwrap().is_empty());
+        assert!(store.held(&home(&ws)).unwrap().is_empty());
     }
 
     #[test]
@@ -506,10 +584,45 @@ mod tests {
     }
 
     #[test]
+    fn values_nothing_asks_for_are_taken_out() {
+        let (_dir, ws, store, id) = agent();
+        let here = home(&ws);
+        ws.set_agent_secret(&id, "BANK_KEY", "Bank API key").unwrap();
+        set(&ws, &store, &id, "MONEYBIRD_TOKEN", "one").unwrap();
+        set(&ws, &store, &id, "BANK_KEY", "two").unwrap();
+        let gone = ws.create_agent("Mail", "").unwrap();
+        ws.set_agent_secret(&gone, "MAIL_KEY", "Mail key").unwrap();
+        set(&ws, &store, &gone, "MAIL_KEY", "three").unwrap();
+        let unread = ws.create_agent("Other", "").unwrap();
+        ws.set_agent_secret(&unread, "OTHER_KEY", "Other key").unwrap();
+        set(&ws, &store, &unread, "OTHER_KEY", "four").unwrap();
+        // Another workspace's are none of this one's business.
+        store.set("elsewhere", "someone", "THEIR_KEY", "five").unwrap();
+
+        // As after a sync: one secret deleted on another device, one agent
+        // deleted, and one manifest that can't be read just now.
+        ws.remove_agent_secret(&id, "BANK_KEY").unwrap();
+        ws.delete_agent(&gone).unwrap();
+        std::fs::write(ws.agent_dir(&unread).join("agent.json"), "<<<<<<<").unwrap();
+        let listed = listed(&ws, Some(&store), &id).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert!(listed[0].set);
+
+        let again = Store::new("test", store.dev_file.clone());
+        let held = again.held(&here).unwrap();
+        assert_eq!(held.get(&id), Some(&vec!["MONEYBIRD_TOKEN".to_string()]));
+        assert_eq!(held.get(&unread), Some(&vec!["OTHER_KEY".to_string()]));
+        assert!(!held.contains_key(&gone));
+        assert_eq!(again.held("elsewhere").unwrap().len(), 1);
+        let kept = std::fs::read_to_string(again.dev_file.as_ref().unwrap()).unwrap();
+        assert!(!kept.contains("two") && !kept.contains("three"));
+    }
+
+    #[test]
     fn the_agent_is_told_which_are_set_by_name_only() {
         let (_dir, ws, store, id) = agent();
         ws.set_agent_secret(&id, "BANK_KEY", "Bank API key").unwrap();
-        store.set(&id, "BANK_KEY", "s3cret").unwrap();
+        store.set(&home(&ws), &id, "BANK_KEY", "s3cret").unwrap();
         let all = listed(&ws, Some(&store), &id).unwrap();
         let text = told(&all, true);
         assert!(text.contains("set on this device: BANK_KEY (Bank API key). Your commands get each"));

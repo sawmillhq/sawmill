@@ -1007,8 +1007,13 @@ the app runs through them come later.
   of them in one item so macOS asks at most once after an update
   (`dev-secrets.json` in debug builds), read the first time an agent runs
   (`agents/secrets.rs`). Deleting a secret takes it out of the manifest
-  and out of this device's keychain; another device's copy stays in its
-  keychain, where nothing reads it without the name.
+  and out of this device's keychain.
+- **What nothing asks for is cleaned up.** When a device reads the
+  keychain for an agent's page or a run, it takes out the values of its
+  workspace that no manifest names any more: of a secret deleted on
+  another device, and of an agent that was deleted. An agent brought back
+  from the Trash has its secrets filled in again. Values are kept by
+  workspace id, so one workspace never cleans up another's.
 - **Its commands get them,** as environment variables of the harness the
   app starts for the agent, only when it may use commands on that device.
   The agent is told which are set there, by name. It's the agent's
