@@ -140,6 +140,8 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
     /** The credentials it needs, and whether each is connected on this device. */
     connections: (id: string) => call<AgentConnection[]>("agent_connections", { id }),
+    /** It needs the credential `env` from now on, called `name`; as its own add_connection tool. */
+    addConnection: (id: string, env: string, name: string) => call<void>("agent_add_connection", { id, env, name }),
     /** Keep `secret` for its connection `env` in this device's keychain; it never comes back to the window. */
     connect: (id: string, env: string, secret: string) => call<void>("agent_connect", { id, env, secret }),
     /** Forget its secret for `env` on this device. */

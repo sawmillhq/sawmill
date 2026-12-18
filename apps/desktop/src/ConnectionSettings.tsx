@@ -1,6 +1,6 @@
 // An agent's connections on its page (AgentPage.tsx): the credentials its
-// scripts need, which the agent asks for itself (its add_connection tool),
-// and whether each is connected on this device. The secret is typed here
+// scripts need, which the agent asks for itself (its add_connection tool)
+// or the person adds here, and whether each is connected on this device. The secret is typed here
 // once and goes to this device's keychain (src-tauri/src/agents/connections.rs);
 // it never comes back to the window, and never syncs: each device connects
 // its own.
@@ -32,17 +32,24 @@ export function ConnectionSettings({
   );
   useEffect(() => void reread(), [reread, diskVersion]);
   if (!connections) return null;
-  if (connections.length === 0)
-    return <p className="agent-page-about muted">None yet. {name} asks for one when its scripts need a key or a password.</p>;
 
+  /** Whether it worked. */
   const run = async (what: string, action: () => Promise<void>) => {
+    let done = true;
     try {
       await action();
     } catch (e) {
       onError(failed(what, e));
+      done = false;
     }
     await reread();
+    return done;
   };
+  const add = (env: string, what: string, secret: string) =>
+    run("add the connection", async () => {
+      await agents.addConnection(agent, env, what);
+      if (secret.trim()) await agents.connect(agent, env, secret);
+    });
   const remove = async (connection: AgentConnection) => {
     const sure = await ask(`${name} won't get it any more, on any device. It's taken out of this device's keychain too.`, {
       title: `Remove “${connection.name || connection.env}”?`,
@@ -53,17 +60,121 @@ export function ConnectionSettings({
   };
 
   return (
-    <div className="device-settings">
-      {connections.map((connection) => (
-        <ConnectionRow
-          key={connection.env}
-          connection={connection}
-          onConnect={(secret) => run("connect it", () => agents.connect(agent, connection.env, secret))}
-          onDisconnect={() => run("disconnect it", () => agents.disconnect(agent, connection.env))}
-          onRemove={() => void remove(connection)}
+    <>
+      {connections.length === 0 ? (
+        <p className="agent-page-about muted">None yet. {name} asks for one when its scripts need a key or a password, or add one yourself.</p>
+      ) : (
+        <div className="device-settings">
+          {connections.map((connection) => (
+            <ConnectionRow
+              key={connection.env}
+              connection={connection}
+              onConnect={async (secret) => void (await run("connect it", () => agents.connect(agent, connection.env, secret)))}
+              onDisconnect={async () => void (await run("disconnect it", () => agents.disconnect(agent, connection.env)))}
+              onRemove={() => void remove(connection)}
+            />
+          ))}
+        </div>
+      )}
+      <AddConnection taken={connections.map((c) => c.env)} onAdd={add} />
+    </>
+  );
+}
+
+/** The variable a connection called `name` would get: "Moneybird API token" → MONEYBIRD_API_TOKEN. */
+export function variableFor(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^[_0-9]+|_+$/g, "")
+    .slice(0, 64);
+}
+
+/** Add a connection by hand: what it is, its variable, and the secret if it's at hand. */
+function AddConnection({
+  taken,
+  onAdd,
+}: {
+  taken: string[];
+  onAdd: (env: string, name: string, secret: string) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  /** Null until it's typed: then it follows the name. */
+  const [typedEnv, setTypedEnv] = useState<string | null>(null);
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const env = typedEnv ?? variableFor(name);
+  const close = () => {
+    setOpen(false);
+    setName("");
+    setTypedEnv(null);
+    setSecret("");
+  };
+  if (!open)
+    return (
+      <p>
+        <button className="button small" onClick={() => setOpen(true)}>
+          Add a connection…
+        </button>
+      </p>
+    );
+  const exists = taken.includes(env);
+  const submit = async () => {
+    setBusy(true);
+    const added = await onAdd(env, name, secret);
+    setBusy(false);
+    if (added) close();
+  };
+  return (
+    <form
+      className="connection-add"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <label>
+        What it is
+        <input className="input" autoFocus placeholder="Moneybird API token" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label>
+        Variable its scripts read
+        <input
+          className="input"
+          placeholder="MONEYBIRD_API_TOKEN"
+          autoCapitalize="characters"
+          spellCheck={false}
+          value={env}
+          onChange={(e) => setTypedEnv(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
         />
-      ))}
-    </div>
+      </label>
+      <label>
+        The key or password
+        <input
+          className="input"
+          type="password"
+          placeholder="Paste it here, or connect it later"
+          autoComplete="off"
+          value={secret}
+          onChange={(e) => setSecret(e.target.value)}
+        />
+      </label>
+      {exists && <p className="muted">There's a connection {env} already.</p>}
+      <div className="row">
+        <button className="button small primary" type="submit" disabled={busy || !name.trim() || !env || exists}>
+          Add
+        </button>
+        <button className="button small" type="button" onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 

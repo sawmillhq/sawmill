@@ -996,7 +996,9 @@ through them come later.
   `ANTHROPIC_*`, `NODE_OPTIONS` and the like) can't be one.
 - **The agent asks for it** with its `add_connection` tool, and tells the
   person, who connects it under "Connections" on its page. The secret is
-  typed there, and never asked for in a conversation.
+  typed there, and never asked for in a conversation. The person can add
+  one there by hand too: what it is, its variable (suggested from the
+  name), and the secret if it's at hand.
 - **Each device connects its own.** The secrets stay in the system
   keychain, all of them in one item so macOS asks at most once after an
   update (`dev-connections.json` in debug builds), read the first time an

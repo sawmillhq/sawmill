@@ -274,6 +274,7 @@ pub fn run() {
             agents::files::agent_file_reveal,
             agents::device::agent_set_device,
             agents::connections::agent_connections,
+            agents::connections::agent_add_connection,
             agents::connections::agent_connect,
             agents::connections::agent_disconnect,
             agents::connections::agent_remove_connection,

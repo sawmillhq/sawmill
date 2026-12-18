@@ -590,3 +590,20 @@
 .connection-controls .input {
   width: 180px;
 }
+
+/* Adding one by hand: its fields under each other. */
+.connection-add {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 360px;
+  margin-top: 12px;
+}
+
+.connection-add label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}

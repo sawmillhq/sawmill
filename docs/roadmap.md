@@ -146,8 +146,8 @@ Right after step 4 and in this order, so both can be used daily.
       then enforces. Until then an agent asks because its skill says so,
       with an Inbox item's decision as the approval
       ([agents-design.md](agents-design.md#asks-first)). Built (#447): an
-      agent's credentials, which it asks for with `add_connection` and the
-      person connects on its page; its scripts get them as environment
+      agent's credentials, which it asks for with `add_connection` or the
+      person adds, and connects, on its page; its scripts get them as environment
       variables ([agents-design.md](agents-design.md#connections)).
 - [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
       agents; "New agent" asks which space it lives in.

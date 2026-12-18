@@ -365,6 +365,39 @@ pub async fn agent_disconnect(
     commands::blocking("agent_disconnect", move || disconnect(store()?, &id, &env)).await
 }
 
+pub(crate) fn add(ws: &Workspace, id: &str, env: &str, name: &str) -> CmdResult<()> {
+    let (env, name) = (env.trim(), name.trim());
+    check_env(env)?;
+    if name.is_empty() {
+        return Err("Say what it is, such as “Moneybird API token”.".into());
+    }
+    let needed = ws.agent_connections(id).map_err(|_| GONE)?;
+    if needed.iter().any(|c| c.env == env) {
+        return Err(format!("There's a connection {env} already."));
+    }
+    ws.set_agent_connection(id, env, name).map_err(text)
+}
+
+/// Agent `id` needs the credential `env` from now on, called `name`: into
+/// its manifest, as its own `add_connection` tool does. Its secret comes
+/// with `agent_connect`.
+#[tauri::command]
+pub async fn agent_add_connection(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    env: String,
+    name: String,
+) -> CmdResult<()> {
+    let (engine, edited) = state.engine(&workspace)?;
+    commands::blocking("agent_add_connection", move || {
+        add(&Workspace::new(engine.root()), &id, &env, &name)?;
+        edited();
+        Ok(())
+    })
+    .await
+}
+
 /// Agent `id` no longer needs the connection `env`: out of its manifest,
 /// and its secret out of this device's keychain. Other devices keep theirs
 /// until it's connected there again or they remove it too.
@@ -458,6 +491,29 @@ mod tests {
                 .contains("isn't in")
         );
         assert!(store.connected(&id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_connection_added_by_hand_is_one_the_agent_has() {
+        let (_dir, ws, store, id) = agent();
+        add(&ws, &id, " BANK_KEY ", " Bank API key ").unwrap();
+        connect(&ws, &store, &id, "BANK_KEY", "s3cret").unwrap();
+        let all = listed(&ws, Some(&store), &id).unwrap();
+        assert_eq!(all[0].name, "Bank API key");
+        assert!(all[0].connected);
+        assert!(
+            add(&ws, &id, "BANK_KEY", "Other")
+                .unwrap_err()
+                .contains("already")
+        );
+        assert!(add(&ws, &id, "PATH", "Path").unwrap_err().contains("used by"));
+        assert!(add(&ws, &id, "MAIL_KEY", " ").unwrap_err().contains("Say what"));
+        assert!(
+            add(&ws, "gone", "MAIL_KEY", "Mail")
+                .unwrap_err()
+                .contains("isn't in")
+        );
+        assert_eq!(listed(&ws, Some(&store), &id).unwrap().len(), 2);
     }
 
     #[test]
