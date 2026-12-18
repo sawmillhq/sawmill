@@ -10,6 +10,17 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-18: Local agents and cloud agents
+
+An agent is either local, defined on one machine and run there, or a cloud
+agent, which runs in the cloud with its connections and credentials and
+comes with the paid subscription. A cloud agent can be shared, and started
+from anywhere, a phone included. The cloud runner waits for step 10, but
+the design comes now, with connections: an agent's credentials are
+per-device today ([agents-design.md](agents-design.md#secrets)), and
+nothing should be built that ties them to one machine for good. The item
+is "Local and cloud agents" in [step 5](roadmap.md#5-agents-as-files).
+
 ## 2026-12-17: An Inbox item holds its conversation, and doesn't open beside the list
 
 The window's design of 2026-12-10 opened an item in the side pane, so the
