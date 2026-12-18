@@ -1,17 +1,17 @@
-//! An agent's connections on this device (`docs/agents-design.md`,
-//! "Connections"). Which credentials an agent needs is in its manifest,
-//! which syncs (`docsync::connections`); the secret of each stays in the
-//! system keychain of the device that connected it, and never syncs.
+//! An agent's secrets on this device (`docs/agents-design.md`, "Secrets").
+//! Which keys, tokens and passwords an agent needs is in its manifest,
+//! which syncs (`docsync::secrets`); the value of each stays in the system
+//! keychain of the device it was set on, and never syncs.
 //!
 //! All of them are one keychain item, so macOS asks at most once for it
-//! after an update: JSON of agent id → variable → secret. Debug builds keep
+//! after an update: JSON of agent id → variable → value. Debug builds keep
 //! it in a file instead, as the sign-in (`github::init`). It's read the
 //! first time an agent needs it, never on the way to the first page.
 //!
-//! The secret goes one way: from the window into the keychain, and from
+//! The value goes one way: from the window into the keychain, and from
 //! there into the environment of the harness an agent runs on, for its
 //! scripts, when it may use commands. The window only hears whether one is
-//! connected; nothing here logs it.
+//! set; nothing here logs it.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use docsync::Workspace;
-use docsync::connections::check_env;
+use docsync::secrets::check_env;
 use serde::Serialize;
 use tauri::State;
 
@@ -27,9 +27,9 @@ use crate::commands::{self, AppState, CmdResult, text};
 use crate::devlog;
 
 /// The keychain item's account name; the service is the app identifier.
-const KEYCHAIN_ACCOUNT: &str = "connections";
+const KEYCHAIN_ACCOUNT: &str = "secrets";
 
-/// A credential's value. It never shows in a log line or a `{:?}`.
+/// A secret's value. It never shows in a log line or a `{:?}`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Secret(String);
 
@@ -75,7 +75,7 @@ pub fn init(service: &str, dev_file: Option<PathBuf>) {
 fn store() -> CmdResult<&'static Store> {
     STORE
         .get()
-        .ok_or_else(|| "There's no keychain to keep connections in here.".into())
+        .ok_or_else(|| "There's no keychain to keep secrets in here.".into())
 }
 
 impl Store {
@@ -106,7 +106,7 @@ impl Store {
         };
         // Never the text itself in the error: it holds the secrets.
         serde_json::from_str(&json).or_else(|_| {
-            devlog::warn("connections", "Ignoring unreadable connections in the keychain");
+            devlog::warn("secrets", "Ignoring unreadable secrets in the keychain");
             Ok(Secrets::new())
         })
     }
@@ -146,7 +146,7 @@ impl Store {
     }
 
     /// The variables agent `agent` has a secret for here.
-    pub fn connected(&self, agent: &str) -> CmdResult<Vec<String>> {
+    pub fn set_here(&self, agent: &str) -> CmdResult<Vec<String>> {
         self.with(false, |s| {
             s.get(agent)
                 .map(|m| m.keys().cloned().collect())
@@ -154,7 +154,7 @@ impl Store {
         })
     }
 
-    /// The secret of each of `envs` connected here, by its variable.
+    /// The value of each of `envs` set here, by its variable.
     pub fn secrets(&self, agent: &str, envs: &[String]) -> CmdResult<Vec<(String, Secret)>> {
         self.with(false, |s| {
             let Some(mine) = s.get(agent) else {
@@ -166,7 +166,7 @@ impl Store {
         })
     }
 
-    pub fn connect(&self, agent: &str, env: &str, secret: &str) -> CmdResult<()> {
+    pub fn set(&self, agent: &str, env: &str, secret: &str) -> CmdResult<()> {
         self.with(true, |s| {
             s.entry(agent.to_string())
                 .or_default()
@@ -174,8 +174,8 @@ impl Store {
         })
     }
 
-    pub fn disconnect(&self, agent: &str, env: &str) -> CmdResult<()> {
-        if !self.connected(agent)?.iter().any(|e| e == env) {
+    pub fn forget(&self, agent: &str, env: &str) -> CmdResult<()> {
+        if !self.set_here(agent)?.iter().any(|e| e == env) {
             return Ok(());
         }
         self.with(true, |s| {
@@ -202,26 +202,26 @@ fn write_private(file: &Path, json: &str) -> std::io::Result<()> {
     options.open(file)?.write_all(json.as_bytes())
 }
 
-/// A credential an agent needs, as its page shows it.
+/// A secret an agent needs, as its page shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Connection {
+pub struct AgentSecret {
     pub env: String,
     pub name: String,
-    /// It has a secret on this device.
-    pub connected: bool,
+    /// It has a value on this device.
+    pub set: bool,
 }
 
-fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<Connection>> {
-    let needed = ws.agent_connections(id).map_err(|_| GONE)?;
-    let connected = match store {
-        Some(store) if !needed.is_empty() => store.connected(id)?,
+fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<AgentSecret>> {
+    let needed = ws.agent_secrets(id).map_err(|_| GONE)?;
+    let set = match store {
+        Some(store) if !needed.is_empty() => store.set_here(id)?,
         _ => Vec::new(),
     };
     Ok(needed
         .into_iter()
-        .map(|c| Connection {
-            connected: connected.contains(&c.env),
+        .map(|c| AgentSecret {
+            set: set.contains(&c.env),
             env: c.env,
             name: c.name,
         })
@@ -230,11 +230,11 @@ fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<Conn
 
 const GONE: &str = "This agent isn't in the workspace any more.";
 
-/// The secrets agent `id` gets here: those of its connections that are
-/// connected on this device. None when it has none, or they can't be read.
+/// The secrets agent `id` gets here: those it needs that are set on this
+/// device. None when it has none, or they can't be read.
 pub fn secrets(ws: &Workspace, id: &str) -> Vec<(String, Secret)> {
     let needed: Vec<String> = ws
-        .agent_connections(id)
+        .agent_secrets(id)
         .unwrap_or_default()
         .into_iter()
         .map(|c| c.env)
@@ -244,34 +244,31 @@ pub fn secrets(ws: &Workspace, id: &str) -> Vec<(String, Secret)> {
     }
     let Ok(store) = store() else { return Vec::new() };
     store.secrets(id, &needed).unwrap_or_else(|e| {
-        devlog::warn(
-            "connections",
-            format!("Agent {id} runs without its connections: {e}"),
-        );
+        devlog::warn("secrets", format!("Agent {id} runs without its secrets: {e}"));
         Vec::new()
     })
 }
 
-/// What agent `id` is told about its connections. Empty when it has none.
+/// What agent `id` is told about its secrets. Empty when it has none.
 pub fn instructions(ws: &Workspace, id: &str, commands: bool) -> String {
     told(&listed(ws, store().ok(), id).unwrap_or_default(), commands)
 }
 
-fn told(all: &[Connection], commands: bool) -> String {
+fn told(all: &[AgentSecret], commands: bool) -> String {
     if all.is_empty() {
         return String::new();
     }
-    let names = |connected: bool| -> Vec<String> {
+    let names = |set: bool| -> Vec<String> {
         all.iter()
-            .filter(|c| c.connected == connected)
+            .filter(|c| c.set == set)
             .map(|c| format!("{} ({})", c.env, c.name))
             .collect()
     };
     let (here, missing) = (names(true), names(false));
-    let mut text = String::from("Your connections, the credentials your scripts need:");
+    let mut text = String::from("Your secrets, the keys and passwords your scripts need:");
     if !here.is_empty() {
         text.push_str(&format!(
-            " connected on this device: {}. {}",
+            " set on this device: {}. {}",
             here.join(", "),
             if commands {
                 "Your commands get each as an environment variable of that name."
@@ -282,8 +279,8 @@ fn told(all: &[Connection], commands: bool) -> String {
     }
     if !missing.is_empty() {
         text.push_str(&format!(
-            " Not connected on this device: {}. A script that needs one can't run here until the \
-             person connects it on your page.",
+            " Not set on this device: {}. A script that needs one can't run here until the \
+             person fills it in on your page.",
             missing.join(", ")
         ));
     }
@@ -291,78 +288,49 @@ fn told(all: &[Connection], commands: bool) -> String {
 }
 
 fn checked(ws: &Workspace, id: &str, env: &str) -> CmdResult<()> {
-    let needed = ws.agent_connections(id).map_err(|_| GONE)?;
+    let needed = ws.agent_secrets(id).map_err(|_| GONE)?;
     if !needed.iter().any(|c| c.env == env) {
-        return Err("The agent doesn't need this connection any more.".into());
+        return Err("The agent doesn't need this secret any more.".into());
     }
     Ok(())
 }
 
-pub(crate) fn connect(ws: &Workspace, store: &Store, id: &str, env: &str, secret: &str) -> CmdResult<()> {
+pub(crate) fn set(ws: &Workspace, store: &Store, id: &str, env: &str, secret: &str) -> CmdResult<()> {
     checked(ws, id, env)?;
     let secret = secret.trim();
     if secret.is_empty() {
-        return Err("Fill in what it should connect with.".into());
+        return Err("Fill in the key or password.".into());
     }
-    store.connect(id, env, secret)?;
-    devlog::info(
-        "connections",
-        format!("Agent {id}: connected {env} on this device"),
-    );
+    store.set(id, env, secret)?;
+    devlog::info("secrets", format!("Agent {id}: {env} set on this device"));
     Ok(())
 }
 
-pub(crate) fn disconnect(store: &Store, id: &str, env: &str) -> CmdResult<()> {
+/// Agent `id` no longer needs the secret `env`: out of its manifest, and
+/// its value out of this device's keychain.
+pub(crate) fn remove(ws: &Workspace, store: &Store, id: &str, env: &str) -> CmdResult<()> {
     check_env(env)?;
-    store.disconnect(id, env)?;
-    devlog::info(
-        "connections",
-        format!("Agent {id}: disconnected {env} on this device"),
-    );
+    if !ws.agent_exists(id) {
+        return Err(GONE.into());
+    }
+    ws.remove_agent_secret(id, env).map_err(text)?;
+    store.forget(id, env)?;
+    devlog::info("secrets", format!("Agent {id}: {env} removed"));
     Ok(())
 }
 
-/// The credentials agent `id` needs, and whether each is connected here.
+/// The secrets agent `id` needs, and whether each is set here.
 #[tauri::command]
-pub async fn agent_connections(
+pub async fn agent_secrets(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
-) -> CmdResult<Vec<Connection>> {
+) -> CmdResult<Vec<AgentSecret>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_connections", move || {
+    commands::blocking("agent_secrets", move || {
         listed(&Workspace::new(&root), Some(store()?), &id)
     })
     .await
-}
-
-/// Keep `secret` for agent `id`'s connection `env` in this device's keychain.
-#[tauri::command]
-pub async fn agent_connect(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    id: String,
-    env: String,
-    secret: String,
-) -> CmdResult<()> {
-    let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_connect", move || {
-        connect(&Workspace::new(&root), store()?, &id, &env, &secret)
-    })
-    .await
-}
-
-/// Forget agent `id`'s secret for `env` on this device.
-#[tauri::command]
-pub async fn agent_disconnect(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    id: String,
-    env: String,
-) -> CmdResult<()> {
-    // Only for a workspace that's open here.
-    let _ = state.engine(&workspace)?;
-    commands::blocking("agent_disconnect", move || disconnect(store()?, &id, &env)).await
 }
 
 pub(crate) fn add(ws: &Workspace, id: &str, env: &str, name: &str) -> CmdResult<()> {
@@ -371,18 +339,18 @@ pub(crate) fn add(ws: &Workspace, id: &str, env: &str, name: &str) -> CmdResult<
     if name.is_empty() {
         return Err("Say what it is, such as “Moneybird API token”.".into());
     }
-    let needed = ws.agent_connections(id).map_err(|_| GONE)?;
+    let needed = ws.agent_secrets(id).map_err(|_| GONE)?;
     if needed.iter().any(|c| c.env == env) {
-        return Err(format!("There's a connection {env} already."));
+        return Err(format!("There's a secret {env} already."));
     }
-    ws.set_agent_connection(id, env, name).map_err(text)
+    ws.set_agent_secret(id, env, name).map_err(text)
 }
 
-/// Agent `id` needs the credential `env` from now on, called `name`: into
-/// its manifest, as its own `add_connection` tool does. Its secret comes
-/// with `agent_connect`.
+/// Agent `id` needs the secret `env` from now on, called `name`: into its
+/// manifest, as its own `add_secret` tool does. Its value comes with
+/// `agent_set_secret`.
 #[tauri::command]
-pub async fn agent_add_connection(
+pub async fn agent_add_secret(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
@@ -390,7 +358,7 @@ pub async fn agent_add_connection(
     name: String,
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_add_connection", move || {
+    commands::blocking("agent_add_secret", move || {
         add(&Workspace::new(engine.root()), &id, &env, &name)?;
         edited();
         Ok(())
@@ -398,25 +366,37 @@ pub async fn agent_add_connection(
     .await
 }
 
-/// Agent `id` no longer needs the connection `env`: out of its manifest,
-/// and its secret out of this device's keychain. Other devices keep theirs
-/// until it's connected there again or they remove it too.
+/// Keep `secret` as agent `id`'s `env` in this device's keychain, in place
+/// of what was there.
 #[tauri::command]
-pub async fn agent_remove_connection(
+pub async fn agent_set_secret(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    id: String,
+    env: String,
+    secret: String,
+) -> CmdResult<()> {
+    let root = state.engine(&workspace)?.0.root().to_path_buf();
+    commands::blocking("agent_set_secret", move || {
+        set(&Workspace::new(&root), store()?, &id, &env, &secret)
+    })
+    .await
+}
+
+/// Agent `id` no longer needs the secret `env`. Other devices keep their
+/// value until it's removed there too; without the name it goes nowhere.
+#[tauri::command]
+pub async fn agent_remove_secret(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
     env: String,
 ) -> CmdResult<()> {
     let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_remove_connection", move || {
-        let ws = Workspace::new(engine.root());
-        if !ws.agent_exists(&id) {
-            return Err(GONE.into());
-        }
-        ws.remove_agent_connection(&id, &env).map_err(text)?;
+    commands::blocking("agent_remove_secret", move || {
+        let removed = remove(&Workspace::new(engine.root()), store()?, &id, &env);
         edited();
-        disconnect(store()?, &id, &env)
+        removed
     })
     .await
 }
@@ -429,24 +409,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_agent("Books", "Keeps the books").unwrap();
-        ws.set_agent_connection(&id, "MONEYBIRD_TOKEN", "Moneybird API token")
+        ws.set_agent_secret(&id, "MONEYBIRD_TOKEN", "Moneybird API token")
             .unwrap();
-        let store = Store::new("test", Some(dir.path().join("device-connections.json")));
+        let store = Store::new("test", Some(dir.path().join("device-secrets.json")));
         (dir, ws, store, id)
     }
 
     #[test]
-    fn a_connected_secret_is_kept_on_the_device_only() {
+    fn a_secret_is_kept_on_the_device_only() {
         let (dir, ws, store, id) = agent();
         let listed_here = |store: &Store| listed(&ws, Some(store), &id).unwrap();
-        assert!(!listed_here(&store)[0].connected);
-        connect(&ws, &store, &id, "MONEYBIRD_TOKEN", " s3cret\n").unwrap();
+        assert!(!listed_here(&store)[0].set);
+        set(&ws, &store, &id, "MONEYBIRD_TOKEN", " s3cret\n").unwrap();
         assert_eq!(
             listed_here(&store),
-            vec![Connection {
+            vec![AgentSecret {
                 env: "MONEYBIRD_TOKEN".into(),
                 name: "Moneybird API token".into(),
-                connected: true
+                set: true
             }]
         );
         // Read back by a new store, as after a restart.
@@ -462,8 +442,17 @@ mod tests {
                     .contains("s3cret")
             );
         }
-        disconnect(&again, &id, "MONEYBIRD_TOKEN").unwrap();
-        assert!(!listed_here(&again)[0].connected);
+        // Replaced, then removed: out of the manifest and the keychain.
+        set(&ws, &again, &id, "MONEYBIRD_TOKEN", "other").unwrap();
+        assert_eq!(
+            again.secrets(&id, &["MONEYBIRD_TOKEN".into()]).unwrap()[0]
+                .1
+                .expose(),
+            "other"
+        );
+        remove(&ws, &again, &id, "MONEYBIRD_TOKEN").unwrap();
+        assert!(listed_here(&again).is_empty());
+        assert!(again.set_here(&id).unwrap().is_empty());
         assert!(
             again
                 .secrets(&id, &["MONEYBIRD_TOKEN".into()])
@@ -473,34 +462,34 @@ mod tests {
     }
 
     #[test]
-    fn only_a_connection_the_agent_needs_is_connected() {
+    fn only_a_secret_the_agent_needs_is_set() {
         let (_dir, ws, store, id) = agent();
         assert!(
-            connect(&ws, &store, &id, "OTHER_TOKEN", "x")
+            set(&ws, &store, &id, "OTHER_TOKEN", "x")
                 .unwrap_err()
                 .contains("doesn't need")
         );
         assert!(
-            connect(&ws, &store, &id, "MONEYBIRD_TOKEN", "  ")
+            set(&ws, &store, &id, "MONEYBIRD_TOKEN", "  ")
                 .unwrap_err()
                 .contains("Fill in")
         );
         assert!(
-            connect(&ws, &store, "gone", "MONEYBIRD_TOKEN", "x")
+            set(&ws, &store, "gone", "MONEYBIRD_TOKEN", "x")
                 .unwrap_err()
                 .contains("isn't in")
         );
-        assert!(store.connected(&id).unwrap().is_empty());
+        assert!(store.set_here(&id).unwrap().is_empty());
     }
 
     #[test]
-    fn a_connection_added_by_hand_is_one_the_agent_has() {
+    fn a_secret_added_by_hand_is_one_the_agent_has() {
         let (_dir, ws, store, id) = agent();
         add(&ws, &id, " BANK_KEY ", " Bank API key ").unwrap();
-        connect(&ws, &store, &id, "BANK_KEY", "s3cret").unwrap();
+        set(&ws, &store, &id, "BANK_KEY", "s3cret").unwrap();
         let all = listed(&ws, Some(&store), &id).unwrap();
         assert_eq!(all[0].name, "Bank API key");
-        assert!(all[0].connected);
+        assert!(all[0].set);
         assert!(
             add(&ws, &id, "BANK_KEY", "Other")
                 .unwrap_err()
@@ -517,14 +506,14 @@ mod tests {
     }
 
     #[test]
-    fn the_agent_is_told_which_are_connected_by_name_only() {
+    fn the_agent_is_told_which_are_set_by_name_only() {
         let (_dir, ws, store, id) = agent();
-        ws.set_agent_connection(&id, "BANK_KEY", "Bank API key").unwrap();
-        store.connect(&id, "BANK_KEY", "s3cret").unwrap();
+        ws.set_agent_secret(&id, "BANK_KEY", "Bank API key").unwrap();
+        store.set(&id, "BANK_KEY", "s3cret").unwrap();
         let all = listed(&ws, Some(&store), &id).unwrap();
         let text = told(&all, true);
-        assert!(text.contains("connected on this device: BANK_KEY (Bank API key). Your commands get each"));
-        assert!(text.contains("Not connected on this device: MONEYBIRD_TOKEN (Moneybird API token)."));
+        assert!(text.contains("set on this device: BANK_KEY (Bank API key). Your commands get each"));
+        assert!(text.contains("Not set on this device: MONEYBIRD_TOKEN (Moneybird API token)."));
         assert!(!text.contains("s3cret"));
         assert!(told(&all, false).contains("Commands are blocked"));
         let other = ws.create_agent("Other", "").unwrap();

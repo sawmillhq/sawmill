@@ -42,7 +42,7 @@ fn write(ws: &Workspace, id: &str, access: &Access) -> std::io::Result<()> {
 pub fn on_device(ws: &Workspace, id: &str) -> OnDevice {
     OnDevice {
         scripts: Some(ws.agent_scripts_dir(id)),
-        secrets: super::connections::secrets(ws, id),
+        secrets: super::secrets::secrets(ws, id),
         ..read(ws, id).on_device(ws.agent_device_dir(id).join(HOME))
     }
 }

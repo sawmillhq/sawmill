@@ -586,13 +586,18 @@
   font-size: 13px;
 }
 
-/* An agent's connection: the field to connect it. */
-.connection-controls .input {
-  width: 180px;
+/* An agent's secret: the field for its value, shown as it's pasted. */
+.secret-controls .input {
+  width: 220px;
+}
+
+.input.secret-value {
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 /* Adding one by hand: its fields under each other. */
-.connection-add {
+.secret-add {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -600,7 +605,7 @@
   margin-top: 12px;
 }
 
-.connection-add label {
+.secret-add label {
   display: flex;
   flex-direction: column;
   gap: 4px;

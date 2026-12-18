@@ -17,10 +17,10 @@ use crate::commands::{self, AppState, CmdResult, text};
 use crate::pages::{self, Conflict};
 use crate::{ai, devlog};
 
-pub mod connections;
 pub mod device;
 pub mod files;
 pub mod schedule;
+pub mod secrets;
 pub mod summary;
 
 /// An agent in the sidebar and the panel's picker.
@@ -179,9 +179,9 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     }
     let on_device = device::on_device(ws, id);
     text.push_str(&format!("\n\n{}", ai::device::instructions(&on_device)));
-    let connected = connections::instructions(ws, id, on_device.access.commands != ai::device::Allow::Off);
-    if !connected.is_empty() {
-        text.push_str(&format!("\n\n{connected}"));
+    let secrets = secrets::instructions(ws, id, on_device.access.commands != ai::device::Allow::Off);
+    if !secrets.is_empty() {
+        text.push_str(&format!("\n\n{secrets}"));
     }
     text.push_str(&format!(
         "\n\n{}",

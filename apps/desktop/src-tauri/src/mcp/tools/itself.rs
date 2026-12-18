@@ -97,11 +97,11 @@ pub fn definitions(who: &For) -> Vec<Value> {
             },
         }),
         json!({
-            "name": "add_connection",
-            "description": "Say that your scripts need a credential (an API key, a token, a \
-                            password): the person then connects it on your page, on each device, \
+            "name": "add_secret",
+            "description": "Say that your scripts need a secret (an API key, a token, a \
+                            password): the person then fills it in on your page, on each device, \
                             and it stays in that device's keychain. Your commands get it as an \
-                            environment variable named “env”. Never ask for the secret itself in \
+                            environment variable named “env”. Never ask for its value in \
                             the conversation, and never write one in a file or a page. Giving one \
                             you have again changes its name.",
             "inputSchema": {
@@ -143,7 +143,7 @@ impl Tools {
             "make_skill" => self.make_skill(args),
             "read_skill" => self.read_skill(args),
             "update_notes" => self.update_notes(args),
-            "add_connection" => self.add_connection(args),
+            "add_secret" => self.add_secret(args),
             _ => return None,
         })
     }
@@ -216,22 +216,20 @@ impl Tools {
         }
     }
 
-    fn add_connection(&mut self, args: &Value) -> CmdResult<Value> {
+    fn add_secret(&mut self, args: &Value) -> CmdResult<Value> {
         let agent = self.agent()?;
         let env = required(args, "env")?.trim();
         let name = required(args, "name")?.trim();
-        docsync::connections::check_env(env)?;
+        docsync::secrets::check_env(env)?;
         if name.is_empty() {
             return Err("Say what it is in “name”, such as “Moneybird API token”.".into());
         }
-        self.edit(&format!("Add connection {env}"), |edit| {
-            edit.workspace()
-                .set_agent_connection(&agent, env, name)
-                .map_err(text)
+        self.edit(&format!("Add secret {env}"), |edit| {
+            edit.workspace().set_agent_secret(&agent, env, name).map_err(text)
         })?;
         Ok(json!({
             "ok": true,
-            "next": "Ask the person to connect it on your page; it isn't there until they do."
+            "next": "Ask the person to fill it in on your page, under Secrets; it isn't there until they do."
         }))
     }
 

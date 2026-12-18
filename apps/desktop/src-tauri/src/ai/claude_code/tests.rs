@@ -238,7 +238,7 @@ fn ending_without_a_result_gives_what_it_printed_last() {
 #[cfg(unix)]
 mod with_a_program {
     use super::*;
-    use crate::agents::connections::Secret;
+    use crate::agents::secrets::Secret;
     use crate::ai::device::{Access, Folder};
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
@@ -619,7 +619,7 @@ esac
     }
 
     #[test]
-    fn its_connections_reach_its_commands_only_when_it_may_use_them() {
+    fn its_secrets_reach_its_commands_only_when_it_may_use_them() {
         let installed = install();
         let workspace = tempfile::tempdir().unwrap();
         let mut request = request(workspace.path(), Conversation::New);

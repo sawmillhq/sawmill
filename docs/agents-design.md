@@ -56,8 +56,8 @@ developer mode ([In the window](#in-the-window)).
 - **Credentials are never synced.** They stay in the system keychain, per
   person and device. An agent that needs credentials the user doesn't have
   shows that it can't run for them and offers to connect; everything else
-  about the agent still works. Built on 2026-12-18 for the credentials its
-  scripts need ([Connections](#connections)).
+  about the agent still works. Built on 2026-12-18 for the secrets its
+  scripts need ([Secrets](#secrets)).
 - **Schedules start small** (changed on 2026-11-30; before, every run
   started from a person until runners existed). A run starts from a person,
   with a skill's button or a message to the agent, or on a schedule. A
@@ -209,8 +209,8 @@ with it isn't in the record: that is on the Inbox item
 ([Inbox items](#inbox-items)).
 
 The manifest for the email agent, as a sketch. Of its fields, the app reads
-`name`, `description`, `harness`, `keep_finished`, `schedule` and the
-`secret` connections so far; the rest stay as written until
+`name`, `description`, `harness`, `keep_finished`, `schedule` and
+`secrets` so far; the rest stay as written until
 the steps that use them:
 
 ```json
@@ -252,7 +252,8 @@ What the parts are for:
 | notes | `notes.md`, in plain Markdown: what holds for all its work, the feedback people gave, and links to the ordinary pages it must follow. A handbook page on refunds is then documentation for people and an instruction for the agent at once ([Notes](#notes)) |
 | runs | A record of each run, written by the device it ran on ([Runs and the Inbox](#runs-and-the-inbox)) |
 | inbox | Its Inbox items: what it has for a person, as a report it keeps up to date ([Inbox items](#inbox-items)) |
-| `connections` | The credentials its scripts need, by variable ([Connections](#connections)); later external services and the scopes the agent may use, through MCP servers. The secrets live in the keychain, never here |
+| `secrets` | The keys, tokens and passwords its scripts need, by variable and name ([Secrets](#secrets)). Their values live in the keychain, never here |
+| `connections` | External services and the scopes the agent may use. MCP servers are the likely mechanism. Credentials live in the keychain, never here |
 | tables | Its data: databases whose `schema.json` has `"agent"` set to its id, not listed in the manifest |
 | `actions` | Anything with side effects, with whether it asks first (`asks_first`, true until a person allows it, [Asks first](#asks-first)) |
 | `changes` | Whether the agent's changes to the workspace apply themselves (`apply`) or wait for a person (`review`). Comes with drafts ([Drafts](#drafts)) |
@@ -982,34 +983,36 @@ and outside services, which an agent builds and keeps working. What
 holds from the first sketch: a view's code changes only when a person
 asks for it, never with every run, and the app confirms an action itself.
 
-### Connections
+### Secrets
 
-Built on 2026-12-18 for credentials (#447); outside services through MCP
-servers, with their scopes, and "asks first" for what the app runs
-through them come later.
+Built on 2026-12-18 (#447), as the first part of connections: outside
+services through MCP servers, with their scopes, and "asks first" for what
+the app runs through them come later.
 
-- **A connection is a credential an agent's scripts need,** named in its
-  manifest by the environment variable they read it from:
-  `"connections": {"MONEYBIRD_TOKEN": {"kind": "secret", "name": "Moneybird
-  API token"}}` (`docsync::connections`). The name syncs; the secret never
-  does. A variable the programs on the device read for themselves (`PATH`,
-  `ANTHROPIC_*`, `NODE_OPTIONS` and the like) can't be one.
-- **The agent asks for it** with its `add_connection` tool, and tells the
-  person, who connects it under "Connections" on its page. The secret is
-  typed there, and never asked for in a conversation. The person can add
-  one there by hand too: what it is, its variable (suggested from the
-  name), and the secret if it's at hand.
-- **Each device connects its own.** The secrets stay in the system
-  keychain, all of them in one item so macOS asks at most once after an
-  update (`dev-connections.json` in debug builds), read the first time an
-  agent runs (`agents/connections.rs`). The window only hears whether one
-  is connected. Removing a connection takes it out of the manifest and out
-  of this device's keychain; other devices keep theirs until they connect
-  again or remove it.
+- **A secret is a key, token or password an agent's scripts need,** named
+  in its manifest by the environment variable they read it from:
+  `"secrets": {"MONEYBIRD_TOKEN": {"name": "Moneybird API token"}}`
+  (`docsync::secrets`). The name syncs; the value never does. A variable
+  the programs on the device read for themselves (`PATH`, `ANTHROPIC_*`,
+  `NODE_OPTIONS` and the like) can't be one.
+- **The agent asks for it** with its `add_secret` tool, and tells the
+  person, who fills it in under "Secrets" on its page. The value is typed
+  there, and never asked for in a conversation. The person can add one
+  there by hand too: what it is, its variable (suggested from the name),
+  and the value if it's at hand.
+- **It's seen once.** The field shows the value as it's pasted, so the
+  person sees what they save; after that the page only says whether it's
+  set on this device. It can be replaced or deleted, not read back.
+- **Each device has its own.** The values stay in the system keychain, all
+  of them in one item so macOS asks at most once after an update
+  (`dev-secrets.json` in debug builds), read the first time an agent runs
+  (`agents/secrets.rs`). Deleting a secret takes it out of the manifest
+  and out of this device's keychain; another device's copy stays in its
+  keychain, where nothing reads it without the name.
 - **Its commands get them,** as environment variables of the harness the
   app starts for the agent, only when it may use commands on that device.
-  The agent is told which are connected there, by name. It's the agent's
-  credential, so it can read it: what keeps it in check is what it may use
+  The agent is told which are set there, by name. It's the agent's
+  secret, so it can read it: what keeps it in check is what it may use
   on the device, and "asks first" later.
 
 ### Asks first

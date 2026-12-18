@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::agents::connections::Secret;
+use crate::agents::secrets::Secret;
 use crate::commands::{self, CmdResult};
 use crate::devlog;
 
@@ -61,8 +61,8 @@ pub struct OnDevice {
     pub access: Access,
     pub home: PathBuf,
     pub scripts: Option<PathBuf>,
-    /// An agent's connections on this device, by the variable its scripts
-    /// read each from (`agents::connections`). They go into the
+    /// An agent's secrets on this device, by the variable its scripts
+    /// read each from (`agents::secrets`). They go into the
     /// environment of its commands, so only when it may use commands.
     pub secrets: Vec<(String, Secret)>,
 }

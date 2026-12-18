@@ -19,8 +19,8 @@
 //! and all, so they read, merge and show like any other; their `agent`
 //! field says whose they are.
 //!
-//! The manifest holds more than [`Agent`] reads: its connections
-//! ([`crate::connections`]), its schedules and fields still being designed
+//! The manifest holds more than [`Agent`] reads: its secrets
+//! ([`crate::secrets`]), its schedules and fields still being designed
 //! (rules), which are kept as they are. Reading is lenient, since an agent's files are edited by hand and by
 //! the harness that runs it.
 
