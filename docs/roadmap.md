@@ -149,6 +149,15 @@ Right after step 4 and in this order, so both can be used daily.
       agent's secrets, which it asks for with `add_secret` or the person
       adds, and fills in on its page; its scripts get them as environment
       variables ([agents-design.md](agents-design.md#secrets)).
+- [ ] **Local and cloud agents.** A local agent is defined on one machine
+      and runs there, with its credentials in that machine's keychain. A
+      cloud agent runs in the cloud and comes with the paid subscription
+      ([Hosted runner](#10-public-release)); it can be shared, and its
+      connections and credentials go with it, so it can also be started
+      from a phone. Only the cloud runner comes later: decide now where an
+      agent says where it runs, and how its credentials move to the cloud
+      without syncing through git, so connections are built to allow it
+      ([decisions.md](decisions.md#2026-12-18-local-agents-and-cloud-agents)).
 - [x] **Agents in the sidebar.** (#172, #173) "Agents" lists every space's
       agents; "New agent" asks which space it lives in.
 - [x] **Skills in the page editor.** (#184, #185) An agent's skills under
@@ -504,7 +513,8 @@ subscription, adds what people without GitHub accounts need
       of our own, or Forgejo behind our sign-in.
 - [ ] **Accounts and subscription.** Email sign-in, companies and billing.
 - [ ] **Hosted runner.** Agents run for a team, with customers bringing
-      their own agent login at first.
+      their own agent login at first: the cloud agents of
+      [Local and cloud agents](#first-the-email-agent-and-the-video-pipeline).
 - [ ] **Phone and web.** Chat and approvals, as a thin client.
 - [x] Landing page (#223): sawmill.so, in its own repo, [sawmillhq/website](https://github.com/sawmillhq/website) (#256). Going live: sawmillhq/website#2.
 - [x] Product name and domain: Sawmill, at sawmill.so.
