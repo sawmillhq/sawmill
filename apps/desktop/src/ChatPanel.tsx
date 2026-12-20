@@ -101,7 +101,7 @@ interface ChatPanelProps {
   pages: PageSummary[];
   /** The page in the other pane, which goes along with each question. */
   page: string | null;
-  /** The workspace's name, for what the conversation is about when no page is open. */
+  /** The workspace's name, for where a new agent is set up. */
   workspaceName: string;
   /** Changes when another AI may have been connected (Settings closed). */
   aiVersion: number;
@@ -381,7 +381,6 @@ export function ChatPanel(props: ChatPanelProps) {
     effort: picked.effort ?? chatChoice.effort ?? offer.choice.effort,
     fast: picked.fast ?? chatChoice.fast ?? offer.choice.fast,
   };
-  const about = page ? props.pages.find((p) => p.id === page)?.title || "Untitled" : props.workspaceName;
 
   return (
     <aside
@@ -579,31 +578,26 @@ export function ChatPanel(props: ChatPanelProps) {
               {problem}
             </p>
           )}
-          {ai && (
-            <div className="chat-about muted small">
-              <span className="chat-about-what" title="What goes along with your question">
-                About: <span>{about}</span>
-              </span>
-              {choice && offer.provider && offer.models.length > 0 && (
-                <ModelMenu
-                  look="chip"
-                  label="Model"
-                  provider={{ id: offer.provider, name: ai }}
-                  models={offer.models}
-                  efforts={offer.efforts}
-                  favorites={offer.favorites}
-                  current={choice}
-                  onPick={(part) => setPicked((now) => ({ ...now, ...part }))}
-                  onFavorites={(favorites) => {
-                    const provider = offer.provider!;
-                    setOffer((now) => ({ ...now, favorites }));
-                    aiApi.setFavorites(provider, favorites).then(
-                      (kept) => setOffer((now) => ({ ...now, favorites: kept })),
-                      (e) => setProblem(failed("change the favorites", e)),
-                    );
-                  }}
-                />
-              )}
+          {ai && choice && offer.provider && offer.models.length > 0 && (
+            <div className="chat-model muted small">
+              <ModelMenu
+                look="chip"
+                label="Model"
+                provider={{ id: offer.provider, name: ai }}
+                models={offer.models}
+                efforts={offer.efforts}
+                favorites={offer.favorites}
+                current={choice}
+                onPick={(part) => setPicked((now) => ({ ...now, ...part }))}
+                onFavorites={(favorites) => {
+                  const provider = offer.provider!;
+                  setOffer((now) => ({ ...now, favorites }));
+                  aiApi.setFavorites(provider, favorites).then(
+                    (kept) => setOffer((now) => ({ ...now, favorites: kept })),
+                    (e) => setProblem(failed("change the favorites", e)),
+                  );
+                }}
+              />
             </div>
           )}
           <form className="chat-ask" onSubmit={ask}>

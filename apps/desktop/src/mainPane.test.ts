@@ -232,6 +232,18 @@ it("goes back and forward between the places the main pane showed, each in its m
   await showing("agent", "Work");
 });
 
+it("names no workspace on an agent's page or by the question: the window shows one", async () => {
+  await start();
+  await openAgent();
+  await showing("agent", "Work");
+  expect(main()?.textContent).not.toContain("Lives in");
+  await click(button("New chat with Mail"));
+  await showing("chat", "Work");
+  // Its AI is known once the question can be written.
+  await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>(".chat-main textarea")?.disabled).toBe(false));
+  expect(document.querySelector(".chat-main")?.textContent).not.toContain("About:");
+});
+
 it("switches to where the other mode was left, in its tab", async () => {
   await start();
   await click(button("New tab"));
