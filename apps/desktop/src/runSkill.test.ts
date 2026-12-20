@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AgentList } from "./AgentList.tsx";
 import type { AgentSummary, OnTask, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
+import { Favorites } from "./Favorites.tsx";
 import { runQuestion } from "./schedules.ts";
 import { WorkspaceContext } from "./workspace.ts";
 import { TaskTop } from "./TaskTop.tsx";
@@ -58,6 +59,28 @@ it("runs a skill from its row in the sidebar, not a page under it", () => {
         onChat: noop,
         onMove: noop,
       }),
+    ),
+  );
+  expect(document.querySelector("[aria-label='Run Policy']")).toBeNull();
+  act(() => document.querySelector<HTMLButtonElement>("[aria-label='Run Triage']")!.click());
+  expect(onRun).toHaveBeenCalledWith("mail", triage);
+});
+
+it("runs a favorite skill from its row in Work's favorites, not a page under it", () => {
+  const onRun = vi.fn();
+  act(() =>
+    root.render(
+      createElement(
+        WorkspaceContext.Provider,
+        { value: WORKSPACE },
+        createElement(Favorites, {
+          mode: "work",
+          favorites: [{ page: triage, hasPages: true, agent: "Mail" }, { page: policy, hasPages: false, agent: "Mail" }],
+          selected: null,
+          onSelect: () => {},
+          onRun,
+        }),
+      ),
     ),
   );
   expect(document.querySelector("[aria-label='Run Policy']")).toBeNull();

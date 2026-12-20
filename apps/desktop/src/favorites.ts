@@ -1,7 +1,10 @@
 // A person's favorite pages. They're theirs alone, yet kept in each
 // workspace (a file per person, `docsync::Workspace::favorites`), so their
 // other devices show the same ones. The workspace's info lists them.
+// An agent's skills, and the pages under them, are Work's: they show there,
+// the rest in Library.
 import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { Mode } from "./modes.ts";
 
 export interface Favorite {
   page: PageSummary;
@@ -25,4 +28,9 @@ export function favoritePages(workspace: WorkspaceInfo, pages: PageSummary[], ag
     const agent = page.agent ? agents.find((a) => a.id === page.agent)?.name : undefined;
     return [{ page, hasPages, agent }];
   });
+}
+
+/** The favorites `mode` lists: an agent's skills and the pages under them in Work, every other page in Library. */
+export function favoritesOf(favorites: Favorite[], mode: Mode): Favorite[] {
+  return favorites.filter((f) => (mode === "work") === Boolean(f.page.agent));
 }
