@@ -138,17 +138,19 @@ Right after step 4 and in this order, so both can be used daily.
       conversation beside such a page (`works_on` in the manifest), one
       click starts the skill on that page
       ([agents-design.md](agents-design.md#skills)).
-- [ ] **Connections,** for credentials: they stay in the system keychain
-      and never sync. Later outside services through MCP servers, with the
+- [x] **Secrets.** (#447) The keys, tokens and passwords an agent's
+      scripts need: the agent asks for one with `add_secret` or the person
+      adds it on the agent's page, and fills it in there. The values stay
+      in the system keychain and never sync; the scripts get them as
+      environment variables
+      ([agents-design.md](agents-design.md#secrets)).
+- [ ] **Connections** to outside services through MCP servers, with the
       scopes the agent may use. "Asks first" is part of this since
       2026-12-14, no longer an item of its own: an action the app runs
       through a connection can be set to wait for approval, which the app
       then enforces. Until then an agent asks because its skill says so,
       with an Inbox item's decision as the approval
-      ([agents-design.md](agents-design.md#asks-first)). Built (#447): an
-      agent's secrets, which it asks for with `add_secret` or the person
-      adds, and fills in on its page; its scripts get them as environment
-      variables ([agents-design.md](agents-design.md#secrets)).
+      ([agents-design.md](agents-design.md#asks-first)).
 - [ ] **Local and cloud agents.** A local agent is defined on one machine
       and runs there, with its credentials in that machine's keychain. A
       cloud agent runs in the cloud and comes with the paid subscription
@@ -173,8 +175,7 @@ Right after step 4 and in this order, so both can be used daily.
       menu ([agents-design.md](agents-design.md#the-agent-page)). Built:
       name, icon, where it lives, how long finished items are kept, what
       it may use on this device, the notes, and delete. The other
-      properties come with the items they show ("Connections", of which
-      the secrets are built).
+      properties come with the items they show ("Connections").
 - [x] **Inbox: items an agent reports.** (#201, PR #208)
 - [x] **Inbox: one decision per item.** (#205, PR #208)
 - [x] **Inbox: answer from the list.** (#206, PR #208)
