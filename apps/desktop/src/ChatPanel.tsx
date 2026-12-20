@@ -376,6 +376,15 @@ export function ChatPanel(props: ChatPanelProps) {
   const agentName = (id: string) =>
     id === NEW_AGENT ? "New agent" : (agents.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
+  /** The picture of who the conversation is with: Sawyer's, the agent's own, or "New agent"'s. */
+  const whoIcon = (size: number) =>
+    agent === NEW_AGENT ? (
+      <Plus size={size} />
+    ) : agent ? (
+      <AgentIcon icon={agents.find((a) => a.id === agent)?.icon ?? null} agent={agent} workspace={workspace} size={size} />
+    ) : (
+      <Sparkles size={size} />
+    );
   const choice: AiChoice | null = offer.choice && {
     model: picked.model ?? chatChoice.model ?? offer.choice.model,
     effort: picked.effort ?? chatChoice.effort ?? offer.choice.effort,
@@ -409,7 +418,10 @@ export function ChatPanel(props: ChatPanelProps) {
                       toggle();
                     }}
                   >
-                    <span>{who}</span>
+                    <span className="chat-picker-icon" aria-hidden>
+                      {whoIcon(16)}
+                    </span>
+                    <span className="chat-picker-name">{who}</span>
                     <ChevronDown size={14} aria-hidden />
                   </button>
                 )}
@@ -512,18 +524,7 @@ export function ChatPanel(props: ChatPanelProps) {
             {turns && !shown.length && (
               <div className="chat-empty">
                 <span className="choice-icon tint-accent" aria-hidden>
-                  {agent === NEW_AGENT ? (
-                    <Plus size={20} />
-                  ) : agent ? (
-                    <AgentIcon
-                      icon={agents.find((a) => a.id === agent)?.icon ?? null}
-                      agent={agent}
-                      workspace={workspace}
-                      size={20}
-                    />
-                  ) : (
-                    <Sparkles size={20} />
-                  )}
+                  {whoIcon(20)}
                 </span>
                 {ai && agent === NEW_AGENT ? (
                   <>

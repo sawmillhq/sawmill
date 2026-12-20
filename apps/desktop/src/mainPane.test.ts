@@ -244,6 +244,17 @@ it("names no workspace on an agent's page or by the question: the window shows o
   expect(document.querySelector(".chat-main")?.textContent).not.toContain("About:");
 });
 
+it("shows who the conversation is with at its top, with their icon", async () => {
+  await start();
+  await openAgent();
+  await showing("agent", "Work");
+  await click(button("New chat with Mail"));
+  await showing("chat", "Work");
+  const picker = () => document.querySelector(".chat-main .chat-picker");
+  await vi.waitFor(() => expect(picker()?.querySelector(".chat-picker-name")?.textContent).toBe("Mail"));
+  expect(picker()?.querySelector(".chat-picker-icon :is(svg, img)")).not.toBeNull();
+});
+
 it("switches to where the other mode was left, in its tab", async () => {
   await start();
   await click(button("New tab"));

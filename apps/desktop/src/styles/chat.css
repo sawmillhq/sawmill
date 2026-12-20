@@ -252,8 +252,8 @@
 .chat-picker {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  max-width: 220px;
+  gap: 6px;
+  max-width: 240px;
   margin-left: -6px;
   padding: 3px 6px;
   border: 0;
@@ -263,13 +263,20 @@
   cursor: pointer;
 }
 
-.chat-picker span {
+.chat-picker-name {
   overflow: hidden;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chat-picker svg {
+/* The picture of who it is, in the colour of the name, not muted like the chevron. */
+.chat-picker-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.chat-picker > svg {
   flex: none;
   color: var(--muted);
 }
