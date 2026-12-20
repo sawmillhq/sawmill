@@ -18,7 +18,6 @@ import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageSaver } from "./pageSaver.ts";
 import { developerMode } from "./preferences.ts";
-import { WorkspaceAvatar } from "./Graphics.tsx";
 import { SecretSettings } from "./SecretSettings.tsx";
 import { DeviceSettings } from "./DeviceSettings.tsx";
 import { AgentIcon, IconControl } from "./IconPicker.tsx";
@@ -107,11 +106,6 @@ export function AgentPage({ id, workspace, diskVersion, onChat, files, onChanged
         <TextField inputRef={nameField} className="page-title" label="Name" value={agent.name} onSave={(name) => void change("name", name)} />
       </header>
       {agent.description && <p className="agent-page-about">{agent.description}</p>}
-      <p className="agent-page-home">
-        <span className="muted">Lives in</span>
-        <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={16} />
-        <span>{workspace.name}</span>
-      </p>
       <label className="agent-page-home" title="Its runs, closed Inbox items, finished rows of its tables and the tasks its schedules made are cleared after this.">
         <span className="muted">Keep finished work</span>
         <span className="select-picker">
