@@ -470,6 +470,10 @@ In Work:
   starts one with that agent. "New chat" was a row of its own first,
   with the pictures of the agents talked to most beside it: a row for
   one action, between two places to go.
+- **Favorites** (2026-12-20): the agents' skills, and pages under them,
+  a person added to Favorites, above the conversations, each with its
+  agent's name and a skill with "Run", as under its agent. No row at all
+  while there are none; the rest of the favorites are Library's.
 - **Agents:** the workspace's agents in one list, open, each with its
   skills as pages under it and "+" for a new one
   ([agents-design.md](agents-design.md#skills)). This is the mode for
@@ -480,8 +484,9 @@ In Work:
 
 In Library:
 
-- **Favorites:** the pages a person added with a page's `...` menu, and
-  no row at all while there are none. They are the
+- **Favorites:** the pages a person added with a page's `...` menu, but
+  for an agent's skills and their pages, which are Work's; no row at all
+  while there are none. They are the
   person's own, and the same on all their devices: each workspace keeps
   them in a file per person
   ([sync-design.md](sync-design.md#on-disk-format)).

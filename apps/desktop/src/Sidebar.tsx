@@ -7,7 +7,7 @@ import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpda
 import { ASSISTANT } from "./chat.ts";
 import { type AgentSummary, type FolderInfo, type PageSummary, type SyncStatus, type WorkspaceEntry, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
-import type { Favorite } from "./favorites.ts";
+import { type Favorite, favoritesOf } from "./favorites.ts";
 import type { Mode } from "./modes.ts";
 import type { PageMove } from "./pageMoves.ts";
 import { PageTree } from "./PageTree.tsx";
@@ -41,7 +41,7 @@ interface SidebarProps {
   status: SyncStatus | null;
   /** The open page (an agent's skill, or a page under one, too). */
   selected: string | null;
-  /** This person's favorite pages. */
+  /** This person's favorite pages, of both modes (favoritesOf). */
   favorites: Favorite[];
   /** The workspace's agents. */
   agents: AgentSummary[];
@@ -151,7 +151,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 /**
  * Search and the switch between the two modes
  * (product-design.md, "Two modes"); then Work's list (the Inbox, Activity
- * with its new chat, and the agents) or Library's (the favorites and the
+ * with its new chat, and the agents, under the favorite skills) or Library's (the favorites and the
  * workspace's folders with their page trees); at the bottom the Trash, then
  * one row: the workspace the window shows with the switch to another
  * (WorkspaceSwitch.tsx), its sync as an icon, and the app's buttons. Both lists stay in the page, so each keeps what is folded and
@@ -244,7 +244,14 @@ export function Sidebar(props: SidebarProps) {
                   <Plus size={14} />
                 </button>
               </div>
-              <nav className="tree" aria-label="Activity and agents">
+              <nav className="tree" aria-label="Favorites, activity and agents">
+                <Favorites
+                  mode="work"
+                  favorites={favoritesOf(props.favorites, "work")}
+                  selected={selected}
+                  onSelect={props.onSelect}
+                  onRun={props.onRunSkill}
+                />
                 <ActivityList
                   rows={props.activity}
                   agents={props.agents}
@@ -274,7 +281,7 @@ export function Sidebar(props: SidebarProps) {
             <div className="sidebar-mode" inert={mode !== "library"} aria-hidden={mode !== "library" || undefined}>
               {/* The favorites are in the list that scrolls, above the folders. */}
               <nav className="tree" aria-label="Favorites and folders">
-                <Favorites favorites={props.favorites} selected={selected} onSelect={props.onSelect} />
+                <Favorites mode="library" favorites={favoritesOf(props.favorites, "library")} selected={selected} onSelect={props.onSelect} />
                 <PageTree
                   pages={library}
                   folders={props.folders}

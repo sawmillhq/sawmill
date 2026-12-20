@@ -25,6 +25,9 @@ export const developerMode = devicePref("devLog", onOff("off"), () => {});
 /** Whether Library's list of favorites is open. */
 export const favoritesOpen = devicePref("favoritesOpen", onOff("on"), () => {});
 
+/** Whether Work's list of favorites (skills and their pages) is open. */
+export const workFavoritesOpen = devicePref("workFavoritesOpen", onOff("on"), () => {});
+
 /** Whether Work's list of conversations is open. */
 export const activityListOpen = devicePref("activityListOpen", onOff("on"), () => {});
 
