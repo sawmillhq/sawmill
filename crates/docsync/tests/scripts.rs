@@ -35,7 +35,7 @@ fn an_agents_code_syncs_and_what_stays_on_the_device_does() {
     let a = net.device("laptop");
     let b = net.device("desktop");
     let agent = a.ws.create_agent("Videos", "").unwrap();
-    let scripts = a.ws.agent_scripts_dir(&agent);
+    let scripts = a.ws.agent_scripts_dir(&agent).unwrap();
     let stats = scripts.join("stats");
     fs::create_dir_all(stats.join("node_modules/chart")).unwrap();
     fs::create_dir_all(stats.join(".venv/bin")).unwrap();

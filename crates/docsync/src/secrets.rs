@@ -124,7 +124,7 @@ impl Workspace {
     /// Add a secret agent `id` needs, or rename one it has. Check
     /// `env` with [`check_env`] first.
     pub fn set_agent_secret(&self, id: &str, env: &str, name: &str) -> Result<()> {
-        self.update_json(&self.agent_dir(id).join(AGENT_MANIFEST), |manifest| {
+        self.update_json(&self.agent_dir(id)?.join(AGENT_MANIFEST), |manifest| {
             let secrets = manifest
                 .entry(SECRETS)
                 .or_insert_with(|| Value::Object(Map::new()));
@@ -146,7 +146,7 @@ impl Workspace {
     /// Agent `id` no longer needs the secret `env`. Returns whether it did.
     pub fn remove_agent_secret(&self, id: &str, env: &str) -> Result<bool> {
         let mut removed = false;
-        self.update_json(&self.agent_dir(id).join(AGENT_MANIFEST), |manifest| {
+        self.update_json(&self.agent_dir(id)?.join(AGENT_MANIFEST), |manifest| {
             if let Some(secrets) = manifest.get_mut(SECRETS).and_then(Value::as_object_mut) {
                 removed = secrets.remove(env).is_some();
                 if secrets.is_empty() {

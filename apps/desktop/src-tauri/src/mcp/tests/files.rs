@@ -35,7 +35,7 @@ fn an_agent_adds_an_image_and_a_file_to_a_page() {
         "The plan.\n\n![The opening shot|320](assets/still%201.png)\n"
     );
     assert_eq!(
-        std::fs::read(ws.page_assets_dir(&page).join("still 1.png")).unwrap(),
+        std::fs::read(ws.page_assets_dir(&page).unwrap().join("still 1.png")).unwrap(),
         b"not really a png"
     );
     assert_eq!(
@@ -84,5 +84,5 @@ fn only_files_a_page_shows_or_links_to_go_in_one() {
             .unwrap_err();
         assert!(refused.contains(why), "{path:?}: {refused}");
     }
-    assert!(!agent.ws().page_assets_dir(&page).exists());
+    assert!(!agent.ws().page_assets_dir(&page).unwrap().exists());
 }

@@ -26,7 +26,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::layout::PAGE_META;
+use crate::layout::{PAGE_META, PAGES_DIR};
 use crate::workspace::{PAGE_NAME, Workspace, new_id, page_name};
 use crate::{Error, Result};
 
@@ -231,19 +231,11 @@ impl Workspace {
         self.read_task(&id)
     }
 
-    /// The task page `id` is. An error when it's no task. The id comes from
-    /// the window, a conversation or an Inbox item another device wrote, and
-    /// names a folder: nothing that could lead out of `pages/` is one.
+    /// The task page `id` is. An error when it's no task.
     pub fn read_task(&self, id: &str) -> Result<Task> {
-        if id.is_empty() || id.contains(['/', '\\', '.']) {
-            return Err(Error::InvalidData {
-                path: id.to_string(),
-                message: "not a page's id".into(),
-            });
-        }
         let meta = self.read_page_meta(id)?;
         Task::from_meta(id, &meta).ok_or_else(|| Error::InvalidData {
-            path: self.page_dir(id).join(PAGE_META).display().to_string(),
+            path: format!("{PAGES_DIR}/{id}/{PAGE_META}"),
             message: "not a task".into(),
         })
     }
@@ -372,7 +364,7 @@ impl Workspace {
         }
         if read.steps.len() < 2 {
             return Err(Error::InvalidData {
-                path: self.page_dir(task).join(PAGE_META).display().to_string(),
+                path: format!("{PAGES_DIR}/{task}/{PAGE_META}"),
                 message: "a task keeps one step at least".into(),
             });
         }
@@ -393,7 +385,7 @@ impl Workspace {
     pub fn plan_steps(&self, task: &str, plan: &[Planned]) -> Result<Vec<String>> {
         let read = self.read_task(task)?;
         let wrong = |message: String| Error::InvalidData {
-            path: self.page_dir(task).join(PAGE_META).display().to_string(),
+            path: format!("{PAGES_DIR}/{task}/{PAGE_META}"),
             message,
         };
         let mut ids: Vec<String> = Vec::new();
@@ -477,14 +469,14 @@ impl Workspace {
 
     fn no_step(&self, task: &str, step: &str) -> Error {
         Error::InvalidData {
-            path: self.page_dir(task).join(PAGE_META).display().to_string(),
+            path: format!("{PAGES_DIR}/{task}/{PAGE_META}"),
             message: format!("the task has no step {step:?}"),
         }
     }
 
     fn change_task(&self, task: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
         self.read_task(task)?;
-        self.update_json(&self.page_dir(task).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(task)?.join(PAGE_META), |meta| {
             if let Some(fields) = meta.get_mut(PAGE_TASK).and_then(Value::as_object_mut) {
                 change(fields);
             }
@@ -497,7 +489,7 @@ impl Workspace {
         step: &str,
         change: impl FnOnce(&mut Map<String, Value>),
     ) -> Result<()> {
-        let path = self.page_dir(task).join(PAGE_META);
+        let path = self.page_dir(task)?.join(PAGE_META);
         if self.read_task(task)?.step(step).is_none() {
             return Err(self.no_step(task, step));
         }
@@ -807,7 +799,7 @@ mod tests {
             )
             .unwrap();
         // Two devices each added a step at the same place.
-        let meta = ws.page_dir(&task.id).join(PAGE_META);
+        let meta = ws.page_dir(&task.id).unwrap().join(PAGE_META);
         ws.update_json(&meta, |meta| {
             for step in meta[PAGE_TASK]["steps"].as_object_mut().unwrap().values_mut() {
                 step["position"] = 1.into();

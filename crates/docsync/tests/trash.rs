@@ -175,6 +175,7 @@ fn rows_databases_and_skills_each_have_their_own_item() {
     );
     assert!(
         a.ws.page_assets_dir(&skills[0].id)
+            .unwrap()
             .join("scripts-run.sh")
             .is_file()
     );

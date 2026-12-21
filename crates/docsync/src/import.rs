@@ -306,7 +306,7 @@ fn write_node(
     ws.create_page_with(&node.id, &title, parent, properties, &body)?;
     report.page_count += 1;
     if !assets.copies.is_empty() {
-        let dir = ws.page_assets_dir(&node.id);
+        let dir = ws.page_assets_dir(&node.id)?;
         fs::create_dir_all(&dir).at(&dir)?;
         for (source, name) in &assets.copies {
             let target = dir.join(name);
@@ -825,7 +825,7 @@ mod tests {
             body,
             "![photo](assets/photo%201.png) ![](assets/diagram.png) ![again](assets/photo%201.png)\n[pdf](../outside.pdf) [hidden](.secret/key.txt)\n"
         );
-        let assets = out.ws.page_assets_dir(&id);
+        let assets = out.ws.page_assets_dir(&id).unwrap();
         assert_eq!(fs::read_to_string(assets.join("photo 1.png")).unwrap(), "png");
         assert_eq!(fs::read_to_string(assets.join("diagram.png")).unwrap(), "png2");
         assert_eq!(out.report.asset_count, 2);

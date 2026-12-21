@@ -302,8 +302,6 @@ pub fn told(ws: &Workspace, on: &OnTask) -> Option<String> {
             .done
             .iter()
             .flat_map(|done| &done.pages)
-            // An id names a folder, and another device may have written it.
-            .filter(|id| !id.is_empty() && !id.contains(['/', '\\', '.']))
             .filter_map(|id| {
                 let meta = ws.read_page_meta(id).ok()?;
                 Some(format!(

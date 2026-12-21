@@ -31,6 +31,7 @@ use serde_json::{Map, Value, json};
 
 use crate::error::IoContext;
 use crate::layout::{AGENTS_DIR, DATABASE_SCHEMA, DEVICE_DIR, PAGE_ASSETS};
+use crate::workspace::id_path;
 use crate::workspace::{Workspace, list_ids, new_id, save_new_file};
 use crate::{Error, Result};
 
@@ -195,12 +196,13 @@ impl Workspace {
     pub fn create_agent(&self, name: &str, description: &str) -> Result<String> {
         let id = new_id();
         let manifest = json!({ "id": id, "name": name, "description": description });
-        self.write_json(&self.agent_dir(&id).join(AGENT_MANIFEST), &manifest)?;
+        self.write_json(&self.agent_dir(&id)?.join(AGENT_MANIFEST), &manifest)?;
         Ok(id)
     }
 
     pub fn agent_exists(&self, id: &str) -> bool {
-        self.agent_dir(id).join(AGENT_MANIFEST).is_file()
+        self.agent_dir(id)
+            .is_ok_and(|dir| dir.join(AGENT_MANIFEST).is_file())
     }
 
     pub fn list_agents(&self) -> Result<Vec<String>> {
@@ -209,7 +211,7 @@ impl Workspace {
 
     /// The agent's agent.json as written, fields still being designed and all.
     pub fn read_agent_json(&self, id: &str) -> Result<Value> {
-        self.read_json(&self.agent_dir(id).join(AGENT_MANIFEST))
+        self.read_json(&self.agent_dir(id)?.join(AGENT_MANIFEST))
     }
 
     pub fn read_agent(&self, id: &str) -> Result<Agent> {
@@ -221,7 +223,7 @@ impl Workspace {
     pub fn set_agent_field(&self, id: &str, key: &str, value: Option<Value>) -> Result<()> {
         let name = || self.read_agent(id).map(|a| a.name).unwrap_or_default();
         let old = (key == "name").then(name);
-        self.update_json(&self.agent_dir(id).join(AGENT_MANIFEST), |manifest| {
+        self.update_json(&self.agent_dir(id)?.join(AGENT_MANIFEST), |manifest| {
             match value {
                 Some(value) => manifest.insert(key.into(), value),
                 None => manifest.remove(key),
@@ -237,13 +239,13 @@ impl Workspace {
     /// `name` or a free name like it. Returns the link to it from the
     /// agent's folder, `assets/<file>`.
     pub fn add_agent_asset(&self, id: &str, name: &str, bytes: &[u8]) -> Result<String> {
-        save_new_file(&self.agent_dir(id).join(PAGE_ASSETS), name, bytes)
+        save_new_file(&self.agent_dir(id)?.join(PAGE_ASSETS), name, bytes)
     }
 
     /// Where this device keeps the agent's own state: downloads, caches,
     /// scratch files. It never syncs.
-    pub fn agent_device_dir(&self, id: &str) -> PathBuf {
-        self.root().join(DEVICE_DIR).join(AGENTS_DIR).join(id)
+    pub fn agent_device_dir(&self, id: &str) -> Result<PathBuf> {
+        id_path(self.root().join(DEVICE_DIR).join(AGENTS_DIR), id)
     }
 
     /// Delete an agent, to the Trash (see [`crate::trash`]): its folder,
@@ -254,7 +256,7 @@ impl Workspace {
     pub fn delete_agent(&self, id: &str) -> Result<()> {
         if !self.agent_exists(id) {
             return Err(Error::InvalidData {
-                path: self.agent_dir(id).display().to_string(),
+                path: self.agent_dir(id)?.display().to_string(),
                 message: format!("there's no agent {id:?}"),
             });
         }
@@ -264,7 +266,7 @@ impl Workspace {
         for page in self.agent_pages(id)? {
             self.delete_page(&page)?;
         }
-        let dir = self.agent_dir(id);
+        let dir = self.agent_dir(id)?;
         fs::remove_dir_all(&dir).at(&dir)
     }
 
@@ -272,7 +274,7 @@ impl Workspace {
 
     /// The agent's notes, empty when it has none.
     pub fn read_notes(&self, agent: &str) -> Result<String> {
-        let path = self.agent_dir(agent).join(AGENT_NOTES);
+        let path = self.agent_dir(agent)?.join(AGENT_NOTES);
         match fs::read_to_string(&path) {
             Ok(notes) => Ok(notes),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
@@ -292,12 +294,12 @@ impl Workspace {
             notes.push('\n');
         }
         notes.push_str(&format!("- {note}\n"));
-        self.write_file(&self.agent_dir(agent).join(AGENT_NOTES), notes.as_bytes())
+        self.write_file(&self.agent_dir(agent)?.join(AGENT_NOTES), notes.as_bytes())
     }
 
     /// Write the agent's notes as they are, as the editor saved them.
     pub(crate) fn write_notes_as_is(&self, agent: &str, notes: &str) -> Result<()> {
-        self.write_file(&self.agent_dir(agent).join(AGENT_NOTES), notes.as_bytes())
+        self.write_file(&self.agent_dir(agent)?.join(AGENT_NOTES), notes.as_bytes())
     }
 
     /// Write the agent's notes whole, as changed by the agent.
@@ -306,7 +308,7 @@ impl Workspace {
         if !notes.is_empty() {
             notes.push('\n');
         }
-        self.write_file(&self.agent_dir(agent).join(AGENT_NOTES), notes.as_bytes())
+        self.write_file(&self.agent_dir(agent)?.join(AGENT_NOTES), notes.as_bytes())
     }
 
     // ---- runs ----------------------------------------------------------
@@ -314,7 +316,7 @@ impl Workspace {
     /// Write a run's record. Fields this version doesn't know stay as they
     /// are.
     pub fn write_run(&self, agent: &str, run: &Run) -> Result<()> {
-        let path = self.run_path(agent, &run.id);
+        let path = self.run_path(agent, &run.id)?;
         let mut record = match self.read_json(&path) {
             Ok(Value::Object(record)) => record,
             _ => Map::new(),
@@ -329,7 +331,7 @@ impl Workspace {
     }
 
     pub fn read_run(&self, agent: &str, id: &str) -> Result<Run> {
-        let path = self.run_path(agent, id);
+        let path = self.run_path(agent, id)?;
         Run::from_json(id, &self.read_json(&path)?).ok_or_else(|| Error::InvalidData {
             path: path.display().to_string(),
             message: "not a run record".into(),
@@ -339,7 +341,7 @@ impl Workspace {
     /// The agent's runs, newest first. Records that can't be read are left
     /// out.
     pub fn list_runs(&self, agent: &str) -> Result<Vec<Run>> {
-        let ids = list_ids(&self.agent_dir(agent).join(AGENT_RUNS), None)?;
+        let ids = list_ids(&self.agent_dir(agent)?.join(AGENT_RUNS), None)?;
         let mut runs: Vec<Run> = ids
             .iter()
             .filter_map(|id| self.read_run(agent, id).ok())
@@ -348,15 +350,16 @@ impl Workspace {
         Ok(runs)
     }
 
-    fn run_path(&self, agent: &str, id: &str) -> PathBuf {
-        self.agent_dir(agent).join(AGENT_RUNS).join(format!("{id}.json"))
+    pub(crate) fn run_path(&self, agent: &str, id: &str) -> Result<PathBuf> {
+        let runs = self.agent_dir(agent)?.join(AGENT_RUNS);
+        Ok(id_path(runs, id)?.with_extension("json"))
     }
 
     // ---- the agent's tables --------------------------------------------
 
     /// Make a database the agent's own table, or nobody's with `None`.
     pub fn set_database_agent(&self, db: &str, agent: Option<&str>) -> Result<()> {
-        self.update_json(&self.database_dir(db).join(DATABASE_SCHEMA), |schema| {
+        self.update_json(&self.database_dir(db)?.join(DATABASE_SCHEMA), |schema| {
             match agent {
                 Some(agent) => schema.insert("agent".into(), agent.into()),
                 None => schema.remove("agent"),
@@ -379,8 +382,8 @@ impl Workspace {
     }
 
     /// The folder of agent `id`, whether it exists or not.
-    pub fn agent_dir(&self, id: &str) -> PathBuf {
-        self.root().join(AGENTS_DIR).join(id)
+    pub fn agent_dir(&self, id: &str) -> Result<PathBuf> {
+        id_path(self.root().join(AGENTS_DIR), id)
     }
 }
 
@@ -458,13 +461,13 @@ mod tests {
         let mut run = Run::start("mac", 100);
         run.skill = Some("triage".into());
         ws.write_run(&agent, &run).unwrap();
-        ws.update_json(&ws.run_path(&agent, &run.id), |record| {
+        ws.update_json(&ws.run_path(&agent, &run.id).unwrap(), |record| {
             record.insert("steps".into(), json!(["Read 23 emails"]));
         })
         .unwrap();
         run.skill = None;
         ws.write_run(&agent, &run).unwrap();
-        let record = ws.read_json(&ws.run_path(&agent, &run.id)).unwrap();
+        let record = ws.read_json(&ws.run_path(&agent, &run.id).unwrap()).unwrap();
         assert_eq!(record["steps"], json!(["Read 23 emails"]));
         assert!(record.get("skill").is_none());
         assert!(record.get("ended").is_none());
@@ -474,7 +477,7 @@ mod tests {
     fn a_record_that_is_no_run_is_left_out() {
         let (_dir, ws) = workspace();
         let agent = ws.create_agent("Email", "").unwrap();
-        let path = ws.agent_dir(&agent).join(AGENT_RUNS).join("odd.json");
+        let path = ws.agent_dir(&agent).unwrap().join(AGENT_RUNS).join("odd.json");
         ws.write_json(
             &path,
             &json!({ "device": "mac", "started": 1, "status": "dreaming" }),
@@ -503,7 +506,7 @@ mod tests {
     #[test]
     fn device_state_is_in_the_folder_git_ignores() {
         let (_dir, ws) = workspace();
-        let dir = ws.agent_device_dir("e1");
+        let dir = ws.agent_device_dir("e1").unwrap();
         assert!(dir.starts_with(ws.root().join(".docsync")));
         assert!(crate::layout::GITIGNORE.contains(".docsync/"));
     }
@@ -520,6 +523,6 @@ mod tests {
             ws.add_agent_asset(&agent, "icon.png", b"y").unwrap(),
             "assets/icon-2.png"
         );
-        assert!(ws.agent_dir(&agent).join("assets/icon-2.png").is_file());
+        assert!(ws.agent_dir(&agent).unwrap().join("assets/icon-2.png").is_file());
     }
 }

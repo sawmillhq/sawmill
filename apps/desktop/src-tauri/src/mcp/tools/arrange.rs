@@ -242,7 +242,7 @@ impl Looks {
     pub(super) fn apply(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
         if let Some(icon) = &self.icon {
             if let Some(icon) = icon {
-                check_icon_in(&ws.page_assets_dir(id), icon)
+                check_icon_in(&ws.page_assets_dir(id).map_err(text)?, icon)
                     .map_err(|e| format!("{e} Add it to the page with add_file first."))?;
             }
             ws.set_page_icon(id, icon.as_deref()).map_err(text)?;

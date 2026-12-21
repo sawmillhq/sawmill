@@ -404,6 +404,11 @@ For the `architecture` skill:
   inside `SyncEngine::edit`, which commits exactly that change in its own
   name. Writing through `Workspace` alone leaves the files for the app to
   commit as the person's.
+- An id becomes a path only through `docsync::workspace::id_path` (and
+  the helpers on it: `page_dir`, `agent_dir`, `run_path`…), which refuses
+  what isn't an id (`layout::is_id`). Ids also come from synced files, so
+  callers don't check them themselves, and a new folder per id gets a
+  helper on `id_path`.
 
 - The Trash is read from the history (`docsync::trash`): deleting is just
   removing the folder. From the window, delete through

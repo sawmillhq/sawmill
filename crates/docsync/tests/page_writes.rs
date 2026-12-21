@@ -190,7 +190,7 @@ fn pasted_images_go_into_the_page_assets_and_sync() {
     assert_eq!(first, "assets/image.png");
     assert_eq!(second, "assets/image-2.png");
     assert_eq!(spaced, "assets/My%20photo%20%281%29.jpg");
-    let dir = a.ws.page_assets_dir(&page);
+    let dir = a.ws.page_assets_dir(&page).unwrap();
     assert_eq!(std::fs::read(dir.join("image-2.png")).unwrap(), b"two");
     assert_eq!(std::fs::read(dir.join("My photo (1).jpg")).unwrap(), b"three");
     assert!(a.engine.add_page_asset("missing", "image.png", b"x").is_err());
@@ -199,7 +199,7 @@ fn pasted_images_go_into_the_page_assets_and_sync() {
     a.sync();
     let b = net.device("desktop");
     assert_eq!(
-        std::fs::read(b.ws.page_assets_dir(&page).join("image.png")).unwrap(),
+        std::fs::read(b.ws.page_assets_dir(&page).unwrap().join("image.png")).unwrap(),
         b"one"
     );
 }
@@ -234,7 +234,7 @@ fn files_a_page_no_longer_links_to_are_removed_and_the_removal_syncs() {
 
     let removed = a.engine.remove_unused_page_assets(&page).unwrap();
     assert_eq!(removed, ["gone too.pdf", "gone.png"]);
-    let dir = a.ws.page_assets_dir(&page);
+    let dir = a.ws.page_assets_dir(&page).unwrap();
     let mut left: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
@@ -253,8 +253,8 @@ fn files_a_page_no_longer_links_to_are_removed_and_the_removal_syncs() {
     );
     a.sync();
     b.sync();
-    assert!(!b.ws.page_assets_dir(&page).join("gone.png").exists());
-    assert!(b.ws.page_assets_dir(&page).join("kept.png").exists());
+    assert!(!b.ws.page_assets_dir(&page).unwrap().join("gone.png").exists());
+    assert!(b.ws.page_assets_dir(&page).unwrap().join("kept.png").exists());
 
     // With nothing linked any more, the folder goes too.
     a.ws.write_body(&page, "No images.\n").unwrap();

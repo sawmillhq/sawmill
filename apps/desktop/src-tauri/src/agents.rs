@@ -177,7 +177,7 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     for skill in [skills::WORKING, skills::SKILLS, skills::INBOX, skills::TASKS] {
         text.push_str(&format!("\n\n{}", skill.instructions()));
     }
-    let on_device = device::on_device(ws, id);
+    let on_device = device::on_device(ws, id).ok()?;
     text.push_str(&format!("\n\n{}", ai::device::instructions(&on_device)));
     let secrets = secrets::instructions(ws, id, on_device.access.commands != ai::device::Allow::Off);
     if !secrets.is_empty() {

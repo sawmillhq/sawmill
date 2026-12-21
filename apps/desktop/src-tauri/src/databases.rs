@@ -263,9 +263,7 @@ pub(crate) fn check_title_change(
 /// Refuse a relation to a database that isn't there.
 pub(crate) fn check_linked_database(ws: &Workspace, change: &ColumnChange) -> CmdResult<()> {
     match &change.database {
-        Some(db) if db.contains(['/', '\\', '.']) || !ws.database_exists(db) => {
-            Err("That database no longer exists.".into())
-        }
+        Some(db) if !ws.database_exists(db) => Err("That database no longer exists.".into()),
         _ => Ok(()),
     }
 }

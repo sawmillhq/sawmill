@@ -320,7 +320,7 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         let is_database = meta.get("database").is_some_and(Value::is_object);
         let (kind, parent) = match page_agent(meta) {
             // Its agent is gone, so it comes back with its agent, if at all.
-            Some(agent) if !agent_exists(ws, agent) => continue,
+            Some(agent) if !ws.agent_exists(agent) => continue,
             Some(agent) => (DeletedKind::Skill, Some(agent.to_string())),
             None if is_database => (DeletedKind::DatabasePage, parent_of(meta)),
             None => (DeletedKind::Page, parent_of(meta)),
@@ -347,7 +347,7 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     }
     for (agent, id, markdown) in &skills {
         // Its agent is gone, so it comes back with its agent, if at all.
-        if !agent_exists(ws, agent) {
+        if !ws.agent_exists(agent) {
             continue;
         }
         let (title, _) = legacy_skill(id, markdown);
@@ -362,14 +362,6 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         ));
     }
     items
-}
-
-fn agent_exists(ws: &Workspace, agent: &str) -> bool {
-    ws.root()
-        .join(AGENTS_DIR)
-        .join(agent)
-        .join(AGENT_MANIFEST)
-        .is_file()
 }
 
 fn item(
@@ -433,7 +425,7 @@ pub(crate) fn restore(git: &dyn GitBackend, root: &Path, item: &Deleted) -> Resu
             .as_deref()
             .is_some_and(|parent| !ws.page_exists(parent))
     {
-        let meta = root.join(PAGES_DIR).join(&item.id).join(PAGE_META);
+        let meta = ws.page_dir(&item.id)?.join(PAGE_META);
         ws.update_json(&meta, |meta| {
             meta.insert("parent".into(), Value::Null);
             meta.remove("position");

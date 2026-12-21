@@ -24,10 +24,9 @@ use std::fs;
 
 use serde_json::Value;
 
-use crate::agent::{AGENT_RUNS, RunStatus};
+use crate::agent::RunStatus;
 use crate::database::{ColumnType, row_times};
 use crate::error::IoContext;
-use crate::inbox::AGENT_INBOX;
 use crate::skills::page_agent;
 use crate::tasks::{By, Task};
 use crate::workspace::row_database;
@@ -163,12 +162,7 @@ impl Workspace {
             for run in self.list_runs(agent)? {
                 let ended = !matches!(run.status, RunStatus::Working | RunStatus::NeedsYou);
                 if ended && keep.expired(run.ended.unwrap_or(run.started), now) {
-                    self.remove_file(
-                        &self
-                            .agent_dir(agent)
-                            .join(AGENT_RUNS)
-                            .join(format!("{}.json", run.id)),
-                    )?;
+                    self.remove_file(&self.run_path(agent, &run.id)?)?;
                     cleared.runs += 1;
                 }
             }
@@ -182,12 +176,7 @@ impl Workspace {
                     .as_ref()
                     .is_some_and(|closed| keep.expired(closed.at, now))
                 {
-                    self.remove_file(
-                        &self
-                            .agent_dir(agent)
-                            .join(AGENT_INBOX)
-                            .join(format!("{}.json", item.id)),
-                    )?;
+                    self.remove_file(&self.item_path(agent, &item.id)?)?;
                     cleared.items += 1;
                 }
             }
@@ -398,9 +387,12 @@ mod tests {
     fn row(ws: &Workspace, (db, status): &(String, String), choice: &str, edited_days_ago: i64) -> String {
         let cells = json!({ status.as_str(): choice });
         let row = ws.add_row(db, cells.as_object().unwrap().clone()).unwrap();
-        ws.update_json(&ws.page_dir(&row).join(crate::layout::PAGE_META), |meta| {
-            meta["row"]["edited"] = json!((NOW - edited_days_ago * DAY) * 1000);
-        })
+        ws.update_json(
+            &ws.page_dir(&row).unwrap().join(crate::layout::PAGE_META),
+            |meta| {
+                meta["row"]["edited"] = json!((NOW - edited_days_ago * DAY) * 1000);
+            },
+        )
         .unwrap();
         row
     }
