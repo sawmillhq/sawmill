@@ -41,8 +41,12 @@ impl SyncEngine {
         let _lock = self.lock()?;
         let report = self.sync_locked()?;
         // What came in may be in an older format (a device that hasn't been
-        // updated yet); the upgrade is pushed with the next sync.
-        self.upgrade_locked()?;
+        // updated yet); the upgrade is pushed with the next sync. It reads
+        // every page, so not when the branch is where the last one left it.
+        let head = self.head()?;
+        if head.is_none() || head != *self.upgraded.lock().unwrap() {
+            self.upgrade_locked()?;
+        }
         Ok(report)
     }
 

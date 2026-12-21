@@ -20,7 +20,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
-use crate::layout::PAGE_META;
+use crate::layout::{CONFLICT_COPY_MARKER, PAGE_META};
 use crate::workspace::{PAGE_NAME, Workspace, new_id, page_name};
 use crate::{Error, Result};
 
@@ -55,6 +55,8 @@ pub struct SkillPage {
 /// Every page's parent and agent, read once, to walk the tree.
 struct Tree {
     pages: HashMap<String, Node>,
+    /// The pages under each page, in the order the sidebar shows them.
+    children: HashMap<String, Vec<String>>,
 }
 
 struct Node {
@@ -79,51 +81,37 @@ impl Tree {
                 },
             );
         }
-        Ok(Tree { pages })
-    }
-
-    /// The skill `id` is or is under, with its agent: the nearest page up
-    /// from it that names an agent the space has.
-    fn skill_of(&self, ws: &Workspace, id: &str) -> Option<(String, String)> {
-        let mut seen = HashSet::new();
-        let mut at = id;
-        while seen.insert(at) {
-            let node = self.pages.get(at)?;
-            if let Some(agent) = node.agent.as_deref().filter(|agent| ws.agent_exists(agent)) {
-                return Some((agent.to_string(), at.to_string()));
-            }
-            at = node.parent.as_deref()?;
-        }
-        None
-    }
-
-    /// The pages under `id`, at any depth, each before the pages under it,
-    /// and in the order the sidebar shows them.
-    fn under(&self, id: &str) -> Vec<String> {
-        let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
-        for (page, node) in &self.pages {
+        let mut children: HashMap<String, Vec<String>> = HashMap::new();
+        for (page, node) in &pages {
             if let Some(parent) = &node.parent {
-                children.entry(parent).or_default().push(page);
+                children.entry(parent.clone()).or_default().push(page.clone());
             }
         }
         for list in children.values_mut() {
             list.sort_by(|a, b| {
-                let (a, b) = (&self.pages[*a], &self.pages[*b]);
+                let (a, b) = (&pages[a], &pages[b]);
                 let position = |n: &Node| n.position.unwrap_or(f64::INFINITY);
                 position(a)
                     .total_cmp(&position(b))
                     .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
             });
         }
+        Ok(Tree { pages, children })
+    }
+
+    /// The pages under `id`, at any depth, each before the pages under it,
+    /// and in the order the sidebar shows them.
+    fn under(&self, id: &str) -> Vec<String> {
+        let below = |page: &str| self.children.get(page).into_iter().flatten().rev();
         let mut out = Vec::new();
         let mut seen = HashSet::from([id]);
-        let mut stack: Vec<&str> = children.get(id).into_iter().flatten().rev().copied().collect();
+        let mut stack: Vec<&str> = below(id).map(String::as_str).collect();
         while let Some(page) = stack.pop() {
             if !seen.insert(page) {
                 continue;
             }
             out.push(page.to_string());
-            stack.extend(children.get(page).into_iter().flatten().rev());
+            stack.extend(below(page).map(String::as_str));
         }
         out
     }
@@ -199,8 +187,31 @@ impl Workspace {
 
     /// The skill page `page` is or is under, as `(agent, skill)`; `None`
     /// for a page that isn't an agent's.
+    /// The nearest page up from it that names an agent the space has.
     pub fn skill_of(&self, page: &str) -> Result<Option<(String, String)>> {
-        Ok(Tree::read(self)?.skill_of(self, page))
+        // Only the pages `list_pages` gives: a parent that names anything
+        // else ends the walk.
+        let listed = |id: &str| {
+            !id.is_empty()
+                && !id.starts_with('.')
+                && !id.contains(['/', '\\'])
+                && !id.contains(CONFLICT_COPY_MARKER)
+        };
+        let mut seen = HashSet::new();
+        let mut at = page.to_string();
+        while listed(&at) && seen.insert(at.clone()) {
+            let Ok(meta) = self.read_page_meta(&at) else {
+                break;
+            };
+            if let Some(agent) = page_agent(&meta).filter(|agent| self.agent_exists(agent)) {
+                return Ok(Some((agent.to_string(), at)));
+            }
+            match meta["parent"].as_str() {
+                Some(parent) => at = parent.to_string(),
+                None => break,
+            }
+        }
+        Ok(None)
     }
 
     /// The agent's skills with the pages under them: what goes to the
@@ -312,5 +323,32 @@ mod tests {
         assert_eq!(ws.skill_of(&page).unwrap(), None);
         ws.set_page_agent(&page, None).unwrap();
         assert_eq!(page_agent(&ws.read_page_meta(&page).unwrap()), None);
+    }
+
+    #[test]
+    fn only_pages_are_followed_up_to_a_skill() {
+        let (_dir, ws, agent) = with_agent();
+        let skill = ws.create_skill(&agent, "Reply", "").unwrap();
+        let set_parent = |page: &str, parent: &str| {
+            ws.update_json(
+                &ws.page_dir(page).join(PAGE_META),
+                |meta: &mut Map<String, Value>| {
+                    meta.insert("parent".into(), parent.into());
+                },
+            )
+            .unwrap();
+        };
+        // A hand-edited parent that is a path, not a page's id.
+        let page = ws.create_page("Tone", None).unwrap();
+        set_parent(&page, &format!("../pages/{skill}"));
+        assert_eq!(ws.skill_of(&page).unwrap(), None);
+        // Pages that are each other's parents.
+        let (a, b) = (
+            ws.create_page("A", None).unwrap(),
+            ws.create_page("B", None).unwrap(),
+        );
+        set_parent(&a, &b);
+        set_parent(&b, &a);
+        assert_eq!(ws.skill_of(&a).unwrap(), None);
     }
 }

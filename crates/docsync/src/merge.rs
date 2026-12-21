@@ -73,6 +73,12 @@ pub(crate) struct MergeOutcome {
     pub conflicts: Vec<ResolvedConflict>,
 }
 
+/// The commits on each side of a merge that changed a file, newest first.
+struct Histories {
+    ours: Vec<CommitInfo>,
+    theirs: Vec<CommitInfo>,
+}
+
 type Probe<'p> = &'p dyn Fn(Option<&Oid>) -> Result<Option<String>>;
 
 /// Merge `theirs` into `ours`. `local` is who is merging: the label for
@@ -270,6 +276,9 @@ impl Merger<'_> {
         // nobody chose either (see `SyncEngine::give_id`).
         let (merged, mut fields) = {
             let this = &*self;
+            // Each side's history of the file, read for the first field
+            // that needs it and kept for the others.
+            let mut histories = None;
             let mut pick = |key_path: &[String]| {
                 if c.path == layout::WORKSPACE_FILE && key_path == [WORKSPACE_ID] {
                     let id = |v: &Value| v.get(WORKSPACE_ID).and_then(Value::as_str).map(str::to_owned);
@@ -279,7 +288,11 @@ impl Merger<'_> {
                         Side::Theirs
                     });
                 }
-                this.newest_side(&c.path, &|blob| this.json_probe(blob, key_path))
+                let histories = match &mut histories {
+                    Some(histories) => histories,
+                    empty => empty.insert(this.histories(&c.path)?),
+                };
+                this.newest_side(&c.path, histories, &|blob| this.json_probe(blob, key_path))
             };
             // A database row's cells and times have rules of their own.
             let row = |value: &Value| crate::workspace::row_database(value).is_some();
@@ -310,7 +323,8 @@ impl Merger<'_> {
     }
 
     fn keep_newest_with_copy(&mut self, path: &str, ours: &BlobRef, theirs: &BlobRef) -> Result<()> {
-        let side = self.newest_side(path, &|blob| Ok(blob.map(|b| b.to_string())))?;
+        let histories = self.histories(path)?;
+        let side = self.newest_side(path, &histories, &|blob| Ok(blob.map(|b| b.to_string())))?;
         let (winner, loser, loser_label) = match side {
             Side::Ours => (ours, theirs, self.remote_copy_label(path)?),
             Side::Theirs => (theirs, ours, self.local_copy_label(path)?),
@@ -450,22 +464,38 @@ impl Merger<'_> {
 
     /// The side whose current value (as seen through `probe`) was set most
     /// recently. Ties go to the remote: its version is already published.
-    fn newest_side(&self, path: &str, probe: Probe<'_>) -> Result<Side> {
-        let ours = self.last_set_time(self.ours, path, probe)?;
-        let theirs = self.last_set_time(self.theirs, path, probe)?;
+    /// `histories` is what [`Merger::histories`] gives for `path`.
+    fn newest_side(&self, path: &str, histories: &Histories, probe: Probe<'_>) -> Result<Side> {
+        let ours = self.last_set_time(self.ours, path, &histories.ours, probe)?;
+        let theirs = self.last_set_time(self.theirs, path, &histories.theirs, probe)?;
         Ok(if ours > theirs { Side::Ours } else { Side::Theirs })
     }
 
+    /// The commits on each side of the merge that changed `path`.
+    fn histories(&self, path: &str) -> Result<Histories> {
+        let history = |tip: &Oid| self.git.path_history(self.repo, self.base.as_ref(), tip, path);
+        Ok(Histories {
+            ours: history(self.ours)?,
+            theirs: history(self.theirs)?,
+        })
+    }
+
     /// Time of the newest commit on `tip`'s side of the merge that set the
-    /// value (as seen through `probe`) to what it is at `tip`.
-    fn last_set_time(&self, tip: &Oid, path: &str, probe: Probe<'_>) -> Result<Option<i64>> {
+    /// value (as seen through `probe`) to what it is at `tip`. `history` is
+    /// that side's commits that changed `path`.
+    fn last_set_time(
+        &self,
+        tip: &Oid,
+        path: &str,
+        history: &[CommitInfo],
+        probe: Probe<'_>,
+    ) -> Result<Option<i64>> {
         let value_at = |rev: &str| -> Result<Option<String>> {
             let blob = self.git.resolve(self.repo, &format!("{rev}:{path}"))?;
             probe(blob.as_ref())
         };
         let current = value_at(tip.as_str())?;
-        let history = self.git.path_history(self.repo, self.base.as_ref(), tip, path)?;
-        for commit in &history {
+        for commit in history {
             if value_at(commit.oid.as_str())? != current {
                 continue;
             }

@@ -176,6 +176,9 @@ pub struct SyncEngine {
     person: std::sync::Mutex<Option<Person>>,
     /// Starts as the config's; see [`SyncEngine::set_remote_layout`].
     layout: std::sync::Mutex<RemoteLayout>,
+    /// The commit the last upgrade left the branch at: from there the
+    /// upgrade has nothing to do (see [`SyncEngine::sync`]).
+    upgraded: std::sync::Mutex<Option<Oid>>,
 }
 
 impl SyncEngine {
@@ -190,6 +193,7 @@ impl SyncEngine {
             device_name: std::sync::Mutex::new(device_name),
             person: std::sync::Mutex::new(None),
             layout: std::sync::Mutex::new(layout),
+            upgraded: std::sync::Mutex::new(None),
         }
     }
 
@@ -335,6 +339,7 @@ impl SyncEngine {
         if changed {
             self.commit_locked("Upgrade the workspace")?;
         }
+        *self.upgraded.lock().unwrap() = self.head()?;
         Ok(())
     }
 

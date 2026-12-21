@@ -2,6 +2,7 @@
 //! words for the chat: "Read “Roadmap”", "Added 3 rows to “Tasks”". Made
 //! when the tool has answered, so a page it created is there to link to.
 
+use std::cell::LazyCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -176,7 +177,8 @@ pub fn step(
     failed: bool,
     device: Option<&OnDevice>,
 ) -> Step {
-    let pages = tree::list_pages(ws).unwrap_or_default();
+    // Only the steps about a page need the pages: not a command or a file.
+    let pages = LazyCell::new(|| tree::list_pages(ws).unwrap_or_default());
     let result: Value = serde_json::from_str(result).unwrap_or_default();
     let page = |id: &Value| pages.iter().find(|page| Some(page.id.as_str()) == id.as_str());
     let link = |id: &Value| page(id).map(|page| page.id.clone());
