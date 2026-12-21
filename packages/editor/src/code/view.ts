@@ -8,6 +8,8 @@ import { chooseLanguage } from "./auto.ts";
 import { detected } from "./highlight.ts";
 import { LANGUAGES, findLanguage } from "./languages.ts";
 import { placeInArea, placeMenu, showRow, visibleArea } from "../placement.ts";
+import { drawingElement, isDiagramLanguage } from "../drawn.ts";
+import { renderDiagram } from "../diagrams.ts";
 
 const svg = (body: string, size = 14) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -52,6 +54,9 @@ class CodeBlockView implements NodeView {
   private header: HTMLElement;
   private button: HTMLButtonElement;
   private menu: HTMLElement | null = null;
+  /** Where a Mermaid block draws its diagram (drawn.ts), and the code it last drew. */
+  private drawing: HTMLElement;
+  private drawn: string | null = null;
   private copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -96,7 +101,9 @@ class CodeBlockView implements NodeView {
     this.pre = doc.createElement("pre");
     this.contentDOM = doc.createElement("code");
     this.pre.append(this.contentDOM);
-    this.dom.append(this.header, this.pre);
+    this.drawing = drawingElement(view, getPos, "Diagram");
+    this.drawing.classList.add("page-diagram");
+    this.dom.append(this.header, this.pre, this.drawing);
     this.render();
   }
 
@@ -252,6 +259,22 @@ class CodeBlockView implements NodeView {
     this.button.setAttribute("aria-label", `Language: ${label}`);
     if (name) this.pre.dataset.language = name;
     else delete this.pre.dataset.language;
+    this.renderDiagram();
+  }
+
+  /** A block in `mermaid` shows its diagram, drawn again after a pause in the typing. */
+  private renderDiagram() {
+    const diagram = isDiagramLanguage(this.node.attrs.language as string);
+    this.dom.classList.toggle("page-drawn", diagram);
+    if (!diagram) {
+      this.drawn = null;
+      this.drawing.replaceChildren();
+      return;
+    }
+    const code = this.node.textContent;
+    if (code === this.drawn) return;
+    renderDiagram(this.drawing, code, this.drawn !== null);
+    this.drawn = code;
   }
 
   update(node: Node): boolean {
@@ -262,12 +285,13 @@ class CodeBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
-    return this.header.contains(event.target as HTMLElement);
+    const target = event.target as HTMLElement;
+    return this.header.contains(target) || this.drawing.contains(target);
   }
 
   ignoreMutation(mutation: MutationRecord | { type: "selection"; target: globalThis.Node }): boolean {
     if (mutation.type === "selection") return false;
-    return this.header.contains(mutation.target) || (mutation.type === "attributes" && (mutation.target === this.pre || mutation.target === this.dom));
+    return this.header.contains(mutation.target) || this.drawing.contains(mutation.target) || (mutation.type === "attributes" && (mutation.target === this.pre || mutation.target === this.dom));
   }
 
   destroy() {

@@ -155,6 +155,11 @@ const SIGNS: Record<string, Sign[]> = {
     [/<\/\w+>/, 1],
   ],
   xml: [[/^\s*<\?xml/, 6]],
+  mermaid: [
+    [/^\s*(graph|flowchart) (TD|TB|BT|LR|RL)\s*$/m, 6],
+    [/^\s*(sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|gantt|pie( title .*)?|journey|gitGraph|mindmap|timeline|quadrantChart)\s*$/m, 6],
+    [/^\s*\w+(\[[^\]]*\]|\([^)]*\)|\{[^}]*\})? *(-->|---|==>|-\.->)/m, 2],
+  ],
   markdown: [
     [/^#{1,6} \w/m, 2],
     [/^\s*[-*] \[[ x]\] /m, 3],

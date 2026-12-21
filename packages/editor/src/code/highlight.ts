@@ -86,7 +86,8 @@ export function highlightCode(text: string, language: string | null): CodeSpan[]
 function tokensOf(node: Node): Token[] {
   const cached = tokenCache.get(node);
   if (cached) return cached;
-  const tokens = tokensIn(node.textContent, shownLanguage(node));
+  const language = node.type.name === "math_block" ? "latex" : shownLanguage(node);
+  const tokens = tokensIn(node.textContent, language);
   tokenCache.set(node, tokens);
   return tokens;
 }
@@ -94,7 +95,7 @@ function tokensOf(node: Node): Token[] {
 function decorate(doc: Node): DecorationSet {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name !== "code_block") return true;
+    if (node.type.name !== "code_block" && node.type.name !== "math_block") return true;
     for (const token of tokensOf(node)) {
       decorations.push(Decoration.inline(pos + 1 + token.from, pos + 1 + token.to, { class: token.className }));
     }

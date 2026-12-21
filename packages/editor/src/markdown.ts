@@ -6,6 +6,7 @@ import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import { remarkGFMPlugin } from "@milkdown/kit/preset/gfm";
 import { joinMarker } from "./callouts.ts";
 import { colorHandlers } from "./colors.ts";
+import { escapeMathInText } from "./math/syntax.ts";
 
 /**
  * Our house style for remark's Markdown output. Without it Milkdown writes
@@ -18,7 +19,7 @@ export function configureHouseStyle(ctx: Ctx): void {
     bullet: "-" as const,
     rule: "-" as const,
     join: [...(options.join ?? []), separateInItem, joinMarker],
-    handlers: { ...options.handlers, ...colorHandlers, text: spacesAtLineStart(options.handlers!.text!) },
+    handlers: { ...options.handlers, ...colorHandlers, text: mathEscaped(spacesAtLineStart(options.handlers!.text!)) },
   }));
   ctx.set(remarkGFMPlugin.options.key, { tablePipeAlign: false });
 }
@@ -38,6 +39,11 @@ function spacesAtLineStart(text: TextHandler): TextHandler {
     if (!/^[ \t]+$/.test(value) || !/(?:^|[\r\n])$/.test(info.before)) return text(node, parent, state, info);
     return `&#x${value.charCodeAt(0).toString(16).toUpperCase()};${text({ ...node, value: value.slice(1) }, parent, state, info)}`;
   };
+}
+
+/** Text that would read back as math (`$x$`) gets its dollar escaped (math/syntax.ts). */
+function mathEscaped(text: TextHandler): TextHandler {
+  return (node, parent, state, info) => escapeMathInText(text(node, parent, state, info));
 }
 
 /**

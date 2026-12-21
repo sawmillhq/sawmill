@@ -5,9 +5,12 @@
  * at the same specificity.
  */
 
+/* KaTeX's own, for math (math/render.ts); its fonts load only when math shows. */
+@import "katex/dist/katex.min.css";
 @import "./styles/theme.css";
 @import "./styles/content.css";
 @import "./styles/media.css";
+@import "./styles/drawn.css";
 @import "./styles/menus.css";
 @import "./styles/writing.css";
 @import "./styles/blocks.css";

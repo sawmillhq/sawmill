@@ -13,7 +13,7 @@ import {
   wrapInHeadingCommand,
 } from "@milkdown/kit/preset/commonmark";
 import { insertTableCommand, toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
-import { lift } from "@milkdown/kit/prose/commands";
+import { lift, setBlockType } from "@milkdown/kit/prose/commands";
 import type { MarkType, Node } from "@milkdown/kit/prose/model";
 import { type EditorState, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
@@ -39,6 +39,8 @@ import { prepareForSave } from "./markdown.ts";
 import { wrapInCallout } from "./callouts.ts";
 import { type ColorKind, type TextColor, setColor } from "./colors.ts";
 import { setToggle, toggleAtCursor, toggleToBlocks } from "./toggles.ts";
+import { insertInlineMath } from "./math/index.ts";
+import { isDiagramLanguage } from "./drawn.ts";
 import {
   type TableCell,
   type TableEdit,
@@ -68,6 +70,9 @@ export type BlockFormat =
   | "quote"
   | "callout"
   | "codeBlock"
+  | "diagram"
+  | "equation"
+  | "inlineEquation"
   | "divider"
   | "table"
   | "image"
@@ -107,7 +112,8 @@ function markActive(state: EditorState, type: MarkType): boolean {
 function blockFormatAt(state: EditorState): BlockFormat | null {
   const { $from } = state.selection;
   const block = $from.parent;
-  if (block.type.name === "code_block") return "codeBlock";
+  if (block.type.name === "code_block") return isDiagramLanguage(block.attrs.language as string) ? "diagram" : "codeBlock";
+  if (block.type.name === "math_block") return "equation";
   if (block.type.name === "heading") {
     const level = block.attrs.level as number;
     if (level > 3) return null;
@@ -133,7 +139,7 @@ export function formatState(state: EditorState): FormatState {
   const { $from } = state.selection;
   const link = linkType?.isInSet($from.marks()) ?? linkType?.isInSet($from.nodeAfter?.marks ?? []);
   const block = blockFormatAt(state);
-  return { inline, link: link ? (link.attrs.href as string) : null, block, inCode: block === "codeBlock" };
+  return { inline, link: link ? (link.attrs.href as string) : null, block, inCode: !!$from.parent.type.spec.code };
 }
 
 /** A slash command being typed: "/" at the start of an otherwise empty paragraph, then a query. */
@@ -242,6 +248,7 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
         askForVideo(v);
         return true;
       }
+      if (format === "inlineEquation") return dispatchIf(v, insertInlineMath(v.state));
       if (format === "image") {
         if (!images.addImage) return false;
         chooseImages(v, v.state.selection.from, images.addImage);
@@ -278,6 +285,10 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
           return run(wrapInBlockquoteCommand.key);
         case "codeBlock":
           return run(createCodeBlockCommand.key);
+        case "diagram":
+          return run(createCodeBlockCommand.key, "mermaid");
+        case "equation":
+          return dispatchIf(v, toMathBlock(v.state));
       }
     },
 
@@ -476,6 +487,13 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
 }
 
 export type Commands = ReturnType<typeof createCommands>;
+
+/** The cursor's block as a block of math, its text as the TeX. */
+function toMathBlock(state: EditorState): Transaction | null {
+  let result: Transaction | null = null;
+  setBlockType(state.schema.nodes.math_block!)(state, (tr) => (result = tr));
+  return result;
+}
 
 function dispatchIf(view: EditorView, tr: Transaction | null): boolean {
   if (tr) view.dispatch(tr);

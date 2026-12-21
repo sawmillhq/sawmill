@@ -26,6 +26,8 @@ import { type ImageOptions, imagesPlugin } from "./images.ts";
 import { embeds } from "./embeds.ts";
 import { SaveRefusedError, findLostContent } from "./check.ts";
 import { codeBlocks } from "./code/index.ts";
+import { math } from "./math/index.ts";
+import { drawnBlocksPlugin } from "./drawn.ts";
 import { tableWidthsPlugins } from "./tableView.ts";
 import { type Commands, createCommands } from "./commands.ts";
 import { writingPlugin } from "./writing.ts";
@@ -136,6 +138,8 @@ async function createMilkdown(
     .use(colors)
     .use(tableWidthsPlugins)
     .use(codeBlocks)
+    .use(math)
+    .use($prose(() => drawnBlocksPlugin()))
     .use(history)
     // Before the clipboard plugin, so pasted image files are ours.
     .use($prose(() => imagesPlugin(images)))
