@@ -374,14 +374,8 @@ moved to [step 5](#5-agents-as-files) on 2026-11-30.
 - [ ] **A private space** for each person, synced only between their own
       devices, for personal notes and personal agents. Later, as a
       workspace of its own (2026-12-14).
-- [ ] **People.** `people/<person-id>/profile.json` (name, colour, optional
-      email) and a profile picture resized to a small size before it is
-      saved, since git keeps every version. The id is random, not an email.
-      Each device belongs to a person, and commits record the person as well
-      as the device. Agents get a profile too, so their edits and comments
-      show up like anyone else's. Device-only settings (theme, window,
-      sidebar) stay out of the workspace. A person's favorite pages are
-      already in `people/<person-id>/`.
+- [x] **People.** Profiles and pictures in `people/<person-id>/`, a random
+      id each device belongs to, and agents committing as themselves (#483).
 - [ ] **Sharing.** A "Share" button that invites people to the space's
       GitHub repo, and accepting the invitation on their device. View-only
       access needs the repo to be in an organization.

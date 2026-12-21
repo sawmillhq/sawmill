@@ -331,7 +331,7 @@ mod tests {
         let skill = ws.create_skill(&agent, "Reply", "").unwrap();
         let set_parent = |page: &str, parent: &str| {
             ws.update_json(
-                &ws.page_dir(page).join(PAGE_META),
+                &ws.page_dir(page).unwrap().join(PAGE_META),
                 |meta: &mut Map<String, Value>| {
                     meta.insert("parent".into(), parent.into());
                 },

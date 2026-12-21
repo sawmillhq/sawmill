@@ -10,6 +10,18 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-21: A person's id is random, and a device joins its person
+
+A person's id was made from an email (the GitHub account's, or Git's), so
+it changed when someone signed in or changed their email, and their
+favorites were left under the old one. Now each device keeps one random
+id for its person, and a second device joins them by choosing them among
+the people of a workspace, since identity is trusted rather than verified
+in this step anyway. Devices from before keep the id they used, so those
+linked by an email stay linked. Matching a profile to a GitHub or GitLab
+account by its numeric id, to join automatically, stays with "Profiles
+from GitHub or GitLab" in [step 7](roadmap.md#7-spaces-people-and-the-inbox).
+
 ## 2026-12-18: Local agents and cloud agents
 
 An agent is either local, defined on one machine and run there, or a cloud

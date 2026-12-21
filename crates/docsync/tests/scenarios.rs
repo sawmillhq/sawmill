@@ -836,6 +836,72 @@ fn commits_are_by_the_person_and_made_on_the_device() {
 }
 
 #[test]
+fn a_profile_merges_field_by_field_and_names_the_commits() {
+    use docsync::people::ProfileChange;
+    let net = Net::new();
+    let a = net.device("laptop");
+    let ada = Person {
+        name: "Ada".into(),
+        email: "ada@example.com".into(),
+        id: Some("3f9a1c2b5e6d7f80".into()),
+    };
+    let id = ada.id.clone().unwrap();
+    a.ws.set_profile(
+        &id,
+        &ProfileChange {
+            name: Some("Ada".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    a.sync();
+    let b = net.device("desktop");
+    a.engine.set_person(Some(ada.clone()));
+    b.engine.set_person(Some(ada));
+    // A new name on one device, a colour on the other.
+    a.ws.set_profile(
+        &id,
+        &ProfileChange {
+            name: Some("Ada Lovelace".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    b.ws.set_profile(
+        &id,
+        &ProfileChange {
+            color: Some("green".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    a.sync();
+    assert!(b.sync().conflicts.is_empty());
+    settle(&[&a, &b]);
+    let profile = b.ws.profile(&id).unwrap();
+    assert_eq!(
+        (profile.name.as_str(), profile.color.as_deref()),
+        ("Ada Lovelace", Some("green"))
+    );
+
+    // The desktop was told "Ada", but commits go by the profile.
+    let page = b.ws.create_page("After", None).unwrap();
+    b.ws.write_body(&page, "hello\n").unwrap();
+    b.commit();
+    let out = common::git_command()
+        .arg("-C")
+        .arg(b.root())
+        .args(["log", "-1", "--format=%an|%(trailers:key=Person-Id,valueonly)"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        format!("Ada Lovelace|{id}")
+    );
+    assert_eq!(b.engine.writer().person.as_deref(), Some("Ada Lovelace"));
+}
+
+#[test]
 fn two_devices_moving_the_same_front_matter_converge_without_conflicts() {
     let net = Net::new();
     let a = net.device("a");

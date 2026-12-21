@@ -13,6 +13,7 @@ import { GitHubSignIn, useGitHubAccount } from "./GitHubSignIn.tsx";
 import { WorkspaceAvatar, Wordmark } from "./Graphics.tsx";
 import { IconPicker } from "./IconPicker.tsx";
 import { pickFolder, useDismiss } from "./menu.ts";
+import { PeopleList, ProfileSettings } from "./People.tsx";
 import { Row } from "./SettingsRow.tsx";
 import { pageFont } from "./pageFont.ts";
 import { developerMode, spellcheck } from "./preferences.ts";
@@ -348,6 +349,9 @@ function WorkspaceSettings({
         </button>
       </Row>
       {folderProblem && <p className="error small">{folderProblem}</p>}
+      <h3 className="settings-subtitle">People</h3>
+      <p className="settings-intro">Everyone who edits it, and its agents. Your own profile is under Account.</p>
+      <PeopleList workspace={workspace.path} />
       <h3 className="settings-subtitle">Leave this workspace</h3>
       <Row label="Close workspace" hint="Takes it out of the sidebar. Its files stay on this device; add it again with “Add workspace…”.">
         <button className="button" onClick={() => leave(at.closeWorkspace)}>
@@ -386,51 +390,6 @@ function WorkspaceSettings({
   );
 }
 
-/** The name the user's edits are by: saved when the field is left (or on Enter). */
-function PersonName({ workspace, onWorkspaceChange }: Pick<SettingsProps, "workspace" | "onWorkspaceChange">) {
-  const [name, setName] = useState(workspace.person ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => setName(workspace.person ?? ""), [workspace.person]);
-
-  const save = async () => {
-    if (name.trim() === (workspace.person ?? "")) return setName(workspace.person ?? "");
-    try {
-      setProblem(null);
-      await api.setPersonName(name);
-      const changed = await workspaceApi(workspace.path).workspaceInfo();
-      // Cleared: back to the name from GitHub or Git, if there is one.
-      setName(changed.person ?? "");
-      onWorkspaceChange(changed);
-    } catch (e) {
-      setProblem(errorText(e));
-    }
-  };
-
-  return (
-    <>
-      <Row
-        label="Your name"
-        hint="Shown with your edits when the same text was edited in two places. Filled in from GitHub or Git; clear it to use that again."
-      >
-        <input
-          className="input settings-input"
-          value={name}
-          placeholder="Not set"
-          aria-label="Your name"
-          maxLength={60}
-          spellCheck={false}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => void save()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-          }}
-        />
-      </Row>
-      {problem && <p className="error small">{problem}</p>}
-    </>
-  );
-}
-
 function Account({
   workspace,
   onWorkspaceChange,
@@ -450,10 +409,10 @@ function Account({
     <>
       <h2>Account</h2>
       <p className="settings-intro">
-        Sawmill has no account of its own. Signing in with GitHub lets you keep workspaces there, and your edits are
-        signed with your name.
+        Sawmill has no account of its own. Your profile is kept in each workspace, so others see who made each edit.
+        Signing in with GitHub lets you keep workspaces there.
       </p>
-      <PersonName workspace={workspace} onWorkspaceChange={onWorkspaceChange} />
+      <ProfileSettings workspace={workspace} onWorkspaceChange={onWorkspaceChange} />
       {user === undefined ? null : user ? (
         <div className="account-card">
           <img className="avatar" src={user.avatarUrl} alt="" width={44} height={44} />

@@ -76,6 +76,16 @@ impl Person {
             id: None,
         }
     }
+
+    /// One of the workspace's agents, by its name and id: its commits carry
+    /// the id as a person's do, so its edits show like anyone's, under the
+    /// name its agent.json has then (see [`crate::people`]).
+    pub fn workspace_agent(name: &str, id: &str) -> Self {
+        Self {
+            id: Some(id.to_string()),
+            ..Self::agent(name)
+        }
+    }
 }
 
 /// The workspace while [`SyncEngine::edit`] holds the sync lock.
@@ -407,7 +417,7 @@ impl SyncEngine {
     /// Who writes on this device now: what conflict blocks call this
     /// device's version.
     pub fn writer(&self) -> Writer {
-        let person = self.person.lock().unwrap().clone();
+        let person = self.person();
         Writer {
             person_id: person.as_ref().and_then(|p| p.id.clone()),
             person: person.map(|p| p.name),
@@ -764,9 +774,24 @@ impl SyncEngine {
         format!("refs/heads/{}", self.config.branch)
     }
 
+    /// Who is using this device, by the name their profile in the
+    /// workspace has ([`Workspace::profile`]) when there is one: it may have
+    /// been changed on another device since [`SyncEngine::set_person`].
+    fn person(&self) -> Option<Person> {
+        let mut person = self.person.lock().unwrap().clone()?;
+        if let Some(profile) = person
+            .id
+            .as_deref()
+            .and_then(|id| Workspace::new(&self.root).profile(id))
+        {
+            person.name = profile.name;
+        }
+        Some(person)
+    }
+
     /// Who new commits are by: the person signed in, or else this device.
     fn author(&self) -> Signature {
-        match self.person.lock().unwrap().clone() {
+        match self.person() {
             Some(person) => Signature {
                 name: person.name,
                 email: person.email,

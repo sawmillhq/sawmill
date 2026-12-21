@@ -1,6 +1,7 @@
 //! Images and other attachments in a page's `assets/` folder, the
 //! workspace's own (`assets/` beside `pages/`, for its icon) and an agent's
-//! (`agents/<id>/assets/`, for its icon): saving the
+//! (`agents/<id>/assets/`, for its icon), and people's pictures
+//! (`people/<id>/picture.jpg`): saving the
 //! ones pasted, dropped or uploaded, removing a page's ones it no longer
 //! links to, saving a copy elsewhere (Download), and
 //! the `page-asset:` protocol the window loads them through.
@@ -17,8 +18,8 @@ use crate::devlog;
 
 /// The protocol's name. The window asks for a file by its path in the
 /// workspace, `page-asset://localhost/pages%2F<page-id>%2Fassets%2F<file>?workspace=<folder>`
-/// (via `convertFileSrc`), the folder URI-encoded. Only files in `pages/`
-/// and the workspace's `assets/` are served.
+/// (via `convertFileSrc`), the folder URI-encoded. Only the files
+/// [`asset_file`] allows are served.
 pub const PROTOCOL: &str = "page-asset";
 
 /// Save a file pasted or dropped into page `page` of the workspace `workspace`
@@ -141,8 +142,8 @@ fn read(app: &AppHandle, workspace: &Path, path: &str) -> Option<Vec<u8>> {
 }
 
 /// The file at `rel` in the workspace, if it's in `pages/`, the
-/// workspace's own `assets/` or an agent's `agents/<id>/assets/`, and
-/// nothing outside them.
+/// workspace's own `assets/` or an agent's `agents/<id>/assets/`, or is a
+/// person's picture, and nothing outside them.
 fn asset_file(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     if !rel.components().all(|c| matches!(c, Component::Normal(_))) {
@@ -157,6 +158,12 @@ fn asset_file(root: &Path, rel: &str) -> Option<PathBuf> {
             if *top == docsync::layout::AGENTS_DIR && *assets == docsync::layout::PAGE_ASSETS =>
         {
             [top, agent, assets].iter().collect()
+        }
+        // A person's picture, and nothing else of theirs.
+        [top, _, picture]
+            if *top == docsync::layout::PEOPLE_DIR && *picture == docsync::layout::PERSON_PICTURE =>
+        {
+            top.into()
         }
         _ => return None,
     };
@@ -217,6 +224,14 @@ mod tests {
         std::fs::write(agent.join("agent.json"), b"{}").unwrap();
         assert!(asset_file(dir.path(), "agents/a1/assets/icon.png").is_some());
         assert!(asset_file(dir.path(), "agents/a1/agent.json").is_none());
+
+        let person = dir.path().join("people/p1");
+        std::fs::create_dir_all(&person).unwrap();
+        std::fs::write(person.join("picture.jpg"), b"x").unwrap();
+        std::fs::write(person.join("favorites.json"), b"{}").unwrap();
+        assert!(asset_file(dir.path(), "people/p1/picture.jpg").is_some());
+        assert!(asset_file(dir.path(), "people/p1/favorites.json").is_none());
+        assert!(asset_file(dir.path(), "people/../secret.txt").is_none());
         assert!(asset_file(dir.path(), "agents/a1/assets").is_none());
     }
 }

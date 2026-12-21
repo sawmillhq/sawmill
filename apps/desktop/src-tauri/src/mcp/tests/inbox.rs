@@ -208,7 +208,7 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
     assert!(ws.list_items(&other.unwrap()).unwrap().is_empty());
     let history = agent.history();
     assert!(
-        history[0].starts_with("Claude Code <")
+        history[0].starts_with("Email <email@agents.invalid> |")
             && history[0].ends_with("| Withdraw “replies” from the Inbox")
     );
     assert!(

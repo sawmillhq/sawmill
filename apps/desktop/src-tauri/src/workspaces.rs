@@ -35,10 +35,22 @@ pub struct AppSettings {
     /// The name the user chose for themselves; without it, GitHub's or Git's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub person_name: Option<String>,
-    /// This install's own person id, for workspaces where persons aren't
-    /// linked (see `person.rs`). Made on first start.
+    /// This install's own id, made on first start (see `person.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub person_id: Option<String>,
+    /// The person this device belongs to, by id: `person_id` on a new
+    /// install, settled on after an update from before random ids, or
+    /// someone the user said they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person: Option<String>,
+    /// The ids this device's person went by before: what's kept under them
+    /// in a workspace is merged into the person's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_people: Vec<String>,
+    /// The colour the person chose for themselves: what their profile gets
+    /// in a workspace that doesn't have it yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person_color: Option<String>,
     /// The AI providers the user connected on this device, by id, the one
     /// to prefer first (see `ai.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
