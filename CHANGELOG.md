@@ -7,6 +7,21 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.12.0 — 21 December 2026
+
+- **Tasks with several steps.** An agent plans a task's steps, and you can add, rename, reorder, skip or reassign them in the task's view. "Start" hands an agent its step, and a conversation on the task shows the line of steps at the top.
+- **Secrets for an agent.** An agent can ask for the key or token its scripts need, or you add one under "Secrets" on its page. The value stays in this device's keychain, never syncs, and is shown only while you paste it.
+- **Chat inside an Inbox item.** "Chat" (or C) opens the item alone, with a message box under its report; the item keeps its chat, and "Back to the chat" returns to it.
+- **Answer in your own words.** An agent can offer "Other" on a decision, and a choice you made stays put when the agent updates the item.
+- **Add a chat to a task.** A button in the title bar puts a chat on an open task's step, or makes a new task from it. Answers to Inbox items continue in the chat that reported them.
+- **Favorite skills in Work.** A favorite skill shows at the top of Work's list, with "Run" on hover.
+- **Keep finished work** on an agent's page sets how long its finished runs, closed items and done tasks are kept (90 days unless you change it).
+- A database row can hold pages: its page lists them under "Pages inside", and agents can make pages there too.
+- The top of a chat shows the icon of the agent you're talking to, and a tab's close button shows only on hover.
+- Done tasks stay in Activity, and each conversation on a task lists the task's other conversations.
+- A chat's name no longer loses a closing quote that was part of it.
+- Plus smaller improvements to style, wording, keyboard shortcuts and security, and fixes.
+
 ## 0.11.0 — 16 December 2026
 
 - **Tasks.** Running a skill, a schedule or an agent's report to the Inbox makes a task, which keeps its conversations and Inbox items together and says whether it's done. Activity lists tasks, with a "Stuck" group; "Mark as done" finishes one and moves it to "Done tasks".
