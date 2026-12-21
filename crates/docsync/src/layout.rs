@@ -27,6 +27,17 @@
 
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
+/// Whether `id` can be an id: ASCII letters, digits, `-` and `_`. Ids name
+/// folders and files ([`crate::workspace::new_id`] makes letters and
+/// digits), so nothing that could lead out of a folder, such as `..`, a
+/// `/` or a drive, is one.
+pub fn is_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 pub const PAGES_DIR: &str = "pages";
 pub const DATABASES_DIR: &str = "databases";
 pub const AGENTS_DIR: &str = "agents";

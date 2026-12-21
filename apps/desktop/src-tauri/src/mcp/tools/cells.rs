@@ -7,7 +7,6 @@ use docsync::Workspace;
 use docsync::database::{Column, ColumnType, Schema};
 use serde_json::{Value, json};
 
-use super::is_id;
 use crate::commands::{CmdResult, text};
 
 /// How the tools that set cells describe a row's cells.
@@ -18,7 +17,7 @@ pub(super) const CELLS: &str = "an object of column name → value. Text, select
     can't be set.";
 
 pub(super) fn schema_of(ws: &Workspace, db: &str) -> CmdResult<Schema> {
-    if !is_id(db) || !ws.database_exists(db) {
+    if !ws.database_exists(db) {
         return Err(format!(
             "No database has the id “{db}”. Find databases with list_databases."
         ));

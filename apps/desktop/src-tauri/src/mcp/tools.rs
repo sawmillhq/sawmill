@@ -154,12 +154,6 @@ fn limit(args: &Value, default: usize) -> usize {
     args["limit"].as_u64().map_or(default, |n| n.max(1) as usize)
 }
 
-/// An id names a folder in the workspace: nothing that could lead out of
-/// it is one, whatever the agent was told to pass.
-fn is_id(id: &str) -> bool {
-    !id.is_empty() && !id.contains(['/', '\\', '.'])
-}
-
 /// What create_page, create_database and move_page say to both a page to
 /// go under and a folder.
 const PARENT_OR_FOLDER: &str =
@@ -169,7 +163,7 @@ const PARENT_OR_FOLDER: &str =
 /// says how to find one.
 fn folder_arg<'a>(ws: &Workspace, args: &'a Value) -> CmdResult<Option<&'a str>> {
     match optional(args, "folder") {
-        Some(id) if !is_id(id) || !ws.folder_exists(id) => Err(format!(
+        Some(id) if !ws.folder_exists(id) => Err(format!(
             "No folder has the id “{id}”. Find folders with list_folders."
         )),
         folder => Ok(folder),
@@ -190,7 +184,7 @@ fn new_page_folder<'a>(ws: &Workspace, args: &'a Value, parent: Option<&str>) ->
 
 /// What a page is; an id that isn't a page's says how to find one.
 fn page_kind(ws: &Workspace, id: &str) -> CmdResult<Kind> {
-    if !is_id(id) || !ws.page_exists(id) {
+    if !ws.page_exists(id) {
         return Err(format!(
             "No page has the id “{id}”. Find pages with search or list_pages."
         ));

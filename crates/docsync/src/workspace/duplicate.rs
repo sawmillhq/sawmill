@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use super::{PAGE_NAME, ROW_FIELD, Workspace, new_id, page_name, put_position, row_database};
 use crate::database_page::DatabasePage;
 use crate::error::IoContext;
-use crate::layout::{DATABASE_SCHEMA, PAGE_META, TEMP_SUFFIX};
+use crate::layout::{DATABASE_SCHEMA, PAGE_META, PAGES_DIR, TEMP_SUFFIX};
 use crate::skills::page_agent;
 use crate::{Error, Result};
 
@@ -155,16 +155,16 @@ impl Workspace {
 
     /// Copy page `from`'s folder (text, files) as page `to`, with `meta`.
     fn copy_page(&self, from: &str, to: &str, mut meta: Map<String, Value>) -> Result<()> {
-        copy_dir(&self.page_dir(from), &self.page_dir(to))?;
+        copy_dir(&self.page_dir(from)?, &self.page_dir(to)?)?;
         meta.insert("id".into(), to.into());
-        self.write_json(&self.page_dir(to).join(PAGE_META), &Value::Object(meta))
+        self.write_json(&self.page_dir(to)?.join(PAGE_META), &Value::Object(meta))
     }
 
     /// Copy database `from` as `to`; its relation columns to databases
     /// copied with it (`copies`) link to the copies.
     fn copy_database(&self, from: &str, to: &str, copies: &HashMap<String, String>) -> Result<()> {
-        copy_dir(&self.database_dir(from), &self.database_dir(to))?;
-        self.update_json(&self.database_dir(to).join(DATABASE_SCHEMA), |schema| {
+        copy_dir(&self.database_dir(from)?, &self.database_dir(to)?)?;
+        self.update_json(&self.database_dir(to)?.join(DATABASE_SCHEMA), |schema| {
             schema.insert("id".into(), to.into());
             if let Some(columns) = schema.get_mut("columns").and_then(Value::as_object_mut) {
                 for column in columns.values_mut() {
@@ -178,7 +178,7 @@ impl Workspace {
 
     fn page_error(&self, id: &str, message: &str) -> Error {
         Error::InvalidData {
-            path: self.page_dir(id).join(PAGE_META).display().to_string(),
+            path: format!("{PAGES_DIR}/{id}/{PAGE_META}"),
             message: message.into(),
         }
     }
@@ -268,7 +268,10 @@ mod tests {
         );
         assert_eq!(meta["parent"], Value::Null);
         assert_eq!(ws.read_body(&copy).unwrap(), "Some text ![](assets/a.png)");
-        assert_eq!(fs::read(ws.page_assets_dir(&copy).join("a.png")).unwrap(), b"png");
+        assert_eq!(
+            fs::read(ws.page_assets_dir(&copy).unwrap().join("a.png")).unwrap(),
+            b"png"
+        );
         let copied = children(&ws, &copy);
         assert_eq!(copied.len(), 1);
         assert_ne!(copied[0], under);
@@ -310,7 +313,7 @@ mod tests {
     fn a_skill_stays_its_agents() {
         let (_dir, ws) = ws();
         let skill = ws.create_page("Check", None).unwrap();
-        let path = ws.page_dir(&skill).join(PAGE_META);
+        let path = ws.page_dir(&skill).unwrap().join(PAGE_META);
         ws.update_json(&path, |meta| {
             meta.insert("agent".into(), "bot".into());
         })

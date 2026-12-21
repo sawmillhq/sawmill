@@ -173,7 +173,7 @@ impl Workspace {
         let mut schedules: HashMap<String, HashMap<String, String>> = HashMap::new();
 
         for agent in self.list_agents()? {
-            let skills_dir = self.agent_dir(&agent).join(AGENT_SKILLS);
+            let skills_dir = self.agent_dir(&agent)?.join(AGENT_SKILLS);
             for skill in list_ids(&skills_dir, Some(SKILL_FILE))? {
                 let dir = skills_dir.join(&skill);
                 let base = format!("{AGENTS_DIR}/{agent}/{AGENT_SKILLS}/{skill}");
@@ -267,7 +267,7 @@ impl Workspace {
             let rewritten =
                 rewrite_addresses(&notes, |link| Some(relative(&folder, &target(&folder, link)?)));
             if let Some(notes) = rewritten {
-                self.write_file(&self.agent_dir(&agent).join(AGENT_NOTES), notes.as_bytes())?;
+                self.write_file(&self.agent_dir(&agent)?.join(AGENT_NOTES), notes.as_bytes())?;
             }
             if let Some(ids) = schedules.get(&agent) {
                 self.rename_scheduled_skills(&agent, ids)?;
@@ -289,12 +289,12 @@ impl Workspace {
                 Some(relative(&new_folder, &to)).filter(|new| new != link)
             })
             .unwrap_or_else(|| page.body.clone());
-            let dir = self.page_dir(&page.id);
+            let dir = self.page_dir(&page.id)?;
             self.write_file(&dir.join(PAGE_BODY), body.as_bytes())?;
             self.write_json(&dir.join(PAGE_META), &page.meta)?;
         }
         for (page, name, source) in &assets {
-            let target = self.page_assets_dir(page).join(name);
+            let target = self.page_assets_dir(page)?.join(name);
             if !target.exists() {
                 let bytes = fs::read(source).at(source)?;
                 self.write_file(&target, &bytes)?;
@@ -320,7 +320,7 @@ impl Workspace {
     /// In `agent`'s manifest, a `schedule` entry's `skill` that names an
     /// old skill by its folder names its page.
     fn rename_scheduled_skills(&self, agent: &str, ids: &HashMap<String, String>) -> Result<()> {
-        let path = self.agent_dir(agent).join(AGENT_MANIFEST);
+        let path = self.agent_dir(agent)?.join(AGENT_MANIFEST);
         let Ok(manifest) = self.read_json(&path) else {
             return Ok(());
         };
@@ -398,7 +398,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let agent = ws.create_agent("Email", "").unwrap();
-        let skill = ws.agent_dir(&agent).join(AGENT_SKILLS).join("reply");
+        let skill = ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS).join("reply");
         ws.write_file(
             &skill.join(SKILL_FILE),
             b"---\nname: reply\ndescription: \"Answers mail\"\nmetadata:\n  title: \"Reply\"\n---\n\n\
@@ -415,6 +415,7 @@ mod tests {
         ws.write_file(&skill.join(".env"), b"SECRET=1").unwrap();
         ws.write_file(
             &ws.agent_dir(&agent)
+                .unwrap()
                 .join(AGENT_SKILLS)
                 .join("sort")
                 .join(SKILL_FILE),
@@ -471,7 +472,7 @@ mod tests {
             format!("Be kind. Back to [Reply](../{reply}/page.md).\n")
         );
         assert_eq!(
-            fs::read(ws.page_assets_dir(reply).join("template.txt")).unwrap(),
+            fs::read(ws.page_assets_dir(reply).unwrap().join("template.txt")).unwrap(),
             b"Dear ..."
         );
         assert_eq!(
@@ -492,7 +493,7 @@ mod tests {
         assert_eq!(manifest["schedule"][1]["skill"], "other");
 
         // The folder is gone but for what stays on this device.
-        let skills_dir = ws.agent_dir(&agent).join(AGENT_SKILLS);
+        let skills_dir = ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS);
         assert!(skills_dir.join("reply/.env").is_file());
         assert!(!skills_dir.join("reply/reference").exists());
         assert!(!skills_dir.join("sort").exists());
@@ -506,7 +507,11 @@ mod tests {
         let (_a, a, agent) = old_space();
         let (_b, b, _) = old_space();
         // The same space on another device: the same agent id.
-        fs::rename(b.agent_dir(&b.list_agents().unwrap()[0]), b.agent_dir(&agent)).unwrap();
+        fs::rename(
+            b.agent_dir(&b.list_agents().unwrap()[0]).unwrap(),
+            b.agent_dir(&agent).unwrap(),
+        )
+        .unwrap();
         a.move_skills_into_pages().unwrap();
         b.move_skills_into_pages().unwrap();
         let read = |ws: &Workspace| {
@@ -515,7 +520,7 @@ mod tests {
                 .unwrap()
                 .into_iter()
                 .map(|id| {
-                    let meta = fs::read_to_string(ws.page_dir(&id).join(PAGE_META)).unwrap();
+                    let meta = fs::read_to_string(ws.page_dir(&id).unwrap().join(PAGE_META)).unwrap();
                     (id.clone(), meta, ws.read_body(&id).unwrap())
                 })
                 .collect();
@@ -534,6 +539,7 @@ mod tests {
         // An older version wrote the folder again.
         ws.write_file(
             &ws.agent_dir(&agent)
+                .unwrap()
                 .join(AGENT_SKILLS)
                 .join("reply")
                 .join(SKILL_FILE),
@@ -544,6 +550,7 @@ mod tests {
         assert_eq!(ws.read_body(&reply).unwrap(), "Changed since.\n");
         assert!(
             !ws.agent_dir(&agent)
+                .unwrap()
                 .join(AGENT_SKILLS)
                 .join("reply")
                 .join(SKILL_FILE)

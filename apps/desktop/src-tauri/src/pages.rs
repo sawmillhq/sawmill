@@ -464,7 +464,7 @@ pub async fn set_page_icon(
         .change(&workspace, "set_page_icon", move |engine| {
             let ws = Workspace::new(engine.root());
             if let Some(icon) = &icon {
-                check_icon_in(&ws.page_assets_dir(&id), icon)?;
+                check_icon_in(&ws.page_assets_dir(&id).map_err(text)?, icon)?;
             }
             ws.set_page_icon(&id, icon.as_deref()).map_err(text)?;
             devlog::debug(

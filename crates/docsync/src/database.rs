@@ -346,10 +346,9 @@ pub fn columns_from_json(value: &Value) -> Vec<Column> {
                         Some((option.clone(), color.to_string()))
                     })
                     .collect(),
-                // An id names a folder: nothing that could lead out of the workspace.
                 database: col["database"]
                     .as_str()
-                    .filter(|db| !db.is_empty() && !db.contains(['/', '\\', '.']))
+                    .filter(|db| crate::layout::is_id(db))
                     .map(String::from),
                 finished: strings(&col["finished"]),
             })

@@ -600,7 +600,7 @@ mod tests {
         // deleted, and one manifest that can't be read just now.
         ws.remove_agent_secret(&id, "BANK_KEY").unwrap();
         ws.delete_agent(&gone).unwrap();
-        std::fs::write(ws.agent_dir(&unread).join("agent.json"), "<<<<<<<").unwrap();
+        std::fs::write(ws.agent_dir(&unread).unwrap().join("agent.json"), "<<<<<<<").unwrap();
         let listed = listed(&ws, Some(&store), &id).unwrap();
         assert_eq!(listed.len(), 1);
         assert!(listed[0].set);

@@ -64,7 +64,7 @@ impl Workspace {
 
     /// Edit a page's `database` field, refusing a page that isn't a database page.
     fn edit_database_field(&self, id: &str, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
-        let path = self.page_dir(id).join(PAGE_META);
+        let path = self.page_dir(id)?.join(PAGE_META);
         let mut failed = false;
         self.update_json(&path, |meta| {
             match meta.get_mut("database").and_then(Value::as_object_mut) {
@@ -129,11 +129,12 @@ impl Workspace {
             .map(|column| (column.id.clone(), column.to_json()))
             .collect();
         let schema = json!({ "id": id, "name": name, "columns": columns });
-        self.write_json(&self.database_dir(id).join(DATABASE_SCHEMA), &schema)
+        self.write_json(&self.database_dir(id)?.join(DATABASE_SCHEMA), &schema)
     }
 
     pub fn database_exists(&self, id: &str) -> bool {
-        self.database_dir(id).join(DATABASE_SCHEMA).is_file()
+        self.database_dir(id)
+            .is_ok_and(|dir| dir.join(DATABASE_SCHEMA).is_file())
     }
 
     pub fn list_databases(&self) -> Result<Vec<String>> {
@@ -142,7 +143,7 @@ impl Workspace {
 
     /// The database's schema.json as written.
     pub fn read_database_json(&self, id: &str) -> Result<Value> {
-        self.read_json(&self.database_dir(id).join(DATABASE_SCHEMA))
+        self.read_json(&self.database_dir(id)?.join(DATABASE_SCHEMA))
     }
 
     pub fn read_schema(&self, id: &str) -> Result<Schema> {
@@ -150,7 +151,7 @@ impl Workspace {
     }
 
     pub fn rename_database(&self, id: &str, name: &str) -> Result<()> {
-        self.update_json(&self.database_dir(id).join(DATABASE_SCHEMA), |schema| {
+        self.update_json(&self.database_dir(id)?.join(DATABASE_SCHEMA), |schema| {
             schema.insert("name".into(), name.into());
         })
     }
@@ -304,7 +305,7 @@ impl Workspace {
     /// list of names) to the current one first.
     pub(super) fn edit_columns(&self, db: &str, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
         let schema = self.read_schema(db)?;
-        self.update_json(&self.database_dir(db).join(DATABASE_SCHEMA), |value| {
+        self.update_json(&self.database_dir(db)?.join(DATABASE_SCHEMA), |value| {
             let columns = value.entry("columns").or_insert_with(|| json!({}));
             if !columns.is_object() {
                 *columns = schema.columns_json();
@@ -341,8 +342,8 @@ impl Workspace {
                 "edited": position as i64,
             },
         });
-        self.write_json(&self.page_dir(row).join(PAGE_META), &meta)?;
-        self.write_file(&self.page_dir(row).join(PAGE_BODY), b"")
+        self.write_json(&self.page_dir(row)?.join(PAGE_META), &meta)?;
+        self.write_file(&self.page_dir(row)?.join(PAGE_BODY), b"")
     }
 
     /// Whether `row` is a row of `db`.
@@ -378,7 +379,7 @@ impl Workspace {
         let meta = self.read_page_meta(row)?;
         if row_database(&meta) != Some(db) {
             return Err(Error::InvalidData {
-                path: self.page_dir(row).join(PAGE_META).display().to_string(),
+                path: self.page_dir(row)?.join(PAGE_META).display().to_string(),
                 message: format!("not a row of database {db}"),
             });
         }
@@ -390,7 +391,7 @@ impl Workspace {
     /// meta.json. Other views keep their order.
     pub fn set_row_view_position(&self, db: &str, row: &str, view: &str, position: f64) -> Result<()> {
         self.read_row(db, row)?;
-        self.update_json(&self.page_dir(row).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(row)?.join(PAGE_META), |meta| {
             object_field(object_field(meta, ROW_FIELD), "positions").insert(view.into(), json!(position));
         })
     }
@@ -434,7 +435,7 @@ impl Workspace {
 
     pub(super) fn schema_error(&self, db: &str, message: String) -> Error {
         Error::InvalidData {
-            path: self.database_dir(db).join(DATABASE_SCHEMA).display().to_string(),
+            path: format!("{DATABASES_DIR}/{db}/{DATABASE_SCHEMA}"),
             message,
         }
     }
@@ -446,9 +447,6 @@ impl Workspace {
 
     /// The database a page is a row of, if it is one.
     pub fn find_row(&self, row: &str) -> Option<String> {
-        if row.is_empty() || row.contains(['/', '\\', '.']) {
-            return None;
-        }
         let meta = self.read_page_meta(row).ok()?;
         row_database(&meta).map(str::to_string)
     }
@@ -458,7 +456,7 @@ impl Workspace {
         for row in self.list_rows(id)? {
             self.delete_page(&row)?;
         }
-        let dir = self.database_dir(id);
+        let dir = self.database_dir(id)?;
         fs::remove_dir_all(&dir).at(&dir)
     }
 }

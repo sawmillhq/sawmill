@@ -29,7 +29,7 @@ use crate::error::IoContext;
 use crate::layout::{FOLDER_FILE, FOLDERS_DIR, PAGE_META};
 use crate::skills::page_agent;
 use crate::tasks::is_task;
-use crate::workspace::{PAGE_ICON, list_ids, next_ms, page_icon, row_database};
+use crate::workspace::{PAGE_ICON, id_path, list_ids, next_ms, page_icon, row_database};
 use crate::{Error, Result, Workspace};
 
 /// The field of a top-level page's meta.json that names its folder.
@@ -61,7 +61,7 @@ impl Workspace {
         for id in list_ids(&self.root().join(FOLDERS_DIR), Some(FOLDER_FILE))? {
             // A hand-edited folder.json may not parse: the folder is still
             // there, so its pages stay in it.
-            let value = self.read_json(&self.folder_file(&id)).unwrap_or_default();
+            let value = self.read_json(&self.folder_file(&id)?).unwrap_or_default();
             folders.push(Folder {
                 name: value["name"].as_str().unwrap_or_default().to_string(),
                 icon: page_icon(&value).map(str::to_string),
@@ -79,7 +79,7 @@ impl Workspace {
     }
 
     pub fn folder_exists(&self, id: &str) -> bool {
-        self.folder_file(id).is_file()
+        self.folder_file(id).is_ok_and(|file| file.is_file())
     }
 
     /// Make a folder, after the ones there are. Returns its id.
@@ -114,7 +114,7 @@ impl Workspace {
     pub fn reorder_folders(&self, order: &[String]) -> Result<()> {
         for (index, id) in order.iter().enumerate() {
             let position = index as f64;
-            let now = self.read_json(&self.folder_file(id))?;
+            let now = self.read_json(&self.folder_file(id)?)?;
             if now["position"].as_f64() != Some(position) {
                 self.update_folder(id, |folder| {
                     folder.insert("position".into(), position.into());
@@ -128,7 +128,7 @@ impl Workspace {
     /// in it ([`crate::folders`]) goes with it, or moves elsewhere first.
     /// The last folder stays, as a workspace always has one.
     pub fn delete_folder(&self, id: &str) -> Result<()> {
-        let dir = self.root().join(FOLDERS_DIR).join(id);
+        let dir = self.folder_dir(id)?;
         if !self.folder_exists(id) {
             return Err(Error::InvalidState("the folder no longer exists".into()));
         }
@@ -142,7 +142,7 @@ impl Workspace {
         if !self.folder_exists(id) {
             return Err(Error::InvalidState("the folder no longer exists".into()));
         }
-        self.update_json(&self.folder_file(id), edit)
+        self.update_json(&self.folder_file(id)?, edit)
     }
 
     /// `name` trimmed, refused when it's empty.
@@ -150,7 +150,7 @@ impl Workspace {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::InvalidData {
-                path: self.folder_file(id).display().to_string(),
+                path: self.folder_file(id)?.display().to_string(),
                 message: "a folder's name can't be empty".into(),
             });
         }
@@ -160,19 +160,23 @@ impl Workspace {
     fn write_folder(&self, id: &str, name: &str, position: f64) -> Result<()> {
         let name = self.folder_name(id, name)?;
         self.write_json(
-            &self.folder_file(id),
+            &self.folder_file(id)?,
             &json!({ "id": id, "name": name, "position": position }),
         )
     }
 
-    fn folder_file(&self, id: &str) -> std::path::PathBuf {
-        self.root().join(FOLDERS_DIR).join(id).join(FOLDER_FILE)
+    fn folder_dir(&self, id: &str) -> Result<std::path::PathBuf> {
+        id_path(self.root().join(FOLDERS_DIR), id)
+    }
+
+    fn folder_file(&self, id: &str) -> Result<std::path::PathBuf> {
+        Ok(self.folder_dir(id)?.join(FOLDER_FILE))
     }
 
     /// Put a top-level page in `folder`; `None` takes it out of every
     /// folder, as a page under another one, a skill or a task is.
     pub fn set_page_folder(&self, id: &str, folder: Option<&str>) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             match folder {
                 Some(folder) => meta.insert(PAGE_FOLDER.into(), folder.into()),
                 None => meta.remove(PAGE_FOLDER),
@@ -207,7 +211,7 @@ impl Workspace {
         self.write_folder(&id, &name, 0.0)?;
         // The workspace's icon goes along when it's no file of its own.
         if let Some(icon) = self.icon().filter(|icon| !icon.contains('/')) {
-            self.update_json(&self.folder_file(&id), |folder| {
+            self.update_json(&self.folder_file(&id)?, |folder| {
                 folder.insert(PAGE_ICON.into(), icon.into());
             })?;
         }

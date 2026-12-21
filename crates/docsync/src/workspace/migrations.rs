@@ -26,7 +26,7 @@ impl Workspace {
             if meta.get(OLD_PAGE_NAME).is_none() {
                 continue;
             }
-            self.update_json(&self.page_dir(&id).join(PAGE_META), |meta| {
+            self.update_json(&self.page_dir(&id)?.join(PAGE_META), |meta| {
                 if let Some(title) = meta.remove(OLD_PAGE_NAME)
                     && !meta.get(PAGE_NAME).is_some_and(Value::is_string)
                 {
@@ -110,7 +110,7 @@ impl Workspace {
                 Value::Null => String::new(),
                 other => other.to_string(),
             };
-            self.update_json(&self.page_dir(&row).join(PAGE_META), |meta| {
+            self.update_json(&self.page_dir(&row)?.join(PAGE_META), |meta| {
                 meta.insert(PAGE_NAME.into(), title.into());
                 meta.remove(OLD_PAGE_NAME);
                 object_field(meta, "properties").remove(column);
@@ -127,7 +127,7 @@ impl Workspace {
     pub fn move_rows_into_pages(&self) -> Result<usize> {
         let mut moved = 0;
         for db in self.list_databases()? {
-            let dir = self.database_dir(&db).join(LEGACY_DATABASE_ROWS);
+            let dir = self.database_dir(&db)?.join(LEGACY_DATABASE_ROWS);
             for row in list_ids(&dir, None)? {
                 let json_path = dir.join(format!("{row}.json"));
                 let body_path = dir.join(format!("{row}.md"));
@@ -152,8 +152,8 @@ impl Workspace {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
                     Err(e) => return Err(e).at(&body_path),
                 };
-                self.write_file(&self.page_dir(&row).join(PAGE_BODY), body.as_bytes())?;
-                self.write_json(&self.page_dir(&row).join(PAGE_META), &meta)?;
+                self.write_file(&self.page_dir(&row)?.join(PAGE_BODY), body.as_bytes())?;
+                self.write_json(&self.page_dir(&row)?.join(PAGE_META), &meta)?;
                 if body_path.is_file() {
                     fs::remove_file(&body_path).at(&body_path)?;
                 }

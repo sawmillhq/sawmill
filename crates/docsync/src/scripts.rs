@@ -100,8 +100,8 @@ pub(crate) fn exclude_rules(held: &[HeldBack]) -> String {
 
 impl Workspace {
     /// Where agent `agent` keeps its code.
-    pub fn agent_scripts_dir(&self, agent: &str) -> PathBuf {
-        self.agent_dir(agent).join(AGENT_SCRIPTS)
+    pub fn agent_scripts_dir(&self, agent: &str) -> Result<PathBuf> {
+        Ok(self.agent_dir(agent)?.join(AGENT_SCRIPTS))
     }
 
     /// The files in every agent's scripts that stay on this device, by
@@ -109,7 +109,7 @@ impl Workspace {
     pub fn held_back_scripts(&self) -> Result<Vec<HeldBack>> {
         let mut held = Vec::new();
         for agent in self.list_agents()? {
-            let dir = self.agent_scripts_dir(&agent);
+            let dir = self.agent_scripts_dir(&agent)?;
             let top = format!("{AGENTS_DIR}/{agent}/{AGENT_SCRIPTS}");
             check_folder(&dir, &top, &mut held)?;
         }
@@ -300,7 +300,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let agent = ws.create_agent("Videos", "").unwrap();
-        let scripts = ws.agent_scripts_dir(&agent);
+        let scripts = ws.agent_scripts_dir(&agent).unwrap();
         fs::create_dir_all(scripts.join("stats/node_modules/big")).unwrap();
         fs::write(scripts.join("stats/main.py"), "print('hi')").unwrap();
         fs::write(scripts.join("stats/.env"), "TOKEN=1").unwrap();
@@ -315,8 +315,8 @@ mod tests {
         )
         .unwrap();
         // Not an agent's scripts: none of this applies.
-        fs::create_dir_all(ws.agent_dir(&agent).join(AGENT_SKILLS)).unwrap();
-        fs::write(ws.agent_dir(&agent).join(AGENT_SKILLS).join(".env"), "x").unwrap();
+        fs::create_dir_all(ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS)).unwrap();
+        fs::write(ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS).join(".env"), "x").unwrap();
 
         let top = format!("agents/{agent}/scripts/stats");
         assert_eq!(

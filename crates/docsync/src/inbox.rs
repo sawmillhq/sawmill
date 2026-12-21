@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 
-use crate::workspace::{Workspace, list_ids, new_id};
+use crate::workspace::{Workspace, id_path, list_ids, new_id};
 use crate::{Error, Result};
 
 pub const AGENT_INBOX: &str = "inbox";
@@ -296,7 +296,7 @@ impl Workspace {
     /// The agent's items, open and closed, the last updated first. Files
     /// that can't be read as one are left out.
     pub fn list_items(&self, agent: &str) -> Result<Vec<Item>> {
-        let ids = list_ids(&self.agent_dir(agent).join(AGENT_INBOX), None)?;
+        let ids = list_ids(&self.agent_dir(agent)?.join(AGENT_INBOX), None)?;
         let mut items: Vec<Item> = ids
             .iter()
             .filter_map(|id| self.read_item(agent, id).ok())
@@ -313,17 +313,10 @@ impl Workspace {
         Ok(items)
     }
 
-    /// An item's file. Its id can come from the window and names a file,
-    /// so only letters and digits will do.
-    fn item_path(&self, agent: &str, id: &str) -> Result<PathBuf> {
-        let path = self.agent_dir(agent).join(AGENT_INBOX).join(format!("{id}.json"));
-        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
-            return Err(Error::InvalidData {
-                path: path.display().to_string(),
-                message: format!("{id:?} can't be an item's id"),
-            });
-        }
-        Ok(path)
+    /// An item's file.
+    pub(crate) fn item_path(&self, agent: &str, id: &str) -> Result<PathBuf> {
+        let items = self.agent_dir(agent)?.join(AGENT_INBOX);
+        Ok(id_path(items, id)?.with_extension("json"))
     }
 }
 

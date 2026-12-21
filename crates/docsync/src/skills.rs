@@ -179,7 +179,7 @@ impl Workspace {
         }
         let id = new_id();
         let meta = json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_AGENT: agent });
-        self.write_json(&self.page_dir(&id).join(PAGE_META), &meta)?;
+        self.write_json(&self.page_dir(&id)?.join(PAGE_META), &meta)?;
         self.write_body(&id, instructions)?;
         Ok(id)
     }
@@ -226,7 +226,7 @@ impl Workspace {
     /// `None`.
     pub fn set_page_agent(&self, id: &str, agent: Option<&str>) -> Result<()> {
         self.update_json(
-            &self.page_dir(id).join(PAGE_META),
+            &self.page_dir(id)?.join(PAGE_META),
             |meta: &mut Map<String, Value>| {
                 match agent {
                     Some(agent) => meta.insert(PAGE_AGENT.into(), agent.into()),

@@ -37,7 +37,7 @@ use crate::agents;
 use crate::ai::device::{self, OnDevice};
 use crate::ai::models::{self, Asked, Choice};
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Request, Stop, Use};
-use crate::commands::{self, AppState, CmdResult};
+use crate::commands::{self, AppState, CmdResult, text};
 use crate::inbox;
 use crate::mcp::NEW_AGENT;
 use crate::tasks::{self, OnTask};
@@ -387,7 +387,7 @@ pub(crate) fn ask(
     // Making an agent is Sawyer's work, with what Sawyer may use.
     let device = match agent.as_deref() {
         None | Some(NEW_AGENT) => sawyer,
-        Some(agent) => Some(agents::device::on_device(&ws, agent)),
+        Some(agent) => Some(agents::device::on_device(&ws, agent).map_err(text)?),
     };
     // What the steps show files from.
     let places = device.clone();

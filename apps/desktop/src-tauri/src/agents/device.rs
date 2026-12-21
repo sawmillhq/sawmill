@@ -23,14 +23,15 @@ const HOME: &str = "work";
 /// What agent `id` may use here. Nothing set, or a file that can't be
 /// read, is nothing allowed.
 pub fn read(ws: &Workspace, id: &str) -> Access {
-    fs::read(ws.agent_device_dir(id).join(FILE))
+    ws.agent_device_dir(id)
         .ok()
+        .and_then(|dir| fs::read(dir.join(FILE)).ok())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
 
 fn write(ws: &Workspace, id: &str, access: &Access) -> std::io::Result<()> {
-    let dir = ws.agent_device_dir(id);
+    let dir = ws.agent_device_dir(id).map_err(std::io::Error::other)?;
     fs::create_dir_all(&dir)?;
     fs::write(
         dir.join(FILE),
@@ -39,12 +40,12 @@ fn write(ws: &Workspace, id: &str, access: &Access) -> std::io::Result<()> {
 }
 
 /// What a request for agent `id` gets on this device.
-pub fn on_device(ws: &Workspace, id: &str) -> OnDevice {
-    OnDevice {
-        scripts: Some(ws.agent_scripts_dir(id)),
+pub fn on_device(ws: &Workspace, id: &str) -> docsync::Result<OnDevice> {
+    Ok(OnDevice {
+        scripts: Some(ws.agent_scripts_dir(id)?),
         secrets: super::secrets::secrets(ws, id),
-        ..read(ws, id).on_device(ws.agent_device_dir(id).join(HOME))
-    }
+        ..read(ws, id).on_device(ws.agent_device_dir(id)?.join(HOME))
+    })
 }
 
 /// What agent `id` may use on this device, for its page.
@@ -105,9 +106,9 @@ mod tests {
         let (dir, id) = workspace();
         let ws = Workspace::new(dir.path());
         assert_eq!(read(&ws, &id), Access::default());
-        let device = on_device(&ws, &id);
+        let device = on_device(&ws, &id).unwrap();
         assert!(device.access.is_default());
-        assert_eq!(device.home, ws.agent_device_dir(&id).join(HOME));
+        assert_eq!(device.home, ws.agent_device_dir(&id).unwrap().join(HOME));
     }
 
     #[test]
@@ -126,8 +127,8 @@ mod tests {
         let ws = Workspace::new(dir.path());
         assert_eq!(read(&ws, &id), kept);
         // Never synced: it's in the device's own folder.
-        assert!(ws.agent_device_dir(&id).join(FILE).is_file());
-        assert_eq!(on_device(&ws, &id).access, kept);
+        assert!(ws.agent_device_dir(&id).unwrap().join(FILE).is_file());
+        assert_eq!(on_device(&ws, &id).unwrap().access, kept);
     }
 
     #[test]

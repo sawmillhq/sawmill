@@ -169,7 +169,7 @@ impl Workspace {
                 message: format!("there's no agent {agent:?}"),
             });
         }
-        let path = self.agent_dir(agent).join(crate::agent::AGENT_MANIFEST);
+        let path = self.agent_dir(agent)?.join(crate::agent::AGENT_MANIFEST);
         self.update_json(&path, |manifest: &mut Map<String, Value>| {
             let mut entries: Vec<Value> = manifest
                 .get(AGENT_SCHEDULE)

@@ -38,6 +38,19 @@ pub fn new_id() -> String {
         .collect()
 }
 
+/// `dir/<id>`, refused unless `id` is an id ([`layout::is_id`]). Ids
+/// also come from synced files, which anyone with the repository can write,
+/// so every path made from one is made here.
+pub(crate) fn id_path(dir: PathBuf, id: &str) -> Result<PathBuf> {
+    if !layout::is_id(id) {
+        return Err(Error::InvalidData {
+            path: dir.display().to_string(),
+            message: format!("{id:?} isn't an id"),
+        });
+    }
+    Ok(dir.join(id))
+}
+
 impl Workspace {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
@@ -217,17 +230,7 @@ impl Workspace {
     /// `people/<person>/favorites.json`. The id names a folder, so one that
     /// isn't plain letters and digits is refused.
     fn favorites_file(&self, person: &str) -> Result<PathBuf> {
-        if person.is_empty() || !person.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return Err(Error::InvalidData {
-                path: layout::PEOPLE_DIR.into(),
-                message: format!("\"{person}\" isn't a person's id"),
-            });
-        }
-        Ok(self
-            .root
-            .join(layout::PEOPLE_DIR)
-            .join(person)
-            .join(layout::PERSON_FAVORITES))
+        Ok(id_path(self.root.join(layout::PEOPLE_DIR), person)?.join(layout::PERSON_FAVORITES))
     }
 
     // ---- pages ---------------------------------------------------------
@@ -260,12 +263,12 @@ impl Workspace {
     /// Write a new page's files. Naming a folder is up to the caller: a
     /// task and a skill are in none.
     pub(crate) fn write_new_page(&self, id: &str, meta: &Value, body: &str) -> Result<()> {
-        self.write_json(&self.page_dir(id).join(PAGE_META), meta)?;
-        self.write_file(&self.page_dir(id).join(PAGE_BODY), body.as_bytes())
+        self.write_json(&self.page_dir(id)?.join(PAGE_META), meta)?;
+        self.write_file(&self.page_dir(id)?.join(PAGE_BODY), body.as_bytes())
     }
 
     pub fn page_exists(&self, id: &str) -> bool {
-        self.page_dir(id).join(PAGE_META).is_file()
+        self.page_dir(id).is_ok_and(|dir| dir.join(PAGE_META).is_file())
     }
 
     /// Every page, database rows included (see [`Workspace::find_row`]).
@@ -274,7 +277,7 @@ impl Workspace {
     }
 
     pub fn read_page_meta(&self, id: &str) -> Result<Value> {
-        self.read_json(&self.page_dir(id).join(PAGE_META))
+        self.read_json(&self.page_dir(id)?.join(PAGE_META))
     }
 
     /// Rename a page: its meta.json's `name` (a `title` from a hand edit
@@ -286,7 +289,7 @@ impl Workspace {
             .read_page_meta(id)
             .map(|meta| page_name(&meta).to_string())
             .unwrap_or_default();
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             meta.insert(PAGE_NAME.into(), title.into());
             meta.remove(OLD_PAGE_NAME);
             mark_edited(meta);
@@ -299,7 +302,7 @@ impl Workspace {
     /// there by hand: its meta.json's `position`. `None` removes it, and the
     /// page sorts by name after the ones that have one.
     pub fn set_page_position(&self, id: &str, position: Option<f64>) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             put_position(meta, position);
         })
     }
@@ -308,7 +311,7 @@ impl Workspace {
     /// one write. Under a parent it's in that page's folder, so it names
     /// none itself ([`crate::folders`]).
     pub fn move_page(&self, id: &str, parent: Option<&str>, position: Option<f64>) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             meta.insert("parent".into(), parent.into());
             if parent.is_some() {
                 meta.remove(crate::folders::PAGE_FOLDER);
@@ -321,7 +324,7 @@ impl Workspace {
     /// cell (see [`Workspace::set_cell`]), or a front matter field of
     /// another page, kept but not shown.
     pub fn set_page_property(&self, id: &str, key: &str, value: Value) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             object_field(meta, "properties").insert(key.into(), value);
             mark_edited(meta);
         })
@@ -329,7 +332,7 @@ impl Workspace {
 
     /// Remove a page's `properties.<key>`.
     pub fn clear_page_property(&self, id: &str, key: &str) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             object_field(meta, "properties").remove(key);
             mark_edited(meta);
         })
@@ -339,7 +342,7 @@ impl Workspace {
     /// `display` field of its meta.json. `None` removes the option, which
     /// means the default. Options merge one by one, like properties.
     pub fn set_page_display(&self, id: &str, key: &str, value: Option<Value>) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             let display = meta.entry("display").or_insert_with(|| json!({}));
             if !display.is_object() {
                 *display = json!({});
@@ -358,7 +361,7 @@ impl Workspace {
     /// A page's icon: `icon` in its meta.json (see [`page_icon`]). `None`
     /// removes it.
     pub fn set_page_icon(&self, id: &str, icon: Option<&str>) -> Result<()> {
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             match icon {
                 Some(icon) => meta.insert(PAGE_ICON.into(), icon.into()),
                 None => meta.remove(PAGE_ICON),
@@ -368,15 +371,15 @@ impl Workspace {
     }
 
     pub fn read_body(&self, id: &str) -> Result<String> {
-        let path = self.page_dir(id).join(PAGE_BODY);
+        let path = self.page_dir(id)?.join(PAGE_BODY);
         fs::read_to_string(&path).at(&path)
     }
 
     /// Write a page's text. A row's edited time changes with it.
     pub fn write_body(&self, id: &str, body: &str) -> Result<()> {
-        self.write_file(&self.page_dir(id).join(PAGE_BODY), body.as_bytes())?;
+        self.write_file(&self.page_dir(id)?.join(PAGE_BODY), body.as_bytes())?;
         if self.find_row(id).is_some() {
-            self.update_json(&self.page_dir(id).join(PAGE_META), mark_edited)?;
+            self.update_json(&self.page_dir(id)?.join(PAGE_META), mark_edited)?;
         }
         Ok(())
     }
@@ -406,7 +409,7 @@ impl Workspace {
         let Some(front) = front_matter::parse(&body) else {
             return Ok(false);
         };
-        self.update_json(&self.page_dir(id).join(PAGE_META), |meta| {
+        self.update_json(&self.page_dir(id)?.join(PAGE_META), |meta| {
             if let Some(title) = front.title {
                 meta.insert(PAGE_NAME.into(), title.into());
                 meta.remove(OLD_PAGE_NAME);
@@ -422,8 +425,8 @@ impl Workspace {
     }
 
     /// Where a page's attachments go: `pages/<id>/assets`.
-    pub fn page_assets_dir(&self, id: &str) -> PathBuf {
-        self.page_dir(id).join(layout::PAGE_ASSETS)
+    pub fn page_assets_dir(&self, id: &str) -> Result<PathBuf> {
+        Ok(self.page_dir(id)?.join(layout::PAGE_ASSETS))
     }
 
     /// Save `bytes` in the page's `assets/` as `name`, or as `name-2`,
@@ -431,7 +434,7 @@ impl Workspace {
     /// before the last `/` or `\\` is dropped. Returns the link to the file
     /// from the page's text (see [`layout::asset_link`]).
     pub fn add_page_asset(&self, id: &str, name: &str, bytes: &[u8]) -> Result<String> {
-        save_new_file(&self.page_assets_dir(id), name, bytes)
+        save_new_file(&self.page_assets_dir(id)?, name, bytes)
     }
 
     /// Delete the files in page `id`'s `assets/` that no page links to any
@@ -440,7 +443,7 @@ impl Workspace {
     /// [`layout::conflict_copy_path`]) stay. When in doubt a file stays: any
     /// mention of it keeps it, escaped or not.
     pub fn remove_unused_page_assets(&self, id: &str) -> Result<Vec<String>> {
-        let dir = self.page_assets_dir(id);
+        let dir = self.page_assets_dir(id)?;
         let entries = match fs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -491,18 +494,18 @@ impl Workspace {
     }
 
     pub fn delete_page(&self, id: &str) -> Result<()> {
-        let dir = self.page_dir(id);
+        let dir = self.page_dir(id)?;
         fs::remove_dir_all(&dir).at(&dir)
     }
 
     // ---- helpers -------------------------------------------------------
 
-    pub(crate) fn page_dir(&self, id: &str) -> PathBuf {
-        self.root.join(PAGES_DIR).join(id)
+    pub(crate) fn page_dir(&self, id: &str) -> Result<PathBuf> {
+        id_path(self.root.join(PAGES_DIR), id)
     }
 
-    pub(crate) fn database_dir(&self, id: &str) -> PathBuf {
-        self.root.join(DATABASES_DIR).join(id)
+    pub(crate) fn database_dir(&self, id: &str) -> Result<PathBuf> {
+        id_path(self.root.join(DATABASES_DIR), id)
     }
 
     pub(crate) fn read_json(&self, path: &Path) -> Result<Value> {

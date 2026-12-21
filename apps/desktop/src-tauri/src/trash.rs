@@ -201,4 +201,27 @@ mod tests {
         engine.restore_deleted(&listed.key).unwrap();
         assert_eq!(ws.read_body(&trip).unwrap(), "Pack light");
     }
+
+    #[test]
+    fn a_page_naming_a_database_outside_the_workspace_leaves_it_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("workspace");
+        let elsewhere = dir.path().join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(elsewhere.join("schema.json"), "{}").unwrap();
+        let git = Arc::new(crate::git::git());
+        let engine = SyncEngine::init(git, &root, SyncConfig::new("laptop"), Arc::new(SystemClock)).unwrap();
+        let ws = Workspace::new(&root);
+        ws.create_database("Tasks", &["Name"]).unwrap();
+        let page = ws.create_page("Odd", None).unwrap();
+        // As a merge or another person could write it.
+        let meta = root.join("pages").join(&page).join("meta.json");
+        let mut json: serde_json::Value = serde_json::from_slice(&std::fs::read(&meta).unwrap()).unwrap();
+        json["database"] = serde_json::json!({ "id": "../../elsewhere" });
+        std::fs::write(&meta, serde_json::to_vec(&json).unwrap()).unwrap();
+
+        move_to_trash(&engine, "Move a page to the Trash", |ws| tree::delete(ws, &page)).unwrap();
+        assert!(!ws.page_exists(&page));
+        assert!(elsewhere.join("schema.json").is_file());
+    }
 }

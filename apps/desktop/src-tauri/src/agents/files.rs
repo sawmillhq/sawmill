@@ -48,7 +48,7 @@ const GONE: &str = "This agent isn't in the workspace any more.";
 pub fn list(ws: &Workspace, id: &str) -> CmdResult<Vec<Entry>> {
     super::read(ws, id).ok_or(GONE)?;
     let mut entries = Vec::new();
-    walk(&ws.agent_dir(id), "", &mut entries).map_err(|e| e.to_string())?;
+    walk(&ws.agent_dir(id).map_err(|_| GONE)?, "", &mut entries).map_err(|e| e.to_string())?;
     Ok(entries)
 }
 
@@ -96,7 +96,7 @@ fn locate(ws: &Workspace, id: &str, path: &str) -> CmdResult<PathBuf> {
     if path.is_empty() || !relative.components().all(|c| matches!(c, Component::Normal(_))) {
         return Err("That file isn't in the agent's folder.".into());
     }
-    let mut file: PathBuf = ws.agent_dir(id);
+    let mut file: PathBuf = ws.agent_dir(id).map_err(|_| GONE)?;
     for part in relative.components() {
         file.push(part);
         let kind = fs::symlink_metadata(&file).map_err(|_| "That file isn't there any more.")?;
@@ -195,7 +195,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_agent("Coach", "").unwrap();
-        let home = ws.agent_dir(&id);
+        let home = ws.agent_dir(&id).unwrap();
         fs::create_dir_all(home.join("scripts/fetch/node_modules/left-pad")).unwrap();
         fs::write(home.join("scripts/fetch/main.py"), "print('hi')\n").unwrap();
         fs::write(home.join("scripts/fetch/node_modules/left-pad/index.js"), "").unwrap();
@@ -273,9 +273,12 @@ mod tests {
         }
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(dir.path().join("secret.txt"), ws.agent_dir(&id).join("link.txt"))
-                .unwrap();
-            std::os::unix::fs::symlink(dir.path(), ws.agent_dir(&id).join("outside")).unwrap();
+            std::os::unix::fs::symlink(
+                dir.path().join("secret.txt"),
+                ws.agent_dir(&id).unwrap().join("link.txt"),
+            )
+            .unwrap();
+            std::os::unix::fs::symlink(dir.path(), ws.agent_dir(&id).unwrap().join("outside")).unwrap();
             assert!(read(&ws, &id, "link.txt").is_err());
             assert!(read(&ws, &id, "outside/secret.txt").is_err());
             assert!(
