@@ -202,11 +202,15 @@ flowchart LR
 ```
 ````
 
-- The code shows only while the cursor is in the block, with the diagram
-  under it, drawn again as you type. A click on the diagram, or an arrow
-  key from the block above or below, goes to the code.
-- "Diagram" in the slash menu makes one; so does picking Mermaid as a code
-  block's language, or pasting Mermaid into a block without one.
+- A diagram shows either its drawing or its code. The button at its top
+  right (on hover) switches between them; a click on the drawing shows the
+  code too, with the cursor in it. Which one shows isn't saved: a page
+  opens with its drawings.
+- The arrow keys select a diagram showing its drawing as one block; Enter
+  then shows its code.
+- It has no language menu. "Diagram" in the slash menu makes one; so does
+  picking Mermaid as a code block's language, or pasting Mermaid into a
+  block without one. "Turn into" › Code makes it code again.
 - Code Mermaid can't read keeps the last diagram that worked, with the
   error under it.
 
@@ -221,7 +225,8 @@ $$
 $$
 ```
 
-- As a diagram's code, the TeX shows only while the cursor is in the block.
+- As with a diagram, it shows its drawing or its TeX, switched by its
+  button or a click on the drawing.
 - Typing `$$` at the start of an empty line makes one, as does "Equation"
   in the slash menu (or "Turn into" on a line, its text becoming the TeX).
 - Reads `$$…$$` alone on a line (in a paragraph of its own), written as above.

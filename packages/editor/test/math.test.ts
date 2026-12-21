@@ -197,25 +197,80 @@ describe("editing math in a line", () => {
 });
 
 describe("blocks drawn from their source", () => {
-  test("a block shows its source only while the cursor is in it", async () => {
-    await withEditor("Text\n\n$$\nx\n$$\n\n```mermaid\ngraph TD\n  A --> B\n```\n", (_editor, view) => {
-      const math = view.dom.querySelector(".page-math-block")!;
-      const diagram = view.dom.querySelector(".page-code-block.page-drawn")!;
-      expect(math.classList.contains("editing")).toBe(false);
-      expect(diagram.classList.contains("editing")).toBe(false);
-      // ↓ from the text goes into the block's source.
-      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));
-      view.endOfTextblock = () => true;
-      expect(press(view, "ArrowDown")).toBe(true);
+  const PAGE = "Text\n\n$$\nx\n$$\n\n```mermaid\ngraph TD\n  A --> B\n```\n\nEnd\n";
+  const blocks = (view: EditorView) => [...view.dom.querySelectorAll<HTMLElement>(".page-drawn")];
+  const showing = (view: EditorView) => blocks(view).map((b) => (b.classList.contains("showing-code") ? "code" : "drawing"));
+
+  test("a block shows its drawing; its button or a click on the drawing shows the code", async () => {
+    await withEditor(PAGE, (editor, view) => {
+      expect(showing(view)).toEqual(["drawing", "drawing"]);
+      const [math, diagram] = blocks(view);
+      // A diagram has no language menu, only its switch and the copy button.
+      expect(diagram!.querySelector(".page-code-language")).toBeNull();
+      const toggle = (block: HTMLElement) => block.querySelector<HTMLButtonElement>(".page-drawn-toggle")!;
+      expect(toggle(diagram!).title).toBe("Show code");
+
+      toggle(diagram!).click();
+      expect(showing(view)).toEqual(["drawing", "code"]);
+      expect(view.state.selection.$from.parent.textContent).toBe("graph TD\n  A --> B");
+      expect(toggle(diagram!).title).toBe("Show diagram");
+
+      math!.querySelector<HTMLElement>(".page-drawing")!.click();
+      expect(showing(view)).toEqual(["code", "code"]);
       expect(view.state.selection.$from.parent.type.name).toBe("math_block");
-      expect(math.classList.contains("editing")).toBe(true);
+
+      // Back to the drawing: the block is selected, as its code is hidden.
+      toggle(math!).click();
+      expect(showing(view)).toEqual(["drawing", "code"]);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      // None of it is part of the page.
+      expect(editor.dirty).toBe(false);
     });
   });
 
-  test("a code block in `mermaid` is a diagram", async () => {
+  test("arrow keys select a block showing its drawing whole; Enter opens its code", async () => {
+    await withEditor(PAGE, (_editor, view) => {
+      view.endOfTextblock = () => true;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));
+      expect(press(view, "ArrowDown")).toBe(true);
+      expect((view.state.selection as NodeSelection).node?.type.name).toBe("math_block");
+      expect(press(view, "ArrowDown")).toBe(true);
+      expect((view.state.selection as NodeSelection).node?.type.name).toBe("code_block");
+      expect(press(view, "ArrowDown")).toBe(true);
+      expect(view.state.selection.$from.parent.textContent).toBe("End");
+      expect(showing(view)).toEqual(["drawing", "drawing"]);
+
+      expect(press(view, "ArrowUp")).toBe(true);
+      expect(press(view, "Enter")).toBe(true);
+      expect(showing(view)).toEqual(["drawing", "code"]);
+      expect(view.state.selection.$from.parent.type.name).toBe("code_block");
+    });
+  });
+
+  test("a new block shows its code", async () => {
+    await withEditor("", (_editor, view) => {
+      typeKeys(view, "$$");
+      expect(showing(view)).toEqual(["code"]);
+    });
+  });
+
+  test("turned into code, a diagram stays code", async () => {
+    await withEditor("```mermaid\ngraph TD\n  A --> B\n```\n", (editor, view) => {
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+      editor.commands.setBlock("codeBlock");
+      typeKeys(view, "x");
+      view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+      expect(editor.save()).toBe("```text\ngxraph TD\n  A --> B\n```\n");
+    });
+  });
+
+  test("a code block in `mermaid` is a diagram, and back", async () => {
     await withEditor("```mermaid\ngraph TD\n  A --> B\n```\n", (_editor, view) => {
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
       expect(formatState(view.state).block).toBe("diagram");
+      view.dispatch(view.state.tr.setNodeAttribute(0, "language", "text"));
+      expect(blocks(view)).toEqual([]);
+      expect(view.dom.querySelector(".page-code-language")).not.toBeNull();
     });
   });
 });

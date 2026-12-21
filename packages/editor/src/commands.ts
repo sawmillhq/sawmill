@@ -284,7 +284,8 @@ export function createCommands(editor: Editor, images: Pick<ImageOptions, "addIm
         case "quote":
           return run(wrapInBlockquoteCommand.key);
         case "codeBlock":
-          return run(createCodeBlockCommand.key);
+          // A diagram made code is plain text, or detection would make it a diagram again.
+          return run(createCodeBlockCommand.key, blockFormatAt(v.state) === "diagram" ? "text" : "");
         case "diagram":
           return run(createCodeBlockCommand.key, "mermaid");
         case "equation":

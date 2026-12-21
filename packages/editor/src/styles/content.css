@@ -75,7 +75,8 @@
 .page-editor .page-code-block.menu-open .page-code-header,
 .page-editor .page-code-header:focus-within { opacity: 1; }
 .page-editor .page-code-language,
-.page-editor .page-code-copy {
+.page-editor .page-code-copy,
+.page-editor .page-drawn-toggle {
   font: 12px var(--page-font-ui);
   color: var(--page-muted);
   background: transparent;
@@ -85,9 +86,11 @@
   cursor: pointer;
 }
 .page-editor .page-code-language { display: flex; align-items: center; gap: 4px; padding: 0 6px; }
-.page-editor .page-code-copy { width: 24px; display: grid; place-items: center; padding: 0; }
+.page-editor .page-code-copy,
+.page-editor .page-drawn-toggle { width: 24px; display: grid; place-items: center; padding: 0; }
 .page-editor .page-code-language:hover,
 .page-editor .page-code-copy:hover,
+.page-editor .page-drawn-toggle:hover,
 .page-editor .menu-open .page-code-language { background: var(--page-menu-hover); color: var(--page-text); }
 .page-editor .page-code-copy.done { color: var(--page-hl-tag); }
 .page-editor .page-code-hint { color: var(--page-muted); opacity: 0.8; }

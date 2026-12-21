@@ -1,8 +1,8 @@
-/* Blocks drawn from their source (drawn.ts): math and Mermaid diagrams. The
-   source shows only while the cursor is in the block (`.editing`). */
+/* Blocks drawn from their source (drawn.ts): math and Mermaid diagrams. A
+   block shows its drawing, or its source as code (`.showing-code`). */
 
-.page-editor .page-drawn:not(.editing) > pre { display: none; }
-.page-editor .page-code-block:not(.page-drawn) > .page-diagram { display: none; }
+.page-editor .page-drawn:not(.showing-code) > pre,
+.page-editor .page-drawn.showing-code > .page-drawing { display: none; }
 
 .page-editor .page-drawing {
   padding: 8px 12px;
@@ -12,8 +12,7 @@
   cursor: pointer;
   transition: background 0.12s;
 }
-.page-editor .page-drawn:not(.editing) > .page-drawing:hover { background: var(--page-code-bg); }
-.page-editor .page-drawn.editing > .page-drawing { margin-top: 4px; }
+.page-editor .page-drawing:hover { background: var(--page-code-bg); }
 .page-editor.read-only .page-drawing { cursor: default; }
 .page-editor.read-only .page-drawn > .page-drawing:hover { background: none; }
 
@@ -31,7 +30,7 @@
 }
 
 /* Mermaid's colours, from the editor's, so diagrams follow light and dark. */
-.page-editor .page-diagram {
+.page-editor .page-diagram-block {
   --mermaid-fontFamily: var(--page-font);
   --mermaid-primaryColor: var(--page-code-bg);
   --mermaid-primaryTextColor: var(--page-text);

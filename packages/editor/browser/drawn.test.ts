@@ -1,6 +1,5 @@
-// Math and Mermaid diagrams as they're painted: the drawing shows, the source
-// is hidden until the cursor is in the block, and the field for inline math
-// opens under it. What's read and written is tested in jsdom (test/math.test.ts).
+// Math and Mermaid diagrams as they're painted: a block shows its drawing or
+// its code, and the field for inline math opens under it. What's read and written is tested in jsdom (test/math.test.ts).
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { box, line, markdown, openPage, start, stop } from "./harness.ts";
 
@@ -9,23 +8,35 @@ afterAll(stop);
 
 const PAGE = "Lens notes.\n\nText with $x^2$ in it.\n\n$$\n\\frac{a}{b}\n$$\n\n```mermaid\nflowchart LR\n  Load --> Drive\n```\n\nLast line.\n";
 
-test("blocks show their drawing, and their source only while the cursor is in them", async () => {
+test("a block shows its drawing or its code, switched by its button or a click on the drawing", async () => {
   const page = await openPage(PAGE);
   await page.locator(".page-diagram-svg svg").waitFor();
   await page.locator(".page-math-block .katex-display").waitFor();
-  const sources = page.locator(".page-drawn > pre");
-  expect(await sources.evaluateAll((pres) => pres.map((pre) => (pre as HTMLElement).offsetHeight))).toEqual([0, 0]);
+  const height = (selector: string) =>
+    page.locator(selector).evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetHeight));
+  expect(await height(".page-drawn > pre")).toEqual([0, 0]);
 
-  await page.locator(".page-diagram").click();
-  expect(await sources.nth(1).evaluate((pre) => (pre as HTMLElement).offsetHeight)).toBeGreaterThan(0);
+  // The switch shows on hover, at the top right.
+  const diagram = page.locator(".page-diagram-block");
+  await diagram.hover();
+  const toggle = diagram.locator(".page-drawn-toggle");
+  await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe("1");
+  expect((await box(toggle)).right).toBeGreaterThan((await box(diagram)).right - 80);
+  await toggle.click();
+  expect(await height(".page-diagram-block > pre")).not.toEqual([0]);
+  expect(await height(".page-diagram-block > .page-drawing")).toEqual([0]);
+
   await page.keyboard.type("\nDrive --> Shoot"); // Enter keeps the indentation
+  await toggle.click();
   await page.locator(".page-diagram-svg text", { hasText: "Shoot" }).waitFor();
-
-  // ↑ past the diagram's first line goes into the equation's source.
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
-  expect(await sources.nth(0).evaluate((pre) => (pre as HTMLElement).offsetHeight)).toBeGreaterThan(0);
-  expect(await sources.nth(1).evaluate((pre) => (pre as HTMLElement).offsetHeight)).toBe(0);
+  expect(await height(".page-diagram-block > pre")).toEqual([0]);
   expect(await markdown(page)).toContain("  Load --> Drive\n  Drive --> Shoot\n```");
+
+  // A click on the equation shows its TeX, with the cursor in it.
+  await page.locator(".page-math-block .page-drawing").click();
+  expect(await height(".page-math-block > pre")).not.toEqual([0]);
+  await page.keyboard.type("+c");
+  expect(await markdown(page)).toContain("\\frac{a}{b}+c\n$$");
 });
 
 test("a click on inline math opens its field under it", async () => {

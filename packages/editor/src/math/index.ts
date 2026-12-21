@@ -1,9 +1,8 @@
 // Math, written in TeX and drawn with KaTeX: `$…$` in a line of text, and a
 // block between `$$` lines. Both stay plain Markdown (syntax.ts).
 //
-// A block is a code-like text block: its TeX shows (and is edited as code)
-// while the cursor is in it, with the drawing under it; elsewhere only the
-// drawing shows (drawn.ts). Math in a line is one piece, like an image: a
+// A block is a code-like text block that shows its drawing or, switched with
+// the button on it or a click on the drawing, its TeX as code (drawn.ts). Math in a line is one piece, like an image: a
 // click on it, or Enter while it's selected, opens a field to edit its TeX.
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { InputRule, textblockTypeInputRule } from "@milkdown/kit/prose/inputrules";
@@ -313,13 +312,9 @@ const mathInlineView = $view(mathInlineSchema.node, () => (node, view, getPos, d
   new MathInlineView(node, view, getPos, decorations),
 );
 
-/** A block of math: its TeX as code, and the drawing under it. */
-const mathBlockView = $view(mathBlockSchema.node, () => (node, view, getPos) =>
-  new DrawnSource(node, view, getPos, {
-    className: "page-math-block",
-    draw: (element, text) => renderMath(element, text, true),
-    label: "Equation",
-  }),
+/** A block of math: its drawing, or its TeX as code. */
+const mathBlockView = $view(mathBlockSchema.node, () => (node, view, getPos, decorations) =>
+  new DrawnSource(node, view, getPos, decorations, { kind: "equation", draw: (element, tex) => renderMath(element, tex, true) }),
 );
 
 export const math: MilkdownPlugin[] = [
