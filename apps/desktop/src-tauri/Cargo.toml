@@ -26,6 +26,11 @@ getrandom = "0.4"
 keyring = "4"
 notify = "9"
 percent-encoding = "2"
+# The updater's client too. No default features, and rustls only for its
+# ring provider: the updater uses ring, and a second provider (aws-lc-rs)
+# would leave rustls unable to pick one (#372).
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "form", "json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -34,7 +39,6 @@ tauri-plugin-dialog = "2.9"
 tauri-plugin-opener = "2"
 tauri-plugin-updater = "2"
 trash = "5"
-ureq = { version = "3", features = ["json"] }
 
 [dev-dependencies]
 tempfile = "3"

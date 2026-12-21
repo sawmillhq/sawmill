@@ -1,8 +1,10 @@
 //! GitHub's REST API: the App's installations and the workspaces'
 //! repositories.
 
+use std::sync::LazyLock;
 use std::time::Duration;
 
+use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -12,13 +14,38 @@ use crate::devlog;
 
 const API: &str = "https://api.github.com";
 
-pub(super) fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .user_agent("Sawmill-Desktop")
-        .build()
-        .into()
+/// The one HTTP client for GitHub, kept for the whole run. It's blocking:
+/// use it on our `blocking` threads only, as reqwest panics when a blocking
+/// client is used or dropped inside an async task.
+pub(super) fn client() -> &'static Client {
+    static CLIENT: LazyLock<Client> = LazyLock::new(|| {
+        // reqwest wants rustls's process default; the updater installs the
+        // same one when it checks first. Fails only when one is installed.
+        #[expect(
+            deprecated,
+            reason = "ring lacks post-quantum key exchange, but it's the updater's provider too (#372)"
+        )]
+        let ring = rustls::crypto::ring::default_provider();
+        let _ = ring.install_default();
+        Client::builder()
+            .timeout(Duration::from_secs(20))
+            .user_agent("Sawmill-Desktop")
+            .build()
+            .expect("the HTTP client's settings are fixed")
+    });
+    &CLIENT
+}
+
+/// A request error with its causes, which say what actually went wrong
+/// (reqwest's own message only names the URL).
+pub(super) fn describe(e: &reqwest::Error) -> String {
+    let mut message = e.to_string();
+    let mut source = std::error::Error::source(e);
+    while let Some(cause) = source {
+        message.push_str(&format!(": {cause}"));
+        source = cause.source();
+    }
+    message
 }
 
 /// A failed API call: the HTTP status (0 when GitHub couldn't be reached)
@@ -55,43 +82,27 @@ fn api_with<T: serde::de::DeserializeOwned>(
     body: Option<serde_json::Value>,
     accept: &str,
 ) -> Result<T, ApiError> {
-    let unreachable = |e: ureq::Error| ApiError {
+    let unreachable = |e: reqwest::Error| ApiError {
         status: 0,
-        message: e.to_string(),
+        message: describe(&e),
     };
-    let url = format!("{API}{path}");
-    let agent = agent();
-    let auth = format!("Bearer {token}");
-    let body = body.unwrap_or(json!({}));
-    let mut response = match method {
-        "GET" => agent
-            .get(&url)
-            .header("Authorization", &auth)
-            .header("Accept", accept)
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .call(),
-        "DELETE" => agent
-            .delete(&url)
-            .header("Authorization", &auth)
-            .header("Accept", accept)
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .call(),
-        "PUT" => agent
-            .put(&url)
-            .header("Authorization", &auth)
-            .header("Accept", accept)
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .send_json(body),
-        _ => agent
-            .post(&url)
-            .header("Authorization", &auth)
-            .header("Accept", accept)
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .send_json(body),
+    let method = match method {
+        "GET" => reqwest::Method::GET,
+        "DELETE" => reqwest::Method::DELETE,
+        "PUT" => reqwest::Method::PUT,
+        _ => reqwest::Method::POST,
+    };
+    let mut request = client()
+        .request(method.clone(), format!("{API}{path}"))
+        .bearer_auth(token)
+        .header("Accept", accept)
+        .header("X-GitHub-Api-Version", "2022-11-28");
+    if method == reqwest::Method::PUT || method == reqwest::Method::POST {
+        request = request.json(&body.unwrap_or(json!({})));
     }
-    .map_err(unreachable)?;
+    let response = request.send().map_err(unreachable)?;
     let status = response.status().as_u16();
-    let text = response.body_mut().read_to_string().map_err(unreachable)?;
+    let text = response.text().map_err(unreachable)?;
     if !(200..300).contains(&status) {
         let message = serde_json::from_str::<serde_json::Value>(&text)
             .ok()
@@ -524,6 +535,20 @@ fn workspace_name(token: &str, full_name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// With two rustls providers built in, rustls can't pick one by itself
+    /// and the GitHub and update requests fail at run time (#372). The
+    /// updater brings `ring`, so nothing may bring `aws-lc-rs`.
+    #[test]
+    fn builds_in_one_tls_provider() {
+        let lock = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.lock")).unwrap();
+        let has = |name: &str| lock.lines().any(|l| l == format!("name = \"{name}\""));
+        assert!(has("ring"));
+        assert!(
+            !has("aws-lc-rs"),
+            "a dependency brings rustls's aws-lc-rs provider"
+        );
+    }
 
     #[test]
     fn tells_whose_a_repo_is() {

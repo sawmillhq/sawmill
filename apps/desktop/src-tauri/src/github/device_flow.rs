@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::CLIENT_ID;
 use super::account::{Account, GitHubUser, Tokens, set_account};
-use super::api::{agent, fetch_user};
+use super::api::{client, describe, fetch_user};
 use crate::devlog;
 use crate::util::now_ms;
 
@@ -28,13 +28,14 @@ pub struct DeviceCode {
 
 /// Ask GitHub for a code for the user to enter.
 pub fn start_device_flow() -> Result<DeviceCode, String> {
-    let mut response = agent()
+    let response = client()
         .post("https://github.com/login/device/code")
         .header("Accept", "application/json")
-        .send_form([("client_id", CLIENT_ID)])
-        .map_err(|e| format!("Couldn't reach GitHub: {e}"))?;
+        .form(&[("client_id", CLIENT_ID)])
+        .send()
+        .map_err(|e| format!("Couldn't reach GitHub: {}", describe(&e)))?;
     let status = response.status().as_u16();
-    let body = response.body_mut().read_to_string().map_err(|e| e.to_string())?;
+    let body = response.text().map_err(|e| describe(&e))?;
     if status != 200 {
         return Err(format!("GitHub refused to start signing in ({status}): {body}"));
     }
@@ -137,14 +138,13 @@ pub(super) fn interpret(response: TokenResponse, now: u64) -> TokenPoll {
 }
 
 pub(super) fn post_form(fields: &[(&str, &str)]) -> Result<TokenResponse, String> {
-    let mut response = agent()
+    client()
         .post("https://github.com/login/oauth/access_token")
         .header("Accept", "application/json")
-        .send_form(fields.iter().copied())
-        .map_err(|e| e.to_string())?;
-    response
-        .body_mut()
-        .read_json::<TokenResponse>()
+        .form(fields)
+        .send()
+        .map_err(|e| describe(&e))?
+        .json::<TokenResponse>()
         .map_err(|e| format!("Unexpected answer from GitHub: {e}"))
 }
 
