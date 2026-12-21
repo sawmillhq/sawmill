@@ -45,22 +45,25 @@ pub async fn add_page_asset(
     };
     let (page, agent) = (header("page").ok(), header("agent").ok());
     let (name, bytes) = (header("name")?, bytes.clone());
-    let (engine, edited) = state.engine(Path::new(&header("workspace")?))?;
-    blocking("add_page_asset", move || {
-        let (link, to) = match (&page, &agent) {
-            (Some(page), _) => (engine.add_page_asset(page, &name, &bytes), format!("page {page}")),
-            (None, Some(agent)) => (
-                engine.add_agent_asset(agent, &name, &bytes),
-                format!("agent {agent}"),
-            ),
-            (None, None) => (engine.add_workspace_asset(&name, &bytes), "the workspace".into()),
-        };
-        let link = link.map_err(text)?;
-        devlog::info("save", format!("Added {link} ({} bytes) to {to}", bytes.len()));
-        edited();
-        Ok(link)
-    })
-    .await
+    state
+        .change(
+            Path::new(&header("workspace")?),
+            "add_page_asset",
+            move |engine| {
+                let (link, to) = match (&page, &agent) {
+                    (Some(page), _) => (engine.add_page_asset(page, &name, &bytes), format!("page {page}")),
+                    (None, Some(agent)) => (
+                        engine.add_agent_asset(agent, &name, &bytes),
+                        format!("agent {agent}"),
+                    ),
+                    (None, None) => (engine.add_workspace_asset(&name, &bytes), "the workspace".into()),
+                };
+                let link = link.map_err(text)?;
+                devlog::info("save", format!("Added {link} ({} bytes) to {to}", bytes.len()));
+                Ok(link)
+            },
+        )
+        .await
 }
 
 /// Delete the files in page `id`'s `assets/` it no longer links to. The
@@ -72,6 +75,7 @@ pub async fn remove_unused_page_assets(
     workspace: PathBuf,
     id: String,
 ) -> CmdResult<()> {
+    // Not `state.change`: its worker is told only when files were removed.
     let (engine, edited) = state.engine(&workspace)?;
     blocking("remove_unused_page_assets", move || {
         let removed = engine.remove_unused_page_assets(&id).map_err(text)?;

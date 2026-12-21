@@ -155,6 +155,7 @@ pub async fn list_pages(state: State<'_, AppState>, workspace: PathBuf) -> CmdRe
 
 #[tauri::command]
 pub async fn read_page(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<Page> {
+    // Not `state.change`: it reads, and changes the page only when it has front matter.
     let (engine, edited) = state.engine(&workspace)?;
     blocking("read_page", move || {
         // Front matter written by another tool or an agent: the editor can't
@@ -197,6 +198,7 @@ pub async fn import_markdown(
     sources: Vec<PathBuf>,
     parent: Option<String>,
 ) -> CmdResult<ImportResult> {
+    // Not `state.change`: its worker is told only when pages came in.
     let (engine, edited) = state.engine(&workspace)?;
     blocking("import_markdown", move || {
         let report = engine
@@ -285,31 +287,34 @@ pub async fn write_page(
     base: String,
     body: String,
 ) -> CmdResult<WriteResult> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("write_page", move || {
-        let write = engine.write_page_body(&id, &base, &body).map_err(text)?;
-        edited();
-        match &write {
-            PageWrite::Written => devlog::debug("save", format!("Wrote page {id} ({} chars)", body.len())),
-            PageWrite::Merged { conflicts, .. } => devlog::info(
-                "save",
-                format!("Page {id} changed on disk since it was opened: merged both ({conflicts} conflicts)"),
-            ),
-            PageWrite::PageGone => {
-                devlog::warn("save", format!("Page {id} was deleted elsewhere; not written"))
+    state
+        .change(&workspace, "write_page", move |engine| {
+            let write = engine.write_page_body(&id, &base, &body).map_err(text)?;
+            match &write {
+                PageWrite::Written => {
+                    devlog::debug("save", format!("Wrote page {id} ({} chars)", body.len()))
+                }
+                PageWrite::Merged { conflicts, .. } => devlog::info(
+                    "save",
+                    format!(
+                        "Page {id} changed on disk since it was opened: merged both ({conflicts} conflicts)"
+                    ),
+                ),
+                PageWrite::PageGone => {
+                    devlog::warn("save", format!("Page {id} was deleted elsewhere; not written"))
+                }
             }
-        }
-        Ok(match write {
-            PageWrite::Written => WriteResult::Written {
-                conflicts: conflicts_in(&body),
-            },
-            PageWrite::Merged { .. } => WriteResult::Merged {
-                page: Box::new(read_page_from(&Workspace::new(engine.root()), &id)?),
-            },
-            PageWrite::PageGone => WriteResult::Gone,
+            Ok(match write {
+                PageWrite::Written => WriteResult::Written {
+                    conflicts: conflicts_in(&body),
+                },
+                PageWrite::Merged { .. } => WriteResult::Merged {
+                    page: Box::new(read_page_from(&Workspace::new(engine.root()), &id)?),
+                },
+                PageWrite::PageGone => WriteResult::Gone,
+            })
         })
-    })
-    .await
+        .await
 }
 
 #[tauri::command]
@@ -320,17 +325,16 @@ pub async fn create_page(
     parent: Option<String>,
     folder: Option<String>,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("create_page", move || {
-        let ws = Workspace::new(engine.root());
-        crate::folders::check_new_page(&ws, parent.as_deref(), folder.as_deref())?;
-        let id = ws.create_page(&title, parent.as_deref()).map_err(text)?;
-        crate::folders::put_new_page(&ws, &id, folder.as_deref())?;
-        devlog::info("app", format!("Created page {id}"));
-        edited();
-        Ok(id)
-    })
-    .await
+    state
+        .change(&workspace, "create_page", move |engine| {
+            let ws = Workspace::new(engine.root());
+            crate::folders::check_new_page(&ws, parent.as_deref(), folder.as_deref())?;
+            let id = ws.create_page(&title, parent.as_deref()).map_err(text)?;
+            crate::folders::put_new_page(&ws, &id, folder.as_deref())?;
+            devlog::info("app", format!("Created page {id}"));
+            Ok(id)
+        })
+        .await
 }
 
 /// Where a page is moved to in the sidebar: under `parent` (null: the top
@@ -356,27 +360,26 @@ pub async fn move_page(
     to: MoveTo,
     positions: std::collections::BTreeMap<String, Option<f64>>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("move_page", move || {
-        let owner = match (&to.agent, to.library) {
-            (Some(agent), false) => tree::Owner::Agent(agent),
-            (None, true) => tree::Owner::Library,
-            (None, false) => tree::Owner::Same,
-            (Some(_), true) => return Err("A page goes to an agent or to Library, not both.".into()),
-        };
-        tree::move_page(
-            &Workspace::new(engine.root()),
-            &id,
-            to.parent.as_deref(),
-            to.folder.as_deref(),
-            owner,
-            &positions,
-        )?;
-        devlog::info("app", format!("Moved page {id}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "move_page", move |engine| {
+            let owner = match (&to.agent, to.library) {
+                (Some(agent), false) => tree::Owner::Agent(agent),
+                (None, true) => tree::Owner::Library,
+                (None, false) => tree::Owner::Same,
+                (Some(_), true) => return Err("A page goes to an agent or to Library, not both.".into()),
+            };
+            tree::move_page(
+                &Workspace::new(engine.root()),
+                &id,
+                to.parent.as_deref(),
+                to.folder.as_deref(),
+                owner,
+                &positions,
+            )?;
+            devlog::info("app", format!("Moved page {id}"));
+            Ok(())
+        })
+        .await
 }
 
 #[tauri::command]
@@ -386,29 +389,27 @@ pub async fn rename_page(
     id: String,
     title: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("rename_page", move || {
-        // The links that read its old title follow (docsync::links).
-        page_properties::set_title(&Workspace::new(engine.root()), &id, &title)?;
-        devlog::debug("app", format!("Renamed page {id}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "rename_page", move |engine| {
+            // The links that read its old title follow (docsync::links).
+            page_properties::set_title(&Workspace::new(engine.root()), &id, &title)?;
+            devlog::debug("app", format!("Renamed page {id}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Duplicate a page with the pages inside it, and the databases only they
 /// show, next to it (`Workspace::duplicate_page`). Returns the copy's id.
 #[tauri::command]
 pub async fn duplicate_page(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("duplicate_page", move || {
-        let copy = Workspace::new(engine.root()).duplicate_page(&id).map_err(text)?;
-        devlog::info("app", format!("Duplicated page {id} as {copy}"));
-        edited();
-        Ok(copy)
-    })
-    .await
+    state
+        .change(&workspace, "duplicate_page", move |engine| {
+            let copy = Workspace::new(engine.root()).duplicate_page(&id).map_err(text)?;
+            devlog::info("app", format!("Duplicated page {id} as {copy}"));
+            Ok(copy)
+        })
+        .await
 }
 
 /// Change how a page is shown: `key` is "width" or "textSize", and `value`
@@ -424,19 +425,18 @@ pub async fn set_page_display(
     if let Some(value) = &value {
         check_display(&key, value)?;
     }
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_page_display", move || {
-        Workspace::new(engine.root())
-            .set_page_display(&id, &key, value.clone().map(serde_json::Value::from))
-            .map_err(text)?;
-        devlog::debug(
-            "app",
-            format!("Page {id}: {key} = {}", value.as_deref().unwrap_or("default")),
-        );
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_page_display", move |engine| {
+            Workspace::new(engine.root())
+                .set_page_display(&id, &key, value.clone().map(serde_json::Value::from))
+                .map_err(text)?;
+            devlog::debug(
+                "app",
+                format!("Page {id}: {key} = {}", value.as_deref().unwrap_or("default")),
+            );
+            Ok(())
+        })
+        .await
 }
 
 /// Refuse a display option that isn't one, or a value it can't take.
@@ -460,21 +460,20 @@ pub async fn set_page_icon(
     icon: Option<String>,
 ) -> CmdResult<()> {
     let icon = icon.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_page_icon", move || {
-        let ws = Workspace::new(engine.root());
-        if let Some(icon) = &icon {
-            check_icon_in(&ws.page_assets_dir(&id), icon)?;
-        }
-        ws.set_page_icon(&id, icon.as_deref()).map_err(text)?;
-        devlog::debug(
-            "app",
-            format!("Page {id}: icon {}", icon.as_deref().unwrap_or("removed")),
-        );
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_page_icon", move |engine| {
+            let ws = Workspace::new(engine.root());
+            if let Some(icon) = &icon {
+                check_icon_in(&ws.page_assets_dir(&id), icon)?;
+            }
+            ws.set_page_icon(&id, icon.as_deref()).map_err(text)?;
+            devlog::debug(
+                "app",
+                format!("Page {id}: icon {}", icon.as_deref().unwrap_or("removed")),
+            );
+            Ok(())
+        })
+        .await
 }
 
 /// An icon is an emoji (a few characters, no spaces), one of the Fluent UI
@@ -518,14 +517,13 @@ pub(crate) fn check_icon_in(assets: &Path, icon: &str) -> CmdResult<()> {
 /// takes its database with it, unless a page that stays shows it too.
 #[tauri::command]
 pub async fn delete_page(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("delete_page", move || {
-        let what = trash::move_to_trash(&engine, "Move a page to the Trash", |ws| tree::delete(ws, &id))?;
-        devlog::info("app", format!("Moved {what} to the Trash"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "delete_page", move |engine| {
+            let what = trash::move_to_trash(engine, "Move a page to the Trash", |ws| tree::delete(ws, &id))?;
+            devlog::info("app", format!("Moved {what} to the Trash"));
+            Ok(())
+        })
+        .await
 }
 
 /// Keep version `keep` of conflict block `index`, and return the page.
@@ -537,17 +535,16 @@ pub async fn resolve_conflict(
     index: usize,
     keep: usize,
 ) -> CmdResult<Page> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("resolve_conflict", move || {
-        engine.resolve_page_conflict(&id, index, keep).map_err(text)?;
-        devlog::info(
-            "app",
-            format!("Resolved conflict {index} on page {id}: kept version {keep}"),
-        );
-        edited();
-        read_page_from(&Workspace::new(engine.root()), &id)
-    })
-    .await
+    state
+        .change(&workspace, "resolve_conflict", move |engine| {
+            engine.resolve_page_conflict(&id, index, keep).map_err(text)?;
+            devlog::info(
+                "app",
+                format!("Resolved conflict {index} on page {id}: kept version {keep}"),
+            );
+            read_page_from(&Workspace::new(engine.root()), &id)
+        })
+        .await
 }
 
 #[cfg(test)]

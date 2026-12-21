@@ -95,14 +95,13 @@ pub async fn create_folder(
     workspace: PathBuf,
     name: String,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("create_folder", move || {
-        let id = Workspace::new(engine.root()).create_folder(&name).map_err(text)?;
-        devlog::info("app", format!("Created folder {id}"));
-        edited();
-        Ok(id)
-    })
-    .await
+    state
+        .change(&workspace, "create_folder", move |engine| {
+            let id = Workspace::new(engine.root()).create_folder(&name).map_err(text)?;
+            devlog::info("app", format!("Created folder {id}"));
+            Ok(id)
+        })
+        .await
 }
 
 #[tauri::command]
@@ -112,15 +111,14 @@ pub async fn rename_folder(
     id: String,
     name: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("rename_folder", move || {
-        Workspace::new(engine.root())
-            .rename_folder(&id, &name)
-            .map_err(text)?;
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "rename_folder", move |engine| {
+            Workspace::new(engine.root())
+                .rename_folder(&id, &name)
+                .map_err(text)?;
+            Ok(())
+        })
+        .await
 }
 
 /// An emoji or `fluent:<name>`; null removes it. A folder has no files of
@@ -138,15 +136,14 @@ pub async fn set_folder_icon(
             return Err("A folder's icon is an emoji or an icon, not an image.".into());
         }
     }
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_folder_icon", move || {
-        Workspace::new(engine.root())
-            .set_folder_icon(&id, icon.as_deref())
-            .map_err(text)?;
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_folder_icon", move |engine| {
+            Workspace::new(engine.root())
+                .set_folder_icon(&id, icon.as_deref())
+                .map_err(text)?;
+            Ok(())
+        })
+        .await
 }
 
 /// Put the folders in this order, by id.
@@ -156,30 +153,28 @@ pub async fn reorder_folders(
     workspace: PathBuf,
     order: Vec<String>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("reorder_folders", move || {
-        Workspace::new(engine.root())
-            .reorder_folders(&order)
-            .map_err(text)?;
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "reorder_folders", move |engine| {
+            Workspace::new(engine.root())
+                .reorder_folders(&order)
+                .map_err(text)?;
+            Ok(())
+        })
+        .await
 }
 
 /// Move a folder to the Trash, with its pages (see [`delete_with_pages`]).
 #[tauri::command]
 pub async fn delete_folder(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("delete_folder", move || {
-        let what = trash::move_to_trash(&engine, "Move a folder to the Trash", |ws| {
-            delete_with_pages(ws, &id)
-        })?;
-        devlog::info("app", format!("Moved {what} to the Trash"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "delete_folder", move |engine| {
+            let what = trash::move_to_trash(engine, "Move a folder to the Trash", |ws| {
+                delete_with_pages(ws, &id)
+            })?;
+            devlog::info("app", format!("Moved {what} to the Trash"));
+            Ok(())
+        })
+        .await
 }
 
 #[cfg(test)]

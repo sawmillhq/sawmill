@@ -431,13 +431,12 @@ pub async fn agent_add_secret(
     env: String,
     name: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_add_secret", move || {
-        add(&Workspace::new(engine.root()), &id, &env, &name)?;
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "agent_add_secret", move |engine| {
+            add(&Workspace::new(engine.root()), &id, &env, &name)?;
+            Ok(())
+        })
+        .await
 }
 
 /// Keep `secret` as agent `id`'s `env` in this device's keychain, in place
@@ -466,13 +465,11 @@ pub async fn agent_remove_secret(
     id: String,
     env: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_remove_secret", move || {
-        let removed = remove(&Workspace::new(engine.root()), store()?, &id, &env);
-        edited();
-        removed
-    })
-    .await
+    state
+        .change(&workspace, "agent_remove_secret", move |engine| {
+            remove(&Workspace::new(engine.root()), store()?, &id, &env)
+        })
+        .await
 }
 
 #[cfg(test)]

@@ -364,22 +364,21 @@ pub async fn task_start(
     title: String,
     scheduled: bool,
 ) -> CmdResult<OnTask> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("task_start", move || {
-        let by = match engine.writer().person_id {
-            _ if scheduled => By::Schedule(skill.clone()),
-            Some(person) => By::Person(person),
-            None => By::Schedule(skill.clone()),
-        };
-        let on = start(&Workspace::new(engine.root()), &agent, &skill, &title, &by)?;
-        devlog::debug(
-            "tasks",
-            format!("Started skill {skill} of agent {agent} as task {}", on.task),
-        );
-        edited();
-        Ok(on)
-    })
-    .await
+    state
+        .change(&workspace, "task_start", move |engine| {
+            let by = match engine.writer().person_id {
+                _ if scheduled => By::Schedule(skill.clone()),
+                Some(person) => By::Person(person),
+                None => By::Schedule(skill.clone()),
+            };
+            let on = start(&Workspace::new(engine.root()), &agent, &skill, &title, &by)?;
+            devlog::debug(
+                "tasks",
+                format!("Started skill {skill} of agent {agent} as task {}", on.task),
+            );
+            Ok(on)
+        })
+        .await
 }
 
 /// The person says step `step` of task `task` is done.
@@ -390,21 +389,20 @@ pub async fn task_done(
     task: String,
     step: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("task_done", move || {
-        let done = Done {
-            at: now_secs(),
-            by: engine.writer().person_id.map(By::Person),
-            result: String::new(),
-            pages: Vec::new(),
-        };
-        Workspace::new(engine.root())
-            .finish_step(&task, &step, &done)
-            .map_err(|_| "This task isn't in the workspace any more.")?;
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "task_done", move |engine| {
+            let done = Done {
+                at: now_secs(),
+                by: engine.writer().person_id.map(By::Person),
+                result: String::new(),
+                pages: Vec::new(),
+            };
+            Workspace::new(engine.root())
+                .finish_step(&task, &step, &done)
+                .map_err(|_| "This task isn't in the workspace any more.")?;
+            Ok(())
+        })
+        .await
 }
 
 /// The person changes the steps of task `task` (`edit`).
@@ -415,44 +413,41 @@ pub async fn task_edit(
     task: String,
     change: StepEdit,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("task_edit", move || {
-        let by = engine.writer().person_id.map(By::Person);
-        edit(&Workspace::new(engine.root()), &task, change, by)?;
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "task_edit", move |engine| {
+            let by = engine.writer().person_id.map(By::Person);
+            edit(&Workspace::new(engine.root()), &task, change, by)?;
+            Ok(())
+        })
+        .await
 }
 
 /// The person marks task `task` done (`finish`).
 #[tauri::command]
 pub async fn task_finish(state: State<'_, AppState>, workspace: PathBuf, task: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("task_finish", move || {
-        let by = engine.writer().person_id.map(By::Person);
-        finish(&Workspace::new(engine.root()), &task, by)?;
-        devlog::debug("tasks", format!("Marked task {task} done"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "task_finish", move |engine| {
+            let by = engine.writer().person_id.map(By::Person);
+            finish(&Workspace::new(engine.root()), &task, by)?;
+            devlog::debug("tasks", format!("Marked task {task} done"));
+            Ok(())
+        })
+        .await
 }
 
 /// The person opens task `task` again, which was marked done: its skipped
 /// steps are open again.
 #[tauri::command]
 pub async fn task_reopen(state: State<'_, AppState>, workspace: PathBuf, task: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("task_reopen", move || {
-        Workspace::new(engine.root())
-            .reopen_task(&task)
-            .map_err(|_| "This task isn't in the workspace any more.")?;
-        devlog::debug("tasks", format!("Opened task {task} again"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "task_reopen", move |engine| {
+            Workspace::new(engine.root())
+                .reopen_task(&task)
+                .map_err(|_| "This task isn't in the workspace any more.")?;
+            devlog::debug("tasks", format!("Opened task {task} again"));
+            Ok(())
+        })
+        .await
 }
 
 #[cfg(test)]

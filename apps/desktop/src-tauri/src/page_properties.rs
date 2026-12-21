@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tauri::State;
 
-use crate::commands::{AppState, CmdResult, blocking, text};
+use crate::commands::{AppState, CmdResult, text};
 use crate::databases::{
     ColumnInfo, Related, backlink_cells, backlink_columns, check_linked_database, check_title_change,
     clean_options, column_type, columns_info, name_of, related, write_cell,
@@ -143,14 +143,13 @@ pub async fn add_page_property(
     name: String,
     kind: String,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("add_page_property", move || {
-        let key = add(&Workspace::new(engine.root()), &id, &name, &kind)?;
-        devlog::debug("app", format!("Page {id}: added {kind} property {key}"));
-        edited();
-        Ok(key)
-    })
-    .await
+    state
+        .change(&workspace, "add_page_property", move |engine| {
+            let key = add(&Workspace::new(engine.root()), &id, &name, &kind)?;
+            devlog::debug("app", format!("Page {id}: added {kind} property {key}"));
+            Ok(key)
+        })
+        .await
 }
 
 /// Change a property; arguments left out (null) stay as they are.
@@ -176,14 +175,13 @@ pub async fn update_page_property(
         database,
         finished: None,
     };
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("update_page_property", move || {
-        update(&Workspace::new(engine.root()), &id, &key, &change)?;
-        devlog::debug("app", format!("Page {id}: changed property {key}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "update_page_property", move |engine| {
+            update(&Workspace::new(engine.root()), &id, &key, &change)?;
+            devlog::debug("app", format!("Page {id}: changed property {key}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Remove a property. On a row, that's its database's column, for every row.
@@ -194,14 +192,13 @@ pub async fn delete_page_property(
     id: String,
     key: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("delete_page_property", move || {
-        remove(&Workspace::new(engine.root()), &id, &key)?;
-        devlog::info("app", format!("Page {id}: removed property {key}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "delete_page_property", move |engine| {
+            remove(&Workspace::new(engine.root()), &id, &key)?;
+            devlog::info("app", format!("Page {id}: removed property {key}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Set a property's value; null empties it.
@@ -213,14 +210,13 @@ pub async fn set_page_property_value(
     key: String,
     value: Option<Value>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_page_property_value", move || {
-        set_value(&Workspace::new(engine.root()), &id, &key, value)?;
-        devlog::debug("app", format!("Page {id}: set property {key}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_page_property_value", move |engine| {
+            set_value(&Workspace::new(engine.root()), &id, &key, value)?;
+            devlog::debug("app", format!("Page {id}: set property {key}"));
+            Ok(())
+        })
+        .await
 }
 
 #[cfg(test)]

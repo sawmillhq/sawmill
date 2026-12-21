@@ -408,14 +408,13 @@ pub async fn create_database(
     workspace: PathBuf,
     name: String,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("create_database", move || {
-        let id = create(&Workspace::new(engine.root()), &name)?;
-        devlog::info("app", format!("Created database {id}"));
-        edited();
-        Ok(id)
-    })
-    .await
+    state
+        .change(&workspace, "create_database", move |engine| {
+            let id = create(&Workspace::new(engine.root()), &name)?;
+            devlog::info("app", format!("Created database {id}"));
+            Ok(id)
+        })
+        .await
 }
 
 #[tauri::command]
@@ -426,30 +425,28 @@ pub async fn rename_database(
     name: String,
 ) -> CmdResult<()> {
     let name = name_of(&name, "database")?;
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("rename_database", move || {
-        Workspace::new(engine.root())
-            .rename_database(&id, &name)
-            .map_err(text)?;
-        devlog::debug("app", format!("Renamed database {id}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "rename_database", move |engine| {
+            Workspace::new(engine.root())
+                .rename_database(&id, &name)
+                .map_err(text)?;
+            devlog::debug("app", format!("Renamed database {id}"));
+            Ok(())
+        })
+        .await
 }
 
 #[tauri::command]
 pub async fn delete_database(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("delete_database", move || {
-        trash::move_to_trash(&engine, "Move a database to the Trash", |ws| {
-            crate::tree::delete_database(ws, &id).map_err(text)
-        })?;
-        devlog::info("app", format!("Moved database {id} to the Trash"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "delete_database", move |engine| {
+            trash::move_to_trash(engine, "Move a database to the Trash", |ws| {
+                crate::tree::delete_database(ws, &id).map_err(text)
+            })?;
+            devlog::info("app", format!("Moved database {id} to the Trash"));
+            Ok(())
+        })
+        .await
 }
 
 #[tauri::command]
@@ -462,19 +459,18 @@ pub async fn add_column(
 ) -> CmdResult<String> {
     let name = name_of(&name, "column")?;
     let kind = column_type(&kind)?;
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("add_column", move || {
-        let id = Workspace::new(engine.root())
-            .add_column(&db, &name, kind)
-            .map_err(text)?;
-        devlog::debug(
-            "app",
-            format!("Database {db}: added {} column {id}", kind.as_str()),
-        );
-        edited();
-        Ok(id)
-    })
-    .await
+    state
+        .change(&workspace, "add_column", move |engine| {
+            let id = Workspace::new(engine.root())
+                .add_column(&db, &name, kind)
+                .map_err(text)?;
+            devlog::debug(
+                "app",
+                format!("Database {db}: added {} column {id}", kind.as_str()),
+            );
+            Ok(id)
+        })
+        .await
 }
 
 /// Change a column; arguments left out (null) stay as they are.
@@ -500,17 +496,16 @@ pub async fn update_column(
         database,
         finished: None,
     };
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("update_column", move || {
-        let ws = Workspace::new(engine.root());
-        check_title_change(&ws, &db, &column, Some(&change))?;
-        check_linked_database(&ws, &change)?;
-        ws.update_column(&db, &column, &change).map_err(text)?;
-        devlog::debug("app", format!("Database {db}: changed column {column}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "update_column", move |engine| {
+            let ws = Workspace::new(engine.root());
+            check_title_change(&ws, &db, &column, Some(&change))?;
+            check_linked_database(&ws, &change)?;
+            ws.update_column(&db, &column, &change).map_err(text)?;
+            devlog::debug("app", format!("Database {db}: changed column {column}"));
+            Ok(())
+        })
+        .await
 }
 
 #[tauri::command]
@@ -520,16 +515,15 @@ pub async fn delete_column(
     db: String,
     column: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("delete_column", move || {
-        let ws = Workspace::new(engine.root());
-        check_title_change(&ws, &db, &column, None)?;
-        ws.remove_column(&db, &column).map_err(text)?;
-        devlog::info("app", format!("Database {db}: removed column {column}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "delete_column", move |engine| {
+            let ws = Workspace::new(engine.root());
+            check_title_change(&ws, &db, &column, None)?;
+            ws.remove_column(&db, &column).map_err(text)?;
+            devlog::info("app", format!("Database {db}: removed column {column}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Rename a choice of a select or multi-select column everywhere, or
@@ -554,21 +548,20 @@ pub async fn change_option(
     option: String,
     to: Option<String>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("change_option", move || {
-        change_choice(
-            &Workspace::new(engine.root()),
-            &db,
-            &column,
-            &option,
-            to.as_deref(),
-        )?;
-        let did = if to.is_some() { "renamed" } else { "removed" };
-        devlog::debug("app", format!("Database {db}: {did} a choice of column {column}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "change_option", move |engine| {
+            change_choice(
+                &Workspace::new(engine.root()),
+                &db,
+                &column,
+                &option,
+                to.as_deref(),
+            )?;
+            let did = if to.is_some() { "renamed" } else { "removed" };
+            devlog::debug("app", format!("Database {db}: {did} a choice of column {column}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Give a choice a colour, or the one its place gives it with `None`.
@@ -581,35 +574,33 @@ pub async fn set_option_color(
     option: String,
     color: Option<String>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_option_color", move || {
-        Workspace::new(engine.root())
-            .set_option_color(&db, &column, &option, color.as_deref())
-            .map_err(text)?;
-        devlog::debug(
-            "app",
-            format!("Database {db}: coloured a choice of column {column}"),
-        );
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_option_color", move |engine| {
+            Workspace::new(engine.root())
+                .set_option_color(&db, &column, &option, color.as_deref())
+                .map_err(text)?;
+            devlog::debug(
+                "app",
+                format!("Database {db}: coloured a choice of column {column}"),
+            );
+            Ok(())
+        })
+        .await
 }
 
 #[tauri::command]
 pub async fn add_row(state: State<'_, AppState>, workspace: PathBuf, db: String) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("add_row", move || {
-        let ws = Workspace::new(engine.root());
-        if !ws.database_exists(&db) {
-            return Err("This database no longer exists.".into());
-        }
-        let id = ws.add_row(&db, Map::new()).map_err(text)?;
-        devlog::debug("app", format!("Database {db}: added row {id}"));
-        edited();
-        Ok(id)
-    })
-    .await
+    state
+        .change(&workspace, "add_row", move |engine| {
+            let ws = Workspace::new(engine.root());
+            if !ws.database_exists(&db) {
+                return Err("This database no longer exists.".into());
+            }
+            let id = ws.add_row(&db, Map::new()).map_err(text)?;
+            devlog::debug("app", format!("Database {db}: added row {id}"));
+            Ok(id)
+        })
+        .await
 }
 
 #[tauri::command]
@@ -621,14 +612,13 @@ pub async fn set_cell(
     column: String,
     value: Option<Value>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_cell", move || {
-        write_cell(&Workspace::new(engine.root()), &db, &row, &column, value)?;
-        devlog::debug("app", format!("Database {db}: set row {row}, column {column}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_cell", move |engine| {
+            write_cell(&Workspace::new(engine.root()), &db, &row, &column, value)?;
+            devlog::debug("app", format!("Database {db}: set row {row}, column {column}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Put rows at positions in a view ordered by hand: a card dropped between
@@ -663,17 +653,16 @@ pub async fn set_row_positions(
     view: String,
     positions: BTreeMap<String, f64>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_row_positions", move || {
-        write_row_positions(&Workspace::new(engine.root()), &db, &view, &positions)?;
-        devlog::debug(
-            "app",
-            format!("Database {db}: moved {} row(s) in view {view}", positions.len()),
-        );
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_row_positions", move |engine| {
+            write_row_positions(&Workspace::new(engine.root()), &db, &view, &positions)?;
+            devlog::debug(
+                "app",
+                format!("Database {db}: moved {} row(s) in view {view}", positions.len()),
+            );
+            Ok(())
+        })
+        .await
 }
 
 #[tauri::command]
@@ -683,16 +672,15 @@ pub async fn delete_row(
     db: String,
     row: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("delete_row", move || {
-        trash::move_to_trash(&engine, "Move a row to the Trash", |ws| {
-            crate::tree::delete_row(ws, &db, &row).map(drop).map_err(text)
-        })?;
-        devlog::debug("app", format!("Database {db}: moved row {row} to the Trash"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "delete_row", move |engine| {
+            trash::move_to_trash(engine, "Move a row to the Trash", |ws| {
+                crate::tree::delete_row(ws, &db, &row).map(drop).map_err(text)
+            })?;
+            devlog::debug("app", format!("Database {db}: moved row {row} to the Trash"));
+            Ok(())
+        })
+        .await
 }
 
 #[cfg(test)]
