@@ -1,7 +1,7 @@
 # Architecture
 
-How Sawmill is designed and built, as the code stands at commit `49da01b9`
-(2026-12-16). The architecture skill (`.agents/skills/architecture/`) keeps
+How Sawmill is designed and built, as the code stands at commit `2004b25e`
+(2026-12-21). The architecture skill (`.agents/skills/architecture/`) keeps
 it up to date. Details live in the design docs this page links to; this one
 is the map.
 
@@ -20,8 +20,8 @@ server, and that server commits each change in the agent's name.
 ## Concepts
 
 A **workspace** is one git repository, divided into **folders**; until
-2026-12-14 the product called it a **space**, and the Rust side still says
-`space` in places. A **person** is who edits, a **device** is
+2026-12-14 the product called it a **space** (old chats may still show an
+`update_space` step). A **person** is who edits, a **device** is
 an install of the app, and **Sawyer** is the built-in assistant (a chat
 with no agent).
 
@@ -47,6 +47,7 @@ classDiagram
     class Row {
         a Page with meta.row
         properties = cells
+        pages under it
     }
     class DatabasePage {
         a Page with meta.database
@@ -54,6 +55,7 @@ classDiagram
     }
     class Agent {
         agents/id/agent.json
+        secrets named, keep_finished
         notes.md
     }
     class Skill {
@@ -107,16 +109,18 @@ classDiagram
 | Page | `pages/<id>/meta.json` + `page.md` + `assets/` | `docsync::workspace`, `tree.rs` |
 | Folder | `folders/<id>/folder.json`; a top-level page's `meta.json` names it in `folder` | `docsync::folders`, `tree.rs`, `folders.rs` |
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
-| Row | a page whose `meta.json` has `row` | `page_properties.rs` |
+| Row | a page whose `meta.json` has `row`; like any page, it can hold pages | `page_properties.rs`, `tree.rs`, `RowPages.tsx` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
 | Agent, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
+| An agent's secrets | their names in `agent.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `agents/secrets.rs`, `SecretSettings.tsx` |
+| Keep time | `keep_finished` in `agent.json`: what an agent finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it | `docsync::keep`, `worker.rs` |
 | Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
-| Task | a page whose `meta.json` has `task`, with its steps; chats and Inbox items name it | `docsync::tasks`, `tasks.rs`, `activity.ts` |
-| Inbox item | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
+| Task | a page whose `meta.json` has `task`, with its steps (keyed by id); chats and Inbox items name it, and a chat can join one later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskSteps.ts`, `activity.ts` |
+| Inbox item, with its conversation | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
 | Person | `people/<id>/`, and the author of each commit | `docsync::Person`, `person.rs` |
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
-| Trash | read from the history, `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
+| Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
 | Chat | `.docsync/chats/`, device only | `chat.rs`, `chat.ts` |
 | AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
 
@@ -176,6 +180,9 @@ flowchart LR
   `workspaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
   one `Place` (`history.ts`: a page, an agent, the Inbox, Activity, a
   conversation), in tabs (`tabs.ts`), each with its own back and forward;
+  `mainPlace.ts` holds it and the moves that change it, and
+  `WindowDialogs.tsx` the dialogs over the workspace (search, Settings,
+  the Trash, …);
   `api.ts` wraps every command and event (the databases', agents' and
   AI's in `databaseApi.ts`, `agentApi.ts` and `aiApi.ts` beside it), and
   `workspaceApi(path)` / `useWorkspace()` scope them to one workspace. Logic sits in plain `.ts` files
@@ -188,13 +195,17 @@ flowchart LR
   `Session` per workspace on the device's list. A session is a `SyncEngine`, a
   `SyncWorker` thread that decides when to commit and sync, a folder
   watcher, and for a folder remote a second watcher on it. Commands run on
-  blocking threads, so the window never waits on git. `windows.rs` also
+  blocking threads, so the window never waits on git; one that changes a
+  workspace goes through `AppState::change` (`commands/mod.rs`), which
+  then tells its worker. `windows.rs` also
   keeps where each window was (`windows.json`), so they open again as they
   were after a restart.
 - **docsync** (`crates/docsync`): the format and the sync engine, with no
   Tauri in it. It talks to git only through the `GitBackend` trait
   (`LibGit`, libgit2 in the same process), and merges inside git's object
-  database before touching the working tree.
+  database before touching the working tree. In a folder remote it
+  combines the packs every publish adds (`engine/packs.rs`,
+  `git/libgit/packs.rs`).
 - **The MCP server**: the same program started as `sawmill mcp <folder>
   [--agent <id>|new]` (`mcp.rs`, `mcp/tools*.rs`). A separate process with
   no window: it opens its own `SyncEngine` and never syncs.
@@ -204,7 +215,9 @@ flowchart LR
   model and effort chosen for that kind of work in Settings › AI
   (`ai/models.rs`).
 - **GitHub** (`github/`): sign-in (browser with PKCE, or device flow), the
-  token in the keychain, and the REST calls for repositories. Git gets the
+  token in the keychain, and the REST calls for repositories, over
+  reqwest with rustls. Every HTTPS request, the updater's too, uses
+  aws-lc-rs, installed at startup (`util::install_tls_provider`). Git gets the
   token when GitHub asks for it, never in `.git/config`.
 - **Updater** (`updater.rs`): Tauri's updater plugin, release builds only.
 
@@ -213,16 +226,19 @@ flowchart LR
 | To change… | Look in |
 |---|---|
 | The file format, merging, sync, the Trash | `crates/docsync/src` (`engine/`, `merge.rs`, `json_merge.rs`, `text_merge.rs`, `workspace/`, `trash.rs`) |
+| Clearing what agents finished | `crates/docsync/src/keep.rs`, `src-tauri/src/worker.rs` |
 | How git is run | `crates/docsync/src/git/libgit.rs` (and `libgit/`), `apps/desktop/src-tauri/src/git.rs` (the app's, with the sign-in) |
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
 | Opening, creating, joining, moving a workspace | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
-| A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs` …); registered in `lib.rs` |
+| A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `tasks.rs`, `trash.rs` …); registered in `lib.rs`; `AppState` in `commands/mod.rs` |
+| Tasks and their steps | `crates/docsync/src/tasks.rs`, `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs`, `src/TaskView.tsx`, `src/TaskSteps.tsx` |
+| An agent's secrets | `crates/docsync/src/secrets.rs`, `src-tauri/src/agents/secrets.rs`, `src/SecretSettings.tsx` |
 | What an agent can do in a workspace | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device), `ai/models.rs` (model and effort) |
 | The windows, and where they open | `src-tauri/src/windows.rs`, `new_windows.rs` |
 | Opening a workspace in the terminal or the file manager | `src-tauri/src/terminal.rs`, `commands/workspace.rs` |
 | An agent's files in developer mode | `src-tauri/src/agents/files.rs` |
-| Tabs, back and forward, which mode shows | `src/tabs.ts`, `src/history.ts`, `src/modes.ts` |
+| Tabs, back and forward, which mode shows | `src/tabs.ts`, `src/history.ts`, `src/mainPlace.ts`, `src/modes.ts` |
 | The chat, agents' instructions, the Inbox | `chat.rs`, `agents.rs`, `inbox.rs` and the matching `.ts`/`.tsx` |
 | The page editor | `packages/editor/src` |
 | The window's layout and look | `apps/desktop/src/*.tsx`, `src/styles/`, `brand/` |
@@ -311,6 +327,8 @@ sequenceDiagram
 
 An Inbox item's conversation (`ItemChat`, in the item) asks the same way,
 through the same `answers`; a new chat's first question carries the item's id.
+A chat with an agent can be put on a task afterwards (`chat_join_task`,
+`chat/join.rs`).
 `show_page` is the one tool that reaches the window: the server writes
 `.docsync/show.json`, the app's watcher takes it and emits `show-page`.
 Answering an Inbox item (`inbox_answer`) writes the answer on the item,
@@ -336,7 +354,9 @@ then asks its agent through the same `chat::ask`.
 
 - **Per workspace, one worker thread** (`worker.rs`) gets messages over a
   channel: `Edited`, `FilesChanged`, `RemoteChanged`, `SyncNow`, `Focused`,
-  `Shown`, `Stop`. It is the only one that commits on a timer and syncs.
+  `Shown`, `Stop`. It is the only one that commits on a timer and syncs,
+  and after a sync, at most once an hour, it clears what agents finished
+  past their Keep time (`SyncEngine::clear_finished`), in a commit of its own.
 - **The sync lock** (`.git/docsync.lock`, a file lock) serialises
   everything that changes a workspace: the worker's commits and syncs, the
   window's writes and every MCP tool call, across processes. It isn't
