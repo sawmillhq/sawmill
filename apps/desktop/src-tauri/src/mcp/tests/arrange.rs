@@ -202,7 +202,7 @@ fn an_agent_moves_pages_in_the_sidebar() {
 #[test]
 fn an_agent_renames_the_workspace_and_sets_its_icon() {
     let mut agent = Agent::new();
-    let named = agent.ask("update_space", json!({ "name": " Studio ", "icon": "🎬" }));
+    let named = agent.ask("update_workspace", json!({ "name": " Studio ", "icon": "🎬" }));
     assert_eq!(named, json!({ "name": "Studio", "icon": "🎬" }));
     let ws = agent.ws();
     assert_eq!(ws.name().as_deref(), Some("Studio"));
@@ -210,10 +210,10 @@ fn an_agent_renames_the_workspace_and_sets_its_icon() {
         agent.history()[0],
         "Claude Code <claude-code@agents.invalid> | Rename the workspace to “Studio”"
     );
-    agent.ask("update_space", json!({ "icon": "" }));
+    agent.ask("update_workspace", json!({ "icon": "" }));
     assert_eq!(ws.icon(), None);
-    assert!(agent.call("update_space", json!({ "name": " " })).is_err());
-    assert!(agent.call("update_space", json!({})).is_err());
+    assert!(agent.call("update_workspace", json!({ "name": " " })).is_err());
+    assert!(agent.call("update_workspace", json!({})).is_err());
 }
 
 #[test]

@@ -169,7 +169,7 @@ fn speaks_the_protocol() {
             "query_database",
             "list_folders",
             "move_page",
-            "update_space",
+            "update_workspace",
             "delete_page",
             "list_trash",
             "restore_from_trash",
