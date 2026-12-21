@@ -1,7 +1,7 @@
 //! Walking the history for the commits that touch some paths, as
 //! `git log -- <paths>` does by default.
 
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use git2::{Commit, Delta, DiffOptions, Repository, Tree};
 
@@ -86,6 +86,9 @@ pub(super) fn path_history(
     Ok(commits.iter().map(commit_info).collect())
 }
 
+/// A commit's tree and its first parent's, if any.
+type Trees = (git2::Oid, Option<git2::Oid>);
+
 pub(super) fn deletions(repo: &Repository, until: &Oid, pathspecs: &[&str]) -> Result<Vec<Deletion>> {
     let specs: Vec<Pathspec> = pathspecs.iter().map(|spec| Pathspec::parse(spec)).collect();
     let matches = |path: &str| specs.iter().any(|spec| spec.matches(path));
@@ -110,20 +113,32 @@ pub(super) fn deletions(repo: &Repository, until: &Oid, pathspecs: &[&str]) -> R
             })
             .collect())
     };
+    // The files each pair of trees deleted, recorded while walking, so no
+    // commit is diffed twice.
+    let mut deleted: HashMap<Trees, Vec<(String, Oid)>> = HashMap::new();
     let commits = walk(repo, None, until, |tree, parent| {
-        Ok(!changes(tree, parent)?.is_empty())
+        let changes = changes(tree, parent)?;
+        let files: Vec<(String, Oid)> = changes
+            .iter()
+            .filter_map(|(path, deleted)| Some((path.clone(), from_git2((*deleted)?))))
+            .collect();
+        if !files.is_empty() {
+            deleted.insert((tree.id(), parent.map(Tree::id)), files);
+        }
+        Ok(!changes.is_empty())
     })?;
     let mut found = Vec::new();
     for commit in &commits {
-        let parent = commit.parents().next().map(|p| p.tree()).transpose()?;
-        let files: Vec<(String, Oid)> = changes(&commit.tree()?, parent.as_ref())?
-            .into_iter()
-            .filter_map(|(path, deleted)| Some((path, from_git2(deleted?))))
-            .collect();
-        if !files.is_empty() {
+        let parent = commit.parents().next().map(|p| p.tree_id());
+        // Not taken out: a page deleted, restored and deleted again gives
+        // two commits with the same trees.
+        if let Some(files) = deleted.get(&(commit.tree_id(), parent)) {
             let mut info = commit_info(commit);
             info.person_id = None;
-            found.push(Deletion { commit: info, files });
+            found.push(Deletion {
+                commit: info,
+                files: files.clone(),
+            });
         }
     }
     Ok(found)
@@ -225,5 +240,46 @@ mod tests {
         assert!(!Pathspec::parse("pages/abc").matches("pages/abcd/meta.json"));
         assert_eq!(Pathspec::parse(":(glob)pages/*/meta.json").prefix(), "pages");
         assert_eq!(Pathspec::parse(":(glob)*.md").prefix(), "");
+    }
+
+    #[test]
+    fn a_file_deleted_twice_the_same_way_is_two_deletions() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = Repository::init(dir.path()).unwrap();
+        let blob = repo.blob(b"{}").unwrap();
+        let tree = |with_page: bool| {
+            let mut page = repo.treebuilder(None).unwrap();
+            page.insert("meta.json", blob, 0o100644).unwrap();
+            let page = page.write().unwrap();
+            let mut pages = repo.treebuilder(None).unwrap();
+            pages.insert("other", page, 0o040000).unwrap();
+            if with_page {
+                pages.insert("page", page, 0o040000).unwrap();
+            }
+            let pages = pages.write().unwrap();
+            let mut root = repo.treebuilder(None).unwrap();
+            root.insert("pages", pages, 0o040000).unwrap();
+            repo.find_tree(root.write().unwrap()).unwrap()
+        };
+        let person = git2::Signature::new("A", "a@example.com", &git2::Time::new(1, 0)).unwrap();
+        let mut head: Option<git2::Oid> = None;
+        // Made, deleted, put back as it was, deleted again: the two
+        // deletions have the same trees.
+        for with_page in [true, false, true, false] {
+            let parents: Vec<Commit<'_>> = head.iter().map(|id| repo.find_commit(*id).unwrap()).collect();
+            let parents: Vec<&Commit<'_>> = parents.iter().collect();
+            head = Some(
+                repo.commit(None, &person, &person, "Change", &tree(with_page), &parents)
+                    .unwrap(),
+            );
+        }
+        let found = deletions(&repo, &from_git2(head.unwrap()), &["pages/page"]).unwrap();
+        assert_eq!(found.len(), 2, "{found:#?}");
+        for deletion in &found {
+            assert_eq!(
+                deletion.files,
+                [("pages/page/meta.json".to_string(), from_git2(blob))]
+            );
+        }
     }
 }

@@ -112,17 +112,19 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
 /// agent (`docs/agents-design.md`, "Skills"). Runs after [`normalize_parents`], so the
 /// parents make a tree.
 fn belong_to_agents(pages: &mut [PageSummary]) {
-    let skills: Vec<(String, String)> = pages
-        .iter()
-        .filter_map(|p| Some((p.id.clone(), p.agent.clone()?)))
-        .collect();
-    for (skill, agent) in skills {
-        let under: HashSet<String> = subtree(pages, &skill).into_iter().collect();
-        for page in pages
-            .iter_mut()
-            .filter(|p| p.kind != "row" && under.contains(&p.id))
-        {
-            page.agent.get_or_insert_with(|| agent.clone());
+    let children = children(pages);
+    // The first skill a page is under, in the pages' order.
+    let mut agents: HashMap<String, String> = HashMap::new();
+    for skill in pages.iter().filter(|p| p.agent.is_some()) {
+        for id in subtree_of(&children, &skill.id) {
+            agents
+                .entry(id)
+                .or_insert_with(|| skill.agent.clone().unwrap_or_default());
+        }
+    }
+    for page in pages.iter_mut().filter(|p| p.kind != "row") {
+        if let Some(agent) = agents.remove(&page.id) {
+            page.agent.get_or_insert(agent);
         }
     }
 }
@@ -280,12 +282,22 @@ pub fn move_page(
 /// rows themselves aren't included: they belong to their database, which
 /// goes or stays with the pages that show it.
 pub fn subtree(pages: &[PageSummary], id: &str) -> Vec<String> {
+    subtree_of(&children(pages), id)
+}
+
+/// The pages under each page, by its id.
+fn children(pages: &[PageSummary]) -> HashMap<&str, Vec<&PageSummary>> {
     let mut children: HashMap<&str, Vec<&PageSummary>> = HashMap::new();
     for page in pages {
         if let Some(parent) = &page.parent {
             children.entry(parent).or_default().push(page);
         }
     }
+    children
+}
+
+/// [`subtree`], from the pages under each page.
+fn subtree_of(children: &HashMap<&str, Vec<&PageSummary>>, id: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     fn visit<'a>(
@@ -305,7 +317,7 @@ pub fn subtree(pages: &[PageSummary], id: &str) -> Vec<String> {
             out.push(id.to_string());
         }
     }
-    visit(id, false, &children, &mut seen, &mut out);
+    visit(id, false, children, &mut seen, &mut out);
     out
 }
 
