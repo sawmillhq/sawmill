@@ -413,23 +413,23 @@ For the `architecture` skill:
   needs its marker file in the pathspecs of `trash::list` and a place in
   its `group`.
 
-- Every space on the device is open at once (`AppState::sessions`). A
+- Every workspace on the device is open at once (`AppState::sessions`). A
   command about one takes `workspace: PathBuf` (its folder, as
   `WorkspaceInfo.path` has it) and finds it with `state.engine(&workspace)`
   or `state.with(...)`; events about one carry it too. In the window, use
   `useWorkspace()` (workspace.ts) rather than `workspaceApi(path)` where a component
-  shows the open page's space: `WorkspaceContext` says which. A command with
+  shows the open page's workspace: `WorkspaceContext` says which. A command with
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`
   URLs as `?workspace=`.
-- A window shows one space (`windows.rs`), though every window lists all
+- A window shows one workspace (`windows.rs`), though every window lists all
   of them (`useWorkspaceLists`, for the switch's counts and the schedules):
   what it shows takes `current`, and the views below `WorkspaceView` take
   that workspace's lists, not records keyed by path. Places and tabs
-  carry no space; `readTabs` drops the one older saved tabs have. There can be
+  carry no workspace; `readTabs` drops the `space` field older saved tabs have. There can be
   several windows: an event for one window only goes out with `emit_to`
   and is heard with `listenHere` (api.ts), as `listen` alone hears what's
   sent to any window. A new window's label starts `workspace-`, which the
-  capability names; the window opened first runs every space's schedules.
+  capability names; the window opened first runs every workspace's schedules.
 - Only a top-level page of Library's tree names a folder (`folder` in
   its `meta.json`, `docsync::folders`): a page under another, a row, a
   task and a skill name none. `Workspace::create_page` and
@@ -649,7 +649,7 @@ For the `architecture` skill:
   chat its own (`chat_stop` stops it), the writing commands and "Try it"
   share `ai::ONCE` (`ai_stop`). In the window they live in `answers`
   (ChatPanel.tsx), not in the panel's state, so they outlast a remount
-  (the panel is keyed by space).
+  (the panel is keyed by workspace).
 - Mounting ChatPanel alone needs `WorkspaceContext` set and an alias for
   `@tauri-apps/api` too, and `<Dialogs />` beside it to see its questions.
   Alias only what the scratch file imports itself: the app's files find
