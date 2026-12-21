@@ -612,3 +612,85 @@
   font-size: 13px;
   color: var(--muted);
 }
+
+/* A person's picture, or their initial on their colour; an agent's icon (People.tsx). */
+.person-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  object-fit: cover;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+.person-avatar.agent {
+  background: var(--hover);
+  color: var(--muted);
+}
+
+.person-avatar.color-gray { color: var(--color-gray); background: var(--color-gray-bg); }
+.person-avatar.color-brown { color: var(--color-brown); background: var(--color-brown-bg); }
+.person-avatar.color-orange { color: var(--color-orange); background: var(--color-orange-bg); }
+.person-avatar.color-yellow { color: var(--color-yellow); background: var(--color-yellow-bg); }
+.person-avatar.color-green { color: var(--color-green); background: var(--color-green-bg); }
+.person-avatar.color-blue { color: var(--color-blue); background: var(--color-blue-bg); }
+.person-avatar.color-purple { color: var(--color-purple); background: var(--color-purple-bg); }
+.person-avatar.color-pink { color: var(--color-pink); background: var(--color-pink-bg); }
+.person-avatar.color-red { color: var(--color-red); background: var(--color-red-bg); }
+
+/* Settings › Workspace › People. */
+.people-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.people-name {
+  font-weight: 500;
+}
+
+.people-email {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Settings › Account: the profile's colour, one swatch per page colour. */
+.profile-colors {
+  display: flex;
+  gap: 6px;
+}
+
+.profile-color {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: box-shadow 0.12s ease;
+}
+
+.profile-color.selected {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+.profile-color.color-brown { background: var(--color-brown); }
+.profile-color.color-orange { background: var(--color-orange); }
+.profile-color.color-yellow { background: var(--color-yellow); }
+.profile-color.color-green { background: var(--color-green); }
+.profile-color.color-blue { background: var(--color-blue); }
+.profile-color.color-purple { background: var(--color-purple); }
+.profile-color.color-pink { background: var(--color-pink); }
+.profile-color.color-red { background: var(--color-red); }

@@ -25,7 +25,7 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use docsync::{Person, SyncEngine, SystemClock, Workspace, layout};
+use docsync::{SyncEngine, SystemClock, Workspace, layout};
 use serde_json::{Value, json};
 
 use crate::commands::text;
@@ -127,10 +127,9 @@ impl Server {
         let git = Arc::new(git::local_git());
         let engine =
             SyncEngine::open(git, root, session::sync_config(), Arc::new(SystemClock)).map_err(text)?;
-        engine.set_person(Some(Person::agent(UNNAMED_AGENT)));
-        Ok(Self {
-            tools: tools::Tools::new(engine, who),
-        })
+        let mut tools = tools::Tools::new(engine, who);
+        tools.sign_as(UNNAMED_AGENT);
+        Ok(Self { tools })
     }
 
     /// Work on `task`: reports go to it, and `finish` finishes its step.
@@ -184,8 +183,8 @@ impl Server {
             .map(person::clean_name)
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| UNNAMED_AGENT.to_string());
+        self.tools.sign_as(&name);
         let engine = self.tools.engine();
-        engine.set_person(Some(Person::agent(&name)));
         let wanted = params["protocolVersion"].as_str().unwrap_or_default();
         let version = PROTOCOL_VERSIONS
             .iter()

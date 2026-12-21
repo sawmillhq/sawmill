@@ -20,6 +20,8 @@ pages/<page-id>/assets/...          attachments
 databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"?, "database"?}}, "agent"?}
 folders/<folder-id>/folder.json     a folder of pages: {"id", "name", "icon"?, "position"}
 agents/<agent-id>/agent.json        an agent's manifest, with notes.md, runs/ and inbox/ beside it
+people/<person-id>/profile.json     a person's profile: {"name", "color"?, "email"?}
+people/<person-id>/picture.jpg      their picture, a small JPEG
 people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
 trash.json                          what was deleted forever: {"forgotten": {"<commit>:<folder>": <when, ms>}}
 .docsync/                           per-device state (where it syncs, AI chats, caches), git-ignored
@@ -158,19 +160,36 @@ deleted on one device while a file in it changed on another, it comes back
 whole. Its own tables are databases whose `schema.json` names it.
 
 What belongs to one person rather than to everyone is in `people/`, in a
-folder named by the person's id (see [Conflict rules](#conflict-rules)).
-For now that is their favorite pages (`Workspace::favorites`), which are
-theirs alone but kept in the workspace so that their other devices show the
-same ones. Each favorite is a field, the page's id, holding when it was
-added in milliseconds, which is also the order they show in: pages added
-on two devices merge, and one taken off on one device stays off. A page
-that was deleted stays in the list, unshown, and is a favorite again if it
-comes back. The list goes by the id, so it reaches another device only
-where the person's id is the same there: signed in to the same GitHub
-account, or in a Git repository with the same `user.email`, and not
-through a cloud folder without signing in. Signing in changes the id, and
-so starts an empty list. Older versions of the app leave the folder alone.
-Planned additions to the format: a person's profile, threads and tasks
+folder named by the person's id (see [Conflict rules](#conflict-rules)),
+`docsync::people`:
+
+- **Their profile,** `profile.json`: a name, one of the page colours and,
+  only where they give one, an email, which everyone with the workspace
+  can read. Each field merges on its own, so a name changed on one device
+  and a colour on another both stay. Commits by the person go by the
+  profile's name as it is when they're made (`SyncEngine::author`), so a
+  name changed on another device is used from the next sync on.
+- **Their picture,** `picture.jpg`: a JPEG of at most 96 KB, made 256
+  pixels square in the window before it's saved (`picture.ts`), since git
+  keeps every version of it, on every device.
+- **Their favorite pages,** `favorites.json`, theirs alone but kept in the
+  workspace so their other devices show the same ones. Each favorite is a
+  field, the page's id, holding when it was added in milliseconds, which is
+  also the order they show in: pages added on two devices merge, and one
+  taken off on one device stays off. A page that was deleted stays in the
+  list, unshown, and is a favorite again if it comes back.
+
+The app gives each workspace the person's profile when it opens it, from
+what the device keeps: the name chosen in Settings (or GitHub's, or Git's
+`user.name`), the colour chosen there (or one from the id) and a copy of
+the picture. Changing the profile in Settings changes it in every
+workspace on the device. A person without any name has no profile, and
+their commits are by the device, as before.
+
+An agent's profile is its `agent.json`: `Workspace::people` lists the
+agents after the people, by their ids, which their commits carry too (see
+[Edits by an AI agent](#edits-by-an-ai-agent)). Older versions of the app
+leave `people/` alone. Planned additions: threads and tasks
 ([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
 
 A page, database or agent exists only if its `meta.json`, `schema.json`
@@ -267,24 +286,29 @@ Commits from before devices were recorded name only the person.
 
 Each name comes with an id where one is known, and "You" is decided by id,
 so two people or devices with the same name are never mixed up. A person's
-id is ours, not a Git host's, and each commit records it in a `Person-Id:`
-trailer (`docsync::Person`), which merges read back. The desktop app decides
-it (`apps/desktop/src-tauri/src/person.rs`):
+id is ours: random, never a Git host's or an email's, so it stays when they
+sign in or change their email. Each commit records it in a `Person-Id:`
+trailer (`docsync::Person`), which merges read back. The desktop app
+decides it (`apps/desktop/src-tauri/src/person.rs`):
 
-- Signed in (to GitHub, for now), we know who you are: the id is derived
-  from the account's no-reply address, in every workspace, whether it's
-  kept in a Git repository or synced through a cloud folder.
-- Otherwise, in a workspace kept in a Git repository (any URL), it's
-  derived from Git's own `user.email`, the email commits go by there.
-- Otherwise, as through a cloud folder such as Dropbox, persons aren't
-  linked: the id is the app install's own, made once, and commits carry a
-  placeholder email (`<id>@people.invalid`).
+- Each device belongs to one person, whose id it keeps in its
+  `settings.json`. A new install starts a new person.
+- A person's second device joins them by choosing them among the people
+  of a workspace (Settings › Account, "On another device?"). What the
+  device kept under the person it was before (its favorites) is merged
+  into theirs, and that person's folder goes (`Workspace::merge_person`).
+- A device from before random ids settles on the id it used then, once it
+  knows who is signed in: made from the GitHub account's no-reply address
+  when signed in, else from Git's `user.email`, else the install's own. So
+  the devices that were linked by an email stay linked. The others become
+  its former ids, merged as above.
 
-The same email gives the same id on every device, so a person's devices are
-linked, without the email itself appearing in pages.
+The email a commit is by is still where it goes: the GitHub account's
+no-reply address, Git's `user.email` in a workspace kept in a Git
+repository, or else a placeholder (`<id>@people.invalid`), so no real
+email lands in a cloud folder.
 
-The person's name is a setting (Settings › Account), filled in from the
-GitHub account or Git's `user.name` until changed. With no name at all,
+The person's name is their profile's (above). With no name at all,
 commits are by the device, as before. A device's id is the desktop
 app's id for its install, recorded in the committer email
 (`SyncConfig::device_id`), so it survives renaming the device. Names are
@@ -322,7 +346,10 @@ agent (`Person::agent`). Each tool call that changes something is one
 
 The commit's author is the agent, at an address no person or device has
 (`<slug>@agents.invalid`, e.g. `claude-code@agents.invalid`), so the history
-shows which changes an AI made. Its committer is the device, as always. In a
+shows which changes an AI made. An agent of the workspace (`sawmill mcp
+--agent <id>`) commits under its own name and with its id as the
+`Person-Id`, as a person does, so its edits show like anyone's; a client
+working for no agent goes by the name it gives itself, without an id. Its committer is the device, as always. In a
 conflict block the agent's version is labelled like a person's: "Claude
 Code (Laptop)".
 

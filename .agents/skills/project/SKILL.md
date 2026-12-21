@@ -404,6 +404,11 @@ For the `architecture` skill:
   inside `SyncEngine::edit`, which commits exactly that change in its own
   name. Writing through `Workspace` alone leaves the files for the app to
   commit as the person's.
+- Who the device's person is lives in a global (`person.rs`), which tests
+  leave unsettled: then `people::set_up` (run when a workspace opens, and
+  by `refresh_person`) writes no profile. A test that settles it
+  (`person::settle`, `join`) would give every workspace the other tests
+  open a profile, so try that flow in a throwaway test run on its own.
 - An id becomes a path only through `docsync::workspace::id_path` (and
   the helpers on it: `page_dir`, `agent_dir`, `run_path`…), which refuses
   what isn't an id (`layout::is_id`). Ids also come from synced files, so

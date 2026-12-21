@@ -662,6 +662,52 @@ fn its_changes_are_committed_in_its_name() {
 }
 
 #[test]
+fn an_agent_of_the_workspace_commits_as_itself_with_its_id() {
+    let mut agent =
+        Agent::working_for(|ws| For::Agent(ws.create_agent("Mail triage", "Sorts the mail").unwrap()));
+    let id = agent.ws().list_agents().unwrap()[0].clone();
+    agent.ask("create_page", json!({ "title": "Plan", "text": "One.\n" }));
+    let out = std::process::Command::new("git")
+        .current_dir(agent.root())
+        .args([
+            "log",
+            "-1",
+            "--format=%an <%ae>|%(trailers:key=Person-Id,valueonly)",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        format!("Mail triage <mail-triage@agents.invalid>|{id}"),
+        "not the client's name: the agent's, as a person's would be"
+    );
+    // Listed among the people, under that id.
+    let profile = agent.ws().profile(&id).unwrap();
+    assert!(profile.is_agent);
+    assert_eq!(profile.name, "Mail triage");
+}
+
+#[test]
+fn a_new_agent_commits_as_itself_once_it_is_made() {
+    let mut agent = Agent::working_for(|_| For::NewAgent);
+    let made = agent.ask(
+        "create_agent",
+        json!({ "name": "Scout", "description": "Looks around" }),
+    );
+    agent.ask("create_page", json!({ "title": "Notes", "text": "Hi.\n" }));
+    let history = agent.history();
+    assert!(
+        history[0].starts_with("Scout <scout@agents.invalid> | Create page"),
+        "{history:?}"
+    );
+    assert!(
+        history[1].starts_with("Claude Code <claude-code@agents.invalid> | Create agent"),
+        "{history:?}"
+    );
+    assert!(made["id"].is_string());
+}
+
+#[test]
 fn shows_a_page_in_the_app_when_it_is_open_on_the_workspace() {
     let mut agent = Agent::new();
     let page = agent.ask("create_page", json!({"title": "Roadmap"}))["id"]

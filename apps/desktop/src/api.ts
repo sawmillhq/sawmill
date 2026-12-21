@@ -16,6 +16,22 @@ export type * from "./aiApi.ts";
 export type * from "./databaseApi.ts";
 export { aiApi } from "./aiApi.ts";
 
+/** Someone who edits a workspace: a person, by their profile, or an agent (people.rs). */
+export interface PersonInfo {
+  id: string;
+  name: string;
+  /** One of the page colours by name (`blue`); none for an agent. */
+  color: string | null;
+  email: string | null;
+  /** Their picture's path in the workspace (`fileUrl`, pageAssets.ts). */
+  picture: string | null;
+  /** An agent's icon. */
+  agentIcon: string | null;
+  isAgent: boolean;
+  /** The person on this device. */
+  you: boolean;
+}
+
 export interface WorkspaceInfo {
   path: string;
   name: string;
@@ -372,10 +388,14 @@ export const api = {
   /** Rename this device, in every workspace on it. An empty name goes back to the computer's own. */
   setDeviceName: (name: string) => invoke<void>("set_device_name", { name }),
   /**
-   * The name new edits are by, on every workspace on this device. An empty
-   * one goes back to the name from GitHub or Git.
+   * Change the profile of the person on this device, in every workspace on it.
+   * A field left out stays; an empty name goes back to the one from GitHub or
+   * Git, an empty colour or email removes it.
    */
-  setPersonName: (name: string) => invoke<void>("set_person_name", { name }),
+  setProfile: (change: { name?: string; color?: string; email?: string }) => invoke<void>("set_profile", change),
+  /** The person's picture, in every workspace on this device: a small JPEG (`squarePicture`, picture.ts), or null to take it away. */
+  setProfilePicture: async (jpeg: Blob | null) =>
+    invoke<void>("set_profile_picture", new Uint8Array(jpeg ? await jpeg.arrayBuffer() : new ArrayBuffer(0))),
   /** Known workspaces, in the sidebar's order, with what's open. */
   listWorkspaces: () => invoke<WorkspaceEntry[]>("list_workspaces"),
   /** Add a page to this person's favorites in a workspace, on all their devices, or take it off them. */
@@ -459,6 +479,10 @@ function makeWorkspaceApi(workspace: string) {
     workspace,
     /** The workspace, read fresh: a sync may have renamed it. */
     workspaceInfo: () => call<WorkspaceInfo>("workspace_info"),
+    /** Everyone with a profile here, by name, then the agents. */
+    people: () => call<PersonInfo[]>("people_list"),
+    /** This device belongs to person `id` from now on, someone already here: made on another of their devices. */
+    joinPerson: (id: string) => call<void>("join_person", { id }),
     showWorkspaceFolder: () => call<void>("show_workspace_folder"),
     /** A new window of the device's terminal, in the workspace's folder. */
     openWorkspaceTerminal: () => call<void>("open_workspace_terminal"),

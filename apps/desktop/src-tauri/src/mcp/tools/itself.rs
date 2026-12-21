@@ -166,6 +166,8 @@ impl Tools {
             edit.workspace().create_agent(name, description).map_err(text)
         })?;
         self.who = For::Agent(id.clone());
+        // Its edits from now on are its own.
+        self.sign();
         Ok(json!({ "id": id }))
     }
 

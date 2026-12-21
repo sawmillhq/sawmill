@@ -49,9 +49,22 @@ impl AppState {
         }
     }
 
+    /// Who this device's person is, or their profile, changed: new commits
+    /// are by them, and each workspace gets their profile.
+    pub fn people_changed(&self) {
+        self.each(Session::refresh_person);
+    }
+
     pub fn window_focused(&self) {
         for session in self.sessions.lock().unwrap().iter() {
             session.worker.focused();
+        }
+    }
+
+    /// Run `f` on every open workspace.
+    pub(crate) fn each(&self, mut f: impl FnMut(&Session)) {
+        for session in self.sessions.lock().unwrap().iter() {
+            f(session);
         }
     }
 
@@ -193,33 +206,65 @@ pub(crate) fn update_settings(app: &AppHandle, change: impl FnOnce(&mut AppSetti
 }
 
 /// At startup: the names the user chose for this device and themselves,
-/// this install's person id (made on first start), and Git's own identity.
+/// this install's own id (made on first start), the person the device
+/// belongs to, and Git's own identity.
 pub fn load_identity(app: &AppHandle) {
-    let mut settings = load_settings(app);
+    let settings = load_settings(app);
     session::set_device_name(settings.device_name.as_deref());
-    let local_id = match settings.person_id.clone() {
-        Some(id) => id,
+    let (local_id, person) = match settings.person_id.clone() {
+        Some(id) => (id, settings.person.clone()),
+        // A new install belongs to a new person.
         None => {
             let id = person::new_local_id();
-            update_settings(app, |s| s.person_id = Some(id.clone()));
-            settings.person_id = Some(id.clone());
-            id
+            update_settings(app, |s| {
+                s.person_id = Some(id.clone());
+                s.person = Some(id.clone());
+            });
+            (id.clone(), Some(id))
         }
     };
-    person::load(settings.person_name, local_id);
+    let picture = app
+        .path()
+        .app_config_dir()
+        .map(|dir| dir.join(PERSON_PICTURE))
+        .unwrap_or_default();
+    person::load(
+        person::Saved {
+            name: settings.person_name,
+            local_id,
+            person,
+            former: settings.former_people,
+            color: settings.person_color,
+        },
+        picture,
+    );
     person::load_git_identity();
 }
 
-/// Choose the name new edits are by, on every workspace on this device. An
-/// empty one goes back to the name from GitHub or Git.
-#[tauri::command]
-pub async fn set_person_name(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<()> {
-    let kept = person::set_name(&name, crate::github::user().as_ref());
-    update_settings(&app, |s| s.person_name = kept);
-    for session in state.sessions.lock().unwrap().iter() {
-        session.refresh_person();
+/// Where this device keeps a copy of the person's picture, in the app's
+/// config folder.
+const PERSON_PICTURE: &str = "person-picture.jpg";
+
+/// After an update from before persons had random ids: once the sign-in is
+/// read, settle on the id the device went by (see `person::settle`).
+pub fn settle_person(app: AppHandle) {
+    if person::settled() {
+        return;
     }
-    Ok(())
+    std::thread::spawn(move || {
+        crate::github::wait_until_read();
+        let Some((id, former)) = person::settle(crate::github::known_user().as_ref()) else {
+            return;
+        };
+        devlog::info("app", format!("This device belongs to person {id}"));
+        update_settings(&app, |s| {
+            s.person = Some(id);
+            s.former_people = former;
+        });
+        app.state::<AppState>().people_changed();
+        // Who edits here changed: windows read their workspace again.
+        let _ = app.emit("account-changed", ());
+    });
 }
 
 /// Rename this device, for every workspace on it: the name shown with the

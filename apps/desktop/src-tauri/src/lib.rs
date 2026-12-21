@@ -20,6 +20,7 @@ mod new_windows;
 mod page_assets;
 mod page_properties;
 mod pages;
+mod people;
 mod person;
 mod search;
 mod session;
@@ -121,6 +122,7 @@ pub fn run() {
                 handle.state::<commands::AppState>().account_changed();
                 let _ = handle.emit("account-changed", ());
             });
+            commands::settle_person(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -158,7 +160,10 @@ pub fn run() {
             commands::rename_workspace,
             commands::set_workspace_icon,
             commands::set_device_name,
-            commands::set_person_name,
+            people::people_list,
+            people::set_profile,
+            people::set_profile_picture,
+            people::join_person,
             commands::close_workspace,
             commands::list_workspaces,
             commands::forget_workspace,

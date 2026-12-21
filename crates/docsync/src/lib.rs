@@ -25,6 +25,7 @@ pub mod keep;
 pub mod layout;
 pub mod links;
 mod merge;
+pub mod people;
 pub mod schedule;
 pub mod scripts;
 pub mod secrets;

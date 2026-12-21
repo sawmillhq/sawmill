@@ -173,10 +173,8 @@ impl Session {
         if let Some(cloud) = &info.inside_cloud {
             devlog::warn("cloud", format!("The workspace's folder is inside {cloud}"));
         }
-        engine.set_person(crate::person::person(
-            crate::github::known_user().as_ref(),
-            crate::person::linked(settings.remote.as_deref()),
-        ));
+        // What it writes is committed with the first sync.
+        crate::people::set_up(&engine, settings.remote.as_deref());
         let engine = Arc::new(engine);
         let show_page = events.page_shower();
         let worker = SyncWorker::start(
@@ -295,14 +293,19 @@ impl Session {
         Ok(self.info())
     }
 
-    /// Work out again who new commits are by (see `person.rs`): after
-    /// signing in or out, changing the name, or moving the workspace
-    /// between a Git repository and a cloud folder.
+    /// Work out again who new commits are by, and give the workspace their
+    /// profile (see `people::set_up`): after signing in or out, a change to
+    /// who the person is, or moving the workspace between a Git repository
+    /// and a cloud folder.
     pub fn refresh_person(&self) {
-        self.engine.set_person(crate::person::person(
-            crate::github::known_user().as_ref(),
-            crate::person::linked(self.info.remote.as_deref()),
-        ));
+        if crate::people::set_up(&self.engine, self.info.remote.as_deref()) {
+            self.worker.edit_notifier()();
+        }
+    }
+
+    /// Where the workspace syncs with, if anywhere.
+    pub fn remote(&self) -> Option<&str> {
+        self.info.remote.as_deref()
     }
 
     /// This device was renamed (see [`set_device_name`]): new commits and

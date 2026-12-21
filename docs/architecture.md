@@ -75,6 +75,8 @@ classDiagram
         not written yet
     }
     class Person {
+        people/id/profile.json
+        people/id/picture.jpg
         people/id/favorites.json
         Person-Id commit trailer
     }
@@ -118,7 +120,7 @@ classDiagram
 | Task | a page whose `meta.json` has `task`, with its steps (keyed by id); chats and Inbox items name it, and a chat can join one later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskSteps.ts`, `activity.ts` |
 | Inbox item, with its conversation | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
-| Person | `people/<id>/`, and the author of each commit | `docsync::Person`, `person.rs` |
+| Person | `people/<id>/` (profile, picture, favorites), and the author and `Person-Id` of each commit; the device's person in `settings.json` | `docsync::people`, `docsync::Person`, `person.rs`, `people.rs`, `People.tsx` |
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
 | Chat | `.docsync/chats/`, device only | `chat.rs`, `chat.ts` |
@@ -342,7 +344,7 @@ then asks its agent through the same `chat::ask`.
 | History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
 | Remote, device id for folder remotes | `.docsync/app.json` | no | `session/device.rs`, `session/remote.rs` |
 | Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
-| Workspaces on this device, device and person name, connected AI and its models, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs`, `ai/models.rs` |
+| Workspaces on this device, device name, the person the device belongs to (and the name, colour and picture their new profiles start with), connected AI and its models, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs`, `ai/models.rs` |
 | The windows: which workspace each shows, where it was, its zoom | `windows.json` in the config folder | no | `windows.rs` |
 | Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |

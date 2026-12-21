@@ -159,8 +159,8 @@ fn a_new_agent_is_made_then_changed() {
             .is_err()
     );
 
-    // Each change committed whole, in the agent's name.
-    let by = "Claude Code <";
+    // Each change committed whole, in the agent's own name once it's made.
+    let by = "Script coach <script-coach@agents.invalid> |";
     let history = agent.history();
     assert!(history[0].starts_with(by) && history[0].ends_with("| Change agent notes"));
     assert!(
@@ -276,7 +276,7 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
     assert!(ws.list_skills(&agent_id(&agent)).unwrap().is_empty());
     assert_eq!(
         agent.history()[0],
-        "Claude Code <claude-code@agents.invalid> | Move page “check-hook” to the Trash"
+        "Script coach <script-coach@agents.invalid> | Move page “check-hook” to the Trash"
     );
 
     let trash = agent.ask("list_trash", json!({}))["items"].clone();

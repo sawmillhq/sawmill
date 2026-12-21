@@ -12,7 +12,9 @@
 //! agents/<agent-id>/notes.md          feedback, read at the start of every run
 //! agents/<agent-id>/runs/<run-id>.json
 //! agents/<agent-id>/inbox/<item-id>.json    what it has for a person (see [`crate::inbox`])
-//! people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
+//! people/<person-id>/profile.json     a person's name, colour and email (see [`crate::people`])
+//! people/<person-id>/picture.jpg      their picture, small
+//! people/<person-id>/favorites.json   their favorite pages: {"pages": {"<page-id>": <added, ms>}}
 //! trash.json                          what was deleted forever: {"forgotten": {"<key>": <when, ms>}} (see [`crate::trash`])
 //! .docsync/                           this device's own state, never synced
 //! ```
@@ -45,8 +47,12 @@ pub const AGENTS_DIR: &str = "agents";
 pub const FOLDERS_DIR: &str = "folders";
 pub const FOLDER_FILE: &str = "folder.json";
 /// What belongs to one person rather than to everyone, by the person's id
-/// (see [`crate::Person`]).
+/// (see [`crate::people`]).
 pub const PEOPLE_DIR: &str = "people";
+/// A person's profile: name, colour, email.
+pub const PERSON_PROFILE: &str = "profile.json";
+/// A person's picture, a small JPEG.
+pub const PERSON_PICTURE: &str = "picture.jpg";
 /// A person's favorite pages (see [`crate::Workspace::favorites`]).
 pub const PERSON_FAVORITES: &str = "favorites.json";
 /// This device's own state in a workspace (search index, caches, an agent's

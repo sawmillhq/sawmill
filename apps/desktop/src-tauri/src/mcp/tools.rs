@@ -26,7 +26,7 @@ mod views;
 
 use std::collections::HashMap;
 
-use docsync::{Editing, SyncEngine, Workspace};
+use docsync::{Editing, Person, SyncEngine, Workspace};
 use serde_json::{Value, json};
 
 use crate::commands::{CmdResult, text};
@@ -48,6 +48,9 @@ pub struct Tools {
     /// The task and step its conversation works on: given when it starts,
     /// or made by its first report.
     task: Option<OnTask>,
+    /// What the client calls itself: who changes are by when they work for
+    /// no agent.
+    client: String,
 }
 
 /// The tools as `tools/list` gives them, for `who`.
@@ -72,6 +75,7 @@ impl Tools {
             seen: HashMap::new(),
             who,
             task: None,
+            client: String::new(),
         }
     }
 
@@ -81,6 +85,25 @@ impl Tools {
 
     pub fn who(&self) -> &For {
         &self.who
+    }
+
+    /// Commit as `client` (Claude Code) from now on; as the agent these
+    /// tools work for, by its name and id, once there is one, so its edits
+    /// show like anyone's.
+    pub fn sign_as(&mut self, client: &str) {
+        self.client = client.to_string();
+        self.sign();
+    }
+
+    fn sign(&self) {
+        let agent = match &self.who {
+            For::Agent(id) => self.ws().read_agent(id).ok().filter(|a| !a.name.is_empty()),
+            _ => None,
+        };
+        self.engine.set_person(Some(match agent {
+            Some(agent) => Person::workspace_agent(&agent.name, &agent.id),
+            None => Person::agent(&self.client),
+        }));
     }
 
     pub fn engine(&self) -> &SyncEngine {
