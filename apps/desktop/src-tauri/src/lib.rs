@@ -38,6 +38,7 @@ use tauri::{Emitter, Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    util::install_tls_provider();
     commands::app_started();
     let mut context = tauri::generate_context!();
     // Release builds only: see updater.rs.
