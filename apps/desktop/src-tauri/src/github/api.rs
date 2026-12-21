@@ -19,14 +19,8 @@ const API: &str = "https://api.github.com";
 /// client is used or dropped inside an async task.
 pub(super) fn client() -> &'static Client {
     static CLIENT: LazyLock<Client> = LazyLock::new(|| {
-        // reqwest wants rustls's process default; the updater installs the
-        // same one when it checks first. Fails only when one is installed.
-        #[expect(
-            deprecated,
-            reason = "ring lacks post-quantum key exchange, but it's the updater's provider too (#372)"
-        )]
-        let ring = rustls::crypto::ring::default_provider();
-        let _ = ring.install_default();
+        // run() installs it at startup; tests start here.
+        crate::util::install_tls_provider();
         Client::builder()
             .timeout(Duration::from_secs(20))
             .user_agent("Sawmill-Desktop")
@@ -535,20 +529,6 @@ fn workspace_name(token: &str, full_name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// With two rustls providers built in, rustls can't pick one by itself
-    /// and the GitHub and update requests fail at run time (#372). The
-    /// updater brings `ring`, so nothing may bring `aws-lc-rs`.
-    #[test]
-    fn builds_in_one_tls_provider() {
-        let lock = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.lock")).unwrap();
-        let has = |name: &str| lock.lines().any(|l| l == format!("name = \"{name}\""));
-        assert!(has("ring"));
-        assert!(
-            !has("aws-lc-rs"),
-            "a dependency brings rustls's aws-lc-rs provider"
-        );
-    }
 
     #[test]
     fn tells_whose_a_repo_is() {
