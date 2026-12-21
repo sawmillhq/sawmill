@@ -242,7 +242,8 @@ pub fn step(
             ..only("Restored")
         },
         "add_file" => about_page("Added a file to", &input["page"], true),
-        "update_space" => Step {
+        // Chats from before the rename still hold `update_space` steps.
+        "update_workspace" | "update_space" => Step {
             what: input["name"].as_str().map(str::to_string),
             changed: true,
             ..only(if input["name"].is_string() {
@@ -905,7 +906,21 @@ mod tests {
             on_page("Renamed the database to", "Work", &page)
         );
         assert_eq!(
-            workspace.call("update_space", json!({"name": "Studio"})).0,
+            workspace.call("update_workspace", json!({"name": "Studio"})).0,
+            Step {
+                changed: true,
+                ..did("Renamed the workspace to", Some("Studio"))
+            }
+        );
+    }
+
+    #[test]
+    fn an_old_chat_still_shows_its_update_space_step() {
+        let workspace = TestWorkspace::new();
+        let ws = Workspace::new(workspace.dir.path());
+        let input = json!({"name": "Studio"});
+        assert_eq!(
+            step(&ws, "update_space", &input, "{}", false, None),
             Step {
                 changed: true,
                 ..did("Renamed the workspace to", Some("Studio"))

@@ -42,7 +42,7 @@ pub(super) fn definitions() -> Vec<Value> {
             },
         }),
         json!({
-            "name": "update_space",
+            "name": "update_workspace",
             "description": "Rename this workspace (on every device), change its icon, or \
                             both.",
             "inputSchema": {
@@ -64,7 +64,7 @@ impl Tools {
         Some(match name {
             "list_folders" => self.list_folders(),
             "move_page" => self.move_page(args),
-            "update_space" => self.update_space(args),
+            "update_workspace" => self.update_workspace(args),
             _ => return None,
         })
     }
@@ -162,7 +162,7 @@ impl Tools {
         Ok(json!({ "id": id, "parent": parent, "folder": folder }))
     }
 
-    fn update_space(&mut self, args: &Value) -> CmdResult<Value> {
+    fn update_workspace(&mut self, args: &Value) -> CmdResult<Value> {
         let name = optional(args, "name").map(str::trim);
         if name.is_some_and(str::is_empty) {
             return Err("The workspace needs a name.".into());
