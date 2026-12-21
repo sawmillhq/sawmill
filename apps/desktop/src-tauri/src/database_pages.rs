@@ -8,7 +8,7 @@ use docsync::database_page::{DatabasePage, Sort, View, ViewType};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::commands::{AppState, CmdResult, blocking, text};
+use crate::commands::{AppState, CmdResult, text};
 use crate::devlog;
 
 /// What a database page shows, sent with the page.
@@ -122,17 +122,16 @@ pub async fn create_database_page(
     database: Option<String>,
     folder: Option<String>,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("create_database_page", move || {
-        let ws = Workspace::new(engine.root());
-        crate::folders::check_new_page(&ws, parent.as_deref(), folder.as_deref())?;
-        let id = create(&ws, &title, parent.as_deref(), database.as_deref())?;
-        crate::folders::put_new_page(&ws, &id, folder.as_deref())?;
-        devlog::info("app", format!("Created database page {id}"));
-        edited();
-        Ok(id)
-    })
-    .await
+    state
+        .change(&workspace, "create_database_page", move |engine| {
+            let ws = Workspace::new(engine.root());
+            crate::folders::check_new_page(&ws, parent.as_deref(), folder.as_deref())?;
+            let id = create(&ws, &title, parent.as_deref(), database.as_deref())?;
+            crate::folders::put_new_page(&ws, &id, folder.as_deref())?;
+            devlog::info("app", format!("Created database page {id}"));
+            Ok(id)
+        })
+        .await
 }
 
 /// Show `database` on the page.
@@ -143,18 +142,17 @@ pub async fn set_page_database(
     id: String,
     database: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_page_database", move || {
-        let ws = Workspace::new(engine.root());
-        if !ws.database_exists(&database) {
-            return Err("This database no longer exists.".into());
-        }
-        ws.set_page_database(&id, &database).map_err(text)?;
-        devlog::info("app", format!("Page {id} shows database {database}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_page_database", move |engine| {
+            let ws = Workspace::new(engine.root());
+            if !ws.database_exists(&database) {
+                return Err("This database no longer exists.".into());
+            }
+            ws.set_page_database(&id, &database).map_err(text)?;
+            devlog::info("app", format!("Page {id} shows database {database}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Add or change a view of a database page, or remove it with `view` null.
@@ -167,22 +165,21 @@ pub async fn set_page_view(
     view: Option<ViewInfo>,
 ) -> CmdResult<()> {
     let view = view.map(View::try_from).transpose()?;
-    let (engine, edited) = state.engine(&workspace)?;
-    blocking("set_page_view", move || {
-        Workspace::new(engine.root())
-            .set_page_view(&id, &view_id, view.as_ref())
-            .map_err(text)?;
-        devlog::debug(
-            "app",
-            format!(
-                "Page {id}: {} view {view_id}",
-                if view.is_some() { "changed" } else { "removed" }
-            ),
-        );
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "set_page_view", move |engine| {
+            Workspace::new(engine.root())
+                .set_page_view(&id, &view_id, view.as_ref())
+                .map_err(text)?;
+            devlog::debug(
+                "app",
+                format!(
+                    "Page {id}: {} view {view_id}",
+                    if view.is_some() { "changed" } else { "removed" }
+                ),
+            );
+            Ok(())
+        })
+        .await
 }
 
 /// The database a page shows, when no page outside `deleting` (the pages

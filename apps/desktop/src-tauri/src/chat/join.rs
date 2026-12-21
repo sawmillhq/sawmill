@@ -2,14 +2,14 @@
 //! and its step, or a new task made from the conversation
 //! (`docs/tasks-design.md`, "When there is a task": "Make it a task").
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use docsync::Workspace;
 use docsync::tasks::{By, NewStep};
 use tauri::State;
 
 use super::{Chat, check_id};
-use crate::commands::{self, AppState, CmdResult};
+use crate::commands::{AppState, CmdResult};
 use crate::mcp::NEW_AGENT;
 use crate::tasks::{self, OnTask};
 use crate::util::now_secs;
@@ -57,14 +57,11 @@ pub async fn chat_join_task(
     chat: String,
     on: Option<OnTask>,
 ) -> CmdResult<OnTask> {
-    let (engine, edited) = state.engine(&workspace)?;
     check_id(&chat)?;
-    commands::blocking("chat_join_task", move || {
-        let root: &Path = engine.root();
-        let by = engine.writer().person_id.map(By::Person);
-        let joined = join(&Workspace::new(root), &chat, on, by)?;
-        edited();
-        Ok(joined)
-    })
-    .await
+    state
+        .change(&workspace, "chat_join_task", move |engine| {
+            let by = engine.writer().person_id.map(By::Person);
+            join(&Workspace::new(engine.root()), &chat, on, by)
+        })
+        .await
 }

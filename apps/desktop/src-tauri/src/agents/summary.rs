@@ -96,23 +96,21 @@ pub async fn agent_summarize(
     id: String,
     skill: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
     let settings = commands::load_settings(&app);
     let provider = ai::connected(&settings, Use::Text).ok_or(NOT_CONNECTED)?;
     let model = models::for_task(&settings, provider, Task::Small);
     let answering = ai.begin(&format!("summary\n{}\n{id}", workspace.display()))?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let ws = Workspace::new(engine.root());
-        summarize(provider, model, &ws, &id, &skill, &answering.stop)?;
-        devlog::info(
-            "ai",
-            format!("Agent {id}: wrote its line again, after skill {skill} changed"),
-        );
-        edited();
-        Ok(())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    state
+        .change(&workspace, "agent_summarize", move |engine| {
+            let ws = Workspace::new(engine.root());
+            summarize(provider, model, &ws, &id, &skill, &answering.stop)?;
+            devlog::info(
+                "ai",
+                format!("Agent {id}: wrote its line again, after skill {skill} changed"),
+            );
+            Ok(())
+        })
+        .await
 }
 
 #[cfg(test)]

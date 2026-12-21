@@ -83,6 +83,27 @@ impl AppState {
     ) -> CmdResult<(Arc<SyncEngine>, impl Fn() + Send + 'static)> {
         self.with(workspace, |s| (s.engine.clone(), s.worker.edit_notifier()))
     }
+
+    /// Change the workspace with `f` on a blocking thread (as [`blocking`]),
+    /// then tell its worker, so the change is committed and synced. Also
+    /// when `f` fails: it may have written part of the change. A command
+    /// that changes the workspace goes through here; one that tells the
+    /// worker only when something changed, or while it runs, uses
+    /// [`AppState::engine`].
+    pub(crate) async fn change<T: Send + 'static>(
+        &self,
+        workspace: &Path,
+        command: &'static str,
+        f: impl FnOnce(&SyncEngine) -> CmdResult<T> + Send + 'static,
+    ) -> CmdResult<T> {
+        let (engine, edited) = self.engine(workspace)?;
+        blocking(command, move || {
+            let result = f(&engine);
+            edited();
+            result
+        })
+        .await
+    }
 }
 
 /// Sends a workspace's worker events to the window, saying which workspace.

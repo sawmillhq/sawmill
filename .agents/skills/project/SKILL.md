@@ -416,7 +416,9 @@ For the `architecture` skill:
 - Every workspace on the device is open at once (`AppState::sessions`). A
   command about one takes `workspace: PathBuf` (its folder, as
   `WorkspaceInfo.path` has it) and finds it with `state.engine(&workspace)`
-  or `state.with(...)`; events about one carry it too. In the window, use
+  or `state.with(...)`; events about one carry it too. A command that
+  changes it goes through `state.change(&workspace, "name", |engine| …)`,
+  which tells its worker. In the window, use
   `useWorkspace()` (workspace.ts) rather than `workspaceApi(path)` where a component
   shows the open page's workspace: `WorkspaceContext` says which. A command with
   a raw body (`add_page_asset`) gets it as a header, and `page-asset:`

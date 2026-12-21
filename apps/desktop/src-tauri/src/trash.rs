@@ -111,6 +111,7 @@ pub async fn trash_restore(
     workspace: PathBuf,
     key: String,
 ) -> CmdResult<TrashItem> {
+    // Not `state.change`: a chat isn't in the files, so its worker isn't told.
     let (engine, edited) = state.engine(&workspace)?;
     commands::blocking("trash_restore", move || {
         if let Some(chat) = chat_key(&key) {
@@ -134,6 +135,7 @@ pub async fn trash_forget(
     workspace: PathBuf,
     keys: Vec<String>,
 ) -> CmdResult<()> {
+    // Not `state.change`: its worker is told only when files changed.
     let (engine, edited) = state.engine(&workspace)?;
     commands::blocking("trash_forget", move || {
         let (chat_keys, keys): (Vec<String>, Vec<String>) =

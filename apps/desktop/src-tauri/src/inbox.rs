@@ -139,14 +139,13 @@ pub async fn inbox_done(
     agent: String,
     id: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("inbox_done", move || {
-        done(&Workspace::new(engine.root()), &agent, &id)?;
-        devlog::debug("app", format!("Inbox: marked {id} of agent {agent} done"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "inbox_done", move |engine| {
+            done(&Workspace::new(engine.root()), &agent, &id)?;
+            devlog::debug("app", format!("Inbox: marked {id} of agent {agent} done"));
+            Ok(())
+        })
+        .await
 }
 
 /// What a person answers an item with: its id, the options they chose,
@@ -356,6 +355,7 @@ pub async fn inbox_answer(
     said: String,
     on_progress: Channel<Progress>,
 ) -> CmdResult<Turn> {
+    // Not `state.change`: `relay` tells the worker while the agent answers.
     let (engine, edited) = state.engine(&workspace)?;
     let root = engine.root().to_path_buf();
     chat::check_id(&chat)?;

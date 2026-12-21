@@ -273,14 +273,13 @@ pub async fn agent_set(
     field: Field,
     value: Option<String>,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_set", move || {
-        set(&Workspace::new(engine.root()), &id, field, value.as_deref())?;
-        devlog::debug("app", format!("Agent {id}: changed its {field:?}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "agent_set", move |engine| {
+            set(&Workspace::new(engine.root()), &id, field, value.as_deref())?;
+            devlog::debug("app", format!("Agent {id}: changed its {field:?}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Save agent `id`'s notes, edited by hand from `base`.
@@ -292,17 +291,16 @@ pub async fn agent_write_notes(
     base: String,
     body: String,
 ) -> CmdResult<TextWrite> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_write_notes", move || {
-        let write = engine.write_agent_notes(&id, &base, &body).map_err(text)?;
-        devlog::debug(
-            "save",
-            format!("Agent {id}: wrote its notes ({} chars)", body.len()),
-        );
-        edited();
-        Ok(TextWrite::from(write, &body))
-    })
-    .await
+    state
+        .change(&workspace, "agent_write_notes", move |engine| {
+            let write = engine.write_agent_notes(&id, &base, &body).map_err(text)?;
+            devlog::debug(
+                "save",
+                format!("Agent {id}: wrote its notes ({} chars)", body.len()),
+            );
+            Ok(TextWrite::from(write, &body))
+        })
+        .await
 }
 
 /// Make a skill for agent `id`, untitled and with no steps yet, as a new
@@ -320,30 +318,28 @@ pub async fn agent_new_skill(
     workspace: PathBuf,
     id: String,
 ) -> CmdResult<String> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_new_skill", move || {
-        let skill = new_skill(&Workspace::new(engine.root()), &id)?;
-        devlog::debug("app", format!("Agent {id}: made skill {skill}"));
-        edited();
-        Ok(skill)
-    })
-    .await
+    state
+        .change(&workspace, "agent_new_skill", move |engine| {
+            let skill = new_skill(&Workspace::new(engine.root()), &id)?;
+            devlog::debug("app", format!("Agent {id}: made skill {skill}"));
+            Ok(skill)
+        })
+        .await
 }
 
 /// Delete agent `id`, to the Trash, with its skills, notes, runs, Inbox
 /// items and its own databases.
 #[tauri::command]
 pub async fn agent_delete(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_delete", move || {
-        crate::trash::move_to_trash(&engine, "Move an agent to the Trash", |ws| {
-            ws.delete_agent(&id).map_err(text)
-        })?;
-        devlog::info("app", format!("Moved agent {id} to the Trash"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "agent_delete", move |engine| {
+            crate::trash::move_to_trash(engine, "Move an agent to the Trash", |ws| {
+                ws.delete_agent(&id).map_err(text)
+            })?;
+            devlog::info("app", format!("Moved agent {id} to the Trash"));
+            Ok(())
+        })
+        .await
 }
 
 #[cfg(test)]

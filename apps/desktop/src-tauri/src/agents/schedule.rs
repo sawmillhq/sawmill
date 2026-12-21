@@ -9,7 +9,7 @@ use docsync::schedule::Schedule;
 use serde::Serialize;
 use tauri::State;
 
-use crate::commands::{self, AppState, CmdResult, text};
+use crate::commands::{AppState, CmdResult, text};
 use crate::devlog;
 
 /// A schedule as the window shows it.
@@ -120,19 +120,18 @@ pub async fn agent_set_schedule(
     times: Vec<String>,
     prompt: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_set_schedule", move || {
-        let when = (!days.is_empty()).then_some(When {
-            days: &days,
-            times: &times,
-            prompt: &prompt,
-        });
-        set(&Workspace::new(engine.root()), &id, &skill, when, &here(&engine))?;
-        devlog::debug("app", format!("Agent {id}: set the schedule of skill {skill}"));
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "agent_set_schedule", move |engine| {
+            let when = (!days.is_empty()).then_some(When {
+                days: &days,
+                times: &times,
+                prompt: &prompt,
+            });
+            set(&Workspace::new(engine.root()), &id, &skill, when, &here(engine))?;
+            devlog::debug("app", format!("Agent {id}: set the schedule of skill {skill}"));
+            Ok(())
+        })
+        .await
 }
 
 /// Run the schedule of skill `skill` of agent `id` on this device instead.
@@ -143,17 +142,16 @@ pub async fn agent_take_schedule(
     id: String,
     skill: String,
 ) -> CmdResult<()> {
-    let (engine, edited) = state.engine(&workspace)?;
-    commands::blocking("agent_take_schedule", move || {
-        take(&Workspace::new(engine.root()), &id, &skill, &here(&engine))?;
-        devlog::info(
-            "app",
-            format!("Agent {id}: skill {skill} runs on this device now"),
-        );
-        edited();
-        Ok(())
-    })
-    .await
+    state
+        .change(&workspace, "agent_take_schedule", move |engine| {
+            take(&Workspace::new(engine.root()), &id, &skill, &here(engine))?;
+            devlog::info(
+                "app",
+                format!("Agent {id}: skill {skill} runs on this device now"),
+            );
+            Ok(())
+        })
+        .await
 }
 
 #[cfg(test)]
