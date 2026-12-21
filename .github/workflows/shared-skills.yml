@@ -11,8 +11,10 @@ on:
 
 jobs:
   sync:
-    uses: ArjanCodes/agent-baseline/.github/workflows/sync-skills.yml@main
+    # Pinned to a commit, as release.yml pins its actions; bumping it:
+    # "Upkeep" in the project skill.
+    uses: ArjanCodes/agent-baseline/.github/workflows/sync-skills.yml@46e832c3e4aa3a46bc672c8142a3d36aa98219d5 # main as of 2026-12-21
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write  # to push the update branch and merge it
+      pull-requests: write  # to open, edit and merge the update PR
       actions: write  # to start the checks on the update PR

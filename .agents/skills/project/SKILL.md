@@ -101,6 +101,9 @@ For the housekeeping full pass:
     checks it: change both.
   - `release.yml` pins its actions to a commit: `gh api
     repos/<owner>/<action>/commits/<tag> --jq .sha` gives a tag's.
+  - `shared-skills.yml` pins the baseline's `sync-skills.yml` to a commit:
+    read the diff since then, and bump it to `gh api
+    repos/ArjanCodes/agent-baseline/commits/main --jq .sha`, in a PR for review.
 - **Known vulnerabilities:** `npm audit </dev/null` in the frontend
   folders; the Dependabot alerts cover the Rust side. An alert that can't
   be fixed yet may be one whose fixed version a dependency of ours can't
