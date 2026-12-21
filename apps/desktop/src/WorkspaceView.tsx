@@ -4,14 +4,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ActivityRow, type Who, activity, doneTasks, oneStepChat, seenChats, taskChats, talkedToLast } from "./activity.ts";
+import { type ActivityRow, type Who, activity, doneTasks, seenChats, taskChats, talkedToLast } from "./activity.ts";
 import { ActivityView } from "./ActivityView.tsx";
 import { DoneTasksView } from "./DoneTasksView.tsx";
 import { useAddPage } from "./AddPageDialog.tsx";
-import { NewSchedule } from "./NewSchedule.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type OnTask, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, workspaceApi } from "./api.ts";
+import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, workspaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
 import { agentActions, agentRemoval } from "./agentRemoval.ts";
 import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
@@ -20,29 +19,26 @@ import { FilesPane } from "./FilesPane.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
 import { chatRemoval } from "./chatRemoval.ts";
-import { useChatPlace } from "./conversationPlace.ts";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { favoritePages } from "./favorites.ts";
-import type { MainPlace, Place } from "./history.ts";
+import type { Place } from "./history.ts";
 import { type ItemRef, chatOf, lastUpdatedFirst, needsYou, sameItem } from "./inbox.ts";
 import { useInboxAnswers } from "./inboxAnswers.ts";
 import { InboxView } from "./InboxView.tsx";
 import { useNewTabMenu } from "./NewTabMenu.tsx";
-import { TrashView } from "./TrashView.tsx";
 import { log } from "./devlog.ts";
+import { mainMoves, useMainPlace } from "./mainPlace.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { usePageDisplay } from "./pageDisplay.ts";
 import { NoPage, PageView, type PageViewHandle } from "./PageView.tsx";
-import { WORK_HOST, chatKey, pageHost } from "./panes.ts";
+import { chatKey, pageHost } from "./panes.ts";
 import { linkTarget } from "./links.ts";
 import { type Mode, chatOnReturn, modeOf, pageGoes, useLeft, useSidebarMode } from "./modes.ts";
 import { pageBeside, trail } from "./pageTree.ts";
 import { chatPlace } from "./preferences.ts";
-import { NewTabSearch, Search } from "./Search.tsx";
-import { Settings, type SettingsSection } from "./Settings.tsx";
+import { NewTabSearch } from "./Search.tsx";
 import type { SearchAction, SearchWorkspace } from "./search.ts";
 import { inCodeBlock, useModHeldMark, useShortcuts } from "./shortcuts.ts";
-import { ShortcutsHelp } from "./ShortcutsHelp.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { useChatWidth, useSidePageWidth, useSidePaneLayout, useSidebarLayout } from "./sidebarLayout.ts";
 import { SendingNote } from "./SendingNote.tsx";
@@ -63,7 +59,7 @@ import { useWorkspaceLists } from "./workspaceLists.ts";
 import { PageRowsContext, WorkspaceAgentMenu, WorkspacePageMenu } from "./pageRows.tsx";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
-import { WhatsNew } from "./WhatsNew.tsx";
+import { WindowDialogs, useWindowDialogs } from "./WindowDialogs.tsx";
 import { useCloseGone, useCollapsedFolders, useKeepPlace, useStartPlace } from "./windowPlace.ts";
 
 // The same empty lists every time, so what depends on them isn't redone.
@@ -73,9 +69,6 @@ const NO_FOLDERS: FolderInfo[] = [];
 const NO_CHATS: ChatSummary[] = [];
 const NO_TASKS: TaskSummary[] = [];
 const NO_ITEMS: InboxItem[] = [];
-
-/** What a chat starts with: who it's with, and an existing chat, a draft or a question to ask. */
-type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask };
 
 export function WorkspaceView({
   current,
@@ -112,13 +105,9 @@ export function WorkspaceView({
   // Every open workspace keeps syncing, and its Inbox counts on the switch;
   // the window shows only `current` (product-design.md, "One workspace in a window").
   const all = workspaces.flatMap((s) => (s.info ? [s.info] : []));
-  // What the main pane holds, unless the conversation fills it: a page (an
-  // agent's skill too), an agent's page, the Inbox, a list, a new tab.
-  const [main, setMain] = useState<MainPlace | null>(null);
-  const selected = main?.kind === "page" ? main : null;
-  // Stable for the open page: its views reread when these change.
-  const selectedPage = selected?.page ?? null;
-  const openAgent = main?.kind === "agent" ? main.agent : null;
+  const mainPlace = useMainPlace();
+  const { main, setMain, selected, selectedPage, openAgent, reveal, chatNow, chatMain, chatUsed, chatPane, chatOpened } = mainPlace;
+  const { chatWith, setChatWith, clearChatWith, showingChat, setShowingChat } = mainPlace;
   // What the selected tab showed when the workspace was left, which it opens on.
   const [start] = useState(() => startPlace(current.path, startMode));
   // The folders whose pages are hidden in Library.
@@ -127,44 +116,12 @@ export function WorkspaceView({
   const [adding, setAdding] = useState(false);
   // The open page's title while it's typed, for the title bar.
   const [draftTitle, setDraftTitle] = useState<{ id: string; title: string } | null>(null);
-  // Text to select once the open page loads, when it was opened from a search.
-  const [reveal, setReveal] = useState<string | null>(null);
   const sidebar = useSidebarLayout();
   const [error, setErrorState] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"search" | "shortcuts" | "settings" | "whatsNew" | "trash" | "schedule" | null>(null);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
-  const openSettings = (section?: SettingsSection) => {
-    setSettingsSection(section);
-    setDialog("settings");
-  };
-  const { chatNow, chatMain, chatUsed, chatPane } = useChatPlace(!!main);
+  const dialogs = useWindowDialogs();
+  const { dialog, setDialog, openSettings } = dialogs;
   const chatWidth = useChatWidth();
   const sidePageWidth = useSidePageWidth();
-  const [chatOpened, setChatOpened] = useState(0);
-  // Show the conversation, with the keyboard in it: beside what's open,
-  // in place of a page that was there, unless it fills the window already.
-  const showChat = () => {
-    if (!chatMain) {
-      side.close();
-      chatPlace.set("side");
-    }
-    setChatOpened((n) => n + 1);
-  };
-  // A new chat with an agent (or one making an agent), until the chat has started it.
-  const [chatWith, setChatWith] = useState<ChatWith | null>(null);
-  const clearChatWith = useCallback(() => setChatWith(null), []);
-  // The conversation beside what's open, starting with `start`.
-  const chatBeside = (start: ChatWith) => {
-    setChatWith(start);
-    showChat();
-  };
-  // The chat the conversation shows; null: a new one.
-  const [showingChat, setShowingChat] = useState<string | null>(null);
-  // Another AI may have been connected in Settings.
-  const [aiVersion, setAiVersion] = useState(0);
-  useEffect(() => {
-    if (dialog === "settings") return () => setAiVersion((n) => n + 1);
-  }, [dialog]);
   const setError = useCallback((message: string | null) => {
     if (message) log("error", "ui", `Shown to the user: ${message}`);
     setErrorState(message);
@@ -225,6 +182,9 @@ export function WorkspaceView({
   const page = useRef<PageViewHandle>(null);
   const agentPage = useRef<AgentPageHandle>(null);
   const sidePageRef = useRef<PageViewHandle>(null);
+  // The moves between what the main pane and the conversation show (mainPlace.ts).
+  const { showChat, showPage, fillChat, chatBeside, showNothing, select, selectAgent, openInbox, openList, openBlank } =
+    mainMoves(mainPlace, { page, side, tasks: shownTasks, chats: shownChats, takeNewTab: () => newTab.take(), inNewTab: () => tabs.inNewTab() });
 
   /** A workspace's info changed: a rename, a move, who is signed in. */
   const updateInfo = useCallback(
@@ -276,94 +236,12 @@ export function WorkspaceView({
   useCloseGone(selectedPage, openAgent, { pages: listedPages, agents: listedAgents }, () => setMain(null));
   useKeepPlace(selectedPage, openAgent, here);
 
-  // Before the main pane shows something else: the open page is saved, and
-  // what the switch between the modes asked for happens with the change.
-  const withNext = useRef<(() => void) | null>(null);
-  const afterSave = async (change: () => void) => {
-    // A ⌘-click in the sidebar, or its "Open in new tab".
-    const inNewTab = newTab.take();
-    await page.current?.flush();
-    // In one step, so the window never shows the one without the other.
-    withNext.current?.();
-    withNext.current = null;
-    change();
-    if (inNewTab) tabs.inNewTab();
-  };
-
-  // What's opened from the conversation that fills the window, or from the
-  // page beside it, takes the main pane without putting the conversation
-  // away: that moves beside it.
-  const keepChatBeside = () => {
-    if (chatPlace.get() === "main") chatPlace.set("side");
-  };
-
-  // Nothing at all, with the last tab closed: Library's empty pane, the conversation put away from it.
-  const showNothing = () =>
-    afterSave(() => {
-      side.put("library", null);
-      setMain(null);
-      if (chatPlace.get() === "main") chatPlace.set("off");
-    });
-
-  // A page in the main pane. `keepChat`: see `keepChatBeside`.
-  const showPage = (id: string | null, find: string | null = null, keepChat = false) =>
-    afterSave(() => {
-      if (keepChat && id) keepChatBeside();
-      side.put("library", null);
-      setReveal(find);
-      setMain(id ? { kind: "page", page: id } : null);
-    });
-  // The same, but a task of one step is its conversation, where it has one (activity.ts).
-  const select = (id: string | null, find: string | null = null, keepChat = false) => {
-    const own = id ? oneStepChat(shownTasks, shownChats, id) : undefined;
-    return own ? fillChat(false, { agent: own.agent, chat: own.id }) : showPage(id, find, keepChat);
-  };
-
-  // An agent's page.
-  const selectAgent = (id: string, keepChat = false) =>
-    afterSave(() => {
-      if (keepChat) keepChatBeside();
-      setMain({ kind: "agent", agent: id });
-    });
-
-  // The conversation in the main pane, with the window's width, in place
-  // of what was there. `swap`: from "Fill the window" on a conversation
-  // beside a page, which crosses to Work with the two in each other's place.
-  // `start`: what the chat starts with, set in the same step, so what was
-  // there is never shown with it.
-  const fillChat = (swap = false, start?: ChatWith) =>
-    afterSave(() => {
-      if (start) {
-        setChatWith(start);
-        // Which chat it is, known now: the history takes it in this step.
-        setShowingChat(start.chat ?? null);
-      }
-      if (swap && selected) side.put("work", { host: WORK_HOST, page: selected.page });
-      setMain(null);
-      chatPlace.set("main");
-      setChatOpened((n) => n + 1);
-    });
-
-  // The Inbox, in place of a page: its list, or with `item` one item.
-  const openInbox = (item: ItemRef | null = null) =>
-    afterSave(() => {
-      // Only what says which item it is: the history compares places.
-      setMain({ kind: "inbox", item: item && { agent: item.agent, id: item.id } });
-    });
   const openItem = useCallback((item: ItemRef | null) => void openInbox(item), []);
 
   // A conversation from Activity, filling the window.
   const openChat = (row: ActivityRow) => void fillChat(false, { agent: row.agent, chat: row.id });
   // A row of Activity: a task with more than one conversation opens as the task, in Work's main pane.
   const openActivity = (row: ActivityRow) => (row.of && row.of.chats.length > 1 ? void select(row.of.task.id) : openChat(row));
-  // Every conversation, every schedule, or every done task, in place of a page.
-  const openList = (kind: "activity" | "schedules" | "done") => afterSave(() => setMain({ kind }));
-  // A new tab in `to`'s main pane (`fresh`: beside the tabs there are), or one shown again.
-  const openBlank = (to: Mode, fresh = false) =>
-    afterSave(() => {
-      setMain({ kind: "new", mode: to });
-      if (fresh) tabs.inNewTab();
-    });
   const deleteChat = chatRemoval(here, { showing: showingChat, startNew: (agent) => setChatWith({ agent }), listChats: () => listChats(here), setError });
 
   // The chat that makes an agent, filling the window as a new chat does.
@@ -529,7 +407,7 @@ export function WorkspaceView({
     const was = chatAt !== "off" && left[to].showing;
     const row = was && showingChat !== was && activityRows.find((r) => r.id === was);
     if (chatAt !== "main") {
-      withNext.current = () => {
+      mainPlace.withNext.current = () => {
         chatPlace.set(chatAt);
         if (row) setChatWith({ agent: row.agent, chat: row.id });
       };
@@ -891,7 +769,7 @@ export function WorkspaceView({
             // What the conversation is about: the page in the other pane, or in Work's main pane a skill or a task.
             page={mode === "work" ? (side.shown ?? (openSkill || openTask ? selectedPage : null)) : selectedPage}
             workspaceName={current.name}
-            aiVersion={aiVersion}
+            aiVersion={dialogs.aiVersion}
             onBeforeAsk={flush}
             onOpenLink={(href) => void openLink(href, chatMain)}
             onOpenPage={(id) => openPage(id)}
@@ -922,30 +800,10 @@ export function WorkspaceView({
           />
         )}
         {newTab.menu}
-        {dialog === "search" && (
-          <Search workspace={searched} onAction={runSearch} onClose={() => setDialog(null)} />
-        )}
+        <WindowDialogs dialogs={dialogs} workspace={current} searched={searched} agents={shownAgents} pages={shownPages}
+          devPanel={dev.enabled} onSearch={runSearch} onRestored={(chat) => (chat ? listChats(here) : reloadCurrent())}
+          onChanged={reloadCurrent} onWorkspaceChange={updateInfo} onWorkspacesChange={changeWorkspaces} onError={setError} />
         {addPage.dialog}
-        {dialog === "whatsNew" && <WhatsNew onClose={() => setDialog(null)} />}
-        {dialog === "trash" && (
-          <TrashView workspace={here} onRestored={(item) => (item.kind === "chat" ? listChats(here) : reloadCurrent())} onError={setError} onClose={() => setDialog(null)} />
-        )}
-        {dialog === "schedule" && (
-          <NewSchedule workspace={current} agents={shownAgents} pages={shownPages} onSaved={reloadCurrent} onClose={() => setDialog(null)} />
-        )}
-        {dialog === "shortcuts" && <ShortcutsHelp devPanel={dev.enabled} onClose={() => setDialog(null)} />}
-        {dialog === "settings" && (
-          <WorkspaceContext.Provider value={here}>
-            <Settings
-              section={settingsSection}
-              workspace={current}
-              onWorkspaceChange={updateInfo}
-              onWorkspacesChange={changeWorkspaces}
-              onShowShortcuts={() => setDialog("shortcuts")}
-              onClose={() => setDialog(null)}
-            />
-          </WorkspaceContext.Provider>
-        )}
       </div>
       </PageRowsContext.Provider>
       {adding && (
