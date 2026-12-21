@@ -527,8 +527,7 @@ Not on the path above. Picked up when something needs them or there is room.
 
 ### Developer essentials
 
-- [ ] **Diagrams and math.** Mermaid code blocks drawn as diagrams, and math
-      (`$…$` and `$$…$$`), both stored as plain Markdown.
+- [x] **Diagrams and math.** (#482, #484) Mermaid diagrams and KaTeX math, as plain Markdown.
 - [ ] **Keyboard first.** Every action reachable from the keyboard, with a
       command menu, and an optional vim mode in the editor. It starts
       with all the shortcuts looked at again in one go, which is when the
