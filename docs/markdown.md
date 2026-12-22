@@ -208,9 +208,23 @@ flowchart LR
   click elsewhere, the arrow keys) or the page loses focus (a click beside
   it), the drawing shows again. Which one
   shows isn't saved: a page opens with its drawings.
-- As an image has, it has buttons to download it, as a PNG at twice its
-  size in the colours it has on screen (light or dark), and to expand it
-  across the window, to zoom.
+- As an image has, it has buttons to add a caption, to download it (a PNG
+  at twice its size in the colours it has on screen, light or dark, named
+  after its caption), and to expand it across the window, to zoom.
+- **Its caption** is the first line of its code, a comment as
+  [Quarto](https://quarto.org/docs/authoring/diagrams.html) writes it, so
+  Mermaid, GitHub and Obsidian draw the diagram as before (and Quarto
+  shows the caption). It's quoted when YAML would read it otherwise
+  (`"Load: drive"`). It shows under the drawing, edited there as an
+  image's.
+
+  ````markdown
+  ```mermaid
+  %%| fig-cap: From loading to the shoot
+  flowchart LR
+    Load --> Drive --> Shoot
+  ```
+  ````
 - The arrow keys select a diagram showing its drawing as one block; Enter
   then shows its code.
 - It has no language menu. "Diagram" in the slash menu makes one; so does
@@ -231,7 +245,17 @@ $$
 ```
 
 - As with a diagram, it shows its drawing or its TeX, switched by its
-  button or a click on the drawing.
+  button or a click on the drawing, and has a caption and a download (a
+  PNG in KaTeX's fonts).
+- **Its caption** is the TeX's first line, a comment, which KaTeX and
+  GitHub's MathJax skip:
+
+  ```markdown
+  $$
+  % caption: The lens formula
+  \theta = 2 \arctan \frac{w}{2f}
+  $$
+  ```
 - Typing `$$` at the start of an empty line makes one, as does "Equation"
   in the slash menu (or "Turn into" on a line, its text becoming the TeX).
 - Reads `$$…$$` alone on a line (in a paragraph of its own), written as above.
@@ -476,6 +500,7 @@ without extensions.
 | Toggle | ✓ folds | folds; content may show unformatted (Obsidian doesn't render Markdown inside HTML) | depends on HTML support |
 | Table widths | hidden, table shows | hidden, table shows | hidden |
 | Math (`$x$`, `$$` blocks) | ✓ | ✓ | the TeX, as text |
+| Equation or diagram caption (a comment on its first line) | hidden | hidden | the comment, as text |
 | Diagram (```` ```mermaid ````) | ✓ | ✓ | the code |
 | Sync conflict | both versions show | both versions show | both versions show |
 | Page links `../<id>/page.md` | ✓ (links to the file) | ✓ | ✓ |
@@ -512,7 +537,7 @@ callouts (`<aside>` blocks) become callouts on import.
 | Table widths | `packages/editor/src/tableView.ts`, `tables.ts` |
 | Code blocks | `packages/editor/src/code/` |
 | Math | `packages/editor/src/math/` (`syntax.ts` reads and writes it) |
-| Diagrams, and blocks drawn from their source | `packages/editor/src/diagrams.ts`, `drawn.ts` |
+| Diagrams, and blocks drawn from their source | `packages/editor/src/diagrams.ts`, `drawn.ts`, `drawnView.ts`, `drawnCaption.ts` (captions), `drawnImage.ts` (downloads) |
 | Images | `packages/editor/src/images.ts` |
 | Conflict blocks | `packages/editor/src/conflicts.ts`; written by `crates/docsync` (`text_merge.rs`) |
 | Front matter → `meta.json`, Notion import | `crates/docsync/src/import.rs`, `import/callouts.rs` |

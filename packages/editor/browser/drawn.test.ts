@@ -106,6 +106,38 @@ test("a click beside the page shows the drawing again", async () => {
   await expect.poll(() => page.locator(".page-math-block.showing-code").count()).toBe(1);
 });
 
+test("an equation downloads as a PNG named after its caption, in KaTeX's fonts", async () => {
+  const page = await openPage("Lens notes.\n\n$$\n% caption: The lens formula\n\\theta = \\frac{w}{2f}\n$$\n\nLast line.\n");
+  const block = page.locator(".page-math-block");
+  await block.locator(".katex-display").waitFor();
+  // The caption is under the drawing, and not in it.
+  expect(await block.locator(".page-drawn-caption").inputValue()).toBe("The lens formula");
+  expect(await block.locator(".page-drawing").textContent()).not.toContain("caption");
+  const fraction = await box(block.locator(".katex-html"));
+  await block.hover();
+  const [download] = await Promise.all([page.waitForEvent("download"), block.locator('button[title="Download"]').click()]);
+  expect(download.suggestedFilename()).toBe("The lens formula.png");
+  const png = readFileSync((await download.path())!);
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  // Twice the equation, with a margin around it; ink in the middle.
+  expect(png.readUInt32BE(20)).toBeGreaterThan(fraction.height * 2);
+  const dark = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 100) count++;
+    return count / (pixels.length / 4);
+  }, png.toString("base64"));
+  expect(dark).toBeGreaterThan(0.01);
+  expect(dark).toBeLessThan(0.5);
+});
+
 test("a click on inline math opens its field under it", async () => {
   const page = await openPage(PAGE);
   const math = page.locator(".page-math-inline");

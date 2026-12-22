@@ -8,7 +8,8 @@ import { chooseLanguage } from "./auto.ts";
 import { detected } from "./highlight.ts";
 import { LANGUAGES, findLanguage } from "./languages.ts";
 import { placeInArea, placeMenu, showRow, visibleArea } from "../placement.ts";
-import { DrawnSource, isDiagram } from "../drawn.ts";
+import { isDiagram } from "../drawn.ts";
+import { DrawnSource } from "../drawnView.ts";
 import { renderDiagram } from "../diagrams.ts";
 import { CHECK_ICON, copyButton, svg } from "./tools.ts";
 

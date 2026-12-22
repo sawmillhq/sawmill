@@ -51,10 +51,12 @@
   --mermaid-noteTextColor: var(--page-text);
   --mermaid-noteBorderColor: var(--page-color-yellow);
   --mermaid-edgeLabelBackground: var(--page-menu-bg);
-  /* Under a downloaded diagram (diagramImage.ts). */
-  --page-diagram-background: var(--page-menu-bg);
 }
 .page-editor .page-diagram-svg svg { max-width: 100%; height: auto; }
+/* The caption under the drawing (drawnCaption.ts), as an image's (media.css). */
+.page-editor .page-drawn > .page-drawn-caption { text-align: center; padding: 0 12px 6px; }
+.page-editor.read-only .page-drawn-caption-tool { display: none; }
+
 /* A diagram across the window (react/DiagramViewer.tsx). */
 .page-editor .page-diagram-viewer-svg { width: 100%; height: 100%; }
 .page-editor .page-diagram-viewer-svg svg { display: block; width: 100%; height: 100%; max-width: none !important; }

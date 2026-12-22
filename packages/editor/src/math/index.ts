@@ -12,7 +12,7 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milk
 import { $inputRule, $nodeSchema, $prose, $remark, $view } from "@milkdown/kit/utils";
 import { renderMath } from "./render.ts";
 import { placeInArea, placeMenu, visibleArea } from "../placement.ts";
-import { DrawnSource } from "../drawn.ts";
+import { DrawnSource } from "../drawnView.ts";
 import {
   displayMathToBlocks,
   mathFromMarkdownExtension,

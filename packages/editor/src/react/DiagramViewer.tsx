@@ -2,8 +2,8 @@
 // into one too big or detailed for the page, as an image's viewer does. It
 // shows the drawing the page has, so it isn't drawn again.
 import type { PageEditor } from "../editor.ts";
-import { svgSize } from "../diagramImage.ts";
-import { diagramSvg, downloadDiagram, viewDiagram, viewedDiagram } from "../drawn.ts";
+import { svgSize } from "../drawnImage.ts";
+import { diagramSvg, downloadDrawn, viewDiagram, viewedDiagram } from "../drawn.ts";
 import { DownloadIcon } from "./icons.tsx";
 import { ZoomViewer } from "./ZoomViewer.tsx";
 
@@ -24,7 +24,7 @@ export function DiagramViewer({ editor }: { editor: PageEditor }) {
       size={svgSize(svg)}
       onClose={close}
       closeTools={
-        <button type="button" title="Download" aria-label="Download" onClick={() => void downloadDiagram(view, pos).catch(console.error)}>
+        <button type="button" title="Download" aria-label="Download" onClick={() => void downloadDrawn(view, pos).catch(console.error)}>
           <DownloadIcon size={16} />
         </button>
       }
