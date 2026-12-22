@@ -878,7 +878,11 @@ body.resizing {
   overflow: hidden;
 }
 
-/* The other list stays in the page, out of sight and inert, and keeps how far it's scrolled. */
+/*
+ * The other list stays in the page, out of sight and inert, and keeps how far it's scrolled.
+ * The lists slide by the first one's margin, not a translate: a transform would hold the menus
+ * of their rows (Popover.tsx), which are fixed to the window, inside the list, and clip them.
+ */
 .sidebar-mode {
   display: flex;
   flex: 0 0 100%;
@@ -886,7 +890,7 @@ body.resizing {
   min-width: 0;
   min-height: 0;
   transition:
-    translate var(--slide),
+    margin-left var(--slide),
     visibility var(--slide);
 }
 
@@ -894,8 +898,8 @@ body.resizing {
   visibility: hidden;
 }
 
-.sidebar-modes.library .sidebar-mode {
-  translate: -100% 0;
+.sidebar-modes.library .sidebar-mode:first-child {
+  margin-left: -100%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -994,6 +998,11 @@ body.resizing {
   gap: 2px;
   padding: 6px 8px;
   border-top: 1px solid var(--border);
+}
+
+/* The Trash, the last row over the footer: as far from its line as the workspace's name is. */
+.sidebar-footer-row {
+  margin-bottom: 6px;
 }
 
 /* A newer version and "What's new": something to look at. */

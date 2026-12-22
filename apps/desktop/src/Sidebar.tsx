@@ -309,7 +309,7 @@ export function Sidebar(props: SidebarProps) {
             </div>
           </div>
           {/* Under either mode: deleted chats are in it, as well as pages. */}
-          <button className="sidebar-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
+          <button className="sidebar-row sidebar-footer-row" title="What was deleted, to restore" onClick={props.onOpenTrash}>
             <Trash2 size={16} aria-hidden />
             <span>Trash</span>
           </button>
