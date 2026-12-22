@@ -5,7 +5,7 @@ import fc from "fast-check";
 import type { Node } from "@milkdown/kit/prose/model";
 import type { Block } from "../src/index.ts";
 
-const KINDS = ["paragraph", "heading", "code", "quote", "callout", "image", "embed", "table", "rule", "bullet", "ordered", "task", "toggle"] as const;
+const KINDS = ["paragraph", "heading", "code", "math", "quote", "callout", "image", "embed", "table", "rule", "bullet", "ordered", "task", "toggle"] as const;
 type Kind = (typeof KINDS)[number];
 
 const isItem = (kind: Kind) => kind === "bullet" || kind === "ordered" || kind === "task";
@@ -15,7 +15,8 @@ function write(kind: Kind, text: string, done: boolean): string[] {
   switch (kind) {
     case "paragraph": return [done ? `Text ${text}.` : `Text <span color="red">${text}</span>.`];
     case "heading": return [done ? `## Heading ${text}` : `## <span color="purple"><span color="blue_bg">Heading ${text}</span></span>`];
-    case "code": return ["```", `code ${text}`, "```"];
+    case "code": return done ? ["```", `code ${text}`, "```"] : ["```mermaid", `graph TD ${text}`, "```"];
+    case "math": return done ? ["$$", `x_${text}`, "$$"] : [`Math ${text} $x^2$.`];
     case "quote": return [`> Quote ${text}.`];
     case "callout": return done ? [`> [!TIP]`, `> Callout ${text}.`] : [`> [!faq]- Callout ${text}`, ">", "> - item"];
     case "image": return [`![${text}](${text}.png)`];

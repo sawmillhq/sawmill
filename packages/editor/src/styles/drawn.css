@@ -1,0 +1,108 @@
+/* Blocks drawn from their source (drawn.ts): math and Mermaid diagrams. A
+   block shows its drawing, or its source as code (`.showing-code`). */
+
+.page-editor .page-drawn:not(.showing-code) > pre,
+.page-editor .page-drawn.showing-code > .page-drawing { display: none; }
+
+/* Its buttons can sit over the drawing: on a toolbar of their own. */
+.page-editor .page-drawn > .page-code-header {
+  padding: 2px;
+  background: var(--page-menu-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+}
+
+.page-editor .page-drawing {
+  padding: 8px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.page-editor .page-drawing:hover { background: var(--page-code-bg); }
+.page-editor.read-only .page-drawing { cursor: default; }
+.page-editor.read-only .page-drawn > .page-drawing:hover { background: none; }
+
+.page-editor .page-drawing.empty,
+.page-editor .page-math-drawing.empty {
+  color: var(--page-muted);
+  font: 14px var(--page-font-ui);
+}
+.page-editor .page-drawing.error,
+.page-editor .page-math-drawing.error,
+.page-editor .page-math-preview.error {
+  color: var(--page-callout-caution);
+  font: 0.875em var(--page-font-code);
+  white-space: pre-wrap;
+}
+
+/* Mermaid's colours, from the editor's, so diagrams follow light and dark. */
+.page-editor :is(.page-diagram-block, .page-diagram-viewer) {
+  --mermaid-fontFamily: var(--page-font);
+  --mermaid-primaryColor: var(--page-code-bg);
+  --mermaid-primaryTextColor: var(--page-text);
+  --mermaid-primaryBorderColor: var(--page-muted);
+  --mermaid-secondaryColor: var(--page-menu-hover);
+  --mermaid-tertiaryColor: var(--page-menu-bg);
+  --mermaid-lineColor: var(--page-muted);
+  --mermaid-textColor: var(--page-text);
+  --mermaid-noteBkgColor: var(--page-color-yellow-bg);
+  --mermaid-noteTextColor: var(--page-text);
+  --mermaid-noteBorderColor: var(--page-color-yellow);
+  --mermaid-edgeLabelBackground: var(--page-menu-bg);
+}
+.page-editor .page-diagram-svg svg { max-width: 100%; height: auto; }
+/* The caption under the drawing (drawnCaption.ts): an image's (media.css). */
+.page-editor.read-only .page-drawn-caption-tool { display: none; }
+
+/* A diagram across the window (react/DiagramViewer.tsx). */
+.page-editor .page-diagram-viewer-svg { width: 100%; height: 100%; }
+.page-editor .page-diagram-viewer-svg svg { display: block; width: 100%; height: 100%; max-width: none !important; }
+.page-editor .page-diagram-message {
+  margin-top: 6px;
+  color: var(--page-callout-caution);
+  font: 12px var(--page-font-code);
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+/* Math in a line: a click opens a field for its TeX, with the drawing under it. */
+.page-editor .page-math-inline {
+  position: relative;
+  padding: 0 2px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.page-editor .page-math-inline:hover { background: var(--page-code-bg); }
+.page-editor .ProseMirror .page-math-inline.ProseMirror-selectednode {
+  background: color-mix(in srgb, var(--page-accent) 14%, transparent);
+}
+.page-editor.read-only .page-math-inline { cursor: default; }
+.page-editor.read-only .page-math-inline:hover { background: none; }
+.page-editor .page-math-field {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+  padding: 8px;
+  background: var(--page-menu-bg);
+  border-radius: 8px;
+  box-shadow: var(--page-menu-shadow);
+  cursor: default;
+}
+.page-editor .page-math-input {
+  font: 13px var(--page-font-code);
+  color: var(--page-text);
+  background: transparent;
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.page-editor .page-math-input:focus { outline: 2px solid var(--page-accent); outline-offset: -1px; }
+.page-editor .page-math-preview { min-height: 1.6em; overflow-x: auto; color: var(--page-text); }

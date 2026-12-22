@@ -57,6 +57,7 @@ describe("detecting the language", () => {
     ["python", "import os\nprint(os.getcwd())"],
     ["javascript", "const total = items.reduce((sum, x) => sum + x, 0);"],
     ["javascript", "console.log('hi')"],
+    ["mermaid", "graph TD\n  A[Start] --> B{Ready?}"],
     ["typescript", "interface User {\n  id: string;\n  name?: string;\n}"],
     ["typescript", "function add(a: number, b: number): number {\n  return a + b;\n}"],
     ["rust", 'fn main() {\n    println!("hi");\n}'],
@@ -287,10 +288,10 @@ describe("drawing code blocks", () => {
   });
 
   test("a language we don't know is kept and shown", async () => {
-    await withEditor("```mermaid\ngraph TD\n```\n", (editor, view) => {
-      expect(languageButton(view).textContent).toBe("mermaid");
+    await withEditor("```gleam\npub fn main() {}\n```\n", (editor, view) => {
+      expect(languageButton(view).textContent).toBe("gleam");
       languageButton(view).click();
-      expect(options(view)).toContain("mermaid");
+      expect(options(view)).toContain("gleam");
       expect(editor.save()).toBeNull();
     });
   });

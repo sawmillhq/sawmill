@@ -190,6 +190,77 @@ The language is the fence's info string; Sawmill detects one when a block
 has none and it isn't chosen by hand. Reads `~~~` fences and indented code,
 both written as ```` ``` ```` fences.
 
+### Diagram
+
+A code block in `mermaid` is drawn as its [Mermaid](https://mermaid.js.org)
+diagram, as GitHub and Obsidian draw it:
+
+````markdown
+```mermaid
+flowchart LR
+  Load --> Drive --> Shoot
+```
+````
+
+- A diagram shows either its drawing or its code. The first button at its
+  top right (on hover) switches between them, as does a click on the
+  drawing, with the cursor in the code. Once the cursor leaves the code (a
+  click elsewhere, the arrow keys) or the page loses focus (a click beside
+  it), the drawing shows again. Which one
+  shows isn't saved: a page opens with its drawings.
+- As an image has, it has buttons to add a caption, to download it (a PNG
+  at twice its size in the colours it has on screen, light or dark, named
+  after its caption), and to expand it across the window, to zoom.
+- **Its caption** is the first line of its code, a comment as
+  [Quarto](https://quarto.org/docs/authoring/diagrams.html) writes it, so
+  Mermaid, GitHub and Obsidian draw the diagram as before (and Quarto
+  shows the caption). It's quoted when YAML would read it otherwise
+  (`"Load: drive"`). It shows under the drawing, edited there as an
+  image's.
+
+  ````markdown
+  ```mermaid
+  %%| fig-cap: From loading to the shoot
+  flowchart LR
+    Load --> Drive --> Shoot
+  ```
+  ````
+- The arrow keys select a diagram showing its drawing as one block; Enter
+  then shows its code.
+- It has no language menu. "Diagram" in the slash menu makes one; so does
+  picking Mermaid as a code block's language, or pasting Mermaid into a
+  block without one. "Turn into" › Code makes it code again.
+- Code Mermaid can't read keeps the last diagram that worked, with the
+  error under it.
+
+### Equation
+
+A block of math in TeX, drawn with KaTeX, between lines of `$$`, as GitHub
+and Obsidian write it:
+
+```markdown
+$$
+\theta = 2 \arctan \frac{w}{2f}
+$$
+```
+
+- As with a diagram, it shows its drawing or its TeX, switched by its
+  button or a click on the drawing, and has a caption and a download (a
+  PNG in KaTeX's fonts).
+- **Its caption** is the TeX's first line, a comment, which KaTeX and
+  GitHub's MathJax skip:
+
+  ```markdown
+  $$
+  % caption: The lens formula
+  \theta = 2 \arctan \frac{w}{2f}
+  $$
+  ```
+- Typing `$$` at the start of an empty line makes one, as does "Equation"
+  in the slash menu (or "Turn into" on a line, its text becoming the TeX).
+- Reads `$$…$$` alone on a line (in a paragraph of its own), written as above.
+- A line of the TeX that is `$$` itself gets longer fences (`$$$`).
+
 ### Divider
 
 ```markdown
@@ -341,6 +412,21 @@ Sawmill writes these, never people. The rules are in
 
 Inside a toggle's line the same formatting is HTML (see Toggle).
 
+### Inline math
+
+TeX between single dollars, drawn with KaTeX: `$E = mc^2$`.
+
+- **The rules are Pandoc's and GitHub's:** no space just inside the
+  dollars, and no digit straight after the closing one. So dollar amounts
+  stay text: `$5 and $10` is never math, and is written as it is.
+- Text that would read as math has its first dollar escaped: `\$5$`.
+- `$$x$$` amid text is read as inline math too, written `$x$`; math that
+  holds a `$` of its own is written between `$$`.
+- Typing the closing `$` of `$x^2$` makes math; "Inline equation" in the
+  slash menu puts in an empty one. A click on it (or Enter while it's
+  selected) opens a field for its TeX, with the drawing under it; Enter
+  keeps the change, Escape doesn't, and emptying the field removes it.
+
 ### Colour
 
 Text can have a colour, or a coloured background, as in Notion. It's
@@ -373,9 +459,8 @@ These are preserved exactly, and shown as text (or HTML) in the editor:
 
 - Raw HTML blocks and inline HTML (`<div align="center">`, `<u>`, `<mark>`).
 - Footnotes (`[^1]` and `[^1]: …`).
-- Math (`$x$`, `$$ … $$`), Obsidian highlights (`==text==`) and wiki links
-  (`[[Page]]`): stored as plain text, not drawn as math, a highlight or a
-  link.
+- Obsidian highlights (`==text==`) and wiki links (`[[Page]]`): stored as
+  plain text, not drawn as a highlight or a link.
 - Front matter that couldn't move to `meta.json`.
 
 ## What the first save changes
@@ -394,6 +479,8 @@ house style, which can change lines nobody touched:
 | Two trailing spaces (hard break) | `\` |
 | `~struck~` | `~~struck~~` |
 | `<details open>` | `<details>` |
+| `$$x$$` alone on a line | `$$`, `x` and `$$` on lines of their own |
+| `$$x$$` amid text | `$x$` |
 | Padded table cells | unpadded, `\| - \|` delimiter row |
 | Reference links `[a][r]` + `[r]: url` | inline links `[a](url)`, definitions dropped |
 | Empty lines between blocks (more than one) | one blank line |
@@ -412,6 +499,9 @@ without extensions.
 | Coloured text | text, no colour | text, no colour | text, no colour |
 | Toggle | ✓ folds | folds; content may show unformatted (Obsidian doesn't render Markdown inside HTML) | depends on HTML support |
 | Table widths | hidden, table shows | hidden, table shows | hidden |
+| Math (`$x$`, `$$` blocks) | ✓ | ✓ | the TeX, as text |
+| Equation or diagram caption (a comment on its first line) | hidden | hidden | the comment, as text |
+| Diagram (```` ```mermaid ````) | ✓ | ✓ | the code |
 | Sync conflict | both versions show | both versions show | both versions show |
 | Page links `../<id>/page.md` | ✓ (links to the file) | ✓ | ✓ |
 | Embed (`<!-- embed -->` + `<https://youtu.be/…>`) | the link | the link | the link |
@@ -429,6 +519,8 @@ callouts (`<aside>` blocks) become callouts on import.
 - An escaped marker (`> \[!NOTE]`, a quote that only looks like a callout)
   is read as a callout, and the escape is lost on save (#69).
 - No way yet to pick an emoji callout type in the editor (on the roadmap).
+- `$$…$$` alone on a line whose TeX holds a `$` (`$$\$5$$`) is read as
+  inline math, as that's how Sawmill writes inline math holding a `$`.
 - Typing `[[` links to a page with a Markdown link (`[Title](../<id>/page.md)`),
   not a wiki link: a `[[Page]]` written elsewhere stays text.
 
@@ -444,6 +536,8 @@ callouts (`<aside>` blocks) become callouts on import.
 | Embeds | `packages/editor/src/embeds.ts`, `react/EmbedPrompt.tsx` (the questions) |
 | Table widths | `packages/editor/src/tableView.ts`, `tables.ts` |
 | Code blocks | `packages/editor/src/code/` |
+| Math | `packages/editor/src/math/` (`syntax.ts` reads and writes it) |
+| Diagrams, and blocks drawn from their source | `packages/editor/src/diagrams.ts`, `drawn.ts`, `drawnView.ts`, `drawnCaption.ts` (captions), `drawnImage.ts` (downloads) |
 | Images | `packages/editor/src/images.ts` |
 | Conflict blocks | `packages/editor/src/conflicts.ts`; written by `crates/docsync` (`text_merge.rs`) |
 | Front matter → `meta.json`, Notion import | `crates/docsync/src/import.rs`, `import/callouts.rs` |

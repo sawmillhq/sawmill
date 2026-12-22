@@ -12,6 +12,7 @@ use percent_encoding::percent_decode_str;
 use tauri::http::{Request, Response, StatusCode, header::CONTENT_TYPE};
 use tauri::ipc::InvokeBody;
 use tauri::{AppHandle, Manager, State, UriSchemeContext, UriSchemeResponder};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::commands::{AppState, CmdResult, blocking, text};
 use crate::devlog;
@@ -106,6 +107,33 @@ pub async fn save_page_asset(
         let file = asset_file(engine.root(), &path).ok_or("The image isn't in this workspace")?;
         std::fs::copy(&file, &dest).map_err(text)?;
         Ok(())
+    })
+    .await
+}
+
+/// Save a file the page made (a diagram as a PNG), the body its bytes,
+/// where the person chooses: the dialog is asked for here, so the window
+/// can't name a path to write to. `name` (header, URI-encoded) is the name
+/// the dialog suggests. Returns whether it was saved (false: cancelled).
+#[tauri::command]
+pub async fn save_page_download(app: AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<bool> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Expected the file's bytes".into());
+    };
+    let name = request
+        .headers()
+        .get("name")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned())
+        .unwrap_or_else(|| "Download".into());
+    let bytes = bytes.clone();
+    blocking("save_page_download", move || {
+        let Some(dest) = app.dialog().file().set_file_name(&name).blocking_save_file() else {
+            return Ok(false);
+        };
+        let dest = dest.into_path().map_err(text)?;
+        std::fs::write(&dest, &bytes).map_err(text)?;
+        Ok(true)
     })
     .await
 }

@@ -9,6 +9,8 @@ import { ConflictFrames } from "./ConflictFrames.tsx";
 import { EmbedPrompt } from "./EmbedPrompt.tsx";
 import { type FindEmoji, PageEmojiMenu } from "./EmojiMenu.tsx";
 import { FileDrop } from "./FileDrop.tsx";
+import type { DrawnBlocksOptions } from "../drawn.ts";
+import { DiagramViewer } from "./DiagramViewer.tsx";
 import { ImageDialogs } from "./ImageDialogs.tsx";
 import { LinkPopover, type RenderLinkPreview } from "./LinkPopover.tsx";
 import { PageLinkMenu, type PageLinks } from "./PageLinkMenu.tsx";
@@ -17,7 +19,7 @@ import { SlashMenu } from "./SlashMenu.tsx";
 import { SuggestionBar } from "./SuggestionBar.tsx";
 import { TableHandles } from "./TableHandles.tsx";
 
-export interface PageEditorViewProps extends ImageOptions {
+export interface PageEditorViewProps extends ImageOptions, DrawnBlocksOptions {
   /** Contents of page.md. When this changes, the editor loads it (`load()`). */
   markdown: string;
   /** Called once the editor exists, with the editor to save from. */
@@ -103,6 +105,7 @@ export function PageEditorView({
   imageSrc,
   addImage,
   downloadImage,
+  downloadFile,
 }: PageEditorViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -111,9 +114,9 @@ export function PageEditorView({
   const [, rerender] = useReducer((n: number) => n + 1, 0);
 
   // Latest callbacks, so the editor is created once but always calls the current ones.
-  const callbacks = useRef({ onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, iconPicture });
+  const callbacks = useRef({ onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, downloadFile, iconPicture });
   useLayoutEffect(() => {
-    callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, iconPicture };
+    callbacks.current = { onReady, onDirtyChange, onChange, onOpenLink, onTogglesChange, imageSrc, addImage, downloadImage, downloadFile, iconPicture };
   });
   const [dropImage] = useState(() => (file: File) => (callbacks.current.addImage ?? addImage!)(file));
   // The slash, emoji, page link and embed menus take over arrow keys, Enter and Escape while they're open.
@@ -141,6 +144,7 @@ export function PageEditorView({
       // Whether images can be added at all is fixed when the editor is made.
       addImage: addImage && ((file) => (callbacks.current.addImage ?? addImage)(file)),
       downloadImage: downloadImage && ((src) => (callbacks.current.downloadImage ?? downloadImage)(src)),
+      downloadFile: downloadFile && ((name, data) => (callbacks.current.downloadFile ?? downloadFile)(name, data)),
       pickIcon: !!renderIconPicker,
       iconPicture: iconPicture && ((icon) => (callbacks.current.iconPicture ?? iconPicture)(icon)),
     }).then((ed) => {
@@ -232,6 +236,8 @@ export function PageEditorView({
           }}
         />
       )}
+      {/* A diagram across the window, read-only too. */}
+      {editor && <DiagramViewer editor={editor} />}
       {/* Read-only, none of what edits the page: its links still open on a click. */}
       {editor && !readOnly && (
         <>

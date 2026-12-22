@@ -3,12 +3,12 @@
 // notes (AgentPage.tsx). What they all get is here, so
 // a change to how a page is edited reaches each of them: the AI's writing
 // commands, "[[" and the links' previews, emoji, callout icons, the toggles
-// left open, and writing on below the text. What only some have is the
+// left open, writing on below the text, and saving a diagram as a picture. What only some have is the
 // caller's to pass on: saving (pageSaver.ts), images, who reads a conflict.
 import { useEffect, useMemo, useRef } from "react";
 import type { PageEditor, Writer } from "@sawmill/editor";
 import { PageEditorView, type PageEditorViewProps } from "@sawmill/editor/react";
-import { aiApi } from "./api.ts";
+import { aiApi, api as appApi, errorText } from "./api.ts";
 import { renderCalloutIconPicker } from "./IconPicker.tsx";
 import { iconPicture, useFindEmoji } from "./icons.ts";
 import type { LinkedText } from "./links.ts";
@@ -58,6 +58,9 @@ export function PageBody({ place, linkable, onError, onReady, ...passed }: PageB
       renderLinkPreview={linkPreview}
       renderIconPicker={renderCalloutIconPicker}
       iconPicture={iconPicture}
+      downloadFile={(name, data) =>
+        void appApi.saveDownload(name, data).catch((e) => onError(`Couldn't download the diagram: ${errorText(e)}`))
+      }
     />
   );
 }

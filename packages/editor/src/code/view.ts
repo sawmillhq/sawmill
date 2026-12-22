@@ -8,11 +8,11 @@ import { chooseLanguage } from "./auto.ts";
 import { detected } from "./highlight.ts";
 import { LANGUAGES, findLanguage } from "./languages.ts";
 import { placeInArea, placeMenu, showRow, visibleArea } from "../placement.ts";
+import { isDiagram } from "../drawn.ts";
+import { DrawnSource } from "../drawnView.ts";
+import { renderDiagram } from "../diagrams.ts";
+import { CHECK_ICON, copyButton, svg } from "./tools.ts";
 
-const svg = (body: string, size = 14) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
-const COPY_ICON = svg('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/>');
-const CHECK_ICON = svg('<path d="M20 6 9 17l-5-5"/>');
 const CHEVRON_ICON = svg('<path d="m6 9 6 6 6-6"/>', 12);
 const SEARCH_ICON = svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 13);
 
@@ -52,7 +52,7 @@ class CodeBlockView implements NodeView {
   private header: HTMLElement;
   private button: HTMLButtonElement;
   private menu: HTMLElement | null = null;
-  private copyTimer: ReturnType<typeof setTimeout> | undefined;
+  private stopCopy: () => void;
 
   constructor(
     private node: Node,
@@ -74,25 +74,10 @@ class CodeBlockView implements NodeView {
     this.button.addEventListener("mousedown", (e) => e.preventDefault());
     this.button.addEventListener("click", () => (this.menu ? this.closeMenu() : this.openMenu()));
 
-    const copy = doc.createElement("button");
-    copy.type = "button";
-    copy.className = "page-code-copy";
-    copy.title = "Copy code";
-    copy.setAttribute("aria-label", "Copy code");
-    copy.innerHTML = COPY_ICON;
-    copy.addEventListener("mousedown", (e) => e.preventDefault()); // keep the cursor where it is
-    copy.addEventListener("click", () => {
-      void navigator.clipboard?.writeText(this.node.textContent).catch(() => {});
-      copy.innerHTML = CHECK_ICON;
-      copy.classList.add("done");
-      clearTimeout(this.copyTimer);
-      this.copyTimer = setTimeout(() => {
-        copy.innerHTML = COPY_ICON;
-        copy.classList.remove("done");
-      }, 1500);
-    });
+    const copy = copyButton(doc, () => this.node.textContent);
+    this.stopCopy = copy.stop;
 
-    this.header.append(this.button, copy);
+    this.header.append(this.button, copy.button);
     this.pre = doc.createElement("pre");
     this.contentDOM = doc.createElement("code");
     this.pre.append(this.contentDOM);
@@ -255,7 +240,8 @@ class CodeBlockView implements NodeView {
   }
 
   update(node: Node): boolean {
-    if (node.type !== this.node.type) return false;
+    // A block turned into a diagram gets the view for one.
+    if (node.type !== this.node.type || isDiagram(node)) return false;
     this.node = node;
     this.render();
     return true;
@@ -271,12 +257,17 @@ class CodeBlockView implements NodeView {
   }
 
   destroy() {
-    clearTimeout(this.copyTimer);
+    this.stopCopy();
     this.closeMenu();
   }
 }
 
-export const codeBlockView = $view(codeBlockSchema.node, () => (node, view, getPos) => new CodeBlockView(node, view, getPos));
+/** A code block, or for one in `mermaid` its diagram (drawn.ts). */
+export const codeBlockView = $view(codeBlockSchema.node, () => (node, view, getPos, decorations) =>
+  isDiagram(node)
+    ? new DrawnSource(node, view, getPos, decorations, { kind: "diagram", draw: (element, code, typing) => renderDiagram(element, code, typing) })
+    : new CodeBlockView(node, view, getPos),
+);
 
 /**
  * Keeps the language menu where it can be seen (`visibleArea`): below the header when it

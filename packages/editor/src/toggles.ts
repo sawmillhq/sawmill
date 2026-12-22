@@ -178,10 +178,16 @@ function lineHtml(line: Node): string {
     else if (child.type.name === "hardbreak") html += "<br>";
     else if (child.type.name === "image") html += imageHtml(child);
     else if (child.type.name === "html") html += child.attrs.value;
+    else if (child.type.name === "math_inline") html += mathHtml(child.attrs.value as string);
     else html += escapeHtml(child.textContent);
   });
   closeTo(0);
   return html;
+}
+
+/** Math in the line, as a span the line reads back (math/index.ts); other tools show the TeX. */
+function mathHtml(tex: string): string {
+  return `<span data-type="math" data-value="${escapeHtml(tex)}">$${escapeHtml(tex)}$</span>`;
 }
 
 function imageHtml(image: Node): string {

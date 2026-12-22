@@ -84,6 +84,8 @@ export const LANGUAGES: Language[] = [
   lang("lua", "Lua"),
   lang("makefile", "Makefile", "makefile", ["make", "mk"]),
   lang("markdown", "Markdown", "markdown", ["md"]),
+  // Drawn as a diagram (drawn.ts).
+  lang("mermaid", "Mermaid", null, ["mmd"]),
   lang("objectivec", "Objective-C", "objectivec", ["objc", "obj-c"]),
   lang("php", "PHP"),
   lang("powershell", "PowerShell", "powershell", ["ps1", "pwsh", "ps"]),
