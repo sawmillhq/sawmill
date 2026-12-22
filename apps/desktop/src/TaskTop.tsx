@@ -5,12 +5,12 @@
 // and this conversation's marked, so where the work stands shows without
 // leaving it. A task of one step is this conversation (it opens as it,
 // activity.ts), so then all of it is here: where it stands, "Add steps",
-// which leads to the task's own view, "Mark as done" or "Reopen", what came of it in full, and what it has in the Inbox. Either
+// which leads to the task's own view, "Mark as done" or "Reopen", what came of it in full, and what it has in the Inbox: the first few, and the rest a click away, so a long list leaves the conversation its room. Either
 // way, where the task has more than one conversation, they're all listed
 // under "Conversations", this one marked, so the list stays the same
 // whichever of them is open and it's clear which one shows.
-import { Check, Minus } from "lucide-react";
-import { useContext } from "react";
+import { Check, ChevronDown, ChevronUp, Minus } from "lucide-react";
+import { type ReactNode, useContext, useState } from "react";
 import { type ActivityRow, taskDone } from "./activity.ts";
 import { StateSign } from "./Activity.tsx";
 import type { InboxItem, OnTask, TaskSummary } from "./api.ts";
@@ -117,17 +117,16 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
         </p>
       )}
       {items.length > 0 && (
-        <ul className="chat-task-list small" aria-label="In the Inbox">
+        <ShortList label="In the Inbox">
           {items.map((item) => (
             <li key={`${item.agent}\n${item.id}`}>
-              <button className="row-button chat-task-row" onClick={() => onOpenItem(item)}>
+              <button className="row-button chat-task-row" title="Open it in the Inbox" onClick={() => onOpenItem(item)}>
                 <span className="activity-waiting" aria-hidden />
                 <span className="chat-task-row-title">{item.title || "Untitled"}</span>
-                <span className="muted">In the Inbox</span>
               </button>
             </li>
           ))}
-        </ul>
+        </ShortList>
       )}
       {list}
     </section>
@@ -181,7 +180,7 @@ function TaskChats({
   return (
     <div className="chat-task-chats">
       <h3 className="chat-task-chats-title muted small">{chats.length} conversations in this task</h3>
-      <ul className="chat-task-list small" aria-label="Its conversations">
+      <ShortList label="Its conversations" openAt={chats.findIndex((one) => one.id === chat)}>
         {chats.map((one) => {
           const on = one.id === chat;
           const step = steps?.find((s) => s.id === one.step)?.title;
@@ -200,7 +199,38 @@ function TaskChats({
             </li>
           );
         })}
-      </ul>
+      </ShortList>
     </div>
+  );
+}
+
+/** How many rows a list at the top shows before "Show … more": the conversation under it keeps its room. */
+export const SHORT_LIST = 3;
+
+/**
+ * A list at the top of a conversation, its Inbox items or its conversations:
+ * the first few rows, then one that shows the rest, which scroll inside it
+ * when there are many. `openAt`: a row that has to show, the one marked, so
+ * the list starts open when it's past the first few.
+ */
+function ShortList({ label, openAt = -1, children }: { label: string; openAt?: number; children: ReactNode[] }) {
+  // Until it's clicked, it's open where it has to be, also when another conversation shows in this one's place.
+  const [chosen, setOpen] = useState<boolean | null>(null);
+  const open = chosen ?? openAt >= SHORT_LIST;
+  const more = children.length - SHORT_LIST;
+  const long = more > 1;
+  const shown = long && !open ? children.slice(0, SHORT_LIST) : children;
+  return (
+    <>
+      <ul className={"chat-task-list small" + (long && open ? " open" : "")} aria-label={label}>
+        {shown}
+      </ul>
+      {long && (
+        <button className="row-button chat-task-row chat-task-more small muted" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
+          <span className="chat-task-row-title">{open ? "Show fewer" : `Show ${more} more`}</span>
+        </button>
+      )}
+    </>
   );
 }

@@ -6,7 +6,7 @@ import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AgentList } from "./AgentList.tsx";
-import type { AgentSummary, OnTask, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary, InboxItem, OnTask, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { Favorites } from "./Favorites.tsx";
 import { runQuestion } from "./schedules.ts";
@@ -265,4 +265,52 @@ it("lists all of a task's conversations at the top of each, the open one marked,
   top("3", TASK);
   expect(titles()).toEqual(["Send the declines", "Run skill “Triage”"]);
   expect(rows()[0].textContent).toContain("Triage · Showing");
+});
+
+it("shows the first few of a long list at the top, the rest a click away, so the conversation keeps its room", () => {
+  const one: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
+  const items = Array.from({ length: 12 }, (_, i) => ({ agent: "mail", id: `i${i}`, title: `Reply ${i}`, task: "t1" }) as InboxItem);
+  const row = (id: string) => ({ id, title: `Chat ${id}`, agent: "mail", asked: 1, answered: 1, task: "t1", step: "s1", failed: false, state: "done" }) as const;
+  const chats = ["6", "5", "4", "3", "2", "1"].map(row);
+  const top = (chat: string, list: InboxItem[] = items) =>
+    act(() =>
+      root.render(
+        createElement(
+          WorkspaceContext.Provider,
+          { value: WORKSPACE },
+          createElement(TaskTop, {
+            on: { task: "t1", step: "s1" },
+            working: false,
+            task: one,
+            row: undefined,
+            chats,
+            chat,
+            items: list,
+            onOpenTask: () => {},
+            onOpenChat: () => {},
+            onOpenItem: () => {},
+            onChanged: () => {},
+            onError: () => {},
+          }),
+        ),
+      ),
+    );
+  const rows = (label: string) => document.querySelectorAll(`[aria-label='${label}'] li`).length;
+  const more = (label: string) => document.querySelector<HTMLButtonElement>(`[aria-label='${label}'] + .chat-task-more`);
+
+  top("6");
+  expect(rows("In the Inbox")).toBe(3);
+  expect(more("In the Inbox")?.textContent).toBe("Show 9 more");
+  act(() => more("In the Inbox")!.click());
+  expect(rows("In the Inbox")).toBe(12);
+  expect(more("In the Inbox")?.textContent).toBe("Show fewer");
+  // Conversations too, the one showing among the first.
+  expect(rows("Its conversations")).toBe(3);
+  // The one showing past the first few: all of them show, so it's marked where it is.
+  top("1");
+  expect(rows("Its conversations")).toBe(6);
+  // One more than the few is shown, not hidden behind "Show 1 more".
+  top("6", items.slice(0, 4));
+  expect(rows("In the Inbox")).toBe(4);
+  expect(more("In the Inbox")).toBeNull();
 });
