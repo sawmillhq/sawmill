@@ -386,10 +386,3 @@ export const CollapseIcon = (p: IconProps) => (
     <path d="M4 14h6v6" />
   </Icon>
 );
-
-export const CodeIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="m16 18 6-6-6-6" />
-    <path d="m8 6-6 6 6 6" />
-  </Icon>
-);

@@ -351,6 +351,14 @@ interface CreatedRepo {
 
 /** What concerns the app as a whole: the list of workspaces, making and joining them, GitHub. */
 export const api = {
+  /**
+   * Save a file the page made (a diagram as a PNG) where the person chooses,
+   * `name` suggested; false when they cancel.
+   */
+  saveDownload: async (name: string, data: Blob) =>
+    invoke<boolean>("save_page_download", new Uint8Array(await data.arrayBuffer()), {
+      headers: { name: encodeURIComponent(name) },
+    }),
   /** Open every workspace on this device's list that isn't open yet; the list, in the sidebar's order. */
   openWorkspaces: () => invoke<WorkspaceEntry[]>("open_workspaces"),
   /**

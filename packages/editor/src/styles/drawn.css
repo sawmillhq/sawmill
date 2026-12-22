@@ -4,6 +4,14 @@
 .page-editor .page-drawn:not(.showing-code) > pre,
 .page-editor .page-drawn.showing-code > .page-drawing { display: none; }
 
+/* Its buttons can sit over the drawing: on a toolbar of their own. */
+.page-editor .page-drawn > .page-code-header {
+  padding: 2px;
+  background: var(--page-menu-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 6px;
+}
+
 .page-editor .page-drawing {
   padding: 8px 12px;
   border-radius: 6px;
@@ -14,7 +22,7 @@
 }
 .page-editor .page-drawing:hover { background: var(--page-code-bg); }
 .page-editor.read-only .page-drawing { cursor: default; }
-.page-editor.read-only .page-math-block > .page-drawing:hover { background: none; }
+.page-editor.read-only .page-drawn > .page-drawing:hover { background: none; }
 
 .page-editor .page-drawing.empty,
 .page-editor .page-math-drawing.empty {
@@ -43,11 +51,11 @@
   --mermaid-noteTextColor: var(--page-text);
   --mermaid-noteBorderColor: var(--page-color-yellow);
   --mermaid-edgeLabelBackground: var(--page-menu-bg);
+  /* Under a downloaded diagram (diagramImage.ts). */
+  --page-diagram-background: var(--page-menu-bg);
 }
 .page-editor .page-diagram-svg svg { max-width: 100%; height: auto; }
-/* A click on a diagram shows it across the window (react/DiagramViewer.tsx). */
-.page-editor .page-diagram-block > .page-drawing,
-.page-editor.read-only .page-diagram-block > .page-drawing { cursor: zoom-in; }
+/* A diagram across the window (react/DiagramViewer.tsx). */
 .page-editor .page-diagram-viewer-svg { width: 100%; height: 100%; }
 .page-editor .page-diagram-viewer-svg svg { display: block; width: 100%; height: 100%; max-width: none !important; }
 .page-editor .page-diagram-message {

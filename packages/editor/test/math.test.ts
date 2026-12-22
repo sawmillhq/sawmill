@@ -241,6 +241,14 @@ describe("blocks drawn from their source", () => {
     });
   });
 
+  test("a click on a diagram shows its code too", async () => {
+    await withEditor(PAGE, (_editor, view) => {
+      blocks(view)[1]!.querySelector<HTMLElement>(".page-drawing")!.click();
+      expect(showing(view)).toEqual(["drawing", "code"]);
+      expect(view.state.selection.$from.parent.textContent).toBe("graph TD\n  A --> B");
+    });
+  });
+
   test("leaving the code skips blocks showing their drawing", async () => {
     await withEditor(PAGE, (_editor, view) => {
       const math = blocks(view)[0]!;

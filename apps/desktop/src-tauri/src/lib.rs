@@ -219,6 +219,7 @@ pub fn run() {
             pages::resolve_conflict,
             page_assets::add_page_asset,
             page_assets::save_page_asset,
+            page_assets::save_page_download,
             page_assets::remove_unused_page_assets,
             database_pages::create_database_page,
             database_pages::set_page_database,

@@ -140,24 +140,24 @@ test("an image's Expand button shows it across the window until Escape", async (
   expect(editor.save()).toBeNull();
 });
 
-test("a click on a diagram shows it across the window; its code is a button away", async () => {
+test("a diagram's Expand button shows it across the window until Escape", async () => {
   const editor = await mount("Intro\n\n```mermaid\ngraph TD\n  A --> B\n```\n");
-  const drawing = container.querySelector<HTMLElement>(".page-diagram-block .page-drawing")!;
-  // Mermaid may not have drawn it yet: give it a drawing to show.
-  drawing.querySelector(".page-diagram-svg")?.remove();
-  drawing.insertAdjacentHTML("afterbegin", '<div class="page-diagram-svg"><svg viewBox="0 0 120 60"></svg></div>');
-  act(() => drawing.click());
+  const block = container.querySelector<HTMLElement>(".page-diagram-block")!;
+  const expand = block.querySelector<HTMLButtonElement>('.page-code-header button[title="Expand"]')!;
+  expect(block.querySelector('.page-code-header button[title="Download"]')).not.toBeNull();
   const viewer = () => container.querySelector<HTMLElement>(".page-diagram-viewer");
+  // Mermaid may not have drawn it yet, and there's nothing to show until it has.
+  block.querySelector(".page-diagram-svg")?.remove();
+  act(() => expand.click());
+  expect(viewer()).toBeNull();
+  block.querySelector(".page-drawing")!.insertAdjacentHTML("afterbegin", '<div class="page-diagram-svg"><svg viewBox="0 0 120 60"></svg></div>');
+  act(() => expand.click());
   expect(viewer()?.getAttribute("aria-label")).toBe("Diagram");
+  expect(viewer()!.querySelector('[aria-label="Download"]')).not.toBeNull();
   expect(document.activeElement).toBe(viewer());
-  expect(container.querySelector(".page-diagram-block")!.classList.contains("showing-code")).toBe(false);
+  expect(block.classList.contains("showing-code")).toBe(false);
   act(() => viewer()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   expect(viewer()).toBeNull();
-
-  act(() => drawing.click());
-  act(() => viewer()!.querySelector<HTMLButtonElement>('[aria-label="Show code"]')!.click());
-  expect(viewer()).toBeNull();
-  expect(container.querySelector(".page-diagram-block")!.classList.contains("showing-code")).toBe(true);
   expect(editor.save()).toBeNull();
 });
 

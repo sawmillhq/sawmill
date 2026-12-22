@@ -27,14 +27,14 @@ import { embeds } from "./embeds.ts";
 import { SaveRefusedError, findLostContent } from "./check.ts";
 import { codeBlocks } from "./code/index.ts";
 import { math } from "./math/index.ts";
-import { drawnBlocksPlugin } from "./drawn.ts";
+import { type DrawnBlocksOptions, drawnBlocksPlugin } from "./drawn.ts";
 import { tableWidthsPlugins } from "./tableView.ts";
 import { type Commands, createCommands } from "./commands.ts";
 import { writingPlugin } from "./writing.ts";
 import { type ConflictBlock, type Reader, conflictBlocks, conflictsPlugin, refreshConflicts } from "./conflicts.ts";
 import { configureHouseStyle, joinPage, prepareForSave, splitFrontMatter } from "./markdown.ts";
 
-export interface PageEditorOptions extends ImageOptions, CalloutOptions {
+export interface PageEditorOptions extends ImageOptions, DrawnBlocksOptions, CalloutOptions {
   /** Element the editor is mounted in. */
   root: HTMLElement;
   /** Contents of page.md. */
@@ -111,7 +111,7 @@ async function createMilkdown(
   onUpdate: () => void = () => {},
   handleKeyDown?: (event: KeyboardEvent) => boolean,
   reader: () => Reader = () => NOBODY,
-  images: ImageOptions = {},
+  images: ImageOptions & DrawnBlocksOptions = {},
   calloutOptions: CalloutOptions = {},
 ): Promise<Editor> {
   // Runs synchronously after every change, unlike Milkdown's listener plugin,
@@ -139,7 +139,7 @@ async function createMilkdown(
     .use(tableWidthsPlugins)
     .use(codeBlocks)
     .use(math)
-    .use($prose(() => drawnBlocksPlugin()))
+    .use($prose(() => drawnBlocksPlugin({ downloadFile: images.downloadFile })))
     .use(history)
     // Before the clipboard plugin, so pasted image files are ours.
     .use($prose(() => imagesPlugin(images)))
@@ -187,6 +187,7 @@ export async function createPageEditor(options: PageEditorOptions): Promise<Page
     imageSrc: options.imageSrc,
     addImage: options.addImage,
     downloadImage: options.downloadImage,
+    downloadFile: options.downloadFile,
   }, { pickIcon: options.pickIcon, iconPicture: options.iconPicture });
   const view = editor.action((ctx) => ctx.get(editorViewCtx));
   const parse = editor.action((ctx) => ctx.get(parserCtx));

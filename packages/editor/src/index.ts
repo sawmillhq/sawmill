@@ -2,6 +2,7 @@ export { createPageEditor, formatPage } from "./editor.ts";
 export type { PageEditor, PageEditorOptions } from "./editor.ts";
 export { insertImages } from "./images.ts";
 export type { ImageOptions } from "./images.ts";
+export type { DrawnBlocksOptions } from "./drawn.ts";
 export { askForEmbedLink, changeEmbed, closeEmbedQuestion, embedFor, embedQuestion, embedToLink, insertEmbed } from "./embeds.ts";
 export type { EmbedQuestion } from "./embeds.ts";
 export { SaveRefusedError, findLostContent, visibleContent } from "./check.ts";

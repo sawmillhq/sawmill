@@ -2,8 +2,9 @@
 // code block in `mermaid`). The source is what's in the page. A block shows
 // either its drawing or its source as code, never both, so the page keeps its
 // shape while you read it; a button at the top right (on hover) switches
-// between the two. A click on an equation shows its TeX; a click on a
-// diagram shows it across the window, to zoom (react/DiagramViewer.tsx).
+// between the two, as does a click on the drawing. A diagram's header also
+// has, as an image's tools do, a button to show it across the window, to
+// zoom (react/DiagramViewer.tsx), and one to download it as a PNG.
 //
 // A block shows its code while the cursor is in it, and its drawing as soon
 // as the cursor leaves (a click elsewhere, the arrow keys, its button). That
@@ -14,6 +15,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { type EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milkdown/kit/prose/view";
 import { copyButton, svg } from "./code/tools.ts";
+import { diagramPng } from "./diagramImage.ts";
 
 /** Whether `node` is a code block in `mermaid`. */
 export const isDiagram = (node: Node) => node.type.name === "code_block" && isDiagramLanguage(node.attrs.language as string);
@@ -98,6 +100,34 @@ export function viewDiagram(view: EditorView, pos: number | null) {
   view.dispatch(view.state.tr.setMeta(viewedKey, pos));
 }
 
+/** The drawing of the diagram at `pos`, once it's drawn. */
+export function diagramSvg(view: EditorView, pos: number): SVGSVGElement | null {
+  return (view.nodeDOM(pos) as HTMLElement | null)?.querySelector<SVGSVGElement>(".page-diagram-svg svg") ?? null;
+}
+
+export interface DrawnBlocksOptions {
+  /**
+   * Saves a file the editor made (a diagram as a PNG) where the person
+   * chooses. Default: the browser downloads it.
+   */
+  downloadFile?: (name: string, data: Blob) => void;
+}
+
+/** Downloads the diagram at `pos` as a PNG, as it's drawn now. */
+export async function downloadDiagram(view: EditorView, pos: number): Promise<void> {
+  const svg = diagramSvg(view, pos);
+  if (!svg) return;
+  const background = getComputedStyle(svg).getPropertyValue("--page-diagram-background").trim() || "white";
+  const png = await diagramPng(svg, background);
+  const options = (viewedKey.get(view.state)?.spec as { options?: DrawnBlocksOptions } | undefined)?.options;
+  if (options?.downloadFile) return options.downloadFile("Diagram.png", png);
+  const link = view.dom.ownerDocument.createElement("a");
+  link.href = URL.createObjectURL(png);
+  link.download = "Diagram.png";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 /** Where the diagram shown across the window is, if one is. */
 export function viewedDiagram(state: EditorState): number | null {
   const pos = viewedKey.getState(state) ?? null;
@@ -105,9 +135,11 @@ export function viewedDiagram(state: EditorState): number | null {
   return node && isDiagram(node) ? pos : null;
 }
 
-export function drawnBlocksPlugin(): Plugin<number | null> {
+export function drawnBlocksPlugin(options: DrawnBlocksOptions = {}): Plugin<number | null> {
   return new Plugin<number | null>({
     key: viewedKey,
+    // For downloadDiagram.
+    options,
     state: {
       init: () => null,
       apply(tr, pos) {
@@ -164,6 +196,22 @@ const CODE_ICON = svg('<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>');
 const DIAGRAM_ICON = svg('<rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/>');
 const EQUATION_ICON = svg('<path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/>');
 
+const DOWNLOAD_ICON = svg('<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>');
+const EXPAND_ICON = svg('<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>');
+
+/** A button in a drawn block's header. */
+function tool(doc: Document, label: string, icon: string, onClick: () => void): HTMLButtonElement {
+  const button = doc.createElement("button");
+  button.type = "button";
+  button.className = "page-drawn-tool";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.innerHTML = icon;
+  button.addEventListener("mousedown", (e) => e.preventDefault()); // keep the cursor where it is
+  button.addEventListener("click", onClick);
+  return button;
+}
+
 const KINDS = {
   diagram: { label: "diagram", icon: DIAGRAM_ICON, className: "page-diagram-block" },
   equation: { label: "equation", icon: EQUATION_ICON, className: "page-math-block" },
@@ -205,12 +253,23 @@ export class DrawnSource implements NodeView {
     this.header.contentEditable = "false";
     this.toggle = doc.createElement("button");
     this.toggle.type = "button";
-    this.toggle.className = "page-drawn-toggle";
+    this.toggle.className = "page-drawn-tool page-drawn-toggle";
     this.toggle.addEventListener("mousedown", (e) => e.preventDefault());
     this.toggle.addEventListener("click", () => this.switchTo(!this.code));
     const copy = copyButton(doc, () => this.node.textContent);
     this.stopCopy = copy.stop;
     this.header.append(this.toggle, copy.button);
+    if (options.kind === "diagram") {
+      // As an image's tools; neither does anything before the diagram is drawn.
+      const drawn = (act: (pos: number) => void) => () => {
+        const pos = this.getPos();
+        if (pos !== undefined && diagramSvg(view, pos)) act(pos);
+      };
+      this.header.append(
+        tool(doc, "Download", DOWNLOAD_ICON, drawn((pos) => void downloadDiagram(view, pos).catch(console.error))),
+        tool(doc, "Expand", EXPAND_ICON, drawn((pos) => viewDiagram(view, pos))),
+      );
+    }
 
     const pre = doc.createElement("pre");
     this.contentDOM = doc.createElement("code");
@@ -220,15 +279,12 @@ export class DrawnSource implements NodeView {
     this.drawing.className = "page-drawing";
     this.drawing.contentEditable = "false";
     this.drawing.setAttribute("role", "button");
-    this.drawing.setAttribute("aria-label", options.kind === "diagram" ? "Expand diagram" : `Edit ${kind.label}`);
+    this.drawing.setAttribute("aria-label", `Edit ${kind.label}`);
     this.drawing.addEventListener("mousedown", (e) => e.preventDefault());
     this.drawing.addEventListener("click", (event) => {
       // A diagram's own links (`click A "https://…"`) would open in the app's window.
       event.preventDefault();
-      const pos = this.getPos();
-      // Only a diagram that's drawn can be shown larger; one that isn't yet shows its code.
-      if (options.kind === "diagram" && pos !== undefined && this.drawing.querySelector("svg")) viewDiagram(view, pos);
-      else this.switchTo(true);
+      this.switchTo(true);
     });
 
     this.dom.append(this.header, pre, this.drawing);
