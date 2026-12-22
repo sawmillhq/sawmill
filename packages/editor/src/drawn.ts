@@ -45,12 +45,31 @@ export function openCode(state: EditorState, pos: number): Transaction | null {
   return tr.setSelection(TextSelection.create(tr.doc, pos + node.nodeSize - 1)).scrollIntoView();
 }
 
-/** Shows the drawing of the block at `pos`, selecting the block if the cursor was in its code. */
+/**
+ * The first place for the cursor from `from` in direction `dir`, skipping
+ * drawn blocks that show their drawing (a cursor there would open their code).
+ */
+function textNear(state: EditorState, from: number, dir: 1 | -1): Selection | null {
+  let next = Selection.findFrom(state.doc.resolve(from), dir, true);
+  while (next && isDrawn(next.$head.parent) && !showsCode(state, next.$head.before())) {
+    next = Selection.findFrom(state.doc.resolve(dir > 0 ? next.$head.after() : next.$head.before()), dir, true);
+  }
+  return next;
+}
+
+/**
+ * Shows the drawing of the block at `pos`. A cursor in its code moves to the
+ * text after the block (or before it); only with no text around is the block
+ * selected whole.
+ */
 function closeCode(state: EditorState, pos: number): Transaction {
   const tr = showCode(state.tr, pos, false);
-  const { $from } = state.selection;
-  const inside = $from.depth > 0 && $from.before() === pos;
-  return inside ? tr.setSelection(NodeSelection.create(tr.doc, pos)) : tr;
+  const { $from, $to } = state.selection;
+  const inside = ($from.depth > 0 && $from.before() === pos) || ($to.depth > 0 && $to.before() === pos);
+  if (!inside) return tr;
+  const node = state.doc.nodeAt(pos)!;
+  const near = textNear(state, pos + node.nodeSize, 1) ?? textNear(state, pos, -1);
+  return tr.setSelection(near ? near.map(tr.doc, tr.mapping) : NodeSelection.create(tr.doc, pos));
 }
 
 const ARROWS: Record<string, { dir: "up" | "down" | "left" | "right"; forward: boolean }> = {

@@ -219,12 +219,27 @@ describe("blocks drawn from their source", () => {
       expect(showing(view)).toEqual(["code", "code"]);
       expect(view.state.selection.$from.parent.type.name).toBe("math_block");
 
-      // Back to the drawing: the block is selected, as its code is hidden.
+      // Back to the drawing: the cursor leaves the hidden code for the next
+      // text, passing over no block that shows its drawing.
       toggle(math!).click();
       expect(showing(view)).toEqual(["drawing", "code"]);
-      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(view.state.selection.$from.parent.textContent).toBe("graph TD\n  A --> B");
+      toggle(diagram!).click();
+      expect(showing(view)).toEqual(["drawing", "drawing"]);
+      expect(view.state.selection).toBeInstanceOf(TextSelection);
+      expect(view.state.selection.$from.parent.textContent).toBe("End");
       // None of it is part of the page.
       expect(editor.dirty).toBe(false);
+    });
+  });
+
+  test("leaving the code skips blocks showing their drawing", async () => {
+    await withEditor(PAGE, (_editor, view) => {
+      const math = blocks(view)[0]!;
+      math.querySelector<HTMLElement>(".page-drawing")!.click();
+      math.querySelector<HTMLButtonElement>(".page-drawn-toggle")!.click();
+      expect(showing(view)).toEqual(["drawing", "drawing"]);
+      expect(view.state.selection.$from.parent.textContent).toBe("End");
     });
   });
 
