@@ -205,7 +205,8 @@ flowchart LR
 - A diagram shows either its drawing or its code. The first button at its
   top right (on hover) switches between them, as does a click on the
   drawing, with the cursor in the code. Once the cursor leaves the code (a
-  click elsewhere, the arrow keys), the drawing shows again. Which one
+  click elsewhere, the arrow keys) or the page loses focus (a click beside
+  it), the drawing shows again. Which one
   shows isn't saved: a page opens with its drawings.
 - As an image has, it has buttons to download it, as a PNG at twice its
   size in the colours it has on screen (light or dark), and to expand it

@@ -7,7 +7,8 @@
 // zoom (react/DiagramViewer.tsx), and one to download it as a PNG.
 //
 // A block shows its code while the cursor is in it, and its drawing as soon
-// as the cursor leaves (a click elsewhere, the arrow keys, its button). That
+// as the cursor leaves (a click elsewhere, the arrow keys, its button) or
+// the page loses focus to the rest of the window (a click beside it). That
 // isn't part of the page (it would make it dirty): the views get it as a
 // decoration. The arrow keys select a drawn block whole, and Enter opens its
 // code.
@@ -30,7 +31,7 @@ export const isDrawn = (node: Node | null | undefined): node is Node => !!node &
 /** The drawn blocks the cursor is in: the only ones that show their code. */
 function blocksWithCursor(state: EditorState): number[] {
   const { selection } = state;
-  if (!(selection instanceof TextSelection)) return [];
+  if (!(selection instanceof TextSelection) || drawnKey.getState(state)?.away) return [];
   const found = new Set<number>();
   for (const $pos of [selection.$from, selection.$to]) {
     if ($pos.depth > 0 && isDrawn($pos.parent)) found.add($pos.before());
@@ -93,11 +94,23 @@ function arrowTarget(state: EditorState, from: number, forward: boolean): Select
 
 // --- A diagram across the window ----------------------------------------------
 
-const viewedKey = new PluginKey<number | null>("drawnViewed");
+interface DrawnState {
+  /** The diagram shown across the window. */
+  viewed: number | null;
+  /** Whether the page lost focus to the rest of the window: no block shows its code then. */
+  away: boolean;
+}
+
+const drawnKey = new PluginKey<DrawnState>("drawn");
 
 /** Shows the diagram at `pos` across the window (react/DiagramViewer.tsx); null closes it. */
 export function viewDiagram(view: EditorView, pos: number | null) {
-  view.dispatch(view.state.tr.setMeta(viewedKey, pos));
+  view.dispatch(view.state.tr.setMeta(drawnKey, { viewed: pos } satisfies Partial<DrawnState>));
+}
+
+/** Notes the page losing or getting back focus. */
+function setAway(view: EditorView, away: boolean) {
+  if (drawnKey.getState(view.state)?.away !== away) view.dispatch(view.state.tr.setMeta(drawnKey, { away } satisfies Partial<DrawnState>));
 }
 
 /** The drawing of the diagram at `pos`, once it's drawn. */
@@ -119,7 +132,7 @@ export async function downloadDiagram(view: EditorView, pos: number): Promise<vo
   if (!svg) return;
   const background = getComputedStyle(svg).getPropertyValue("--page-diagram-background").trim() || "white";
   const png = await diagramPng(svg, background);
-  const options = (viewedKey.get(view.state)?.spec as { options?: DrawnBlocksOptions } | undefined)?.options;
+  const options = (drawnKey.get(view.state)?.spec as { options?: DrawnBlocksOptions } | undefined)?.options;
   if (options?.downloadFile) return options.downloadFile("Diagram.png", png);
   const link = view.dom.ownerDocument.createElement("a");
   link.href = URL.createObjectURL(png);
@@ -130,27 +143,45 @@ export async function downloadDiagram(view: EditorView, pos: number): Promise<vo
 
 /** Where the diagram shown across the window is, if one is. */
 export function viewedDiagram(state: EditorState): number | null {
-  const pos = viewedKey.getState(state) ?? null;
+  const pos = drawnKey.getState(state)?.viewed ?? null;
   const node = pos === null ? null : state.doc.nodeAt(pos);
   return node && isDiagram(node) ? pos : null;
 }
 
-export function drawnBlocksPlugin(options: DrawnBlocksOptions = {}): Plugin<number | null> {
-  return new Plugin<number | null>({
-    key: viewedKey,
+export function drawnBlocksPlugin(options: DrawnBlocksOptions = {}): Plugin<DrawnState> {
+  return new Plugin<DrawnState>({
+    key: drawnKey,
     // For downloadDiagram.
     options,
     state: {
-      init: () => null,
-      apply(tr, pos) {
-        const meta = tr.getMeta(viewedKey) as number | null | undefined;
-        if (meta !== undefined) return meta;
-        if (pos === null || !tr.docChanged) return pos;
-        const mapped = tr.mapping.mapResult(pos, 1);
-        return mapped.deleted ? null : mapped.pos;
+      init: () => ({ viewed: null, away: false }),
+      apply(tr, state) {
+        let { viewed, away } = state;
+        if (viewed !== null && tr.docChanged) {
+          const mapped = tr.mapping.mapResult(viewed, 1);
+          viewed = mapped.deleted ? null : mapped.pos;
+        }
+        const meta = tr.getMeta(drawnKey) as Partial<DrawnState> | undefined;
+        if (meta) ({ viewed = viewed, away = away } = meta);
+        return viewed === state.viewed && away === state.away ? state : { viewed, away };
       },
     },
     props: {
+      handleDOMEvents: {
+        focus(view) {
+          setAway(view, false);
+          return false;
+        },
+        blur(view, event) {
+          const doc = view.dom.ownerDocument;
+          const to = (event as FocusEvent).relatedTarget as globalThis.Node | null;
+          // Not when the window itself loses focus (another app), nor for the
+          // editor's own menus and fields: only for the rest of the window.
+          if (!doc.hasFocus() || (to && view.dom.closest(".page-editor")?.contains(to))) return false;
+          setAway(view, true);
+          return false;
+        },
+      },
       decorations(state) {
         const shown = blocksWithCursor(state);
         if (!shown.length) return null;

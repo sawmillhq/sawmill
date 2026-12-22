@@ -75,7 +75,7 @@ test("a diagram downloads as a PNG, twice its size, in the page's colours", asyn
   expect(png.readUInt32BE(20)).toBe(Math.ceil(viewBox[3] * 2));
   // A node is the page's code colour, not black: the colours went with it.
   const node = await page.locator(".page-diagram-block .node rect").first().evaluate((rect) => {
-    const svg = rect.ownerSVGElement!;
+    const svg = (rect as SVGRectElement).ownerSVGElement!;
     const [a, b] = [svg.getBoundingClientRect(), rect.getBoundingClientRect()];
     const scale = Number(svg.getAttribute("viewBox")!.split(/[\s,]+/)[2]) / a.width;
     return { x: (b.left - a.left + 6) * scale, y: (b.top - a.top + 6) * scale };
@@ -91,6 +91,19 @@ test("a diagram downloads as a PNG, twice its size, in the page's colours", asyn
     return [...context.getImageData(Math.round(x * 2), Math.round(y * 2), 1, 1).data.slice(0, 3)];
   }, { data: png.toString("base64"), ...node });
   expect(pixel).toEqual([0xf7, 0xf7, 0xf2]);
+});
+
+test("a click beside the page shows the drawing again", async () => {
+  const page = await openPage(PAGE);
+  await page.locator(".page-math-block .katex-display").waitFor();
+  await page.locator(".page-math-block .page-drawing").click();
+  await expect.poll(() => page.locator(".page-math-block.showing-code").count()).toBe(1);
+  // Outside the editor, to its right.
+  await page.mouse.click(1270, 400);
+  await expect.poll(() => page.locator(".page-math-block.showing-code").count()).toBe(0);
+  // Back in the page, with the cursor where it was: the code again.
+  await page.locator(".ProseMirror").focus();
+  await expect.poll(() => page.locator(".page-math-block.showing-code").count()).toBe(1);
 });
 
 test("a click on inline math opens its field under it", async () => {
