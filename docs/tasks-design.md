@@ -267,6 +267,12 @@ list is the same whichever of them is open. Decided on 2026-12-17: before,
 only a task of one step listed them, with the open one barely marked, so
 a click on "the other one" seemed to make the conversation disappear.
 
+A long list there, of conversations or of a task's Inbox items, shows its
+first three and "Show 9 more"; all of it scrolls inside a few rows, so the
+conversation keeps its room. It starts open when the one showing is past
+the first three. Decided on 2026-12-22: twelve Inbox items left the
+conversation a few lines.
+
 ### In the Inbox
 
 - **A card names its task,** and how far it is: "Email, Mon 8:00 · 2 of

@@ -807,6 +807,27 @@
   list-style: none;
 }
 
+/* All of a long list (ShortList in TaskTop.tsx): it scrolls past seven and a half rows, the half one saying there's more. */
+.chat-task-list.open {
+  max-height: calc(7.5 * 28px);
+  overflow-y: auto;
+}
+
+/* "Show 9 more" under a list, its chevron where the rows have their sign. */
+.chat-task-more {
+  color: var(--muted);
+}
+
+.chat-task-more:hover {
+  color: var(--text);
+}
+
+/* As wide as the dot of an Inbox item, so the text lines up with theirs. */
+.chat-task-more svg {
+  flex: none;
+  margin: 0 1px;
+}
+
 .chat-task-row {
   display: flex;
   align-items: center;
