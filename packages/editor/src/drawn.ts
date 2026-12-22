@@ -4,12 +4,13 @@
 // shape while you read it; a button at the top right (on hover) switches
 // between the two, and a click on the drawing shows the code too.
 //
-// Which blocks show their code isn't part of the page (it would make it
-// dirty): it's this plugin's state, shown to the views as decorations. A
-// block the cursor is in always shows its code. With the drawing showing,
-// the arrow keys select the block whole, and Enter opens its code.
+// A block shows its code while the cursor is in it, and its drawing as soon
+// as the cursor leaves (a click elsewhere, the arrow keys, its button). That
+// isn't part of the page (it would make it dirty): the views get it as a
+// decoration. The arrow keys select a drawn block whole, and Enter opens its
+// code.
 import type { Node } from "@milkdown/kit/prose/model";
-import { type EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
+import { type EditorState, NodeSelection, Plugin, Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milkdown/kit/prose/view";
 import { copyButton, svg } from "./code/tools.ts";
 
@@ -23,53 +24,47 @@ export const isDrawn = (node: Node | null | undefined): node is Node => !!node &
 
 // --- Which blocks show their code ---------------------------------------------
 
-type Meta = { pos: number; code: boolean };
-
-const codeShownKey = new PluginKey<ReadonlySet<number>>("drawnCodeShown");
-
-/** Shows the code (`code`) or the drawing of the drawn block at `pos`. */
-export function showCode(tr: Transaction, pos: number, code: boolean): Transaction {
-  return tr.setMeta(codeShownKey, { pos, code } satisfies Meta);
+/** The drawn blocks the cursor is in: the only ones that show their code. */
+function blocksWithCursor(state: EditorState): number[] {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection)) return [];
+  const found = new Set<number>();
+  for (const $pos of [selection.$from, selection.$to]) {
+    if ($pos.depth > 0 && isDrawn($pos.parent)) found.add($pos.before());
+  }
+  return [...found];
 }
 
 /** Whether the drawn block at `pos` shows its code. */
 export function showsCode(state: EditorState, pos: number): boolean {
-  return !!codeShownKey.getState(state)?.has(pos);
+  return blocksWithCursor(state).includes(pos);
 }
 
 /** Shows the code of the block at `pos`, with the cursor at its end. */
 export function openCode(state: EditorState, pos: number): Transaction | null {
   const node = state.doc.nodeAt(pos);
   if (!isDrawn(node)) return null;
-  const tr = showCode(state.tr, pos, true);
-  return tr.setSelection(TextSelection.create(tr.doc, pos + node.nodeSize - 1)).scrollIntoView();
+  return state.tr.setSelection(TextSelection.create(state.doc, pos + node.nodeSize - 1)).scrollIntoView();
 }
 
-/**
- * The first place for the cursor from `from` in direction `dir`, skipping
- * drawn blocks that show their drawing (a cursor there would open their code).
- */
+/** The first place for the cursor from `from` in direction `dir` outside drawn blocks. */
 function textNear(state: EditorState, from: number, dir: 1 | -1): Selection | null {
   let next = Selection.findFrom(state.doc.resolve(from), dir, true);
-  while (next && isDrawn(next.$head.parent) && !showsCode(state, next.$head.before())) {
+  while (next && isDrawn(next.$head.parent)) {
     next = Selection.findFrom(state.doc.resolve(dir > 0 ? next.$head.after() : next.$head.before()), dir, true);
   }
   return next;
 }
 
 /**
- * Shows the drawing of the block at `pos`. A cursor in its code moves to the
- * text after the block (or before it); only with no text around is the block
- * selected whole.
+ * Shows the drawing of the block at `pos` by moving the cursor out of it: to
+ * the text after the block (or before it), or, with no text around, selecting
+ * the block whole.
  */
 function closeCode(state: EditorState, pos: number): Transaction {
-  const tr = showCode(state.tr, pos, false);
-  const { $from, $to } = state.selection;
-  const inside = ($from.depth > 0 && $from.before() === pos) || ($to.depth > 0 && $to.before() === pos);
-  if (!inside) return tr;
   const node = state.doc.nodeAt(pos)!;
   const near = textNear(state, pos + node.nodeSize, 1) ?? textNear(state, pos, -1);
-  return tr.setSelection(near ? near.map(tr.doc, tr.mapping) : NodeSelection.create(tr.doc, pos));
+  return state.tr.setSelection(near ?? NodeSelection.create(state.doc, pos));
 }
 
 const ARROWS: Record<string, { dir: "up" | "down" | "left" | "right"; forward: boolean }> = {
@@ -81,52 +76,25 @@ const ARROWS: Record<string, { dir: "up" | "down" | "left" | "right"; forward: b
 
 /**
  * Where an arrow key goes from `from` (the side of a block it leaves by):
- * a drawn block showing its drawing is selected whole, anything else gets
+ * a drawn block is selected whole (its drawing showing), anything else gets
  * the cursor. Null: leave it to ProseMirror.
  */
 function arrowTarget(state: EditorState, from: number, forward: boolean): Selection | null {
   const $edge = state.doc.resolve(from);
   const node = forward ? $edge.nodeAfter : $edge.nodeBefore;
-  if (isDrawn(node)) {
-    const pos = forward ? from : from - node.nodeSize;
-    if (!showsCode(state, pos)) return NodeSelection.create(state.doc, pos);
-  }
+  if (isDrawn(node)) return NodeSelection.create(state.doc, forward ? from : from - node.nodeSize);
   const next = Selection.findFrom($edge, forward ? 1 : -1, true);
   if (!next || !isDrawn(next.$head.parent)) return null;
-  const pos = next.$head.before();
-  if (showsCode(state, pos)) return null;
-  return NodeSelection.create(state.doc, pos);
+  return NodeSelection.create(state.doc, next.$head.before());
 }
 
-export function drawnBlocksPlugin(): Plugin<ReadonlySet<number>> {
-  return new Plugin<ReadonlySet<number>>({
-    key: codeShownKey,
-    state: {
-      init: () => new Set(),
-      apply(tr, shown) {
-        let next = new Set<number>();
-        for (const pos of shown) {
-          const mapped = tr.mapping.mapResult(pos, 1);
-          if (!mapped.deleted && isDrawn(tr.doc.nodeAt(mapped.pos))) next.add(mapped.pos);
-        }
-        const meta = tr.getMeta(codeShownKey) as Meta | undefined;
-        if (meta) {
-          if (meta.code) next.add(meta.pos);
-          else next.delete(meta.pos);
-        }
-        // The cursor is only ever in code that shows.
-        const { $from, $to } = tr.selection;
-        if (tr.selection instanceof TextSelection && $from.depth > 0 && isDrawn($from.parent)) next.add($from.before());
-        if (tr.selection instanceof TextSelection && $to.depth > 0 && isDrawn($to.parent)) next.add($to.before());
-        if (next.size === shown.size && [...next].every((pos) => shown.has(pos))) next = shown as Set<number>;
-        return next;
-      },
-    },
+export function drawnBlocksPlugin(): Plugin {
+  return new Plugin({
     props: {
       decorations(state) {
-        const shown = codeShownKey.getState(state)!;
-        if (!shown.size) return null;
-        const decorations = [...shown].map((pos) =>
+        const shown = blocksWithCursor(state);
+        if (!shown.length) return null;
+        const decorations = shown.map((pos) =>
           Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { class: "showing-code" }, { showingCode: true }),
         );
         return DecorationSet.create(state.doc, decorations);

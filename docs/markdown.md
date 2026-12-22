@@ -204,8 +204,9 @@ flowchart LR
 
 - A diagram shows either its drawing or its code. The button at its top
   right (on hover) switches between them; a click on the drawing shows the
-  code too, with the cursor in it. Which one shows isn't saved: a page
-  opens with its drawings.
+  code too, with the cursor in it. Once the cursor leaves the code (a click
+  elsewhere, the arrow keys), the drawing shows again. Which one shows isn't
+  saved: a page opens with its drawings.
 - The arrow keys select a diagram showing its drawing as one block; Enter
   then shows its code.
 - It has no language menu. "Diagram" in the slash menu makes one; so does

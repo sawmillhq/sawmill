@@ -216,19 +216,27 @@ describe("blocks drawn from their source", () => {
       expect(toggle(diagram!).title).toBe("Show diagram");
 
       math!.querySelector<HTMLElement>(".page-drawing")!.click();
-      expect(showing(view)).toEqual(["code", "code"]);
       expect(view.state.selection.$from.parent.type.name).toBe("math_block");
 
-      // Back to the drawing: the cursor leaves the hidden code for the next
-      // text, passing over no block that shows its drawing.
+      // Opening one closes the other: only the block with the cursor shows its code.
+      expect(showing(view)).toEqual(["code", "drawing"]);
+      // Back to the drawing: the cursor goes to the next text, past the diagram.
       toggle(math!).click();
-      expect(showing(view)).toEqual(["drawing", "code"]);
-      expect(view.state.selection.$from.parent.textContent).toBe("graph TD\n  A --> B");
-      toggle(diagram!).click();
       expect(showing(view)).toEqual(["drawing", "drawing"]);
       expect(view.state.selection).toBeInstanceOf(TextSelection);
       expect(view.state.selection.$from.parent.textContent).toBe("End");
       // None of it is part of the page.
+      expect(editor.dirty).toBe(false);
+    });
+  });
+
+  test("a block shows its drawing again once the cursor leaves it", async () => {
+    await withEditor(PAGE, (editor, view) => {
+      blocks(view)[1]!.querySelector<HTMLElement>(".page-drawing")!.click();
+      expect(showing(view)).toEqual(["drawing", "code"]);
+      // A click elsewhere in the page.
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+      expect(showing(view)).toEqual(["drawing", "drawing"]);
       expect(editor.dirty).toBe(false);
     });
   });
