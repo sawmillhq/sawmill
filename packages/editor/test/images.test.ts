@@ -3,7 +3,7 @@ import { createPageEditor, insertImages } from "../src/index.ts";
 import { cropStyles, imageFileName, readAlt, readCrop, writeAlt, writeCrop } from "../src/imageView.ts";
 import { closeImageDialog, imageDialog, openImageDialog } from "../src/images.ts";
 import { adjustCrop, fitCrop } from "../src/react/ImageCropper.tsx";
-import { fitSize } from "../src/react/ImageViewer.tsx";
+import { fitSize } from "../src/react/ZoomViewer.tsx";
 
 const open = (markdown: string, addImage?: (file: File) => Promise<string>) =>
   createPageEditor({

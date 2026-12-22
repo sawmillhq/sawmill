@@ -203,10 +203,12 @@ flowchart LR
 ````
 
 - A diagram shows either its drawing or its code. The button at its top
-  right (on hover) switches between them; a click on the drawing shows the
-  code too, with the cursor in it. Once the cursor leaves the code (a click
-  elsewhere, the arrow keys), the drawing shows again. Which one shows isn't
-  saved: a page opens with its drawings.
+  right (on hover) switches between them, with the cursor in the code. Once
+  the cursor leaves the code (a click elsewhere, the arrow keys), the
+  drawing shows again. Which one shows isn't saved: a page opens with its
+  drawings.
+- A click on the drawing shows it across the window, as an image's Expand
+  button does: it zooms, and a button there shows its code.
 - The arrow keys select a diagram showing its drawing as one block; Enter
   then shows its code.
 - It has no language menu. "Diagram" in the slash menu makes one; so does
@@ -227,7 +229,7 @@ $$
 ```
 
 - As with a diagram, it shows its drawing or its TeX, switched by its
-  button or a click on the drawing.
+  button; here a click on the drawing shows the TeX too.
 - Typing `$$` at the start of an empty line makes one, as does "Equation"
   in the slash menu (or "Turn into" on a line, its text becoming the TeX).
 - Reads `$$…$$` alone on a line (in a paragraph of its own), written as above.

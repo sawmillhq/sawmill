@@ -9,6 +9,7 @@ import { ConflictFrames } from "./ConflictFrames.tsx";
 import { EmbedPrompt } from "./EmbedPrompt.tsx";
 import { type FindEmoji, PageEmojiMenu } from "./EmojiMenu.tsx";
 import { FileDrop } from "./FileDrop.tsx";
+import { DiagramViewer } from "./DiagramViewer.tsx";
 import { ImageDialogs } from "./ImageDialogs.tsx";
 import { LinkPopover, type RenderLinkPreview } from "./LinkPopover.tsx";
 import { PageLinkMenu, type PageLinks } from "./PageLinkMenu.tsx";
@@ -232,6 +233,8 @@ export function PageEditorView({
           }}
         />
       )}
+      {/* A diagram across the window, read-only too. */}
+      {editor && <DiagramViewer editor={editor} />}
       {/* Read-only, none of what edits the page: its links still open on a click. */}
       {editor && !readOnly && (
         <>

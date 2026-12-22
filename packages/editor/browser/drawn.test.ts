@@ -8,7 +8,7 @@ afterAll(stop);
 
 const PAGE = "Lens notes.\n\nText with $x^2$ in it.\n\n$$\n\\frac{a}{b}\n$$\n\n```mermaid\nflowchart LR\n  Load --> Drive\n```\n\nLast line.\n";
 
-test("a block shows its drawing or its code, switched by its button or a click on the drawing", async () => {
+test("a block shows its drawing or its code, switched by its button or a click on an equation", async () => {
   const page = await openPage(PAGE);
   await page.locator(".page-diagram-svg svg").waitFor();
   await page.locator(".page-math-block .katex-display").waitFor();
@@ -37,6 +37,21 @@ test("a block shows its drawing or its code, switched by its button or a click o
   expect(await height(".page-math-block > pre")).not.toEqual([0]);
   await page.keyboard.type("+c");
   expect(await markdown(page)).toContain("\\frac{a}{b}+c\n$$");
+});
+
+test("a click on a diagram shows it across the window, larger", async () => {
+  const page = await openPage(PAGE);
+  const inPage = page.locator(".page-diagram-block .page-diagram-svg svg");
+  await inPage.waitFor();
+  await page.locator(".page-diagram-block .page-drawing").click();
+  const shown = page.locator(".page-diagram-viewer .page-diagram-viewer-svg svg");
+  await shown.waitFor();
+  expect((await box(shown)).width).toBeGreaterThan((await box(inPage)).width * 2);
+  expect(await page.locator(".page-diagram-viewer text", { hasText: "Drive" }).count()).toBeGreaterThan(0);
+  // The page still shows the drawing: nothing opened its code.
+  expect(await page.locator(".page-diagram-block.showing-code").count()).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.locator(".page-diagram-viewer").waitFor({ state: "detached" });
 });
 
 test("a click on inline math opens its field under it", async () => {

@@ -14,7 +14,7 @@
 }
 .page-editor .page-drawing:hover { background: var(--page-code-bg); }
 .page-editor.read-only .page-drawing { cursor: default; }
-.page-editor.read-only .page-drawn > .page-drawing:hover { background: none; }
+.page-editor.read-only .page-math-block > .page-drawing:hover { background: none; }
 
 .page-editor .page-drawing.empty,
 .page-editor .page-math-drawing.empty {
@@ -30,7 +30,7 @@
 }
 
 /* Mermaid's colours, from the editor's, so diagrams follow light and dark. */
-.page-editor .page-diagram-block {
+.page-editor :is(.page-diagram-block, .page-diagram-viewer) {
   --mermaid-fontFamily: var(--page-font);
   --mermaid-primaryColor: var(--page-code-bg);
   --mermaid-primaryTextColor: var(--page-text);
@@ -45,6 +45,11 @@
   --mermaid-edgeLabelBackground: var(--page-menu-bg);
 }
 .page-editor .page-diagram-svg svg { max-width: 100%; height: auto; }
+/* A click on a diagram shows it across the window (react/DiagramViewer.tsx). */
+.page-editor .page-diagram-block > .page-drawing,
+.page-editor.read-only .page-diagram-block > .page-drawing { cursor: zoom-in; }
+.page-editor .page-diagram-viewer-svg { width: 100%; height: 100%; }
+.page-editor .page-diagram-viewer-svg svg { display: block; width: 100%; height: 100%; max-width: none !important; }
 .page-editor .page-diagram-message {
   margin-top: 6px;
   color: var(--page-callout-caution);

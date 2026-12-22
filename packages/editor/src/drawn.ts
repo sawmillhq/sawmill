@@ -2,7 +2,8 @@
 // code block in `mermaid`). The source is what's in the page. A block shows
 // either its drawing or its source as code, never both, so the page keeps its
 // shape while you read it; a button at the top right (on hover) switches
-// between the two, and a click on the drawing shows the code too.
+// between the two. A click on an equation shows its TeX; a click on a
+// diagram shows it across the window, to zoom (react/DiagramViewer.tsx).
 //
 // A block shows its code while the cursor is in it, and its drawing as soon
 // as the cursor leaves (a click elsewhere, the arrow keys, its button). That
@@ -10,7 +11,7 @@
 // decoration. The arrow keys select a drawn block whole, and Enter opens its
 // code.
 import type { Node } from "@milkdown/kit/prose/model";
-import { type EditorState, NodeSelection, Plugin, Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
+import { type EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milkdown/kit/prose/view";
 import { copyButton, svg } from "./code/tools.ts";
 
@@ -88,8 +89,35 @@ function arrowTarget(state: EditorState, from: number, forward: boolean): Select
   return NodeSelection.create(state.doc, next.$head.before());
 }
 
-export function drawnBlocksPlugin(): Plugin {
-  return new Plugin({
+// --- A diagram across the window ----------------------------------------------
+
+const viewedKey = new PluginKey<number | null>("drawnViewed");
+
+/** Shows the diagram at `pos` across the window (react/DiagramViewer.tsx); null closes it. */
+export function viewDiagram(view: EditorView, pos: number | null) {
+  view.dispatch(view.state.tr.setMeta(viewedKey, pos));
+}
+
+/** Where the diagram shown across the window is, if one is. */
+export function viewedDiagram(state: EditorState): number | null {
+  const pos = viewedKey.getState(state) ?? null;
+  const node = pos === null ? null : state.doc.nodeAt(pos);
+  return node && isDiagram(node) ? pos : null;
+}
+
+export function drawnBlocksPlugin(): Plugin<number | null> {
+  return new Plugin<number | null>({
+    key: viewedKey,
+    state: {
+      init: () => null,
+      apply(tr, pos) {
+        const meta = tr.getMeta(viewedKey) as number | null | undefined;
+        if (meta !== undefined) return meta;
+        if (pos === null || !tr.docChanged) return pos;
+        const mapped = tr.mapping.mapResult(pos, 1);
+        return mapped.deleted ? null : mapped.pos;
+      },
+    },
     props: {
       decorations(state) {
         const shown = blocksWithCursor(state);
@@ -192,12 +220,15 @@ export class DrawnSource implements NodeView {
     this.drawing.className = "page-drawing";
     this.drawing.contentEditable = "false";
     this.drawing.setAttribute("role", "button");
-    this.drawing.setAttribute("aria-label", `Edit ${kind.label}`);
+    this.drawing.setAttribute("aria-label", options.kind === "diagram" ? "Expand diagram" : `Edit ${kind.label}`);
     this.drawing.addEventListener("mousedown", (e) => e.preventDefault());
     this.drawing.addEventListener("click", (event) => {
       // A diagram's own links (`click A "https://…"`) would open in the app's window.
       event.preventDefault();
-      this.switchTo(true);
+      const pos = this.getPos();
+      // Only a diagram that's drawn can be shown larger; one that isn't yet shows its code.
+      if (options.kind === "diagram" && pos !== undefined && this.drawing.querySelector("svg")) viewDiagram(view, pos);
+      else this.switchTo(true);
     });
 
     this.dom.append(this.header, pre, this.drawing);
