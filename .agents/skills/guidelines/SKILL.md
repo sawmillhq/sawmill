@@ -65,6 +65,9 @@ scripts from the repository root.
 - A change in behaviour, or a bug fix, gets a test that fails without
   it. Test through the way the code is used, not its internals, never
   only for coverage, in the style of the tests already there.
+- When you write a test, read
+  `.agents/skills/guidelines/references/kinds-of-tests.md` to pick its
+  kind. It is guidance, not a rule.
 - Run the app ("Run" in the `project` skill), use the change as a user
   would, and look at the result. Passing checks do not prove it works.
 - Say in your summary what you tried, and what you could not try and
