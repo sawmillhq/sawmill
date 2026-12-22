@@ -26,8 +26,12 @@ export async function stop() {
   await server?.close();
 }
 
-/** A fresh window with `markdown` open in the demo's editor. */
-export async function openPage(markdown: string, viewport = { width: 1280, height: 800 }): Promise<Page> {
+/**
+ * A fresh window with `markdown` open in the demo's editor. It's ready once
+ * the editor has `ready`: by default the page's first line, which must then
+ * be text.
+ */
+export async function openPage(markdown: string, viewport = { width: 1280, height: 800 }, ready?: string): Promise<Page> {
   const page = await browser.newPage({ viewport, colorScheme: "light", reducedMotion: "reduce" });
   await page.goto(url);
   await page.locator(".ProseMirror").waitFor();
@@ -35,7 +39,7 @@ export async function openPage(markdown: string, viewport = { width: 1280, heigh
   await page.locator("dialog textarea").fill(markdown);
   await page.locator("dialog").getByRole("button", { name: "Open" }).click();
   // The new editor has the page's first line.
-  const first = markdown.trim().split("\n")[0].replace(/^[#>*\-\d.\s]+/, "").slice(0, 20);
+  const first = ready ?? markdown.trim().split("\n")[0].replace(/^[#>*\-\d.\s]+/, "").slice(0, 20);
   await page.locator(".ProseMirror", { hasText: first }).waitFor();
   return page;
 }

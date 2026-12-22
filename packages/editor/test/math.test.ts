@@ -261,6 +261,7 @@ describe("blocks drawn from their source", () => {
 
   test("arrow keys select a block showing its drawing whole; Enter opens its code", async () => {
     await withEditor(PAGE, (_editor, view) => {
+      view.focus(); // keys come to a page that has focus
       view.endOfTextblock = () => true;
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));
       expect(press(view, "ArrowDown")).toBe(true);
@@ -278,8 +279,16 @@ describe("blocks drawn from their source", () => {
     });
   });
 
+  test("a page opens with its drawings, even with the cursor in one's code", async () => {
+    await withEditor("$$\nx\n$$\n\n```mermaid\ngraph TD\n```\n", (_editor, view) => {
+      expect(view.state.selection.$from.parent.type.name).toBe("math_block");
+      expect(showing(view)).toEqual(["drawing", "drawing"]);
+    });
+  });
+
   test("a new block shows its code", async () => {
     await withEditor("", (_editor, view) => {
+      view.focus();
       typeKeys(view, "$$");
       expect(showing(view)).toEqual(["code"]);
     });

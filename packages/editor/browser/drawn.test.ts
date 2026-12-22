@@ -138,6 +138,39 @@ test("an equation downloads as a PNG named after its caption, in KaTeX's fonts",
   expect(dark).toBeLessThan(0.5);
 });
 
+const STARTS_WITH_DIAGRAM = "```mermaid\nflowchart LR\n  Load --> Drive\n```\n\nAfter it.\n";
+
+test("a page that starts with a diagram shows it, and a click in the page never shows its code", async () => {
+  const page = await openPage(STARTS_WITH_DIAGRAM, undefined, "After it.");
+  const block = page.locator(".page-diagram-block");
+  await block.locator(".page-diagram-svg svg").waitFor();
+  // The cursor starts in its code, but the page hasn't been worked in.
+  expect(await page.locator(".page-diagram-block.showing-code").count()).toBe(0);
+  await page.evaluate(() => {
+    const block = document.querySelector(".page-diagram-block")!;
+    new MutationObserver(() => {
+      if (block.classList.contains("showing-code")) document.body.dataset.flashed = "yes";
+    }).observe(block, { attributes: true, attributeFilter: ["class"] });
+  });
+  await line(page, "After it.").click();
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => document.body.dataset.flashed ?? "no")).toBe("no");
+  expect(await markdown(page)).toBe(STARTS_WITH_DIAGRAM);
+});
+
+test("closing a diagram's viewer shows its drawing, with the page's cursor left in its code", async () => {
+  const page = await openPage(STARTS_WITH_DIAGRAM, undefined, "After it.");
+  const block = page.locator(".page-diagram-block");
+  await block.locator(".page-diagram-svg svg").waitFor();
+  await block.hover();
+  await block.locator('button[title="Expand"]').click();
+  await page.locator(".page-diagram-viewer").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".page-diagram-viewer").waitFor({ state: "detached" });
+  await page.waitForTimeout(100);
+  expect(await page.locator(".page-diagram-block.showing-code").count()).toBe(0);
+});
+
 test("a click on inline math opens its field under it", async () => {
   const page = await openPage(PAGE);
   const math = page.locator(".page-math-inline");

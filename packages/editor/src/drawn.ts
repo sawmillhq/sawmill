@@ -93,7 +93,11 @@ function arrowTarget(state: EditorState, from: number, forward: boolean): Select
 interface DrawnState {
   /** The diagram shown across the window. */
   viewed: number | null;
-  /** Whether the page lost focus to the rest of the window: no block shows its code then. */
+  /**
+   * Whether the page isn't being worked in: it hasn't had focus yet (a page
+   * just opened has its cursor at its start, maybe in a block's code), or
+   * lost it to the rest of the window. No block shows its code then.
+   */
   away: boolean;
 }
 
@@ -156,13 +160,16 @@ export function viewedDiagram(state: EditorState): number | null {
   return node && isDiagram(node) ? pos : null;
 }
 
+/** The pages being clicked into, while they're away. */
+const clicking = new WeakSet<EditorView>();
+
 export function drawnBlocksPlugin(options: DrawnBlocksOptions = {}): Plugin<DrawnState> {
   return new Plugin<DrawnState>({
     key: drawnKey,
     // For downloadDrawn.
     options,
     state: {
-      init: () => ({ viewed: null, away: false }),
+      init: () => ({ viewed: null, away: true }),
       apply(tr, state) {
         let { viewed, away } = state;
         if (viewed !== null && tr.docChanged) {
@@ -174,10 +181,31 @@ export function drawnBlocksPlugin(options: DrawnBlocksOptions = {}): Plugin<Draw
         return viewed === state.viewed && away === state.away ? state : { viewed, away };
       },
     },
+    // Focused already (an editor made in a page that has focus).
+    view(view) {
+      if (view.hasFocus()) queueMicrotask(() => setAway(view, false));
+      return {};
+    },
     props: {
       handleDOMEvents: {
+        // A click into the page puts the cursor where it lands: back once it
+        // has, so a block the old cursor is in doesn't show its code meanwhile.
+        mousedown(view) {
+          if (!drawnKey.getState(view.state)?.away || clicking.has(view)) return false;
+          clicking.add(view);
+          view.dom.ownerDocument.addEventListener(
+            "mouseup",
+            () =>
+              setTimeout(() => {
+                clicking.delete(view);
+                if (view.hasFocus()) setAway(view, false);
+              }),
+            { once: true },
+          );
+          return false;
+        },
         focus(view) {
-          setAway(view, false);
+          if (!clicking.has(view)) setAway(view, false);
           return false;
         },
         blur(view, event) {
