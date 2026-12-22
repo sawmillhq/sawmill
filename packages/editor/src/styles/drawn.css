@@ -55,6 +55,8 @@
 .page-editor .page-diagram-svg svg { max-width: 100%; height: auto; }
 /* The caption under the drawing (drawnCaption.ts), as an image's (media.css). */
 .page-editor .page-drawn > .page-drawn-caption { text-align: center; padding: 0 12px 6px; }
+/* Centred, an empty field's cursor would sit in the middle of its placeholder. */
+.page-editor .page-drawn > .page-drawn-caption:focus::placeholder { color: transparent; }
 .page-editor.read-only .page-drawn-caption-tool { display: none; }
 
 /* A diagram across the window (react/DiagramViewer.tsx). */
