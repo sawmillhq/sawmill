@@ -199,16 +199,7 @@ impl Tools {
         if schema.agent.as_ref().is_some_and(|owner| owner != agent) {
             return Err(format!("“{}” is another agent's table.", schema.name));
         }
-        if !column.finished.is_empty() && column.kind != ColumnType::Select {
-            return Err("Only a select column's choices can be finished ones.".into());
-        }
-        if let Some(missing) = column.finished.iter().find(|f| !column.options.contains(f)) {
-            return Err(format!(
-                "“{missing}” isn't one of “{}”'s choices: {}.",
-                column.name,
-                column.options.join(", ")
-            ));
-        }
+        databases::check_finished(column)?;
         Ok((!finished.is_empty()).then(|| agent.clone()))
     }
 }

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::database::{ColumnChange, ColumnType, Schema, parse_backlink_id};
+use docsync::database::{Column, ColumnChange, ColumnType, Schema, parse_backlink_id};
 use docsync::workspace::Backlink;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -38,6 +38,8 @@ pub struct ColumnInfo {
     pub(crate) colors: BTreeMap<String, String>,
     /// The database whose rows a relation column's cells are.
     pub(crate) database: Option<String>,
+    /// A select column's choices that finish a row, in an agent's own table.
+    pub(crate) finished: Vec<String>,
     /// A relation column of another database (or this one), shown here
     /// with the rows that link to each row ([`docsync::workspace::Backlink`]).
     /// Its cells can be set; its name and type are changed over there.
@@ -78,6 +80,9 @@ pub struct Database {
     rows: Vec<RowInfo>,
     /// The databases its relation columns link to, by id.
     related: BTreeMap<String, Related>,
+    /// The agent whose own table this is, if any: only such a table's
+    /// select columns have finished choices.
+    agent: Option<String>,
     /// Where it is on disk, for the developer panel.
     path: String,
 }
@@ -93,6 +98,7 @@ pub(crate) fn columns_info(columns: &[docsync::database::Column]) -> Vec<ColumnI
             options: c.options.clone(),
             colors: c.colors.clone(),
             database: c.database.clone(),
+            finished: c.finished.clone(),
             backlink: false,
         })
         .collect()
@@ -110,6 +116,7 @@ pub(crate) fn backlink_columns(backlinks: &[Backlink]) -> Vec<ColumnInfo> {
             options: Vec::new(),
             colors: BTreeMap::new(),
             database: Some(b.database.clone()),
+            finished: Vec::new(),
             backlink: true,
         })
         .collect()
@@ -197,6 +204,7 @@ fn read(ws: &Workspace, id: &str) -> CmdResult<Database> {
         id: id.to_string(),
         name: schema.name.clone(),
         related: related(ws, &columns),
+        agent: schema.agent.clone(),
         columns,
         rows: rows
             .into_iter()
@@ -266,6 +274,42 @@ pub(crate) fn check_linked_database(ws: &Workspace, change: &ColumnChange) -> Cm
         Some(db) if !ws.database_exists(db) => Err("That database no longer exists.".into()),
         _ => Ok(()),
     }
+}
+
+/// Refuse finished choices `column`, as a change leaves it, can't have:
+/// only a select column's choices can be finished ones.
+pub(crate) fn check_finished(column: &Column) -> CmdResult<()> {
+    if !column.finished.is_empty() && column.kind != ColumnType::Select {
+        return Err("Only a select column's choices can be finished ones.".into());
+    }
+    if let Some(missing) = column.finished.iter().find(|f| !column.options.contains(f)) {
+        return Err(format!(
+            "“{missing}” isn't one of “{}”'s choices: {}.",
+            column.name,
+            column.options.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+/// Refuse finished choices from the window where an agent's tools would:
+/// only an agent's own table has them. Unlike those tools, the window
+/// never makes a table an agent's.
+fn check_window_finished(ws: &Workspace, db: &str, column: &str, change: &ColumnChange) -> CmdResult<()> {
+    if change.finished.as_ref().is_none_or(Vec::is_empty) {
+        return Ok(());
+    }
+    let schema = ws.read_schema(db).map_err(text)?;
+    if schema.agent.is_none() {
+        return Err("Only an agent's own tables have finished choices.".into());
+    }
+    let mut changed = schema
+        .columns
+        .into_iter()
+        .find(|c| c.id == column)
+        .ok_or("This column no longer exists.")?;
+    change.apply(&mut changed);
+    check_finished(&changed)
 }
 
 /// Trimmed, without empty or repeated choices, in the order given.
@@ -485,6 +529,7 @@ pub async fn update_column(
     position: Option<f64>,
     options: Option<Vec<String>>,
     database: Option<String>,
+    finished: Option<Vec<String>>,
 ) -> CmdResult<()> {
     let change = ColumnChange {
         name: name.map(|n| name_of(&n, "column")).transpose()?,
@@ -492,13 +537,14 @@ pub async fn update_column(
         position: position.filter(|p| p.is_finite()),
         options: options.map(clean_options),
         database,
-        finished: None,
+        finished: finished.map(clean_options),
     };
     state
         .change(&workspace, "update_column", move |engine| {
             let ws = Workspace::new(engine.root());
             check_title_change(&ws, &db, &column, Some(&change))?;
             check_linked_database(&ws, &change)?;
+            check_window_finished(&ws, &db, &column, &change)?;
             ws.update_column(&db, &column, &change).map_err(text)?;
             devlog::debug("app", format!("Database {db}: changed column {column}"));
             Ok(())
@@ -690,6 +736,42 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         (dir, ws)
+    }
+
+    #[test]
+    fn the_window_sets_finished_choices_only_in_an_agents_table() {
+        let (_dir, ws) = workspace();
+        let id = create(&ws, "Drafts").unwrap();
+        let status = ws.add_column(&id, "Status", ColumnType::Select).unwrap();
+        let finish = |choices: &[&str]| ColumnChange {
+            options: Some(vec!["Draft".into(), "Sent".into()]),
+            finished: Some(choices.iter().map(|c| c.to_string()).collect()),
+            ..Default::default()
+        };
+        let set = |change: &ColumnChange| {
+            check_window_finished(&ws, &id, &status, change)?;
+            ws.update_column(&id, &status, change).map_err(text)
+        };
+        assert!(set(&finish(&["Sent"])).is_err(), "not an agent's table");
+        assert!(set(&finish(&[])).is_ok(), "none is always fine");
+
+        ws.set_database_agent(&id, Some("agent1")).unwrap();
+        assert!(set(&finish(&["Gone"])).is_err(), "not one of its choices");
+        set(&finish(&["Sent"])).unwrap();
+        let db = read(&ws, &id).unwrap();
+        assert_eq!(db.agent.as_deref(), Some("agent1"));
+        let column = db.columns.iter().find(|c| c.id == status).unwrap();
+        assert_eq!(column.finished, vec!["Sent".to_string()]);
+
+        let name = db.columns[0].id.clone();
+        let titled = ColumnChange {
+            finished: Some(vec!["Sent".into()]),
+            ..Default::default()
+        };
+        assert!(
+            check_window_finished(&ws, &id, &name, &titled).is_err(),
+            "not a select column"
+        );
     }
 
     #[test]

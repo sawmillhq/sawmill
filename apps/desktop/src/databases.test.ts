@@ -25,6 +25,7 @@ const col = (id: string, position: number | null, extra: Partial<Column> = {}): 
   options: [],
   colors: {},
   database: null,
+  finished: [],
   backlink: false,
   ...extra,
 });
