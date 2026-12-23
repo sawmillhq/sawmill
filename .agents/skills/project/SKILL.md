@@ -93,7 +93,9 @@ For the housekeeping full pass:
     take and what is behind a newer major version. When cargo keeps a
     crate back without saying why, ask for it by name: `cargo update -p
     <crate> --precise <version>` prints what stands in the way.
-  - What no tool reports: the actions in `.github/workflows/`, and the Rust and Node versions CI uses.
+  - Actions, and the shared skills' release in `shared-skills.yml`:
+    Dependabot opens a PR for each new release, for review.
+  - What no tool reports: the Rust and Node versions CI uses.
     `@types/node` follows that Node version, not the newest.
   - The Playwright image of the browser tests (`ci.yml`) follows
     `playwright-core`: CI fails until both say the same version. The
