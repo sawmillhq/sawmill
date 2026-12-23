@@ -414,8 +414,8 @@ the phone and tablet apps need it, and the desktop app uses the same, so users
 never install git and every device behaves the same. Global and system git
 configuration are ignored, and a repository's own configuration can't start
 programs: libgit2 runs no hooks, fsmonitor or credential helpers. HTTPS uses
-the system's TLS on macOS, iOS and Windows, and a built-in OpenSSL elsewhere;
-git2 links OpenSSL on Apple's systems too, so it's built in there as well.
+the system's TLS on Windows and a built-in OpenSSL elsewhere; on macOS and iOS
+OpenSSL checks certificates with the system's trust store.
 gitoxide was the other choice, but its push wasn't complete.
 
 The engine only talks to git through the `GitBackend` trait, which has about

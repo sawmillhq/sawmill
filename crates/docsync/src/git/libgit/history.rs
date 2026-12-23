@@ -97,7 +97,7 @@ pub(super) fn deletions(repo: &Repository, until: &Oid, pathspecs: &[&str]) -> R
         let mut options = DiffOptions::new();
         if specs.iter().all(|spec| !spec.prefix().is_empty()) {
             for spec in &specs {
-                options.pathspec(spec.prefix());
+                options.pathspec(spec.prefix())?;
             }
         }
         let diff = repo.diff_tree_to_tree(parent, Some(tree), Some(&mut options))?;
