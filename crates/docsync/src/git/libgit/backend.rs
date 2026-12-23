@@ -31,7 +31,10 @@ impl GitBackend for LibGit {
     fn init(&self, dir: &Path, branch: &str) -> Result<()> {
         self.traced("init", || {
             let mut options = RepositoryInitOptions::new();
-            options.initial_head(branch).mkpath(true).external_template(false);
+            options
+                .initial_head(branch)?
+                .mkpath(true)
+                .external_template(false);
             let repo = Repository::init_opts(dir, &options)?;
             keep_symlinks_off(&repo)
         })
@@ -73,7 +76,10 @@ impl GitBackend for LibGit {
             options
                 .include_untracked(true)
                 .recurse_untracked_dirs(true)
-                .exclude_submodules(true);
+                .exclude_submodules(true)
+                // Only read: libgit2 would refresh the index's file times
+                // otherwise, and this runs outside the sync lock.
+                .update_index(false);
             Ok(!repo.statuses(Some(&mut options))?.is_empty())
         })
     }
@@ -186,7 +192,7 @@ impl GitBackend for LibGit {
             let mut options = RepositoryInitOptions::new();
             options
                 .bare(true)
-                .initial_head("main")
+                .initial_head("main")?
                 .mkpath(true)
                 .external_template(false);
             let repo = Repository::init_opts(dir, &options)?;
@@ -370,9 +376,9 @@ impl GitBackend for LibGit {
             }
             let mut options = MergeFileOptions::new();
             options
-                .our_label(labels[0])
-                .ancestor_label(labels[1])
-                .their_label(labels[2])
+                .our_label(labels[0])?
+                .ancestor_label(labels[1])?
+                .their_label(labels[2])?
                 .marker_size(u16::try_from(marker_size).unwrap_or(u16::MAX))
                 // As `git merge-file` merges.
                 .simplify_alnum(true);
@@ -460,12 +466,12 @@ impl GitBackend for LibGit {
             for edit in edits {
                 match edit {
                     TreeEdit::Upsert { path, mode, oid } => {
-                        update.upsert(path.as_str(), to_git2(oid)?, file_mode(mode)?);
+                        update.upsert(path.as_str(), to_git2(oid)?, file_mode(mode)?)?;
                     }
                     // Removing what isn't there is nothing to do.
                     TreeEdit::Remove { path } => {
                         if base.get_path(Path::new(path)).is_ok() {
-                            update.remove(path.as_str());
+                            update.remove(path.as_str())?;
                         }
                     }
                 }

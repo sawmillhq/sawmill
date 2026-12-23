@@ -124,7 +124,6 @@ fn setup() {
                 git2::ConfigLevel::System,
                 git2::ConfigLevel::XDG,
                 git2::ConfigLevel::Global,
-                git2::ConfigLevel::ProgramData,
             ] {
                 let _ = git2::opts::set_search_path(level, "");
             }
@@ -217,11 +216,34 @@ pub fn user_identity() -> (Option<String>, Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::GitBackend;
 
     #[test]
     fn prefix_matching_respects_path_components() {
         assert!(is_within("pages/abc/meta.json", "pages/abc"));
         assert!(is_within("pages/abc", "pages/abc"));
         assert!(!is_within("pages/abcd/meta.json", "pages/abc"));
+    }
+
+    #[test]
+    fn reading_the_status_leaves_the_index_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = LibGit::new();
+        git.init(dir.path(), "main").unwrap();
+        let file = dir.path().join("page.md");
+        std::fs::write(&file, "text").unwrap();
+        git.stage_all(dir.path()).unwrap();
+        // The same text with another time: libgit2 would refresh its entry.
+        let earlier = std::time::SystemTime::now() - Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(earlier)
+            .unwrap();
+        let index = dir.path().join(".git").join("index");
+        let before = std::fs::read(&index).unwrap();
+        assert!(git.has_changes(dir.path()).unwrap());
+        assert!(std::fs::read(&index).unwrap() == before, "the index was written");
     }
 }
