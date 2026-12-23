@@ -50,7 +50,7 @@ version_ok() {
 case $1 in
 prs)
   ready
-  last=$(git describe --tags --abbrev=0 2>/dev/null || true)
+  last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
   if [ -z "$last" ]; then
     echo "No release yet. Every merged PR:"
     gh pr list --state merged --base "$base" --limit 500 --json number,title,body

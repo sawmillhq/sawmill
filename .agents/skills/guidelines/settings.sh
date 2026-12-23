@@ -8,6 +8,8 @@
 # Needs jq, and yq only when the file holds a setting: without a file, or
 # with one that is all comments, the defaults below are the settings. Exits
 # 1 when one of them is missing (setup.sh) or the setting has no value.
+# skills.ref has no default: unset, the sync takes the skills from its own
+# commit, which no script here can know.
 file=.agents/settings.yml
 dir=$(dirname "$0")
 # shellcheck source=.agents/skills/guidelines/setup.sh
@@ -16,7 +18,6 @@ setup_need jq
 defaults='{
   "skills": {
     "baseline": "ArjanCodes/agent-baseline",
-    "ref": "main",
     "use": "all",
     "ignore": [],
     "updates": "review"
