@@ -36,7 +36,9 @@ The format is designed so most concurrent edits never conflict:
 - **Canonical JSON.** Keys are sorted, one field per line, so git merges edits
   to different fields line by line.
 - **No central index.** The hierarchy lives in each page's `parent` field, so
-  there is no single file everyone edits.
+  there is no single file everyone edits. A page whose parent is gone (deleted
+  on one device while the child was edited on another) shows at the top level
+  (`list_pages` in the app's tree.rs).
 
 Everything stays readable and editable without the app.
 
@@ -189,8 +191,10 @@ their commits are by the device, as before.
 An agent's profile is its `agent.json`: `Workspace::people` lists the
 agents after the people, by their ids, which their commits carry too (see
 [Edits by an AI agent](#edits-by-an-ai-agent)). Older versions of the app
-leave `people/` alone. Planned additions: threads and tasks
-([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
+leave `people/` alone. Planned addition: threads
+([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)). Tasks are
+pages whose `meta.json` has a `task` field (`docsync::tasks`,
+[tasks-design.md](tasks-design.md)).
 
 A page, database or agent exists only if its `meta.json`, `schema.json`
 or `agent.json` exists.
@@ -991,18 +995,16 @@ picks another.
 
 ## Known limitations / next steps
 
-- **Orphaned child pages.** If a parent page is deleted while a child is edited
-  elsewhere, the child comes back but its `parent` no longer exists. The app
-  should show such pages at the top level.
 - **A column's choices resolve as one value.** Two devices editing the
   same select column's `options` at once: the newest list wins. Changes to
   different columns, or to different fields of one column, merge.
 - **No live collaboration.** This is asynchronous sync: no live cursors and no
   character-by-character merging.
 - **Code and other text files merge as opaque files.** Only `.md` and
-  `.json` get a real merge, and `git add -A` commits everything that isn't
-  ignored. Agents need a plain-text merge kind and stricter rules for what
-  gets committed; see [agents-design.md](agents-design.md#what-it-changes-in-the-sync-engine).
+  `.json` get a real merge. A commit takes everything that isn't ignored,
+  but the files held back in agents' scripts (`stage()` in the engine,
+  `docsync::scripts`). Agents need a plain-text merge kind; see
+  [agents-design.md](agents-design.md#what-it-changes-in-the-sync-engine).
 - **No drafts.** A workspace has one working copy. An agent's run needs its
   own, on a hidden branch, applied through the same merge as a sync; see
   [agents-design.md](agents-design.md#drafts).
