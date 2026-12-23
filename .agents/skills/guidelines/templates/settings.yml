@@ -7,7 +7,7 @@
 
 # skills:
 #   baseline: ArjanCodes/agent-baseline   # where the shared skills come from, or your fork
-#   ref: main                             # its branch, or a tag or commit to pin
+#   # ref: v1.2.0                         # unset, the commit the sync workflow runs from; or a branch, tag or commit
 #   use: all                              # or a list: [guidelines, housekeeping, release]
 #   ignore: []                            # the ones this project doesn't use: [site-audit, ui-consistency]
 #   updates: review                       # review | merge: whether the daily update PR waits for you or merges itself
