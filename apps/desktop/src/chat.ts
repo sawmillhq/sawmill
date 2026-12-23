@@ -96,6 +96,72 @@ export function stepLabel(step: ChatStep): string {
   return step.what ? `${step.did} “${step.what}”` : step.did;
 }
 
+/** What a step on this device was about: the group's icon goes by it. */
+export type DeviceKind = "command" | "file" | "search" | "web";
+
+/**
+ * The steps on this device, by what they say they did (`on_device`, src-tauri/src/chat/steps.rs), and how
+ * many of them read together.
+ */
+const ON_DEVICE: Record<string, { kind: DeviceKind; many: (n: number) => string }> = {
+  "Ran the command": { kind: "command", many: (n) => `ran ${counted(n, "command")}` },
+  "Read the file": { kind: "file", many: (n) => `read ${counted(n, "file")}` },
+  "Wrote the file": { kind: "file", many: (n) => `wrote ${counted(n, "file")}` },
+  "Changed the file": { kind: "file", many: (n) => `changed ${counted(n, "file")}` },
+  "Looked through the files in": { kind: "search", many: (n) => `looked through ${counted(n, "folder")}` },
+  "Looked through its files": { kind: "search", many: () => "looked through its files" },
+  "Searched the files for": { kind: "search", many: (n) => `searched the files ${times(n)}` },
+  "Read the web page": { kind: "web", many: (n) => `read ${counted(n, "web page")}` },
+  "Searched the web for": { kind: "web", many: (n) => `searched the web ${times(n)}` },
+};
+
+const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+const times = (n: number) => (n === 1 ? "once" : `${n} times`);
+
+/** Steps on this device taken right after each other, shown as one line that opens. */
+export interface StepGroup {
+  kind: DeviceKind;
+  /** "Ran 2 commands, read 1 file". */
+  label: string;
+  steps: ChatStep[];
+}
+
+/**
+ * `parts` with the steps on this device that follow each other as one group. A command is a group on its own
+ * too, as it means little to most; another step alone stays the line it is, which says more than a count.
+ */
+export function groupSteps(parts: TurnPart[]): (TurnPart | { group: StepGroup })[] {
+  const grouped: (TurnPart | { group: StepGroup })[] = [];
+  let run: ChatStep[] = [];
+  const endRun = () => {
+    if (run.length > 1 || (run[0] && ON_DEVICE[run[0].did].kind === "command")) grouped.push({ group: stepGroup(run) });
+    else grouped.push(...run.map((step) => ({ step })));
+    run = [];
+  };
+  for (const part of parts) {
+    if ("step" in part && Object.hasOwn(ON_DEVICE, part.step.did)) {
+      run.push(part.step);
+      continue;
+    }
+    endRun();
+    grouped.push(part);
+  }
+  endRun();
+  return grouped;
+}
+
+function stepGroup(steps: ChatStep[]): StepGroup {
+  const label = [...new Set(steps.map((step) => step.did))]
+    .map((did) => {
+      const { kind, many } = ON_DEVICE[did];
+      const same = steps.filter((step) => step.did === did);
+      // The same command run twice is two commands; the same file read twice is one file.
+      return many(kind === "command" ? same.length : new Set(same.map((step) => step.what)).size);
+    })
+    .join(", ");
+  return { kind: ON_DEVICE[steps[0].did].kind, label: label[0].toUpperCase() + label.slice(1), steps };
+}
+
 /**
  * When a chat was last asked in, for the list of chats: the time for
  * today, "Yesterday", or the date (with its year when that isn't this one).
