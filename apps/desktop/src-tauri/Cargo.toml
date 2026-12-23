@@ -2,7 +2,8 @@
 name = "sawmill"
 version = "0.1.0"
 edition = "2024"
-# notify 9 needs 1.91; docsync itself still supports 1.89.
+# tauri-plugin-dialog 2.9 and tauri-plugin-fs 2.8 need 1.94;
+# docsync itself still supports 1.89.
 rust-version = "1.94"
 description = "Desktop app: Tauri 2 shell around docsync and the page editor"
 publish = false
