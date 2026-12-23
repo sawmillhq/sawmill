@@ -45,6 +45,8 @@ export interface Column {
   colors: Record<string, string>;
   /** The database whose rows a relation column's cells are. */
   database: string | null;
+  /** A select column's choices that finish a row, in an agent's own table: such rows are cleared after its Keep time. */
+  finished: string[];
   /**
    * A relation column of another database (or this one) that links here,
    * shown with the rows that link to each row. Its cells can be set; its
@@ -81,6 +83,8 @@ export interface Database {
   rows: Row[];
   /** The databases its relation columns link to, by id. */
   related: Record<string, Related>;
+  /** The agent whose own table this is: only then do its select columns have finished choices. */
+  agent: string | null;
   /** The database's folder on disk. */
   path: string;
 }
@@ -92,6 +96,8 @@ export interface ColumnChange {
   options?: string[];
   /** The database a relation column links to. */
   database?: string;
+  /** A select column's finished choices; [] for none. Only in an agent's own table. */
+  finished?: string[];
 }
 
 /** The workspace's databases: their columns and rows. */
@@ -113,6 +119,7 @@ export function databaseApi(call: Call) {
         position: change.position ?? null,
         options: change.options ?? null,
         database: change.database ?? null,
+        finished: change.finished ?? null,
       }),
     deleteColumn: (db: string, column: string) => call<void>("delete_column", { db, column }),
     addRow: (db: string) => call<string>("add_row", { db }),

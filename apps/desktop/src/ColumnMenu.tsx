@@ -1,11 +1,12 @@
-// A column's menu: rename it, change its type, edit a select's choices or
-// say which database a relation links to, and delete it, with room for more
+// A column's menu: rename it, change its type, edit a select's choices (and,
+// in an agent's own table, which of them finish a row) or say which database
+// a relation links to, and delete it, with room for more
 // items (sorting and moving, in the table). The table's column headers and a
 // row's properties use it; on a row's page a column is called a property. A
 // database's title column ("Name") can only be renamed and moved, as in
 // Notion. A column that shows another database's relation is changed there.
 import { type ReactNode, useEffect, useState } from "react";
-import { Trash2, X } from "lucide-react";
+import { Check, Trash2, X } from "lucide-react";
 import type { Column, ColumnChange, DatabaseSummary } from "./api.ts";
 import { TYPE_ICONS } from "./DatabaseCell.tsx";
 import { COLUMN_TYPES, pillClass } from "./databases.ts";
@@ -14,6 +15,7 @@ import { useWorkspace } from "./workspace.ts";
 export function ColumnMenu({
   column,
   what,
+  finishing = false,
   onChange,
   onClose,
   onDelete,
@@ -22,6 +24,8 @@ export function ColumnMenu({
   column: Column;
   /** "column" or "property", for the labels. */
   what: string;
+  /** Whether a select column's choices can finish a row: the table is an agent's own. */
+  finishing?: boolean;
   onChange: (change: ColumnChange) => void;
   onClose: () => void;
   onDelete: () => void;
@@ -57,7 +61,10 @@ export function ColumnMenu({
         </button>
       ))}
       {(column.type === "select" || column.type === "multi_select") && (
-        <Choices column={column} onChange={(options) => onChange({ options })} />
+        <Choices column={column} finishing={finishing} onChange={onChange} />
+      )}
+      {column.type === "select" && finishing && column.options.length > 0 && (
+        <FinishedChoices column={column} onChange={(finished) => onChange({ finished })} />
       )}
       {column.type === "relation" && (
         <LinkedDatabase database={column.database} onChange={(database) => onChange({ database })} />
@@ -178,14 +185,27 @@ function LinkedDatabase({ database, onChange }: { database: string | null; onCha
   );
 }
 
-/** A select column's choices: remove one, or type a new one. */
-function Choices({ column, onChange }: { column: Column; onChange: (options: string[]) => void }) {
+/** A select column's choices: remove one, or type a new one. A removed choice no longer finishes a row. */
+function Choices({
+  column,
+  finishing,
+  onChange,
+}: {
+  column: Column;
+  finishing: boolean;
+  onChange: (change: ColumnChange) => void;
+}) {
   const options = column.options;
   const [draft, setDraft] = useState("");
   const add = () => {
     const choice = draft.trim();
-    if (choice && !options.includes(choice)) onChange([...options, choice]);
+    if (choice && !options.includes(choice)) onChange({ options: [...options, choice] });
     setDraft("");
+  };
+  const remove = (option: string) => {
+    const change: ColumnChange = { options: options.filter((o) => o !== option) };
+    if (finishing && column.finished.includes(option)) change.finished = column.finished.filter((f) => f !== option);
+    onChange(change);
   };
   return (
     <>
@@ -198,7 +218,7 @@ function Choices({ column, onChange }: { column: Column; onChange: (options: str
               className="db-pill-remove"
               aria-label={`Remove ${option}`}
               title="Remove this choice (cells keep their value)"
-              onClick={() => onChange(options.filter((o) => o !== option))}
+              onClick={() => remove(option)}
             >
               <X size={12} />
             </button>
@@ -216,6 +236,37 @@ function Choices({ column, onChange }: { column: Column; onChange: (options: str
           spellCheck={false}
         />
       </div>
+    </>
+  );
+}
+
+/**
+ * Which of a select column's choices finish a row, in an agent's own table:
+ * rows with one are cleared after the agent's Keep time (docsync's keep.rs).
+ */
+function FinishedChoices({ column, onChange }: { column: Column; onChange: (finished: string[]) => void }) {
+  const finished = column.finished;
+  return (
+    <>
+      <div className="db-menu-title">Finished when</div>
+      {column.options.map((option) => {
+        const on = finished.includes(option);
+        return (
+          <button
+            key={option}
+            role="menuitemcheckbox"
+            aria-checked={on}
+            className={"menu-item" + (on ? " selected" : "")}
+            title={`Rows set to ${option} are cleared after the agent's “Keep finished work” time`}
+            onClick={() =>
+              onChange(on ? finished.filter((f) => f !== option) : column.options.filter((o) => o === option || finished.includes(o)))
+            }
+          >
+            <span className="menu-check">{on && <Check size={14} />}</span>
+            <span className="menu-label">{option}</span>
+          </button>
+        );
+      })}
     </>
   );
 }

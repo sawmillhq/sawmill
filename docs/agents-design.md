@@ -315,7 +315,9 @@ every file the workspace ever had. Deleting helps the first, never the second.
 - **How it's built** (2026-12-17, #437). A select column's `finished`
   choices say which rows are finished, and only in an agent's own table
   (`"agent"` in its schema.json): an agent gives them through the column
-  tools, which makes the table its own. Past the Keep time the app clears
+  tools, which makes the table its own. A person sees and changes them
+  in a select column's menu in that table ("Finished when", #439); the
+  window never makes a table an agent's. Past the Keep time the app clears
   ended run records, closed Inbox items, finished rows (from their last
   edit) and done tasks a schedule made with nothing of theirs left in the
   Inbox; what has pages under it stays. Every device clears, after a sync
