@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@milkdown/kit": "7.25.0",
+    "@milkdown/kit": "7.26.1",
     "katex": "0.19.1",
     "lowlight": "3.3.0",
     "mdast-util-math": "3.0.0",
@@ -32,11 +32,11 @@
     "micromark": "4.0.3",
     "micromark-extension-gfm": "3.0.0",
     "micromark-util-types": "2.0.3",
-    "playwright-core": "1.66.0",
+    "playwright-core": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2",
-    "vite": "8.4.4",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   },
   "peerDependencies": {
