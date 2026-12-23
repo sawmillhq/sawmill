@@ -2,9 +2,20 @@
 // what it did on the way and what it asks to do on this device. The chat
 // (ChatPanel.tsx) and an Inbox item's conversation (ItemChat.tsx) draw them.
 import { type MouseEvent, useEffect, useMemo, useState } from "react";
-import { Check, Clock, Copy, FileText } from "lucide-react";
+import { Check, Clock, Copy, FileText, Globe, Search, Terminal } from "lucide-react";
 import type { ChatAsking, ChatReply, ChatSaid, ChatStep, ChatTurn, PageSummary } from "./api.ts";
-import { type TurnPart, answerHtml, changedPages, messageWhen, stepLabel, stepsLabel, tookLabel, turnParts } from "./chat.ts";
+import {
+  type StepGroup,
+  type TurnPart,
+  answerHtml,
+  changedPages,
+  groupSteps,
+  messageWhen,
+  stepLabel,
+  stepsLabel,
+  tookLabel,
+  turnParts,
+} from "./chat.ts";
 import { SawSpinner } from "./Graphics.tsx";
 
 /** What a turn opens: a page it read or changed, or a link in its answer. */
@@ -33,7 +44,10 @@ export function Turn({
   onAnswer: (id: string, reply: ChatReply) => void;
 } & Opens) {
   // What it said and did on the way, and its answer, with what the person said meanwhile where they said it.
-  const { work, answer } = useMemo(() => turnParts(turn, writing), [turn, writing]);
+  const { work, answer } = useMemo(() => {
+    const parts = turnParts(turn, writing);
+    return { work: groupSteps(parts.work), answer: parts.answer };
+  }, [turn, writing]);
   const answerText = answer.flatMap((part) => ("markdown" in part ? [part.markdown] : [])).join("").trim();
   const changed = changedPages(turn.steps, pages);
   // How long it's been at it, counting up while it's written.
@@ -47,9 +61,11 @@ export function Turn({
     const href = link.getAttribute("href");
     if (href) onOpenLink(href);
   };
-  const show = (part: TurnPart, i: number) =>
+  const show = (part: TurnPart | { group: StepGroup }, i: number) =>
     "said" in part ? (
       <SaidMeanwhile key={i} said={part.said} writing={writing} />
+    ) : "group" in part ? (
+      <StepGroupLine key={i} group={part.group} />
     ) : "step" in part ? (
       <StepLine key={i} step={part.step} pages={pages} onOpenPage={onOpenPage} />
     ) : (
@@ -127,16 +143,40 @@ function Markdown({ markdown, onClick }: { markdown: string; onClick: (e: MouseE
   return <div className="chat-answer" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+const GROUP_ICONS = { command: Terminal, file: FileText, search: Search, web: Globe };
+
+/** Steps on this device as one line, "Ran 2 commands", which opens to show each. */
+function StepGroupLine({ group }: { group: StepGroup }) {
+  const Icon = GROUP_ICONS[group.kind];
+  const failed = group.steps.filter((step) => step.failed).length;
+  return (
+    <details className="chat-step-group">
+      <summary>
+        <Icon size={13} aria-hidden />
+        <span>
+          {group.label}
+          {failed > 0 && ` (${failed === group.steps.length ? "" : `${failed} `}didn't work)`}
+        </span>
+      </summary>
+      <div className="chat-work-parts">
+        {group.steps.map((step, i) => (
+          <StepLine key={i} step={step} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** A step it took, on a line of its own; a page it read or changed opens from it. */
 function StepLine({
   step,
-  pages,
+  pages = [],
   onOpenPage,
-}: { step: ChatStep } & Pick<Opens, "pages" | "onOpenPage">) {
+}: { step: ChatStep } & Partial<Pick<Opens, "pages" | "onOpenPage">>) {
   return (
     <p className={"chat-step muted" + (step.failed ? " chat-step-failed" : "")}>
       {step.page && pages.some((p) => p.id === step.page) ? (
-        <button className="link" onClick={() => onOpenPage(step.page!)}>
+        <button className="link" onClick={() => onOpenPage?.(step.page!)}>
           {stepLabel(step)}
         </button>
       ) : (
