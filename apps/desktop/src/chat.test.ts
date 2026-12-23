@@ -11,6 +11,7 @@ import {
   chatsWithAnswers,
   messageWhen,
   newChatId,
+  groupSteps,
   stepLabel,
   stepsLabel,
   tookLabel,
@@ -229,6 +230,28 @@ test("what it said and did on the way goes apart from its answer", () => {
   // Steps kept before they had a place are all on the way.
   const older: ChatTurn = { ...asked("Hi"), answer: "Hello", steps: [step("Read")] };
   expect(turnParts(older)).toEqual({ work: [{ step: step("Read") }], answer: [{ markdown: "Hello" }] });
+});
+
+test("commands and files in a row show as one line, up to the next text or page", () => {
+  const ran = (what: string) => step("Ran the command", { what });
+  const read = (what: string) => step("Read the file", { what });
+  const said = { markdown: "Now the diagram." };
+  const page = { step: step("Read", { what: "Roadmap" }) };
+  const group = (kind: string, label: string, ...steps: ChatStep[]) => ({ group: { kind, label, steps } });
+  const parts = (...steps: ChatStep[]) => steps.map((one) => ({ step: one }));
+
+  expect(groupSteps([...parts(ran("ls"), ran("ls")), said, ...parts(ran("date")), page, ...parts(read("a.md"))])).toEqual([
+    group("command", "Ran 2 commands", ran("ls"), ran("ls")),
+    said,
+    group("command", "Ran 1 command", ran("date")),
+    page,
+    // Alone, its name says more than a count.
+    { step: read("a.md") },
+  ]);
+  // Counted by kind, a file read twice once.
+  const mixed = [read("a.md"), ran("ls"), read("b.md"), read("a.md"), step("Searched the web for", { what: "saws" })];
+  expect(groupSteps(parts(...mixed))).toEqual([group("file", "Read 2 files, ran 1 command, searched the web once", ...mixed)]);
+  expect(groupSteps([said, page])).toEqual([said, page]);
 });
 
 test("steering shows at once, and goes again when the answer was done by then", async () => {

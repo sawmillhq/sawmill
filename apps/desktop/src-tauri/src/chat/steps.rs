@@ -56,7 +56,9 @@ pub struct Asking {
 }
 
 /// One of the harness's own tools on the device (`ai::DeviceTool`): what
-/// asking for it says, what was done with it, and what to, as given.
+/// asking for it says, what was done with it, and what to, as given. The
+/// window groups steps by what was done (`ON_DEVICE`, chat.ts): change
+/// the words there too.
 fn on_device(tool: &str, input: &Value) -> Option<(&'static str, &'static str, Option<String>)> {
     let field = |name: &str| input[name].as_str().map(str::to_string);
     Some(match tool {
