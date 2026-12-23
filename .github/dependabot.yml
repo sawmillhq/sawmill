@@ -1,0 +1,8 @@
+# Opens a PR when an action in .github/workflows/ has a new release,
+# including the shared skills (shared-skills.yml).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

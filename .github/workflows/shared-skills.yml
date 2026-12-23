@@ -4,6 +4,8 @@ name: Shared skills
 # ArjanCodes/agent-baseline: this copies them over once a day and opens a
 # PR when they changed. Change them there, not here; Sawmill's own details
 # are in .agents/skills/project. Which ones Sawmill uses: .agents/settings.yml.
+# It follows the baseline's releases: the pin below decides both the
+# workflow and the skills, and Dependabot opens a PR when a new release is out.
 on:
   schedule:
     - cron: "0 6 * * *"
@@ -11,7 +13,7 @@ on:
 
 jobs:
   sync:
-    uses: ArjanCodes/agent-baseline/.github/workflows/sync-skills.yml@main
+    uses: ArjanCodes/agent-baseline/.github/workflows/sync-skills.yml@cb210de0361ecb43c78b637639e599b0f63e5a08 # v1.0.0
     permissions:
       contents: write
       pull-requests: write
