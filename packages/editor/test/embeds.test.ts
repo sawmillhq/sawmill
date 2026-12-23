@@ -48,7 +48,7 @@ const YOUTUBE_FRAME = "https://sawmill.so/embed/youtube#v=dQw4w9WgXcQ";
 function paste(view: EditorView, text: string) {
   const clipboardData = { files: null, types: ["text/plain"], getData: (type: string) => (type === "text/plain" ? text : "") };
   const event = Object.assign(new Event("paste"), { clipboardData }) as unknown as ClipboardEvent;
-  view.someProp("handlePaste", (f) => f(view, event, view.state.doc.slice(0, 0)));
+  view.someProp("handlePaste", (f) => f(view, event, view.state.doc.slice(0, 0), false));
 }
 
 /** Puts the cursor at the end of the page's last line. */
