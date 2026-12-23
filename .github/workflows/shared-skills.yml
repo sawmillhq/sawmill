@@ -1,14 +1,19 @@
 name: Shared skills
 
 # The skills that are the same in every repo come from
-# ArjanCodes/agent-baseline: this copies them over once a day and opens a
-# PR when they changed. Change them there, not here; Sawmill's own details
+# ArjanCodes/agent-baseline: this copies them over and opens a PR when
+# they changed. Change them there, not here; Sawmill's own details
 # are in .agents/skills/project. Which ones Sawmill uses: .agents/settings.yml.
 # It follows the baseline's releases: the pin below decides both the
 # workflow and the skills, and Dependabot opens a PR when a new release is out.
 on:
-  schedule:
-    - cron: "0 6 * * *"
+  # The skills change only when the pin below or `skills` in the settings
+  # does: run then, not on a schedule.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/shared-skills.yml
+      - .agents/settings.yml
   workflow_dispatch:
 
 jobs:
