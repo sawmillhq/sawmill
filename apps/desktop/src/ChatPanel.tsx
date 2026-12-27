@@ -5,8 +5,8 @@
 // change how it works in the same way. It shows in either pane (panes.ts):
 // beside what's open, from "Ask" in the main pane's bar (AskButton), or
 // filling the window. Chats are kept on this device by the Rust
-// side (src-tauri/src/chat.rs); the earlier ones are in Chats
-// (ChatsView.tsx) or in their task, and several can be answering at once (`answers`). Sawyer and each agent have
+// side (src-tauri/src/chat.rs); the earlier ones are in All work
+// (AllWorkView.tsx) or in their task, and several can be answering at once (`answers`). Sawyer and each agent have
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
@@ -115,7 +115,7 @@ interface ChatPanelProps {
   onConnect: () => void;
   onClose: () => void;
   /**
-   * A chat to show: with `chat`, that one (from Chats, or a task's); otherwise a new
+   * A chat to show: with `chat`, that one (from Ongoing, or a task's); otherwise a new
    * one with this agent (null: Sawyer), or making one (`NEW_AGENT`), with
    * what the question starts with if it's about something, or with `ask`
    * asked at once (a skill's "Run"). Null: none asked for.

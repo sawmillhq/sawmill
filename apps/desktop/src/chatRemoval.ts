@@ -1,4 +1,4 @@
-// Deleting a conversation, from Chats (ChatsView.tsx) or from its step of a task (TaskTop.tsx).
+// Deleting a conversation, from All work (AllWorkView.tsx) or from its step of a task (TaskTop.tsx).
 import type { ActivityRow } from "./activity.ts";
 import { failed, workspaceApi } from "./api.ts";
 

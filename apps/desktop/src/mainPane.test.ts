@@ -199,13 +199,16 @@ const openAgent = async () => {
   await vi.waitFor(() => expect(document.querySelector(".agents button.row-button")).not.toBeNull());
   await click(document.querySelector<HTMLButtonElement>(".agents button.row-button"));
 };
-/** The row of a chat in the list of chats, which "Chats" in Work's sidebar opens. */
-const chatRow = (title: string) => [...document.querySelectorAll<HTMLButtonElement>(".chat-list-open")].find((b) => b.textContent?.includes(title)) ?? null;
-const openChats = () => click(document.querySelector<HTMLButtonElement>("button[title^='Your chats']"));
+/** A row of All work, which "Show all" under Ongoing opens. */
+const workRow = (title: string) => [...document.querySelectorAll<HTMLButtonElement>(".chat-list-open")].find((b) => b.textContent?.includes(title)) ?? null;
+const showAll = async () => {
+  await vi.waitFor(() => expect(document.querySelector(".activity-all")).not.toBeNull());
+  await click(document.querySelector<HTMLButtonElement>(".activity-all"));
+};
 const openChat = async (title: string) => {
-  await openChats();
-  await vi.waitFor(() => expect(chatRow(title)).not.toBeNull());
-  await click(chatRow(title));
+  await showAll();
+  await vi.waitFor(() => expect(workRow(title)).not.toBeNull());
+  await click(workRow(title));
 };
 /** The title of the tab that shows. */
 const tabTitle = () => document.querySelector("[role='tab'][aria-selected='true']")?.textContent;
@@ -326,7 +329,7 @@ it("fills the window with a page opened beside the conversation, without the con
   await vi.waitFor(() => expect(document.querySelector(".side-page")).toBeNull());
 });
 
-it("opens chats from Chats, each a place to go back to", async () => {
+it("opens chats from All work, each a place to go back to", async () => {
   await start();
   await click(button("Work"));
   for (const title of ["Plan the week", "Sort the mail"]) {
@@ -335,12 +338,12 @@ it("opens chats from Chats, each a place to go back to", async () => {
     await vi.waitFor(() => expect(tabTitle()).toBe(title));
   }
   await click(button("Back"));
-  await vi.waitFor(() => expect(chatRow("Plan the week")).not.toBeNull());
+  await vi.waitFor(() => expect(workRow("Plan the week")).not.toBeNull());
   await click(button("Back"));
   await showing("chat", "Work");
   await vi.waitFor(() => expect(tabTitle()).toBe("Plan the week"));
   await click(button("Back"));
-  await vi.waitFor(() => expect(chatRow("Plan the week")).not.toBeNull());
+  await vi.waitFor(() => expect(workRow("Plan the week")).not.toBeNull());
   await click(button("Back"));
   await showing("page", "Library");
   // No page was read in a workspace it isn't in, and nothing went wrong.
@@ -361,19 +364,19 @@ it("shows one workspace, switches to another with its own tabs, and counts the o
   expect(treeRow("Garden")).toBe(false);
   await vi.waitFor(() => expect(document.querySelector(".workspace-switch .sidebar-count")?.textContent).toBe("1"));
   await click(button("Work"));
-  await openChats();
-  await vi.waitFor(() => expect(chatRow("Plan the week")).not.toBeNull());
-  expect(chatRow("Seeds to buy")).toBeNull();
-  await click(chatRow("Plan the week"));
+  await showAll();
+  await vi.waitFor(() => expect(workRow("Plan the week")).not.toBeNull());
+  expect(workRow("Seeds to buy")).toBeNull();
+  await click(workRow("Plan the week"));
   await showing("chat", "Work");
 
   // Home opens in Work too, the mode the window was in: on its Inbox, as it has no tab of Work.
   await switchTo("Home, 1 in the Inbox");
   await vi.waitFor(() => expect(document.querySelector(".workspace-switch .section-name")?.textContent).toBe("Home"));
   await showing("inbox", "Work");
-  await openChats();
-  await vi.waitFor(() => expect(chatRow("Seeds to buy")).not.toBeNull());
-  expect(chatRow("Plan the week")).toBeNull();
+  await showAll();
+  await vi.waitFor(() => expect(workRow("Seeds to buy")).not.toBeNull());
+  expect(workRow("Plan the week")).toBeNull();
   expect(document.querySelector(".workspace-switch .sidebar-count")).toBeNull();
   await click(button("Library"));
   await vi.waitFor(() => expect(treeRow("Garden")).toBe(true));
@@ -565,11 +568,11 @@ const atStep = () => document.querySelector(".task-dot-step.current .task-dot-ti
 const beside = () => document.querySelector("aside.chat:not([aria-hidden]):not(.chat-main)");
 const inTop = (text: string) => [...taskTop()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text) ?? null;
 
-it("lists tasks in Ongoing, not chats, and opens one on its current step, its conversation in the main pane, with the other steps a click away", async () => {
+it("lists a task in Ongoing as one row, beside the chats of none, and opens it on its current step, its conversation in the main pane, with the other steps a click away", async () => {
   addEpisode();
   await start();
   await click(button("Work"));
-  await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Ep. 42"]));
+  await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Ep. 42", "Plan the week", "Sort the mail", "Show all"]));
   await click(ongoing()[0]);
   // Not the newest conversation's step, which is done, but the one still open.
   await showing("chat", "Work");
@@ -611,10 +614,39 @@ it("lists tasks in Ongoing, not chats, and opens one on its current step, its co
   await click(inTop("Close notes"));
   await showing("chat", "Work");
   expect(atStep()).toBe("Hook check");
-  // Its chats aren't among the chats.
-  await openChats();
-  expect(chatRow("Plan the week")).not.toBeNull();
-  expect(chatRow("Check the hook")).toBeNull();
+});
+
+it("opens a chat of no task from Ongoing, in the main pane, with its row marked", async () => {
+  await start();
+  await click(button("Work"));
+  await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Plan the week", "Sort the mail", "Show all"]));
+  await click(ongoing()[1]);
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect(tabTitle()).toBe("Sort the mail"));
+  expect(ongoing().map((r) => r.getAttribute("aria-current"))).toEqual([null, "page", null]);
+  expect(document.querySelector(".chat-task")).toBeNull();
+});
+
+it("finds a task's chat in All work as the task at its step, and opens that chat there", async () => {
+  addEpisode();
+  await start();
+  await click(button("Work"));
+  await showAll();
+  const titles = () => [...document.querySelectorAll(".chat-list-title")].map((t) => t.textContent);
+  await vi.waitFor(() => expect(titles()).toEqual(["Ep. 42", "Plan the week", "Sort the mail"]));
+  const search = document.querySelector<HTMLInputElement>("input[aria-label='Search tasks and chats']")!;
+  const type = (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, text);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await type("another");
+  expect(titles()).toEqual(["Ep. 42 › Hook check"]);
+  // Not the step's newest chat, but the one that was found.
+  await click(workRow("Try another hook"));
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect(atStep()).toBe("Hook check"));
+  expect(taskTop()!.querySelector("[aria-label='Its conversations'] [aria-current]")?.textContent).toContain("Try another hook");
 });
 
 it("opens a task on its current step as the app starts on it, with nothing in between to go back to", async () => {
@@ -627,29 +659,29 @@ it("opens a task on its current step as the app starts on it, with nothing in be
   await showing("page", "Library");
 });
 
-it("marks a task as done, which skips its open steps and lists it with the done tasks, still in Ongoing, until it's reopened", async () => {
+it("marks a task as done, which skips its open steps and says so in All work, still in Ongoing, until it's reopened", async () => {
   addEpisode();
   await start();
   await click(button("Work"));
-  await vi.waitFor(() => expect(ongoing()).toHaveLength(1));
+  await vi.waitFor(() => expect(ongoing().length).toBeGreaterThan(1));
   await click(ongoing()[0]);
   await vi.waitFor(() => expect(taskTop()).not.toBeNull());
 
   // Nothing open in it: no question.
   await click(inTop("Mark as done"));
-  await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Ep. 42", "Done tasks"]));
-  expect(taskTop()?.textContent).toContain("Done, 2 skipped");
+  await vi.waitFor(() => expect(taskTop()?.textContent).toContain("Done, 2 skipped"));
+  expect(ongoing().map((r) => r.textContent)).toContain("Ep. 42");
   expect(dot("Record")?.getAttribute("aria-label")).toBe("Record: Skipped");
 
-  // In the list of done tasks, from which it opens where it was.
-  await click(ongoing()[1]);
-  await vi.waitFor(() => expect(main()?.querySelector("[aria-label='Done tasks']")?.textContent).toContain("Ep. 42"));
-  await click(main()!.querySelector<HTMLButtonElement>("[aria-label='Done tasks'] button"));
+  // In All work too, from which it opens where it was.
+  await showAll();
+  await vi.waitFor(() => expect(workRow("Ep. 42")?.textContent).toContain("2 skipped"));
+  await click(workRow("Ep. 42"));
   await showing("chat", "Work");
 
   await vi.waitFor(() => expect(inTop("Reopen")).not.toBeNull());
   await click(inTop("Reopen"));
-  await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Ep. 42"]));
+  await vi.waitFor(() => expect(inTop("Mark as done")).not.toBeNull());
   expect(dot("Record")?.getAttribute("aria-label")).toBe("Record: Not started");
 });
 

@@ -41,10 +41,10 @@ Decided on 2026-12-14:
 - **Every skill that is started makes a task,** the scheduled ones too,
   so every piece of work can say it's done
   ([When there is a task](#when-there-is-a-task)).
-- **Tasks and chats are apart** (2026-12-27, #505; one list held both
-  before). "Ongoing" in the sidebar lists the tasks, and "Chats" opens the
-  conversations that belong to none
-  ([Ongoing lists the tasks](#ongoing-lists-the-tasks)).
+- **One list for the work** (2026-12-27, #505). "Ongoing" in the sidebar
+  has a row for each task and each chat that belongs to none, and never
+  one for a task's chat
+  ([Ongoing lists the work](#ongoing-lists-the-work)).
 - **A person's step isn't an Inbox item.** "Your turn: Record" shows on
   the task and in Ongoing. The Inbox stays for what's answered in a
   click.
@@ -155,8 +155,8 @@ steps say. Scheduled tasks work the same way.
   was really done.
 - **What's still open of it is asked about first:** its open Inbox items
   leave the Inbox, and its conversations at work are stopped.
-- **It's done at once,** and listed under "Done tasks" ([Ongoing lists
-  the tasks](#ongoing-lists-the-tasks)).
+- **It's done at once,** and stays in Ongoing until newer work pushes it
+  out ([Ongoing lists the work](#ongoing-lists-the-work)).
 - **"Reopen" undoes it,** skipped steps and all, and so does a new
   conversation in it, as "Done can be undone" above.
 - **It's kept as what someone said:** a `done` field in the task (when,
@@ -165,39 +165,44 @@ steps say. Scheduled tasks work the same way.
 
 ## In the window
 
-### Ongoing lists the tasks
+### Ongoing lists the work
 
-"Ongoing" in Work's sidebar lists tasks, one row each, and no
-conversations: what needs you, what is at work, what finished since it was
-seen, then the last others that are done. Decided on 2026-12-27 (#505).
-Before, "Activity" held the tasks and the chats of none, with a task's
-conversations folding out under it, so a click led to a conversation or to
-a task, and it was hard to say which.
+"Ongoing" in Work's sidebar lists the work, one row for each task and each
+conversation that belongs to none: what needs you, what is at work, what
+finished since it was seen, then the last others that are done. Decided on
+2026-12-27 (#505). Before, "Activity" had a task's conversations folding
+out under it, so a click led to a conversation or to a task, and it was
+hard to say which.
 
 ```text
 | [ New chat           ] |
 | Inbox                4 |
-| Chats                  |
 | Scheduled              |
 | v Ongoing              |
 |   ! Ep. 42             |
 |   ~ Email, Mon 8:00    |
+|     Title ideas        |
 |   ✓ Posts for Ep. 41   |
-|     Done tasks         |
+|     Show all           |
 ```
 
-- **"Done tasks"**, under them, lists every task that is done, the last
-  done first. It opens from there, and can be reopened. A done task also
-  stays in Ongoing until newer work pushes it out of the last few listed
-  (2026-12-17, #428).
-- **"Chats"** opens the list of the conversations that belong to no task,
-  to open or delete. Its row has a sign while one waits, works or has
-  finished unseen. A task's conversations are in the task.
+- **A conversation of no task is work without steps.** It has a row like a
+  task's and opens in the same place, without the task's top. Made a task,
+  its row becomes the task's.
+- **A task's conversations never have a row of their own.** They are in
+  the task, at their step.
+- **"Show all"**, under them, opens "All work": every task and every
+  conversation of none, the newest first, also what newer work pushed out
+  of the last few listed, and tasks without a conversation on this device.
+  A conversation of no task is deleted from there.
+- **Its search is in the titles,** and finds a task's conversation as the
+  task at its step ("Ep. 42 › Script"), which opens there. So nobody has
+  to know whether what they look for was a chat or a task.
 
 ### The task
 
-A task opens the same way from everywhere (Ongoing, the Inbox, "Done
-tasks", search, a link): in the main pane, on the step it is at now.
+A task opens the same way from everywhere (Ongoing, the Inbox, "All
+work", search, a link): in the main pane, on the step it is at now.
 Decided on 2026-12-27 (#505). Before, a task of several steps opened as a
 list of them, with a conversation a click further on and beside it, where
 conversations hardly ever are.

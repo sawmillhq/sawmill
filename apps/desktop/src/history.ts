@@ -15,12 +15,10 @@ export type Place =
   | { kind: "page"; page: string; agent?: string; task?: true; step?: string; notes?: true }
   | { kind: "agent"; agent: string }
   | { kind: "inbox"; item: ItemRef | null }
-  /** The conversations of no task, from the sidebar's "Chats". */
-  | { kind: "chats" }
+  /** Every task and every conversation of none, from "Show all" under "Ongoing". */
+  | { kind: "all" }
   /** Every skill that starts by itself, from the sidebar's "Scheduled". */
   | { kind: "schedules" }
-  /** Every task that is done, from "Done tasks" under "Ongoing". */
-  | { kind: "done" }
   /**
    * The conversation, filling the main pane, and which chat it shows once
    * that's known (none: a new one, or one not known yet). Each chat is a

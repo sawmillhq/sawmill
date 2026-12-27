@@ -1,6 +1,6 @@
-import { CalendarClock, CircleArrowUp, Inbox, Library, ListChecks, MessagesSquare, Plus, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
+import { CalendarClock, CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
 import { type DOMAttributes, type ReactNode, useMemo, useState } from "react";
-import { OngoingList, StateSigns } from "./Activity.tsx";
+import { OngoingList } from "./Activity.tsx";
 import { type ActivityRow, type Who, whoName } from "./activity.ts";
 import { AgentList } from "./AgentList.tsx";
 import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpdates.ts";
@@ -61,15 +61,13 @@ interface SidebarProps {
   onOpenInbox: () => void;
   /** "Scheduled", every skill that starts by itself, is what's open; and opening it, or "New schedule". */
   scheduled: { open: boolean; onOpen: () => void; onNew: () => void };
-  /** "Chats", the conversations of no task: their rows, whether the list is what's open, and opening it. */
-  chats: { rows: ActivityRow[]; open: boolean; onOpen: () => void };
-  /** The workspace's tasks, those that wait for the person first (activity.ts). */
-  tasks: ActivityRow[];
-  /** The task in the main pane. */
-  openTask: string | null;
-  onOpenTask: (task: string) => void;
-  /** "Done tasks", every task that is done: how many, whether it's what's open, and opening it. */
-  done: { count: number; open: boolean; onOpen: () => void };
+  /** The workspace's tasks and its chats of none, those that wait for the person first (activity.ts). */
+  work: ActivityRow[];
+  /** Which of them is in the main pane: a task's id, or a chat's. */
+  openWork: string | null;
+  onOpenWork: (row: ActivityRow) => void;
+  /** "Show all", every one of them: whether there's any, whether it's what's open, and opening it. */
+  allWork: { any: boolean; open: boolean; onOpen: () => void };
   /** Who a new chat is with (null: Sawyer). */
   talkedToLast: Who | null;
   /** A new chat with `who`; null: with whoever was talked to last. */
@@ -147,7 +145,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 /**
  * Search and the switch between the two modes
  * (product-design.md, "Two modes"); then Work's list (a new chat, the Inbox,
- * the chats, the ongoing tasks and the agents, under the favorite skills) or Library's (the favorites and the
+ * the ongoing work and the agents, under the favorite skills) or Library's (the favorites and the
  * workspace's folders with their page trees); at the bottom the Trash, then
  * one row: the workspace the window shows with the switch to another
  * (WorkspaceSwitch.tsx), its sync as an icon, and the app's buttons. Both lists stay in the page, so each keeps what is folded and
@@ -225,17 +223,6 @@ export function Sidebar(props: SidebarProps) {
                   </span>
                 )}
               </button>
-              <button
-                className={"sidebar-row" + (props.chats.open ? " selected" : "")}
-                data-tab
-                title="Your chats that aren't on a task"
-                aria-current={props.chats.open ? "page" : undefined}
-                onClick={props.chats.onOpen}
-              >
-                <MessagesSquare size={16} aria-hidden />
-                <span>Chats</span>
-                <StateSigns rows={props.chats.rows} />
-              </button>
               <div className={"sidebar-split" + (props.scheduled.open ? " selected" : "")}>
                 <button
                   className="sidebar-row"
@@ -251,7 +238,7 @@ export function Sidebar(props: SidebarProps) {
                   <Plus size={14} />
                 </button>
               </div>
-              <nav className="tree" aria-label="Favorites, ongoing tasks and agents">
+              <nav className="tree" aria-label="Favorites, ongoing work and agents">
                 <Favorites
                   mode="work"
                   favorites={favoritesOf(props.favorites, "work")}
@@ -259,7 +246,7 @@ export function Sidebar(props: SidebarProps) {
                   onSelect={props.onSelect}
                   onRun={props.onRunSkill}
                 />
-                <OngoingList rows={props.tasks} agents={props.agents} open={props.openTask} onOpen={props.onOpenTask} done={props.done} />
+                <OngoingList rows={props.work} agents={props.agents} open={props.openWork} onOpen={props.onOpenWork} all={props.allWork} />
                 <AgentList
                   workspace={current}
                   agents={props.agents}

@@ -170,7 +170,12 @@
   margin-bottom: 20px;
 }
 
-/* Every conversation, in Chats (ChatsView.tsx), and the done tasks (DoneTasksView.tsx). */
+/* The search over All work (AllWorkView.tsx). */
+.all-work-search {
+  margin-bottom: 12px;
+}
+
+/* All work, and the lists that look like it (SchedulesView.tsx, InboxOverview.tsx). */
 .chat-list {
   margin: 0;
   padding: 0;

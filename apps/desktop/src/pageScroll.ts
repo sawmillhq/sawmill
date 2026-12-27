@@ -1,7 +1,7 @@
 // Where each page was scrolled to, for as long as the app runs: back on a
 // page, it's where you left it, and a page you haven't been on opens at its
 // top (not wherever the page before it was scrolled to). The same for what
-// else the main pane shows: Chats, an agent's page, a skill.
+// else the main pane shows: All work, an agent's page, a skill.
 import { useLayoutEffect } from "react";
 
 const places = new Map<string, number>();

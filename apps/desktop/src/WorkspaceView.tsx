@@ -4,9 +4,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ActivityRow, type Who, activity, doneTasks, seenChats, taskChats, talkedToLast } from "./activity.ts";
-import { ChatsView } from "./ChatsView.tsx";
-import { DoneTasksView } from "./DoneTasksView.tsx";
+import { type ActivityRow, type Who, activity, seenChats, taskChats, talkedToLast } from "./activity.ts";
+import { AllWorkView } from "./AllWorkView.tsx";
 import { useAddPage } from "./AddPageDialog.tsx";
 import { SchedulesView } from "./SchedulesView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
@@ -182,7 +181,7 @@ export function WorkspaceView({
   const page = useRef<PageViewHandle>(null);
   const agentPage = useRef<AgentPageHandle>(null);
   const sidePageRef = useRef<PageViewHandle>(null);
-  // The workspace's tasks and conversations as rows (activity.ts): the tasks for Ongoing, the rest for Chats.
+  // The workspace's tasks and conversations as rows (activity.ts).
   const writing = useAnswers();
   const seen = useSyncExternalStore(seenChats.subscribe, seenChats.get);
   const activityRows = useMemo(
@@ -327,9 +326,6 @@ export function WorkspaceView({
   );
   useBadge(Object.values(inboxCounts).reduce((sum, n) => sum + n, 0));
 
-  const looseChats = useMemo(() => activityRows.filter((row) => !row.of), [activityRows]);
-  // The tasks that are done.
-  const done = useMemo(() => doneTasks(shownTasks), [shownTasks]);
   // The task in the main pane, at a step without its conversation or its notes.
   const shownTask = selectedPage ? shownTasks.find((t) => t.id === selectedPage) : undefined;
   // Shown before it was known which step it's at (as the app starts): on to that step.
@@ -372,7 +368,7 @@ export function WorkspaceView({
           : select(place.page)
         : place.kind === "agent"
           ? selectAgent(place.agent)
-          : place.kind === "chats" || place.kind === "schedules" || place.kind === "done"
+          : place.kind === "all" || place.kind === "schedules"
             ? openList(place.kind)
             : place.kind === "new"
               ? openBlank(place.mode)
@@ -587,11 +583,10 @@ export function WorkspaceView({
           inboxCount={shownInbox.length}
           inboxOpen={main?.kind === "inbox"}
           onOpenInbox={() => void openInbox()}
-          chats={{ rows: looseChats, open: main?.kind === "chats", onOpen: () => void openList("chats") }}
-          tasks={activityRows.filter((row) => row.of)}
-          openTask={mode === "work" && sideKind !== "chat" ? (taskInView ?? null) : null}
-          onOpenTask={(id) => void select(id)}
-          done={{ count: done.length, open: main?.kind === "done", onOpen: () => void openList("done") }}
+          work={activityRows}
+          openWork={mode === "work" && sideKind !== "chat" ? (taskInView ?? chatInView) : null}
+          onOpenWork={(row) => (row.of ? void select(row.of.task.id) : openChat(row))}
+          allWork={{ any: activityRows.length + shownTasks.length > 0, open: main?.kind === "all", onOpen: () => void openList("all") }}
           scheduled={{ open: main?.kind === "schedules", onOpen: () => void openList("schedules"), onNew: () => setDialog("schedule") }}
           talkedToLast={lastTalkedTo}
           onNewChat={newChat}
@@ -654,13 +649,13 @@ export function WorkspaceView({
                   onChanged={reloadCurrent}
                   onError={setError}
                 />
-              ) : main?.kind === "done" ? (
-                <DoneTasksView tasks={done} agents={shownAgents} onOpen={(id) => void select(id)} />
-              ) : main?.kind === "chats" ? (
-                <ChatsView
-                  rows={looseChats}
+              ) : main?.kind === "all" ? (
+                <AllWorkView
+                  tasks={shownTasks}
+                  rows={activityRows}
                   agents={shownAgents}
-                  onOpen={openChat}
+                  onOpenTask={(task, step) => void openTask(task, step)}
+                  onOpenChat={openChat}
                   onDelete={(row) => void deleteChat(row)}
                 />
               ) : main?.kind === "inbox" ? (

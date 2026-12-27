@@ -112,8 +112,8 @@ work ([tasks-design.md](tasks-design.md)):
 - **A task is a page with steps,** which gathers the conversations,
   Inbox items and pages that belong to it and says where it stands.
 - **Every skill that is started makes a task.** Since 2026-12-27 (#505)
-  "Ongoing" lists the tasks, and "Chats" the chats that belong to none;
-  it was one list, Activity, before.
+  "Ongoing" has one row for each task and each chat that belongs to
+  none; in Activity, before, a task's chats were listed too.
 - **"Asks first" comes with connections.** The app enforces it for the
   actions it runs itself, through a connection. Until then an agent asks
   because its skill says so, and where this document says the app
@@ -266,11 +266,11 @@ In Work:
 | Search          | Script coach              | Ep. 42        [] x  |
 | [Work]  Library |                           |                     |
 | Inbox         4 | You: check the hook       | # Git worktrees     |
-| Chats           |                           | explained           |
-| v Ongoing       | Script coach: the first   |                     |
+| v Ongoing       |                           | explained           |
+|   Title ideas   | Script coach: the first   |                     |
 |   Email, Mon  ! | line promises more than   | Hook                |
 |   Ep. 42      ~ | the video shows...        | Most developers     |
-|   Done tasks    |                           | have never...       |
+|   Show all      |                           | have never...       |
 | v Agents      + | [Check the hook]          |                     |
 |   Script coach  | [Tighten the intro]       |                     |
 |     Check hook  |                           |                     |
@@ -406,7 +406,7 @@ side pane. One way of showing a second thing does what took three:
 
 A window shows one workspace (2026-12-14, #393): its folders take the
 place of the spaces in Library's list, and Work lists its own Inbox,
-Chats, Ongoing and agents. Every workspace on the device stays open behind the
+Ongoing and agents. Every workspace on the device stays open behind the
 window, so one that isn't shown keeps syncing, and the window opened
 first starts the scheduled skills of all of them.
 
@@ -452,16 +452,13 @@ In Work:
   shortcuts are looked at again, in one go
   ([roadmap](roadmap.md#developer-essentials)), and so are the keys of
   the switch.
-- **Ongoing** (2026-12-27, #505): the workspace's tasks, listed right in
-  the sidebar: those that wait for a person first, then those at work, then
+- **Ongoing** (2026-12-27, #505): the workspace's tasks and the
+  conversations of none, one row each, right in the sidebar: those that wait for a person first, then those at work, then
   those that finished since they were seen (a green tick and a bold title,
-  until opened), then the last others that are done, with "Done tasks"
-  under them for all of those. A click opens the task on its current step
-  ([tasks-design.md](tasks-design.md#ongoing-lists-the-tasks)).
-- **Chats:** a row that opens the list of the conversations of no task,
-  each with a short name the AI gave it (2026-12-11), and has a sign while
-  one waits, works or has finished unseen. Until 2026-12-27 "Activity"
-  listed them in the sidebar together with the tasks.
+  until opened), then the last others that are done, with "Show all"
+  under them: everything, with a search. A click opens the task on its
+  current step, or the conversation, which has a short name the AI gave it
+  ([tasks-design.md](tasks-design.md#ongoing-lists-the-work)).
 - **A new chat** starts from the big "New chat" button at the top of
   Work's sidebar, since a conversation is what Work starts with: a plain
   button the width of the sidebar, so it doesn't compete with the mode
@@ -534,8 +531,8 @@ Under both:
 ### Conversations
 
 A conversation with an agent is a thing, as a page is: it has a title and
-a row in Chats or a step of a task, and it opens in either pane. In Work it has the main
-pane, with what it changed beside it, which is T3 Code's layout. In
+a row in Ongoing or a step of a task, and it opens in either pane. In Work
+it has the main pane, with what it changed beside it, which is T3 Code's layout. In
 Library it is beside a page, which is what the agent panel was.
 
 - **A new chat starts by choosing who to talk to,** with the agents to
@@ -559,7 +556,7 @@ Library it is beside a page, which is what the agent panel was.
   the same message box: an agent asked to work differently from now on
   changes itself wherever it is (decided on 2026-12-01).
 - **Several at once.** A run carries on when another page opens, and
-  Ongoing and Chats show each one that is working.
+  Ongoing shows what is working.
 
 ### The Inbox
 

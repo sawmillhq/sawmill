@@ -1344,8 +1344,8 @@ button.tree-row.row-button {
   padding-left: 22px;
 }
 
-/* "Done tasks" has no icon: its text lines up with the titles above them. */
-.activity .activity-done-tasks {
+/* "Show all" has no icon: its text lines up with the titles above them. */
+.activity .activity-all {
   padding-left: 48px;
 }
 
@@ -1410,7 +1410,7 @@ button.tree-row.row-button {
   color: var(--accent);
 }
 
-/* The signs on "Ongoing" itself while its list is folded away, and at the end of "Chats". */
+/* The signs on "Ongoing" itself while its list is folded away. */
 .activity-signs {
   display: flex;
   flex: none;
@@ -1419,8 +1419,8 @@ button.tree-row.row-button {
   padding-right: 4px;
 }
 
-/* "Done tasks", under the tasks: quieter than one of them. */
-.activity-done-tasks {
+/* "Show all", under the rows: quieter than one of them. */
+.activity-all {
   color: var(--muted);
 }
 

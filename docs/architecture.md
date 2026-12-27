@@ -180,7 +180,7 @@ flowchart LR
   page and the panes, with
   hooks beside it for what stands on its own (`workspaceLists.ts`,
   `workspaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
-  one `Place` (`history.ts`: a page, an agent, the Inbox, Chats, a
+  one `Place` (`history.ts`: a page, an agent, the Inbox, All work, a
   conversation), in tabs (`tabs.ts`), each with its own back and forward;
   `mainPlace.ts` holds it and the moves that change it, and
   `WindowDialogs.tsx` the dialogs over the workspace (search, Settings,

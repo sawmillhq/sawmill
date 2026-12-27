@@ -1,6 +1,7 @@
 // "Ongoing" in Work's sidebar (product-design.md, "The sidebar"): the
-// workspace's tasks, what's going on and what was done last, with all that
-// are done in a list of their own (DoneTasksView.tsx). And the pictures and
+// workspace's work, a row for each task and each chat of none, what's going
+// on and what was done last, with everything a click further
+// (AllWorkView.tsx). And the pictures and
 // signs that say who a task or a conversation is with and where it stands.
 // The logic is in activity.ts.
 import { useContext } from "react";
@@ -58,35 +59,34 @@ export function StateSigns({ rows }: { rows: ActivityRow[] }) {
 }
 
 /**
- * "Ongoing": the workspace's tasks, one row each: those that wait for the
- * person first, then those at work, then the last that were done, and under
- * them "Done tasks", every one that is. A click opens the task on its
- * current step. It folds away as a folder does, and then the header has the
- * signs of its tasks.
+ * "Ongoing": the workspace's tasks and its chats of none, one row each:
+ * those that wait for the person first, then those at work, then the last
+ * that were done, and under them "Show all". A click opens the task on its
+ * current step, or the chat, both in the main pane. It folds away as a
+ * folder does, and then the header has the signs of its rows.
  */
 export function OngoingList({
   rows,
   agents,
   open,
   onOpen,
-  done,
+  all,
 }: {
-  /** The tasks' rows, in their order (activity.ts). */
+  /** The rows of the work, in their order (activity.ts). */
   rows: ActivityRow[];
   agents: AgentSummary[];
-  /** The task in the main pane, whichever of its steps shows. */
+  /** The task in the main pane, whichever of its steps shows, or the chat of none. */
   open: string | null;
-  onOpen: (task: string) => void;
-  /** "Done tasks": how many, whether it's open, and opening it. */
-  done: { count: number; open: boolean; onOpen: () => void };
+  onOpen: (row: ActivityRow) => void;
+  /** "Show all": whether there's anything, whether it's open, and opening it. */
+  all: { any: boolean; open: boolean; onOpen: () => void };
 }) {
   const expanded = activityListOpen.use() === "on";
-  const any = rows.length > 0 || done.count > 0;
   return (
     <section className="activity" aria-label="Ongoing">
       <div className="section-header">
         <button className="section-toggle" aria-expanded={expanded} onClick={() => activityListOpen.set(expanded ? "off" : "on")}>
-          {any && (
+          {all.any && (
             <span className="section-chevron" aria-hidden>
               {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             </span>
@@ -96,10 +96,10 @@ export function OngoingList({
         </button>
         {!expanded && <StateSigns rows={rows} />}
       </div>
-      {expanded && any && (
+      {expanded && all.any && (
         <ul className="tree-level">
           {listed(rows).map((row) => {
-            const { id } = row.of!.task;
+            const id = row.of?.task.id ?? row.id;
             const on = open === id;
             const title = row.title || "Untitled";
             const state = stateLabel(row);
@@ -110,7 +110,7 @@ export function OngoingList({
                   title={`${title}\n${[whoName(agents, row), state || chatWhen(row.answered ?? row.asked)].filter(Boolean).join(" · ")}`}
                   aria-label={[title, state].filter(Boolean).join(", ")}
                   aria-current={on ? "page" : undefined}
-                  onClick={() => onOpen(id)}
+                  onClick={() => onOpen(row)}
                 >
                   <span className="tree-icon" aria-hidden>
                     <WhoIcon agents={agents} who={row} size={16} />
@@ -121,18 +121,16 @@ export function OngoingList({
               </li>
             );
           })}
-          {done.count > 0 && (
-            <li>
-              <button
-                className={"tree-row row-button activity-done-tasks" + (done.open ? " selected" : "")}
-                title="Every task that is done"
-                aria-current={done.open ? "page" : undefined}
-                onClick={done.onOpen}
-              >
-                <span className="tree-title">Done tasks</span>
-              </button>
-            </li>
-          )}
+          <li>
+            <button
+              className={"tree-row row-button activity-all" + (all.open ? " selected" : "")}
+              title="Every task and chat, to look through or search"
+              aria-current={all.open ? "page" : undefined}
+              onClick={all.onOpen}
+            >
+              <span className="tree-title">Show all</span>
+            </button>
+          </li>
         </ul>
       )}
     </section>

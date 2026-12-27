@@ -33,7 +33,7 @@ it("leaves the scroller alone when told to (opened at a search result)", () => {
   expect(el.scrollTop).toBe(120);
 });
 
-it("opens Activity at its top after a page that was scrolled down, and back on it where it was left", () => {
+it("opens All work at its top after a page that was scrolled down, and back on it where it was left", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const main = document.createElement("div");
   main.className = "main-scroll";
@@ -43,12 +43,12 @@ it("opens Activity at its top after a page that was scrolled down, and back on i
   const show = (name: string, ready?: boolean) => act(() => root.render(createElement(View, { key: name, name, ready })));
 
   main.scrollTop = 500; // where a page was scrolled to
-  show("chats");
+  show("all");
   expect(main.scrollTop).toBe(0);
   scrollTo(main, 200);
   show("agent", false);
   expect(main.scrollTop).toBe(0); // still reading: at the top
-  show("chats");
+  show("all");
   expect(main.scrollTop).toBe(200);
   act(() => root.unmount());
   main.remove();

@@ -640,8 +640,8 @@ A run is one piece of work by an agent: a conversation, and what it changed.
 - **Started from a page,** it shows in the side pane beside that page, and
   carries on when you go elsewhere.
 - **Every run is in Ongoing,** the list in Work's sidebar of the
-  workspace's tasks: those that wait for a person,
-  those at work and the last that finished
+  workspace's work: what waits for a person,
+  what is at work and the last that finished
   ([product-design.md](product-design.md#the-sidebar), 2026-12-10).
 - **Every run leaves a record,** a small file in the agent's folder that
   syncs, so every device shows what happened, not only the one the run was

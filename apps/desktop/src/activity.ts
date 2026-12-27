@@ -1,12 +1,12 @@
-// The workspace's work, apart from how it looks: its tasks ("Ongoing" in
-// Work's sidebar, Activity.tsx) and the conversations of none ("Chats",
-// ChatsView.tsx), those that wait for the person first, then those at work,
+// The workspace's work, apart from how it looks: its tasks and the
+// conversations of none, a row each ("Ongoing" in Work's sidebar,
+// Activity.tsx), those that wait for the person first, then those at work,
 // then those that finished since they were last looked at, then the rest;
-// which tasks the sidebar lists; the step a task opens on; and who was
+// which rows the sidebar lists; the step a task opens on; and who was
 // talked to last (product-design.md, "The sidebar"; tasks-design.md,
-// "Ongoing lists the tasks"). A task that is done stays, among what's done,
-// until newer work pushes it out of the sidebar's list; the list of done
-// tasks has them all.
+// "Ongoing lists the work"). A task that is done stays, among what's done,
+// until newer work pushes it out of the sidebar's list; "All work"
+// (allWork.ts) has everything.
 import type { AgentSummary, ChatSummary, InboxItem, TaskStep, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
@@ -78,7 +78,7 @@ export interface Work {
  * one row for it: those that wait for the person, then those at work, then
  * those that finished since they were last `seen`, then the rest; the
  * newest first within each. A task without a conversation on this device
- * isn't listed (`doneTasks` lists the done ones).
+ * isn't listed (`allWork` has those too).
  */
 export function activity(
   chats: ChatSummary[],
@@ -176,11 +176,6 @@ export function joinable(tasks: TaskSummary[], listed = 12): { on: { task: strin
 /** When a done task was done: when it was marked done, or its last step's. */
 export const doneAt = (task: TaskSummary) => task.done ?? Math.max(task.made, ...task.steps.map((s) => s.done ?? s.skipped ?? 0));
 
-/** The workspace's done tasks, the last done first. */
-export function doneTasks(tasks: TaskSummary[]): TaskSummary[] {
-  return tasks.filter(taskDone).sort((a, b) => doneAt(b) - doneAt(a));
-}
-
 /**
  * A task's row, from its conversations (the newest first) and how many of
  * its Inbox items are open; `workspace`: the workspace it's in.
@@ -229,7 +224,7 @@ export function seeing(seen: Seen, row: ActivityRow, workspace: string, kept = 2
   return { ...seen, at: Object.fromEntries(at) };
 }
 
-/** As many done tasks as the sidebar lists; the rest are under "Done tasks". */
+/** As much finished work as the sidebar lists; the rest is under "Show all". */
 export const FINISHED_LISTED = 8;
 
 /**

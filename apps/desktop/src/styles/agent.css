@@ -70,21 +70,21 @@
   margin-bottom: 8px;
 }
 
-.files-search {
+.search-box {
   position: relative;
   flex: 1;
   display: flex;
   align-items: center;
 }
 
-.files-search > svg {
+.search-box > svg {
   position: absolute;
   left: 9px;
   color: var(--muted);
   pointer-events: none;
 }
 
-.files-search .input {
+.search-box .input {
   width: 100%;
   padding-left: 28px;
 }
