@@ -1,6 +1,6 @@
 import { CalendarClock, CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
 import { type DOMAttributes, type ReactNode, useMemo, useState } from "react";
-import { ActivityList } from "./Activity.tsx";
+import { OngoingList } from "./Activity.tsx";
 import { type ActivityRow, type Who, whoName } from "./activity.ts";
 import { AgentList } from "./AgentList.tsx";
 import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpdates.ts";
@@ -61,19 +61,13 @@ interface SidebarProps {
   onOpenInbox: () => void;
   /** "Scheduled", every skill that starts by itself, is what's open; and opening it, or "New schedule". */
   scheduled: { open: boolean; onOpen: () => void; onNew: () => void };
-  /** The workspace's conversations, those that wait for the person first (activity.ts). */
-  activity: ActivityRow[];
-  /** The conversation that fills the main pane. */
-  showingChat: string | null;
-  /** The task open in the main pane. */
-  openTask: string | null | undefined;
-  /** A conversation, filling the main pane, or a task. */
-  onOpenChat: (row: ActivityRow) => void;
-  /** The Activity view, with every conversation, is what's open. */
-  activityOpen: boolean;
-  onOpenActivity: () => void;
-  /** "Done tasks", the tasks that left Activity: how many, whether it's what's open, and opening it. */
-  done: { count: number; open: boolean; onOpen: () => void };
+  /** The workspace's tasks and its chats of none, those that wait for the person first (activity.ts). */
+  work: ActivityRow[];
+  /** Which of them is in the main pane: a task's id, or a chat's. */
+  openWork: string | null;
+  onOpenWork: (row: ActivityRow) => void;
+  /** "Show all", every one of them: whether there's any, whether it's what's open, and opening it. */
+  allWork: { any: boolean; open: boolean; onOpen: () => void };
   /** Who a new chat is with (null: Sawyer). */
   talkedToLast: Who | null;
   /** A new chat with `who`; null: with whoever was talked to last. */
@@ -150,8 +144,8 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 
 /**
  * Search and the switch between the two modes
- * (product-design.md, "Two modes"); then Work's list (the Inbox, Activity
- * with its new chat, and the agents, under the favorite skills) or Library's (the favorites and the
+ * (product-design.md, "Two modes"); then Work's list (a new chat, the Inbox,
+ * the ongoing work and the agents, under the favorite skills) or Library's (the favorites and the
  * workspace's folders with their page trees); at the bottom the Trash, then
  * one row: the workspace the window shows with the switch to another
  * (WorkspaceSwitch.tsx), its sync as an icon, and the app's buttons. Both lists stay in the page, so each keeps what is folded and
@@ -160,7 +154,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 export function Sidebar(props: SidebarProps) {
   const { workspaces, current, pages, selected, mode } = props;
   const path = current.path;
-  // Library's trees leave out the agents' skills, which are under their agent in Work, and the tasks, in Activity.
+  // Library's trees leave out the agents' skills, which are under their agent in Work, and the tasks, in Ongoing.
   const library = useMemo(() => pages.filter((p) => !p.agent && p.kind !== "task"), [pages]);
   // A new folder's name is being typed.
   const [naming, setNaming] = useState(false);
@@ -244,7 +238,7 @@ export function Sidebar(props: SidebarProps) {
                   <Plus size={14} />
                 </button>
               </div>
-              <nav className="tree" aria-label="Favorites, activity and agents">
+              <nav className="tree" aria-label="Favorites, ongoing work and agents">
                 <Favorites
                   mode="work"
                   favorites={favoritesOf(props.favorites, "work")}
@@ -252,16 +246,7 @@ export function Sidebar(props: SidebarProps) {
                   onSelect={props.onSelect}
                   onRun={props.onRunSkill}
                 />
-                <ActivityList
-                  rows={props.activity}
-                  agents={props.agents}
-                  showing={props.showingChat}
-                  openTask={props.openTask}
-                  allOpen={props.activityOpen}
-                  onOpen={props.onOpenChat}
-                  onOpenAll={props.onOpenActivity}
-                  done={props.done}
-                />
+                <OngoingList rows={props.work} agents={props.agents} open={props.openWork} onOpen={props.onOpenWork} all={props.allWork} />
                 <AgentList
                   workspace={current}
                   agents={props.agents}

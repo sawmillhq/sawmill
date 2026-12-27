@@ -29,6 +29,15 @@ describe("visit", () => {
     expect(h.at).toBe(1);
   });
 
+  it("puts the step a task opens on in the task's place, and keeps each step in its own", () => {
+    const task = (more: object = {}): Place => ({ kind: "page", page: "ep42", task: true, ...more });
+    const chat: Place = { kind: "chat", chat: "c1" };
+    // Back doesn't lead to the task without a step, which would only lead on again.
+    expect(visited(inbox, task(), chat).places).toEqual([inbox, chat]);
+    const steps = visited(inbox, task({ step: "record" }), task({ step: "edit" }), task({ notes: true }));
+    expect(steps.places).toHaveLength(4);
+  });
+
   it("keeps each chat in a place of its own, once it's known which it is", () => {
     const chat = (id?: string, agent?: string): Place => ({ kind: "chat", ...(id && { chat: id, agent }) });
     // A new chat learns its id, and who it's with: still the one place.

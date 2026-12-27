@@ -180,7 +180,7 @@ flowchart LR
   page and the panes, with
   hooks beside it for what stands on its own (`workspaceLists.ts`,
   `workspaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
-  one `Place` (`history.ts`: a page, an agent, the Inbox, Activity, a
+  one `Place` (`history.ts`: a page, an agent, the Inbox, All work, a
   conversation), in tabs (`tabs.ts`), each with its own back and forward;
   `mainPlace.ts` holds it and the moves that change it, and
   `WindowDialogs.tsx` the dialogs over the workspace (search, Settings,
@@ -233,7 +233,7 @@ flowchart LR
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
 | Opening, creating, joining, moving a workspace | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
 | A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `tasks.rs`, `trash.rs` …); registered in `lib.rs`; `AppState` in `commands/mod.rs` |
-| Tasks and their steps | `crates/docsync/src/tasks.rs`, `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs`, `src/TaskView.tsx`, `src/TaskSteps.tsx` |
+| Tasks and their steps | `crates/docsync/src/tasks.rs`, `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs`, `src/TaskTop.tsx`, `src/TaskDots.tsx`, `src/TaskView.tsx` |
 | An agent's secrets | `crates/docsync/src/secrets.rs`, `src-tauri/src/agents/secrets.rs`, `src/SecretSettings.tsx` |
 | What an agent can do in a workspace | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device), `ai/models.rs` (model and effort) |

@@ -88,7 +88,7 @@ interface InboxViewProps {
   /** Open a page the open item is about. */
   onOpenPage: (id: string) => void;
   onOpenLink: (href: string) => void;
-  /** The workspace's tasks, and Activity's rows, which say which are at work. */
+  /** The workspace's tasks, and the rows (activity.ts) that say which are at work. */
   tasks: TaskSummary[];
   rows: ActivityRow[];
   /** Open a task, in Work's main pane. */

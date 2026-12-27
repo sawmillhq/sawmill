@@ -2,7 +2,7 @@
 
 **Status: steps 1 to 3 of the [order](#order) are built** (#380, #448,
 #387): the `task` field, a task for every skill started and every Inbox
-item reported from a conversation without one, `finish`, Activity listing
+item reported from a conversation without one, `finish`, Ongoing listing
 tasks, steps an agent plans and a person changes, and the Inbox by task.
 So is marking a task done (#386). The main
 choices were decided on 2026-12-14 ([Decided so far](#decided-so-far));
@@ -23,7 +23,7 @@ conversation:
 - **Inbox items belong to an agent,** not to the work they came from. Six
   replies to approve don't say they are this morning's round, or how many
   of the round are left.
-- **Nothing says "this is finished".** Activity shows which conversations
+- **Nothing says "this is finished".** The sidebar shows which conversations
   ended, not whether the work did: whether every approved reply was sent,
   or one failed after its conversation was already out of sight.
 - **Work in steps has no place.** A video goes through scripting,
@@ -41,11 +41,12 @@ Decided on 2026-12-14:
 - **Every skill that is started makes a task,** the scheduled ones too,
   so every piece of work can say it's done
   ([When there is a task](#when-there-is-a-task)).
-- **One list in the sidebar.** Activity holds the tasks and the chats
-  that belong to none, not a list for each
-  ([Activity lists the work](#activity-lists-the-work)).
+- **One list for the work** (2026-12-27, #505). "Ongoing" in the sidebar
+  has a row for each task and each chat that belongs to none, and never
+  one for a task's chat
+  ([Ongoing lists the work](#ongoing-lists-the-work)).
 - **A person's step isn't an Inbox item.** "Your turn: Record" shows on
-  the task and in Activity. The Inbox stays for what's answered in a
+  the task and in Ongoing. The Inbox stays for what's answered in a
   click.
 - **A person starts the next step,** with "Start". A step can be set to
   start by itself when the one before is done.
@@ -154,8 +155,8 @@ steps say. Scheduled tasks work the same way.
   was really done.
 - **What's still open of it is asked about first:** its open Inbox items
   leave the Inbox, and its conversations at work are stopped.
-- **It's done at once,** and listed under "Done tasks" ([Activity lists
-  the work](#activity-lists-the-work)).
+- **It's done at once,** and stays in Ongoing until newer work pushes it
+  out ([Ongoing lists the work](#ongoing-lists-the-work)).
 - **"Reopen" undoes it,** skipped steps and all, and so does a new
   conversation in it, as "Done can be undone" above.
 - **It's kept as what someone said:** a `done` field in the task (when,
@@ -164,114 +165,83 @@ steps say. Scheduled tasks work the same way.
 
 ## In the window
 
-### Activity lists the work
+### Ongoing lists the work
 
-Activity in Work's sidebar lists tasks and the conversations that belong
-to none, in the order it has today: what needs you, what is at work, what
-finished since it was seen, then the last others.
+"Ongoing" in Work's sidebar lists the work, one row for each task and each
+conversation that belongs to none: what needs you, what is at work, what
+finished since it was seen, then the last others that are done. Decided on
+2026-12-27 (#505). Before, "Activity" had a task's conversations folding
+out under it, so a click led to a conversation or to a task, and it was
+hard to say which.
 
 ```text
-| Inbox                4 |
 | [ New chat           ] |
-| v Activity             |
-|   ! Ep. 42         4/7 |
+| Inbox                4 |
+| Scheduled              |
+| v Ongoing              |
+|   ! Ep. 42             |
 |   ~ Email, Mon 8:00    |
-|   ✓ Posts for Ep. 41   |
 |     Title ideas        |
-|   All activity         |
+|   ✓ Posts for Ep. 41   |
+|     Show all           |
 ```
 
-- **A task is one row,** with its state and how far it is. The six
-  conversations of an email round are no longer six rows.
-- **Its conversations fold out under it,** as skills do under an agent:
-  by themselves while the task or one of them is open, with the open one
-  marked (2026-12-17), so it's clear which shows and which others there
-  are; the person can still fold them in.
-- **A task with one step and one conversation looks as a conversation
-  does today,** and a click opens that conversation. Nothing gets heavier
-  for simple work.
-- **"All activity"** lists every task and chat still going on, and the
-  chats that finished, to search and filter by state, agent and space.
-- **"Done tasks"**, under it, lists the tasks that are done, the last
-  done first. It opens from there, and can be reopened. Decided on
-  2026-12-17 (#428): a done task also stays in Activity, among what's
-  done, as a finished conversation does, and leaves the sidebar only as
-  newer work pushes it out of the last few listed. It used to leave once
-  seen, which happened at whatever click next updated the sidebar.
+- **A conversation of no task is work without steps.** It has a row like a
+  task's and opens in the same place, without the task's top. Made a task,
+  its row becomes the task's.
+- **A task's conversations never have a row of their own.** They are in
+  the task, at their step.
+- **"Show all"**, under them, opens "All work": every task and every
+  conversation of none, the newest first, also what newer work pushed out
+  of the last few listed, and tasks without a conversation on this device.
+  A conversation of no task is deleted from there.
+- **Its search is in the titles,** and finds a task's conversation as the
+  task at its step ("Ep. 42 › Script"), which opens there. So nobody has
+  to know whether what they look for was a chat or a task.
 
 ### The task
 
-A task opens in Work's main pane, as a skill does. Under its title are
-its steps, then its text, then a message box.
+A task opens the same way from everywhere (Ongoing, the Inbox, "All
+work", search, a link): in the main pane, on the step it is at now.
+Decided on 2026-12-27 (#505). Before, a task of several steps opened as a
+list of them, with a conversation a click further on and beside it, where
+conversations hardly ever are.
 
 ```text
-| Ep. 42: Git worktrees explained           4 of 7 · Needs you  [...] |
-| Content · started 2 Dec                                              |
+| Ep. 42: Git worktrees explained                     [Mark as done]   |
+| ! Needs you · 3 of 7 done · started 2 Dec   Notes                    |
 |                                                                      |
-| ✓ Script       You, Script coach   1,840 words            [Script]   |
-| ✓ Hook check   Script coach        Rewrote the first line            |
-| ✓ Record       You                 5 Dec                             |
-| ~ Edit         Video editor        Working, on Arjan's Mac mini      |
-| ! Thumbnail    Thumbnails          Needs you: pick one of three      |
-| o Upload       Video editor        You check                         |
-| o Shorts       Shorts                                      [Start]   |
-| + Add a step                                                         |
+|  (✓)-----(✓)-----(✓)-----(( )) - - ( ) - - ( ) - - ( )   (+)         |
+| Script   Hook   Record   Edit     Thumb   Upload  Shorts  Add        |
 |                                                                      |
-| Aim for 12 minutes. The sponsor read goes after the intro.           |
-|                                                                      |
-| Ask about this task...                                               |
+| Edit   Video editor   Not done yet                [Mark done]  [...] |
+| -------------------------------------------------------------------- |
+|                                             Make the rough cut       |
+| The rough cut is ready: 11:42...                                     |
+| Ask Video editor...                                                  |
 ```
 
-- **A step's row says who does it, where it stands and what came of
-  it.** A person's step has a box to tick. An agent's step that hasn't
-  started has "Start", which starts its skill in a conversation on that
-  step.
-- **A step folds out** to its conversations, its Inbox items and the
-  pages it made. A conversation on another device is listed with that
-  device's name and what it did; it opens only there.
-
-```text
-| v Edit         Video editor        Working, on Arjan's Mac mini      |
-|     ~ Rough cut                    Today 9:12, on Arjan's Mac mini   |
-|     ✓ Remove the silences          Yesterday, on this device         |
-|     New chat on this step                                            |
-```
-
-- **What's picked opens beside,** as from any list: a conversation or a
-  page in the side pane, with the task keeping its place. An Inbox item
-  opens in the Inbox, where it holds its conversation
-  ([product-design.md](product-design.md#the-inbox)).
-- **Steps are edited in place:** add, rename, drag to another place, set
-  who does it (a person, or an agent and one of its skills), remove.
-- **The message box starts a conversation in the task:** with the agent
-  of the step that's next, or one picked with `@`.
-
-### In a conversation
-
-A conversation that belongs to a task says so at its top, with the steps
-as one line, so where the work stands shows without leaving it:
-
-```text
-| Ep. 42 › Edit › Rough cut                                    [...] |
-| Script ✓  Hook check ✓  Record ✓  Edit ~  Thumbnail !  Upload  Shorts |
-```
-
-The task's name leads to the task, and a step in the line to that step.
-The message box says "About: Ep. 42 · Edit".
-
-Where the task has more than one conversation, they are all listed under
-that line, "2 conversations in this task", each with its step (where
-there are several) and when it was last answered, and the one showing
-marked "Showing". A click on another shows it in this one's place. The
-list is the same whichever of them is open. Decided on 2026-12-17: before,
-only a task of one step listed them, with the open one barely marked, so
-a click on "the other one" seemed to make the conversation disappear.
-
-A long list there, of conversations or of a task's Inbox items, shows its
-first three and "Show 9 more"; all of it scrolls inside a few rows, so the
-conversation keeps its room. It starts open when the one showing is past
-the first three. Decided on 2026-12-22: twelve Inbox items left the
-conversation a few lines.
+- **The steps are dots on a line, as in a wizard:** a check on what's
+  done, a dash on what was skipped, a sign on what works or waits. The one
+  that shows has a ring, and the one the task is at an outline. A click
+  shows an earlier or a later step in the same place. A task of one step
+  has no dots.
+- **The step it is at:** one that waits for the person, then one at work,
+  then the open step its newest conversation is on, then the first open
+  one. A done task opens where its newest conversation was.
+- **Under the dots is the step's conversation:** the one that waits, the
+  one at work or the newest. Others on the same step are listed above it,
+  the one showing marked, and take its place when clicked. A long list
+  shows its first three and "Show 9 more" (2026-12-22). Nothing of a task
+  opens beside it, except a page.
+- **A step without a conversation** says who does it, with "Start" for an
+  agent's, and "New chat on this step".
+- **"Mark done" goes on to the next open step,** and a step that's done
+  has "Next: Thumbnail".
+- **Steps are changed in place:** rename, who does it, and from "…" move
+  earlier or later, skip, open again, remove; "Add" is after the last dot.
+- **"Notes"** shows what its agents wrote in the task, when there is
+  something.
 
 ### In the Inbox
 
@@ -304,7 +274,7 @@ database, and its page shows the same steps under its title.
 **The morning's email.** At 8:00 the schedule starts "Triage the inbox".
 
 1. The app makes the task "Triage the inbox, Mon 8:00" with one step, and
-   starts the conversation on it. Activity: one row, working.
+   starts the conversation on it. Ongoing: one row, working.
 2. The agent archives 14 emails and reports six replies to approve. The
    row says "Needs you", and the Inbox shows the six under the task.
 3. "Send all" answers them. One conversation in the task sends five and
@@ -481,10 +451,6 @@ Steps 1 and 2, as they differ from the design above or add to it:
 - **One step at first.** A started skill's step is the skill; a task made
   by a report is named after the item, and so is its step. More come from
   a plan or from the person (below).
-- **The conversation says its task** in a line under its title bar: the
-  task's name, and "Done" with what came of it, or "Not done yet" with
-  "Mark done". That is where "Needs you: is this done?" is answered for
-  now; "Carry on" is the message box.
 - **The MCP server is told the task** it works on (`--task <id> --step
   <id>`); a report without one makes the task, and the app takes it from
   the report's answer into the conversation. A report that updates an
@@ -503,65 +469,30 @@ Steps 1 and 2, as they differ from the design above or add to it:
   a conversation without a task it makes one, named `title`, and the
   conversation works on the first step that's the agent's: the app takes
   it from the plan's answer, as from a report's.
-- **A person changes the steps in the task's view** (#448): "Add a step"
-  under them, a person's at first; who does a step from its name ("You",
-  or an agent, with one of its skills listed under it); and from a step's
-  "…": rename (a double click on its title too), move up or down, skip,
-  "Open again" for one that's done or skipped, and remove. Only a step
-  nothing was done for can be removed, and never the last; a step with a
-  conversation is skipped. A task marked done is left as it is until it's
-  reopened. Reopening a task opens the steps that marking it done
-  skipped, not one that was skipped by itself before.
 - **"Start"** is on an agent's step without a conversation on this device:
   it asks the agent for the step's skill, or for the step by its title, in
-  a new conversation on that step beside the task. From then on the step
-  has "New chat on this step" and "Mark done". A person's step has "Mark
-  done". Nothing starts by itself, and no step is "you check" yet (#450).
+  a new conversation on that step. Nothing starts by itself, and no step is
+  "you check" yet (#450). A step that's added is a person's at first. A
+  task marked done is left as it is until it's reopened. Reopening a task
+  opens the steps that marking it done skipped, not one that was skipped by
+  itself before.
 - **Where a task of several steps stands:** when its newest
   conversation's step is done, it waits for the first open step in the
   order: "Your turn: Record" for a person's, "Next: Thumbnail" for an
   agent's. Both count as waiting for the person, who starts the agent's
   too; there is no separate "Ready" state. While that conversation's own
   step is open, it's "Needs you: is this done?" or stuck, as before.
-- **Activity lists a task only with a conversation on this device;** tasks
-  on every device come with step 4. Conversations under a task say whether
-  they work or wait; that it finished is the task's row to say.
-- **A task of one step is its conversation** (#386): from Activity,
-  "Done tasks", search or a link it opens as its newest conversation on
-  this device, with all of the task at its top: where it stands, "Mark as
-  done" or "Reopen", what came of it in full, its open Inbox items and all
-  its conversations, the open one marked. Without a conversation here it opens as the task's
-  view. Its top has "Add steps", which opens that view with the
-  conversation beside it. In a conversation on a task of several steps,
-  the top is the task's name, which leads to it, and whether this step is
-  done, and under it the steps as one line (#448): each with a tick, a
-  dash for skipped, or the sign of a conversation at work or waiting on
-  it, this conversation's step in bold. A step in the line leads to the
-  task, not to that step in it. The message box doesn't name the task.
-- **The task's view** (#383) is in Work's main pane, from Activity, "Done
-  tasks", search, a link or the task's name at the top of one of its
-  conversations. The task is kept as a page, but it isn't shown as one
-  (#386): a page's view left a one-step task mostly empty, with a hint to
-  write in it, though nothing there is the person's to write. It's built
-  to say where the task stands at a glance: its title, with where it stands
-  ("1 in the Inbox", "Done, 1 skipped"), how far it is, when it started and
-  "Mark as done" or "Reopen"; then its steps, each with who does it, where
-  it stands (done with its result, at work, waits for you, stuck) and
-  "Mark done" while it's open, its conversations on this device always
-  shown under it (not folded), and "New chat on this step", which starts
-  one beside the task on that step, with the step's agent or Sawyer for a
-  person's. A conversation opens beside the task. In Activity a task's row
-  opens the task once it has more than one conversation, and shows its
-  conversations under it, as a page's pages; clicking the open task again
-  shows or hides them. With one conversation it opens that conversation,
-  as designed. Under the steps, its open
-  Inbox items, which open in the Inbox, and what its agents wrote in it
-  ("Notes"), only when there's something. A step that's done links the
+- **Ongoing lists a task only with a conversation on this device;** tasks
+  on every device come with step 4.
+- **The task's top** (TaskTop.tsx) is the same over a step's conversation
+  and over a step without one (TaskView.tsx), so going from step to step
+  changes only what's under it. It has the Inbox items of the step that
+  shows, which open in the Inbox, what came of the step in full, and the
   pages it made, which open beside. A task's title and text are read-only
-  in the window: what's in them is its agents' to write. With
-  one step, "Mark as done" is the only way to say it's done. Esc puts away the
-  conversation beside it. No message box of its own yet, no "New task",
-  no dragging of steps and no Inbox items under a step: those are #449.
+  in the window: what's in them is its agents' to write. Each step that
+  was shown is a place for back and forward. Only a step nothing was done
+  for can be removed, and never the last. No "New task" and no dragging of
+  steps yet: those are #449.
 - **Tasks a schedule made are cleared** once done and past their
   agent's Keep time (#382, #437): the conversations on a device that were
   in one stay, listed as conversations of no task.

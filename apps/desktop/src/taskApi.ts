@@ -35,7 +35,7 @@ export type StepEdit =
   | { kind: "move"; step: string; to: number }
   | { kind: "skip" | "reopen" | "remove"; step: string };
 
-/** A task, as Activity lists it. Its id is its page's. */
+/** A task, as the window lists it. Its id is its page's. */
 export interface TaskSummary {
   id: string;
   title: string;

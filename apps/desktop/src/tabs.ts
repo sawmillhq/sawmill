@@ -174,16 +174,17 @@ export function isPlace(v: unknown): v is Place {
   const p = v as Record<string, unknown>;
   switch (p.kind) {
     case "page":
-      return isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true);
+      return isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true) && isOptional(p.step) && (p.notes === undefined || p.notes === true);
     case "agent":
       return isString(p.agent);
     case "inbox": {
       const item = p.item as Record<string, unknown> | null;
       return item === null || (!!item && isString(item.agent) && isString(item.id));
     }
-    case "activity":
+    case "activity": // What was in the sidebar's Activity, and
+    case "done": // its "Done tasks", are in "All work" now (`asPlace`)
+    case "all":
     case "schedules":
-    case "done":
       return true;
     case "new":
       return p.mode === "work" || p.mode === "library";
@@ -197,6 +198,7 @@ export function isPlace(v: unknown): v is Place {
 /** A place read back, without the workspace one kept before said it was in: they compare as they're written. */
 function asPlace(place: Place): Place {
   if (place.kind === "inbox") return { kind: "inbox", item: place.item && { agent: place.item.agent, id: place.item.id } };
+  if (["activity", "done"].includes(place.kind)) return { kind: "all" };
   const { space: _, ...rest } = place as Place & { space?: unknown };
   return rest as Place;
 }
@@ -204,7 +206,7 @@ function asPlace(place: Place): Place {
 /**
  * Whether a place kept when every workspace shared the tabs is in
  * `workspace`: then it said which (`space`). One of no workspace in
- * particular (Activity, a new tab) is in every one.
+ * particular (All work, a new tab) is in every one.
  */
 function placeIn(place: Place, workspace: string): boolean {
   const kept = place as Place & { space?: unknown; item?: { space?: unknown } | null };

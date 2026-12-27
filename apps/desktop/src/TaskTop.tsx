@@ -1,126 +1,223 @@
-// The task at the top of a conversation that works on one
-// (tasks-design.md, "In a conversation"). For a task of several steps, a
-// line: the task's name, which leads to it, and whether this conversation's
-// step is done; under it the steps as one line, each with where it stands
-// and this conversation's marked, so where the work stands shows without
-// leaving it. A task of one step is this conversation (it opens as it,
-// activity.ts), so then all of it is here: where it stands, "Add steps",
-// which leads to the task's own view, "Mark as done" or "Reopen", what came of it in full, and what it has in the Inbox: the first few, and the rest a click away, so a long list leaves the conversation its room. Either
-// way, where the task has more than one conversation, they're all listed
-// under "Conversations", this one marked, so the list stays the same
-// whichever of them is open and it's clear which one shows.
-import { Check, ChevronDown, ChevronUp, Minus } from "lucide-react";
-import { type ReactNode, useContext, useState } from "react";
-import { type ActivityRow, taskDone } from "./activity.ts";
-import { StateSign } from "./Activity.tsx";
-import type { InboxItem, OnTask, TaskSummary } from "./api.ts";
+// The task at the top of the main pane, the same over each of its steps
+// (tasks-design.md, "The task"): over a step's conversation, and over a step
+// without one or the task's notes (TaskView.tsx). Its name with where it
+// stands and "Mark as done" or "Reopen"; its steps as dots (TaskDots.tsx);
+// and the step that shows: who does it, what came of it, what it has in the
+// Inbox and, when there are more, its conversations, the one showing marked.
+// A click on a step or a conversation shows it in the same place, never
+// beside. The steps are the person's to change here (TaskStepMenus.tsx).
+// A task of one step has no dots: the step is the task.
+import { type FormEvent, type ReactNode, useContext, useState } from "react";
+import { ArrowRight, Check, ChevronDown, ChevronUp } from "lucide-react";
+import { type ActivityRow, currentStep, stepChats, stepOpen, taskDone, whoName } from "./activity.ts";
+import { StateSign, stateLabel } from "./Activity.tsx";
+import type { AgentSummary, InboxItem, OnTask, PageSummary, StepEdit, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { WorkspaceContext } from "./workspace.ts";
-import { finishTask, markDone, reopenTask } from "./taskActions.ts";
-import { chatsByStep, stepState } from "./taskSteps.ts";
-import { taskStanding } from "./TaskView.tsx";
+import { editSteps, finishTask, markDone, reopenTask } from "./taskActions.ts";
+import { TaskDots } from "./TaskDots.tsx";
+import { useTaskNotes } from "./taskNotes.ts";
+import { StepMenu, StepWho } from "./TaskStepMenus.tsx";
+import { stepActions, stepState } from "./taskSteps.ts";
+
+/** Where `task` stands, in a few words: from its row in Ongoing while it's there. */
+function taskStanding(task: TaskSummary, row: ActivityRow | undefined): string {
+  if (taskDone(task)) {
+    const skipped = task.steps.filter((s) => s.skipped !== null).length;
+    return skipped ? `Done, ${skipped} skipped` : "Done";
+  }
+  const label = row ? stateLabel(row) : "";
+  return label ? label[0].toUpperCase() + label.slice(1) : "Open";
+}
 
 export interface TaskTopProps {
-  on: OnTask;
-  /** An answer is being written in this conversation. */
-  working: boolean;
-  task: TaskSummary | undefined;
-  /** The task's row in Activity, while it lists it. */
+  task: TaskSummary;
+  /** The step that shows; null: the task's notes do. */
+  step: string | null;
+  /** The task's row, while it has one. */
   row: ActivityRow | undefined;
   /** The task's conversations on this device, the newest first. */
   chats: ActivityRow[];
-  /** This conversation. */
+  /** The conversation that shows; null: a new one, or none. */
   chat: string | null;
   /** The task's open Inbox items. */
   items: InboxItem[];
-  onOpenTask: (task: string) => void;
+  agents: AgentSummary[];
+  /** The workspace's pages: the agents' skills, and what the steps made. */
+  pages: PageSummary[];
+  /** Goes up when files changed on disk. */
+  diskVersion: number;
+  onOpenStep: (step: string) => void;
+  onOpenNotes: () => void;
   onOpenChat: (chat: ActivityRow) => void;
+  /** A new conversation on a step, with its agent (Sawyer for a person's), asked `ask` right away if that's given. */
+  onNewChat: (start: { agent: string | null; task: OnTask; ask?: string }) => void;
+  /** To the Trash. */
+  onDeleteChat: (chat: ActivityRow) => void;
   onOpenItem: (item: InboxItem) => void;
-  /** Something of the task was said to be done, or it was opened again: the workspace is read again. */
+  /** A page a step made, to look at. */
+  onOpenPage: (page: string) => void;
+  /** Something of the task changed: the workspace is read again. */
   onChanged: () => void;
   onError: (message: string) => void;
 }
 
-export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask, onOpenChat, onOpenItem, onChanged, onError }: TaskTopProps) {
+export function TaskTop(props: TaskTopProps) {
+  const { task, row, chats, chat, items, agents, pages, onOpenStep, onChanged, onError } = props;
   const workspace = useContext(WorkspaceContext)!;
-  if (!task) return null;
-  const step = task.steps.find((s) => s.id === on.step);
+  const notes = useTaskNotes(task.id, props.diskVersion);
+  const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const index = task.steps.findIndex((s) => s.id === props.step);
+  const step = index < 0 ? null : task.steps[index];
+  const several = task.steps.length > 1;
+  const done = taskDone(task);
+  // A task marked done is as it was left: "Reopen" comes first.
+  const editable = task.done === null;
   const title = task.title || "Untitled";
-  const list = <TaskChats chats={chats} chat={chat} steps={task.steps.length > 1 ? task.steps : null} onOpenChat={onOpenChat} />;
-  if (task.steps.length > 1) {
-    return (
-      <section className="chat-task chat-task-steps" aria-label={`Task “${title}”`}>
-        <div className="chat-task-line small" role="status">
-          <button className="link chat-task-title" title={step && step.title !== title ? `${title} › ${step.title}` : title} onClick={() => onOpenTask(task.id)}>
-            {title}
-          </button>
-          {step?.done != null ? (
-            <span className="chat-task-done">
-              <Check size={13} aria-hidden />
-              {step.result ? `Done: ${step.result}` : "Done"}
-            </span>
-          ) : step?.skipped ? (
-            <span className="muted">Skipped</span>
-          ) : (
-            step &&
-            !working && (
-              <>
-                <span className="muted">Not done yet</span>
-                <button className="button chat-task-button" onClick={() => markDone(workspace, on, onChanged, onError)}>
-                  Mark done
-                </button>
-              </>
-            )
-          )}
-        </div>
-        <StepLine task={task} chats={chats} step={on.step} onOpenTask={onOpenTask} />
-        {list}
-      </section>
-    );
-  }
-  const state = row && !taskDone(task) ? row.state : null;
+  const edit = (change: StepEdit) => editSteps(workspace, task.id, change, onChanged, onError);
+
+  const under = step ? stepChats(task, step.id, chats) : [];
+  const { state, text } = step ? stepState(step, under) : { state: "open" as const, text: "" };
+  const can = step && stepActions(task, index, state, under.length);
+  const showing = under.find((c) => c.id === chat);
+  const now = done ? undefined : currentStep(task, chats, items)?.id;
+  // Another step to go on with, once this one is done.
+  const next = task.steps.find((s) => stepOpen(s) && s.id !== step?.id);
+  const stepItems = items.filter((i) => i.step === step?.id || !task.steps.some((s) => s.id === i.step));
+  const made = step?.pages.flatMap((id) => pages.find((p) => p.id === id) ?? []) ?? [];
+  const sayDone = () =>
+    step &&
+    markDone(workspace, { task: task.id, step: step.id }, () => {
+      onChanged();
+      if (next) onOpenStep(next.id);
+    }, onError);
+
+  const about = [
+    taskStanding(task, row),
+    several && !done ? `${task.steps.filter((s) => s.done !== null).length} of ${task.steps.length} done` : null,
+    `started ${chatWhen(task.made * 1000)}`,
+  ].filter(Boolean);
+  const rename = (to: string | null) => {
+    setRenaming(false);
+    if (step && to && to !== step.title) edit({ kind: "rename", step: step.id, title: to });
+  };
+  const menu = step && can && (
+    <StepMenu
+      title={step.title || "Untitled"}
+      can={can}
+      index={index}
+      editable={editable}
+      onRename={several ? () => setRenaming(true) : undefined}
+      onEdit={(change) => edit({ ...change, step: step.id })}
+      onNewChat={() => props.onNewChat({ agent: step.agent, task: { task: task.id, step: step.id } })}
+      onDeleteChat={showing && (showing.state === "done" || showing.state === "finished") ? () => props.onDeleteChat(showing) : undefined}
+    />
+  );
   return (
-    <section className="chat-task chat-task-full" aria-label={`Task “${title}”`}>
+    <section className="chat-task" aria-label={`Task “${title}”`}>
       <div className="chat-task-head">
         <div className="chat-task-heading">
           <h2 className="chat-task-name">{title}</h2>
           <p className="chat-task-standing muted small" role="status">
-            {state && <StateSign state={state} />}
-            {taskStanding(task, row)} · started {chatWhen(task.made * 1000)}
-            {!taskDone(task) && (
-              <button className="link" title="Open the task, to give it more steps" onClick={() => onOpenTask(task.id)}>
-                Add steps
+            {row && !done && <StateSign state={row.state} />}
+            <span>{about.join(" · ")}</span>
+            {(!!notes?.trim() || !step) && (
+              <button
+                className="link"
+                aria-pressed={!step}
+                title={step ? "What its agents wrote in it" : "Back to its steps"}
+                onClick={() => {
+                  const back = step ? undefined : currentStep(task, chats, items);
+                  if (back) onOpenStep(back.id);
+                  else props.onOpenNotes();
+                }}
+              >
+                {step ? "Notes" : "Close notes"}
+              </button>
+            )}
+            {!several && editable && (
+              <button className="link" onClick={() => setAdding(!adding)}>
+                Add a step
               </button>
             )}
           </p>
         </div>
         {task.done !== null ? (
-          <button className="button chat-task-button" title="Open this task again" onClick={() => reopenTask(workspace, task.id, onChanged, onError)}>
+          <button className="button chat-task-button" title="Open this task again, with the steps that were skipped" onClick={() => reopenTask(workspace, task.id, onChanged, onError)}>
             Reopen
           </button>
         ) : (
-          !taskDone(task) && (
+          !done && (
             <button
               className="button chat-task-button"
-              title="Say this task is finished"
+              title={several ? "Say this task is finished: the steps left are skipped" : "Say this task is finished"}
               onClick={() => void finishTask(workspace, task, { items: items.length, chats }, onChanged, onError)}
             >
               Mark as done
             </button>
           )
         )}
+        {!several && menu}
       </div>
+      {several && <TaskDots task={task} chats={chats} step={step?.id ?? null} now={now} onOpenStep={onOpenStep} onAdd={editable ? () => setAdding(!adding) : undefined} />}
+      {adding && editable && (
+        <AddStep
+          onAdd={(name) => edit({ kind: "add", title: name, agent: null, skill: null })}
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {step && can && several && (
+        <div className="task-step-row small">
+          {renaming ? (
+            <StepName key={step.id} title={step.title} onDone={rename} />
+          ) : (
+            <span className="task-step-title" onDoubleClick={() => editable && setRenaming(true)}>
+              {step.title || "Untitled"}
+            </span>
+          )}
+          {editable ? (
+            <StepWho step={step} agents={agents} pages={pages} onAssign={(who) => edit({ kind: "assign", step: step.id, ...who })} />
+          ) : (
+            <span className="task-step-who muted">{step.agent ? whoName(agents, step) : "You"}</span>
+          )}
+          <span className="task-step-state muted">{state === "done" ? "Done" : text}</span>
+          {can.done ? (
+            <button className="button chat-task-button" onClick={sayDone}>
+              Mark done
+            </button>
+          ) : (
+            can.reopen &&
+            next && (
+              <button className="button chat-task-button task-step-next" title={`Go to “${next.title || "Untitled"}”`} onClick={() => onOpenStep(next.id)}>
+                <span>Next: {next.title || "Untitled"}</span>
+                <ArrowRight size={13} aria-hidden />
+              </button>
+            )
+          )}
+          {menu}
+        </div>
+      )}
       {step?.result && (
         <p className="chat-task-result small">
           <Check size={13} aria-hidden />
           <span>{step.result}</span>
         </p>
       )}
-      {items.length > 0 && (
-        <ShortList label="In the Inbox">
-          {items.map((item) => (
+      {made.length > 0 && (
+        <p className="task-step-pages small">
+          {made.map((page) => (
+            <button key={page.id} className="link" title="A page this step made or changed" onClick={() => props.onOpenPage(page.id)}>
+              {page.title || "Untitled"}
+            </button>
+          ))}
+        </p>
+      )}
+      {step && stepItems.length > 0 && (
+        <ShortList key={`items ${step.id}`} label="In the Inbox">
+          {stepItems.map((item) => (
             <li key={`${item.agent}\n${item.id}`}>
-              <button className="row-button chat-task-row" title="Open it in the Inbox" onClick={() => onOpenItem(item)}>
+              <button className="row-button chat-task-row" title="Open it in the Inbox" onClick={() => props.onOpenItem(item)}>
                 <span className="activity-waiting" aria-hidden />
                 <span className="chat-task-row-title">{item.title || "Untitled"}</span>
               </button>
@@ -128,73 +225,36 @@ export function TaskTop({ on, working, task, row, chats, chat, items, onOpenTask
           ))}
         </ShortList>
       )}
-      {list}
+      {step && <StepChats key={step.id} chats={under} chat={chat} several={several} onOpenChat={props.onOpenChat} />}
     </section>
   );
 }
 
-/** A task's steps as one line: each with where it stands, `step` marked as this conversation's; one leads to the task. */
-function StepLine({ task, chats, step, onOpenTask }: { task: TaskSummary; chats: ActivityRow[]; step: string; onOpenTask: (task: string) => void }) {
-  const byStep = chatsByStep(chats);
-  return (
-    <ol className="chat-task-step-line small" aria-label="The task's steps">
-      {task.steps.map((one) => {
-        const { state, text } = stepState(one, byStep.get(one.id) ?? []);
-        const title = one.title || "Untitled";
-        const here = one.id === step;
-        return (
-          <li key={one.id}>
-            <button
-              className={"chat-task-step" + (here ? " current" : "") + (state === "done" || state === "skipped" ? ` ${state}` : "")}
-              aria-current={here ? "step" : undefined}
-              title={[`${title}: ${text || "Not started"}`, here ? "This conversation's step" : null].filter(Boolean).join("\n")}
-              onClick={() => onOpenTask(task.id)}
-            >
-              <span className="chat-task-step-title">{title}</span>
-              {state === "done" ? <Check size={12} aria-label="done" /> : state === "skipped" ? <Minus size={12} aria-label="skipped" /> : state !== "open" && <StateSign state={state} />}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /**
- * A task's conversations, when it has more than one: each a row that opens
- * it in this one's place, with this one marked. `steps`: the task's, to
- * name each one's step where there are several.
+ * The conversations on the step that shows, when there are others than the
+ * one showing (`chat`): each a row that opens it in this one's place, with
+ * this one marked.
  */
-function TaskChats({
-  chats,
-  chat,
-  steps,
-  onOpenChat,
-}: {
-  chats: ActivityRow[];
-  chat: string | null;
-  steps: TaskSummary["steps"] | null;
-  onOpenChat: (chat: ActivityRow) => void;
-}) {
-  if (chats.length < 2) return null;
+function StepChats({ chats, chat, several, onOpenChat }: { chats: ActivityRow[]; chat: string | null; several: boolean; onOpenChat: (chat: ActivityRow) => void }) {
+  if (!chats.some((one) => one.id !== chat)) return null;
+  const on = several ? "on this step" : "in this task";
   return (
     <div className="chat-task-chats">
-      <h3 className="chat-task-chats-title muted small">{chats.length} conversations in this task</h3>
+      <h3 className="chat-task-chats-title muted small">{chats.length === 1 ? `1 conversation ${on}` : `${chats.length} conversations ${on}`}</h3>
       <ShortList label="Its conversations" openAt={chats.findIndex((one) => one.id === chat)}>
         {chats.map((one) => {
           const on = one.id === chat;
-          const step = steps?.find((s) => s.id === one.step)?.title;
           return (
             <li key={one.id}>
               <button
                 className={"row-button chat-task-row" + (on ? " selected" : "")}
                 aria-current={on ? "true" : undefined}
-                title={on ? "The conversation showing" : "Show this conversation in this one's place"}
+                title={on ? "The conversation showing" : "Show this conversation here"}
                 onClick={() => !on && onOpenChat(one)}
               >
                 <StateSign state={one.state} />
                 <span className="chat-task-row-title">{one.title || "Untitled"}</span>
-                <span className="muted">{[step, on ? "Showing" : chatWhen(one.answered ?? one.asked)].filter(Boolean).join(" · ")}</span>
+                <span className="muted">{on ? "Showing" : chatWhen(one.answered ?? one.asked)}</span>
               </button>
             </li>
           );
@@ -204,8 +264,62 @@ function TaskChats({
   );
 }
 
+/** A step's title while it's renamed: kept on Enter or when focus leaves it, left as it was on Escape. */
+function StepName({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  return (
+    <input
+      className="input task-step-name"
+      aria-label="The step's title"
+      defaultValue={title}
+      maxLength={80}
+      autoFocus
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={(e) => onDone(e.currentTarget.value.trim())}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onDone(null);
+        }
+      }}
+    />
+  );
+}
+
+/** A new step's title, after "Add a step": a person's at first; who does it is set on the step. It stays for the next one, until Escape. */
+function AddStep({ onAdd, onClose }: { onAdd: (title: string) => void; onClose: () => void }) {
+  const [title, setTitle] = useState("");
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    onAdd(title.trim());
+    setTitle("");
+  };
+  return (
+    <form className="task-step-add" onSubmit={add}>
+      <input
+        className="input"
+        aria-label="The new step's title"
+        placeholder="What's the next step?"
+        value={title}
+        maxLength={80}
+        autoFocus
+        onChange={(e) => setTitle(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.stopPropagation();
+          onClose();
+        }}
+      />
+      <button className="button chat-task-button" type="submit" disabled={!title.trim()}>
+        Add
+      </button>
+    </form>
+  );
+}
+
 /** How many rows a list at the top shows before "Show … more": the conversation under it keeps its room. */
-export const SHORT_LIST = 3;
+const SHORT_LIST = 3;
 
 /**
  * A list at the top of a conversation, its Inbox items or its conversations:

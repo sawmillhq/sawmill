@@ -1,4 +1,4 @@
-// Deleting a conversation, from the Activity view (ActivityView.tsx).
+// Deleting a conversation, from All work (AllWorkView.tsx) or from its step of a task (TaskTop.tsx).
 import type { ActivityRow } from "./activity.ts";
 import { failed, workspaceApi } from "./api.ts";
 
@@ -6,13 +6,13 @@ import { failed, workspaceApi } from "./api.ts";
  * What moves a conversation of `workspace` (its folder) to the
  * Trash, where it can be restored, so without asking first. One that shows
  * in the conversation's pane (`showing`) gives way to a new one with the
- * same agent (`startNew`).
+ * same agent, on the same step of its task (`startNew`).
  */
 export function chatRemoval(
   workspace: string,
   deps: {
     showing: string | null;
-    startNew: (agent: string | null) => void;
+    startNew: (row: ActivityRow) => void;
     /** Read the workspace's conversations again. */
     listChats: () => void;
     setError: (message: string) => void;
@@ -21,7 +21,7 @@ export function chatRemoval(
   return async (row) => {
     try {
       await workspaceApi(workspace).chat.delete(row.id);
-      if (deps.showing === row.id) deps.startNew(row.agent);
+      if (deps.showing === row.id) deps.startNew(row);
     } catch (e) {
       deps.setError(failed("delete the chat", e));
     }

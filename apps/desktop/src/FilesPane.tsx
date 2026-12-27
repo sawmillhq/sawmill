@@ -209,7 +209,7 @@ function Tree({
   return (
     <div className="files-tree">
       <div className="files-tools">
-        <label className="files-search">
+        <label className="search-box">
           <SearchIcon size={14} aria-hidden />
           <input
             className="input"

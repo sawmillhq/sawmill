@@ -1,17 +1,17 @@
-// "Activity" and its new chat in Work's sidebar, apart from how they look
-// (Activity.tsx): the workspace's tasks and the conversations of none in one
-// list, those that wait for the person first, then those at work, then
-// those that finished since they were last looked at, then the rest; which
-// of them the sidebar lists; and who was talked to last (product-design.md,
-// "The sidebar"; tasks-design.md, "Activity lists the work"). A task that is
-// done stays, among what's done, until newer work pushes it out of the
-// sidebar's list, as a finished conversation does; the list of done tasks
-// has them all.
+// The workspace's work, apart from how it looks: its tasks and the
+// conversations of none, a row each ("Ongoing" in Work's sidebar,
+// Activity.tsx), those that wait for the person first, then those at work,
+// then those that finished since they were last looked at, then the rest;
+// which rows the sidebar lists; the step a task opens on; and who was
+// talked to last (product-design.md, "The sidebar"; tasks-design.md,
+// "Ongoing lists the work"). A task that is done stays, among what's done,
+// until newer work pushes it out of the sidebar's list; "All work"
+// (allWork.ts) has everything.
 import type { AgentSummary, ChatSummary, InboxItem, TaskStep, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
 /**
- * A conversation in Activity, or a task, which is the row of its newest
+ * A conversation, or a task, which is the row of its newest
  * conversation with `of` saying what else it holds.
  */
 export interface ActivityRow extends ChatSummary {
@@ -27,7 +27,7 @@ export interface ActivityRow extends ChatSummary {
   of?: TaskRow;
 }
 
-/** What a task's row in Activity holds besides its newest conversation. */
+/** What a task's row holds besides its newest conversation. */
 export interface TaskRow {
   task: TaskSummary;
   /** Its conversations on this device, the newest first. */
@@ -78,7 +78,7 @@ export interface Work {
  * one row for it: those that wait for the person, then those at work, then
  * those that finished since they were last `seen`, then the rest; the
  * newest first within each. A task without a conversation on this device
- * isn't listed (`doneTasks` lists the done ones).
+ * isn't listed (`allWork` has those too).
  */
 export function activity(
   chats: ChatSummary[],
@@ -118,7 +118,7 @@ function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], s
 
 /**
  * The conversations on this device of task `task`, the newest first: as
- * Activity has them while it lists the task, otherwise from the
+ * its row has them while there is one, otherwise from the
  * workspace's `chats` (a done task's have ended).
  */
 export function taskChats(task: string, chats: ChatSummary[], rows: ActivityRow[]): ActivityRow[] {
@@ -126,20 +126,37 @@ export function taskChats(task: string, chats: ChatSummary[], rows: ActivityRow[
   return row?.of?.chats ?? chats.filter((c) => c.task === task).map((c): ActivityRow => ({ ...c, state: "done" }));
 }
 
-/**
- * The conversation a task of one step opens as, which shows the task at its
- * top: its newest on this device. None for a task of several steps, or one
- * without a conversation here: those open as the task.
- */
-export function oneStepChat(tasks: TaskSummary[] = [], chats: ChatSummary[] = [], id: string): ChatSummary | undefined {
-  return tasks.find((t) => t.id === id)?.steps.length === 1 ? chats.find((c) => c.task === id) : undefined;
-}
-
 /** Neither done nor skipped. */
 export const stepOpen = (step: TaskStep) => step.done === null && step.skipped === null;
 
 /** Every step is done or skipped, or someone marked the whole task done. */
 export const taskDone = (task: TaskSummary) => task.done !== null || (task.steps.length > 0 && !task.steps.some(stepOpen));
+
+/** Those of `chats` (a task's) on its step `step`: all of them for a task of one step. */
+export const stepChats = (task: TaskSummary, step: string, chats: ActivityRow[]) =>
+  task.steps.length === 1 ? chats : chats.filter((c) => c.step === step);
+
+/** The conversation a step opens on, of those on it (the newest first): one that waits for the person, one at work, or the newest. */
+export const stepChat = (chats: ActivityRow[]): ActivityRow | undefined =>
+  chats.find((c) => c.state === "waiting") ?? chats.find((c) => c.state === "working") ?? chats[0];
+
+/**
+ * The step `task` opens on, from its conversations (the newest first) and
+ * its open Inbox items: one that waits for the person, then one at work,
+ * then the open step its newest conversation is on, then the first open
+ * one. Nothing open: the step its newest conversation is on, or the last.
+ */
+export function currentStep(task: TaskSummary, chats: ActivityRow[], items: InboxItem[]): TaskStep | undefined {
+  const find = (id: string | null | undefined) => task.steps.find((s) => s.id === id);
+  const newest = find(chats[0]?.step);
+  if (taskDone(task)) return newest ?? task.steps.at(-1);
+  return (
+    find(chats.find((c) => c.state === "waiting")?.step) ??
+    find(items.find((i) => find(i.step))?.step) ??
+    find(chats.find((c) => c.state === "working")?.step) ??
+    (newest && stepOpen(newest) ? newest : task.steps.find(stepOpen))
+  );
+}
 
 /**
  * The steps a conversation can be added to (TaskJoin.tsx): each open step
@@ -158,11 +175,6 @@ export function joinable(tasks: TaskSummary[], listed = 12): { on: { task: strin
 
 /** When a done task was done: when it was marked done, or its last step's. */
 export const doneAt = (task: TaskSummary) => task.done ?? Math.max(task.made, ...task.steps.map((s) => s.done ?? s.skipped ?? 0));
-
-/** The workspace's done tasks, the last done first. */
-export function doneTasks(tasks: TaskSummary[]): TaskSummary[] {
-  return tasks.filter(taskDone).sort((a, b) => doneAt(b) - doneAt(a));
-}
 
 /**
  * A task's row, from its conversations (the newest first) and how many of
@@ -193,8 +205,7 @@ export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, 
             : "waiting";
   return {
     ...newest,
-    // One conversation looks as it does on its own; more are the task's.
-    title: chats.length > 1 ? task.title || newest.title : newest.title,
+    title: task.title || newest.title,
     state,
     of: { task, chats, step, next, needs: needs ?? (state !== "waiting" ? null : !stepClosed ? "check" : next?.agent ? "start" : "turn"), items },
   };
@@ -213,18 +224,16 @@ export function seeing(seen: Seen, row: ActivityRow, workspace: string, kept = 2
   return { ...seen, at: Object.fromEntries(at) };
 }
 
-/** As many finished conversations as the sidebar lists; the rest are in the Activity view. */
+/** As much finished work as the sidebar lists; the rest is under "Show all". */
 export const FINISHED_LISTED = 8;
 
 /**
- * The rows the sidebar lists, of `rows` in Activity's order: every one that
- * waits, is at work or finished unseen, and the last `finished` of the
- * rest. `more`: how many only the Activity view shows.
+ * The rows the sidebar lists, of `rows` in their order: every one that
+ * waits, is at work or finished unseen, and the last `finished` of the rest.
  */
-export function listed(rows: ActivityRow[], finished = FINISHED_LISTED): { rows: ActivityRow[]; more: number } {
-  const active = rows.filter((row) => row.state !== "done");
+export function listed(rows: ActivityRow[], finished = FINISHED_LISTED): ActivityRow[] {
   const done = rows.filter((row) => row.state === "done");
-  return { rows: [...active, ...done.slice(0, finished)], more: Math.max(0, done.length - finished) };
+  return [...rows.filter((row) => row.state !== "done"), ...done.slice(0, finished)];
 }
 
 /** Who a new chat is with: an agent, or Sawyer (null). */
