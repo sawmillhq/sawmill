@@ -11,7 +11,7 @@ describe("modeOf", () => {
     expect(modeOf({ kind: "page", page: "ep42", task: true })).toBe("work");
     expect(modeOf({ kind: "inbox", item: null })).toBe("work");
     expect(modeOf({ kind: "chat" })).toBe("work");
-    expect(modeOf({ kind: "activity" })).toBe("work");
+    expect(modeOf({ kind: "chats" })).toBe("work");
     expect(modeOf({ kind: "agent", agent: "mail" })).toBe("work");
     expect(modeOf({ kind: "page", page: "reply", agent: "mail" })).toBe("work");
   });

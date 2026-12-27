@@ -10,6 +10,24 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2026-12-27: Ongoing lists tasks, and a task opens on its current step
+
+Activity held tasks and chats in one list (2026-12-14), with a task's
+conversations under it. A click led to a conversation or to a task, and a
+task of several steps opened as a list, with its newest conversation a
+click further, in the side pane. That was hard to predict (#505).
+
+Decided:
+
+- **"Ongoing" replaces "Activity"** and lists only tasks: what is going on
+  and what was done last.
+- **A task always opens on its current step,** with the step's conversation
+  in the main pane. The steps are a line of dots over it, as in a wizard,
+  to go back to an earlier step or look at a later one. A conversation no
+  longer opens beside its task.
+- **Chats of no task have their own row, "Chats",** which opens the list,
+  with a sign while one waits. It goes one click further than before.
+
 ## 2026-12-21: A person's id is random, and a device joins its person
 
 A person's id was made from an email (the GitHub account's, or Git's), so

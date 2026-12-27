@@ -1,8 +1,8 @@
-// The menus on a step's row in a task's view (TaskSteps.tsx): who does
+// The menus on the step that shows of a task (TaskTop.tsx): who does
 // it, a person or an agent and one of its skills, and "…" with what else
 // can be done with the step (`stepActions` in taskSteps.ts).
 import type { ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, Ellipsis, Minus, Pencil, RotateCcw, Trash2, UserRound, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ellipsis, MessageSquarePlus, Minus, Pencil, RotateCcw, Trash2, UserRound, Zap } from "lucide-react";
 import { whoName } from "./activity.ts";
 import { WhoIcon } from "./Activity.tsx";
 import type { AgentSummary, PageSummary, StepWho as Who, TaskStep } from "./api.ts";
@@ -56,27 +56,35 @@ export function StepWho({ step, agents, pages, onAssign }: { step: TaskStep; age
   );
 }
 
-/** "…" on a step's row. `index`: its place among the steps, for moving it one up or down. */
+/**
+ * "…" on a step. `index`: its place among the steps, for moving it one
+ * earlier or later. `editable`: the steps can change, not only a
+ * conversation start. `onDeleteChat`: moves the conversation showing to the Trash.
+ */
 export function StepMenu({
   title,
   can,
   index,
+  editable,
   onRename,
-  onDone,
   onEdit,
+  onNewChat,
+  onDeleteChat,
 }: {
   title: string;
   can: ReturnType<typeof stepActions>;
   index: number;
-  onRename: () => void;
-  onDone: () => void;
+  editable: boolean;
+  onRename?: () => void;
   onEdit: (change: { kind: "move"; to: number } | { kind: "skip" | "reopen" | "remove" }) => void;
+  onNewChat: () => void;
+  onDeleteChat?: () => void;
 }) {
   return (
     <Popover
       label={`Step “${title}”`}
       trigger={(toggle, expanded) => (
-        <button className="icon-button task-step-more" title="Rename, move, skip or remove this step" aria-label={`More for “${title}”`} aria-haspopup="menu" aria-expanded={expanded} onClick={toggle}>
+        <button className="icon-button task-step-more" title="More for this step" aria-label={`More for “${title}”`} aria-haspopup="menu" aria-expanded={expanded} onClick={toggle}>
           <Ellipsis size={15} />
         </button>
       )}
@@ -97,14 +105,14 @@ export function StepMenu({
         );
         return (
           <>
-            {item(<Pencil size={14} />, "Rename", onRename)}
-            {/* While "Start" has the row's button. */}
-            {can.start && can.done && item(<Check size={14} />, "Mark done", onDone)}
-            {can.up && item(<ArrowUp size={14} />, "Move up", () => onEdit({ kind: "move", to: index - 1 }))}
-            {can.down && item(<ArrowDown size={14} />, "Move down", () => onEdit({ kind: "move", to: index + 1 }))}
-            {can.skip && item(<Minus size={14} />, "Skip", () => onEdit({ kind: "skip" }))}
-            {can.reopen && item(<RotateCcw size={14} />, "Open again", () => onEdit({ kind: "reopen" }))}
-            {can.remove && (
+            {item(<MessageSquarePlus size={14} />, "New chat on this step", onNewChat)}
+            {onDeleteChat && item(<Trash2 size={14} />, "Move this chat to the Trash", onDeleteChat)}
+            {editable && onRename && item(<Pencil size={14} />, "Rename", onRename)}
+            {editable && can.up && item(<ArrowLeft size={14} />, "Move earlier", () => onEdit({ kind: "move", to: index - 1 }))}
+            {editable && can.down && item(<ArrowRight size={14} />, "Move later", () => onEdit({ kind: "move", to: index + 1 }))}
+            {editable && can.skip && item(<Minus size={14} />, "Skip", () => onEdit({ kind: "skip" }))}
+            {editable && can.reopen && item(<RotateCcw size={14} />, "Open again", () => onEdit({ kind: "reopen" }))}
+            {editable && can.remove && (
               <>
                 <div className="menu-separator" role="separator" />
                 {item(<Trash2 size={14} />, "Remove", () => onEdit({ kind: "remove" }), true)}

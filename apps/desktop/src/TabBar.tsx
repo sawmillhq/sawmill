@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { CalendarClock, CircleCheckBig, Inbox, MessagesSquare, Plus, X } from "lucide-react";
 import { WhoIcon } from "./Activity.tsx";
-import type { AgentSummary, ChatSummary, PageSummary } from "./api.ts";
+import type { AgentSummary, ChatSummary, PageSummary, TaskSummary } from "./api.ts";
 import type { Place } from "./history.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
@@ -26,10 +26,11 @@ interface Lists {
   pages: PageSummary[];
   agents: AgentSummary[];
   chats: ChatSummary[] | undefined;
+  tasks: TaskSummary[];
 }
 
 /** A tab's title and icon, from what it shows. */
-function label(place: Place | null, { workspace, pages, agents, chats }: Lists): { title: string; icon: ReactNode } {
+function label(place: Place | null, { workspace, pages, agents, chats, tasks }: Lists): { title: string; icon: ReactNode } {
   switch (place?.kind) {
     case "page": {
       const page = pages.find((p) => p.id === place.page);
@@ -52,8 +53,8 @@ function label(place: Place | null, { workspace, pages, agents, chats }: Lists):
     }
     case "inbox":
       return { title: "Inbox", icon: <Inbox size={ICON} /> };
-    case "activity":
-      return { title: "Activity", icon: <MessagesSquare size={ICON} /> };
+    case "chats":
+      return { title: "Chats", icon: <MessagesSquare size={ICON} /> };
     case "done":
       return { title: "Done tasks", icon: <CircleCheckBig size={ICON} /> };
     case "schedules":
@@ -61,7 +62,9 @@ function label(place: Place | null, { workspace, pages, agents, chats }: Lists):
     case "chat": {
       const chat = place.chat ? chats?.find((c) => c.id === place.chat) : undefined;
       const who = { agent: chat ? chat.agent : (place.agent ?? null) };
-      return { title: (chat && chat.title) || "New chat", icon: <WhoIcon agents={agents} who={who} size={ICON} /> };
+      // On a task, the tab is the task's, whichever step shows.
+      const task = chat?.task ? tasks.find((t) => t.id === chat.task) : undefined;
+      return { title: task?.title || chat?.title || "New chat", icon: <WhoIcon agents={agents} who={who} size={ICON} /> };
     }
     case "new":
       return { title: "New tab", icon: null };

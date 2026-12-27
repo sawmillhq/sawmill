@@ -72,8 +72,8 @@ const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /**
- * The overview of the workspace's `tasks`, from Activity's
- * `rows`, which say which are at work and which stopped; the newest first.
+ * The overview of the workspace's `tasks`, from their
+ * `rows` (activity.ts), which say which are at work and which stopped; the newest first.
  * A task done before today isn't in it.
  */
 export function overview(

@@ -1,8 +1,9 @@
-// Activity in the main pane, from "All activity" in Work's sidebar: the workspace's
-// conversations, those that wait for the person first, then those at work,
-// then those that finished since they were seen, then the rest (activity.ts). One opens filling the window; one
-// that isn't answering can be deleted.
-import { Activity as ActivityIcon, Trash2 } from "lucide-react";
+// "Chats" in the main pane, from Work's sidebar: the workspace's
+// conversations of no task, those that wait for the person first, then those
+// at work, then those that finished since they were seen, then the rest
+// (activity.ts). One opens filling the window; one that isn't answering can
+// be deleted. A task's conversations are in the task.
+import { MessagesSquare, Trash2 } from "lucide-react";
 import { type ActivityRow, whoName } from "./activity.ts";
 import { StateSign, WhoIcon } from "./Activity.tsx";
 import type { AgentSummary } from "./api.ts";
@@ -14,13 +15,12 @@ const done = (row: ActivityRow) => row.state === "done" || row.state === "finish
 
 const GROUPS = [
   { state: "waiting", title: "Waiting for you" },
-  { state: "stuck", title: "Stuck" },
   { state: "working", title: "At work" },
   { state: "finished", title: "Just finished" },
   { state: "done", title: "Earlier" },
 ] as const;
 
-export function ActivityView({
+export function ChatsView({
   rows,
   agents,
   onOpen,
@@ -31,22 +31,22 @@ export function ActivityView({
   onOpen: (row: ActivityRow) => void;
   onDelete: (row: ActivityRow) => void;
 }) {
-  useKeptPlace("activity");
+  useKeptPlace("chats");
   if (!rows.length) {
     return (
       <div className="empty">
         <span className="choice-icon tint-accent" aria-hidden>
-          <ActivityIcon size={20} />
+          <MessagesSquare size={20} />
         </span>
-        <h2>No conversations yet</h2>
-        <p>Your conversations with Sawyer and your agents show here.</p>
+        <h2>No chats yet</h2>
+        <p>Your chats with Sawyer and your agents show here. Those on a task are in the task.</p>
       </div>
     );
   }
   return (
     <article className="page activity-page">
       <header className="page-header">
-        <h1 className="page-title">Activity</h1>
+        <h1 className="page-title">Chats</h1>
       </header>
       {GROUPS.map(({ state, title }) => {
         const group = rows.filter((row) => row.state === state);

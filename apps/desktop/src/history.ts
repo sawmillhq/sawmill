@@ -7,15 +7,19 @@ import type { ItemRef } from "./inbox.ts";
 import type { Mode } from "./modes.ts";
 
 export type Place =
-  /** With `agent`: the agent's skill, or a page under one; with `task`: a task. Both are Work's. */
-  | { kind: "page"; page: string; agent?: string; task?: true }
+  /**
+   * With `agent`: the agent's skill, or a page under one; with `task`: a
+   * task, at one of its steps without its conversation (`step`), or its
+   * notes. Both are Work's.
+   */
+  | { kind: "page"; page: string; agent?: string; task?: true; step?: string; notes?: true }
   | { kind: "agent"; agent: string }
   | { kind: "inbox"; item: ItemRef | null }
-  /** Every conversation, from the sidebar's "Activity". */
-  | { kind: "activity" }
+  /** The conversations of no task, from the sidebar's "Chats". */
+  | { kind: "chats" }
   /** Every skill that starts by itself, from the sidebar's "Scheduled". */
   | { kind: "schedules" }
-  /** Every task that is done, from "Done tasks" under Activity. */
+  /** Every task that is done, from "Done tasks" under "Ongoing". */
   | { kind: "done" }
   /**
    * The conversation, filling the main pane, and which chat it shows once
@@ -49,14 +53,18 @@ function samePlace(a: Place | null, b: Place | null): boolean {
 }
 
 /**
- * The same spot: the same page, whether or not it was known yet to be an
+ * The same spot: the same page (and step, of a task), whether or not it was known yet to be an
  * agent's, or the same chat, whoever it was known to be with; and a chat
  * not known yet (`a`) is the one it turns out to be.
  */
 function sameSpot(a: Place | null | undefined, b: Place | null): boolean {
   if (a?.kind === "chat" && b?.kind === "chat") return !a.chat || a.chat === b.chat;
-  return a?.kind === "page" && b?.kind === "page" ? a.page === b.page : samePlace(a ?? null, b);
+  return a?.kind === "page" && b?.kind === "page" ? a.page === b.page && a.step === b.step && a.notes === b.notes : samePlace(a ?? null, b);
 }
+
+/** A place that only leads to another: a new tab, or a task before it's known which step it opens on. */
+const leadsOn = (place: Place | undefined) =>
+  place?.kind === "new" || (place?.kind === "page" && !!place.task && !place.step && !place.notes);
 
 /**
  * `place` is shown now. Something new after going back drops what was
@@ -64,12 +72,12 @@ function sameSpot(a: Place | null | undefined, b: Place | null): boolean {
  * no longer one), takes the place it had, and so does a chat learned to be
  * one. A chat not known yet leaves the chat before it in its place: it's
  * one of its own once it's known. What's chosen in a new tab takes the new
- * tab's place: back never leads to it.
+ * tab's place, and a task's step the task's: back never leads to those.
  */
 export function visit(history: History, place: Place): History {
   const now = history.places[history.at];
   if (samePlace(now ?? null, place) || (place.kind === "chat" && !place.chat && now?.kind === "chat")) return history;
-  if (sameSpot(history.places[history.at], place) || history.places[history.at]?.kind === "new") {
+  if (sameSpot(history.places[history.at], place) || leadsOn(history.places[history.at])) {
     const places = history.places.map((p, i) => (i === history.at ? place : p));
     return { ...history, places };
   }

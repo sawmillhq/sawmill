@@ -11,6 +11,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  --chat-column: 760px;
 }
 
 .main-scroll {
@@ -157,6 +158,7 @@
   padding-inline: max(16px, calc(50% - var(--chat-column) / 2));
 }
 
+.main > .chat-task,
 .chat-main :is(.chat-problem, .chat-model, .chat-task) {
   width: min(var(--chat-column), calc(100% - 32px));
   margin-inline: auto;
@@ -168,7 +170,7 @@
   margin-bottom: 20px;
 }
 
-/* Every conversation, in the Activity view (ActivityView.tsx). */
+/* Every conversation, in Chats (ChatsView.tsx), and the done tasks (DoneTasksView.tsx). */
 .chat-list {
   margin: 0;
   padding: 0;
@@ -678,96 +680,15 @@
   margin: 0 16px 8px;
 }
 
-/* The task a conversation works on, under its title bar: which, and whether its step is done. */
+/* The task at the top of its steps' conversations, and over a step without one (TaskTop.tsx). */
 .chat-task {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  margin: 6px 16px 0;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-}
-
-/* A task of several steps: its line, and under it its conversations. */
-.chat-task-steps {
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-}
-
-.chat-task-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-}
-
-.chat-task-title {
-  flex: 1;
-  overflow: hidden;
-  color: var(--text);
-  font-size: inherit;
-  font-weight: 500;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Its steps as one line, each with where it stands; this conversation's stands out. They wrap when there are many. */
-.chat-task-step-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 4px;
-  margin: 0 -6px;
-  padding: 0;
-  list-style: none;
-}
-
-.chat-task-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 180px;
-  height: 22px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.chat-task-step:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.chat-task-step.current {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.chat-task-step.done svg {
-  color: var(--green);
-}
-
-.chat-task-step.skipped .chat-task-step-title {
-  text-decoration: line-through;
-}
-
-.chat-task-step-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-task-done {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--green);
+  gap: 6px;
+  margin: 6px 16px 0;
+  padding: 6px 0 10px;
+  border-bottom: 1px solid var(--border);
 }
 
 .chat-task-button {
@@ -775,23 +696,14 @@
   padding: 2px 10px;
 }
 
-/* A task of one step is its conversation (TaskTop.tsx): all of it at the top, what came of it, its Inbox items and its
-   conversations. */
-.chat-task-full {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 6px 0 10px;
-}
-
 .chat-task-head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
 .chat-task-heading {
+  flex: 1;
   min-width: 0;
 }
 
@@ -804,9 +716,216 @@
 
 .chat-task-standing {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 8px;
   margin: 2px 0 0;
+}
+
+/* The steps as dots on a line (TaskDots.tsx), each over its title. Many scroll sideways. */
+.task-dots {
+  position: relative;
+  display: flex;
+  margin: 2px -6px 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.task-dot-item {
+  position: relative;
+  flex: 1 0 84px;
+  min-width: 0;
+  max-width: 160px;
+}
+
+.task-dot-item.add {
+  flex: 0 0 56px;
+}
+
+/* The line from the step before, in green once that one is behind. */
+.task-dot-item + .task-dot-item::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: calc(50% + 14px);
+  width: calc(100% - 28px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border);
+}
+
+.task-dot-item.done + .task-dot-item::before {
+  background: var(--green);
+}
+
+/* "Add" is narrower than a step, and no part of the line. */
+.task-dot-item.add::before {
+  display: none;
+}
+
+.task-dot-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 4px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.task-dot-step:hover,
+.task-dot-step.current {
+  color: var(--text);
+}
+
+.task-dot-step.current {
+  font-weight: 600;
+}
+
+.task-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.task-dot-step:hover .task-dot {
+  border-color: var(--muted);
+}
+
+/* Where the task is, also while another step shows. */
+.task-dot-item.now:not(.done) .task-dot {
+  border-color: var(--accent);
+}
+
+.task-dot-item.add .task-dot {
+  border-style: dashed;
+}
+
+.task-dot-item.done .task-dot {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--bg);
+}
+
+/* The step that shows: a ring around its dot, whatever is in it. */
+.task-dot-step.current .task-dot {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.task-dot-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-dot-item.skipped .task-dot-title {
+  text-decoration: line-through;
+}
+
+/* The step that shows, under the dots: its title, who does it and its "…" are where the person changes it. */
+.task-step-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.task-step-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-step-name {
+  flex: 0 1 240px;
+  padding: 2px 6px;
+  font-weight: 500;
+}
+
+.task-step-who {
+  flex: none;
+  font-size: 13px;
+}
+
+button.task-step-who {
+  height: 24px;
+  margin: 0 -6px 0 -2px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+button.task-step-who:hover,
+button.task-step-who[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* A skill, under its agent in the list of who does a step. */
+.menu > .task-step-skill {
+  padding-left: 24px;
+}
+
+.task-step-state {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-step-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.task-step-next span {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-step-more {
+  flex: none;
+}
+
+.task-step-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.task-step-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-step-add .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A step without a conversation (TaskView.tsx): under the task's top, so nearer to it than an empty page's middle. */
+.task-step-empty .row {
+  justify-content: center;
 }
 
 .chat-task-result {

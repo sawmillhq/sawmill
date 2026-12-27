@@ -1,6 +1,5 @@
-// The done tasks in the main pane, from "Done tasks" under Activity: the
-// workspace's tasks that are done, which leave Activity (activity.ts), the last
-// done first. One opens as the task, where it can be opened again.
+// The done tasks in the main pane, from "Done tasks" under Ongoing: the
+// workspace's tasks that are done (activity.ts), the last done first. One opens as the task, where it can be opened again.
 import { CircleCheckBig } from "lucide-react";
 import { doneAt } from "./activity.ts";
 import { WhoIcon } from "./Activity.tsx";

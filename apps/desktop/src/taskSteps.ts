@@ -1,4 +1,4 @@
-// A task's steps apart from how they look (TaskSteps.tsx, TaskTop.tsx):
+// A task's steps apart from how they look (TaskTop.tsx, TaskDots.tsx, TaskView.tsx):
 // where each stands, what can be done with it, and what "Start" asks its
 // agent (tasks-design.md, "The task").
 import { type ActivityRow, stepOpen } from "./activity.ts";

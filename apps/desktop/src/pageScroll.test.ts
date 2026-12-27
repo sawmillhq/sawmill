@@ -43,12 +43,12 @@ it("opens Activity at its top after a page that was scrolled down, and back on i
   const show = (name: string, ready?: boolean) => act(() => root.render(createElement(View, { key: name, name, ready })));
 
   main.scrollTop = 500; // where a page was scrolled to
-  show("activity");
+  show("chats");
   expect(main.scrollTop).toBe(0);
   scrollTo(main, 200);
   show("agent", false);
   expect(main.scrollTop).toBe(0); // still reading: at the top
-  show("activity");
+  show("chats");
   expect(main.scrollTop).toBe(200);
   act(() => root.unmount());
   main.remove();

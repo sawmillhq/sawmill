@@ -98,8 +98,8 @@ still mixed two ways of working ([Two modes](#two-modes)):
   Library: the page trees, with a chat beside.
 - **The sidebar always matches the main pane.** Something of the other
   mode's kind opens beside, and each mode remembers where it was.
-- **Activity is a list in Work's sidebar,** not a row that opens one, and
-  the agents are there too, open.
+- **Activity is a list in Work's sidebar** ("Ongoing" since 2026-12-27),
+  not a row that opens one, and the agents are there too, open.
 
 Decided earlier and still standing: the app always owns syncing
 ([sync-design.md](sync-design.md)), credentials are never synced, and agents
@@ -111,8 +111,9 @@ work ([tasks-design.md](tasks-design.md)):
 
 - **A task is a page with steps,** which gathers the conversations,
   Inbox items and pages that belong to it and says where it stands.
-- **Every skill that is started makes a task,** and Activity lists the
-  tasks with the chats that belong to none.
+- **Every skill that is started makes a task.** Since 2026-12-27 (#505)
+  "Ongoing" lists the tasks, and "Chats" the chats that belong to none;
+  it was one list, Activity, before.
 - **"Asks first" comes with connections.** The app enforces it for the
   actions it runs itself, through a connection. Until then an agent asks
   because its skill says so, and where this document says the app
@@ -265,11 +266,11 @@ In Work:
 | Search          | Script coach              | Ep. 42        [] x  |
 | [Work]  Library |                           |                     |
 | Inbox         4 | You: check the hook       | # Git worktrees     |
-| v Activity   [+]|                           | explained           |
-|   Email       3 | Script coach: the first   |                     |
-|   Script coach ~| line promises more than   | Hook                |
-|   Title ideas   | the video shows...        | Most developers     |
-|   All activity  |                           | have never...       |
+| Chats           |                           | explained           |
+| v Ongoing       | Script coach: the first   |                     |
+|   Email, Mon  ! | line promises more than   | Hook                |
+|   Ep. 42      ~ | the video shows...        | Most developers     |
+|   Done tasks    |                           | have never...       |
 | v Agents      + | [Check the hook]          |                     |
 |   Script coach  | [Tighten the intro]       |                     |
 |     Check hook  |                           |                     |
@@ -297,7 +298,7 @@ In Library:
 ```
 
 Built so far: the two panes, the two sidebars with their switch (#287),
-and each mode with its own panes (#289), without runs in Activity and the
+and each mode with its own panes (#289), without runs in the sidebar and the
 Inbox's key. The sidebar shows the mode of what the main pane holds, and
 the switch leads to the place of the other mode that was open last: the
 Inbox when Work has none yet, the page last open when Library has none.
@@ -405,7 +406,7 @@ side pane. One way of showing a second thing does what took three:
 
 A window shows one workspace (2026-12-14, #393): its folders take the
 place of the spaces in Library's list, and Work lists its own Inbox,
-Activity and agents. Every workspace on the device stays open behind the
+Chats, Ongoing and agents. Every workspace on the device stays open behind the
 window, so one that isn't shown keeps syncing, and the window opened
 first starts the scheduled skills of all of them.
 
@@ -451,15 +452,16 @@ In Work:
   shortcuts are looked at again, in one go
   ([roadmap](roadmap.md#developer-essentials)), and so are the keys of
   the switch.
-- **Activity:** the workspace's conversations and runs, listed right
-  in the sidebar: those that wait for a person first, then those at work,
-  then those that finished since they were seen (a green tick and a bold
-  title, until opened), then the last others, each with its agent's
-  picture and a short name the AI gave it (2026-12-11). A click
-  opens one in the main pane, and "All activity" under them opens the
-  whole list there. This is what T3 Code's list of threads is.
-  In the first round it was one row that opened the list in the main
-  pane, so going from one conversation to the next took two steps.
+- **Ongoing** (2026-12-27, #505): the workspace's tasks, listed right in
+  the sidebar: those that wait for a person first, then those at work, then
+  those that finished since they were seen (a green tick and a bold title,
+  until opened), then the last others that are done, with "Done tasks"
+  under them for all of those. A click opens the task on its current step
+  ([tasks-design.md](tasks-design.md#ongoing-lists-the-tasks)).
+- **Chats:** a row that opens the list of the conversations of no task,
+  each with a short name the AI gave it (2026-12-11), and has a sign while
+  one waits, works or has finished unseen. Until 2026-12-27 "Activity"
+  listed them in the sidebar together with the tasks.
 - **A new chat** starts from the big "New chat" button at the top of
   Work's sidebar, since a conversation is what Work starts with: a plain
   button the width of the sidebar, so it doesn't compete with the mode
@@ -526,14 +528,13 @@ Under both:
 
 - **The sync status stays one calm line,** beside the workspace's name
   at the bottom.
-- **Later:** Activity lists tasks, with their conversations under them
-  ([tasks-design.md](tasks-design.md#activity-lists-the-work)), and the
-  workspace's channels and the direct conversations come with chat (step 8).
+- **Later:** the workspace's channels and the direct conversations come
+  with chat (step 8).
 
 ### Conversations
 
 A conversation with an agent is a thing, as a page is: it has a title and
-a row in Activity, and it opens in either pane. In Work it has the main
+a row in Chats or a step of a task, and it opens in either pane. In Work it has the main
 pane, with what it changed beside it, which is T3 Code's layout. In
 Library it is beside a page, which is what the agent panel was.
 
@@ -558,7 +559,7 @@ Library it is beside a page, which is what the agent panel was.
   the same message box: an agent asked to work differently from now on
   changes itself wherever it is (decided on 2026-12-01).
 - **Several at once.** A run carries on when another page opens, and
-  Activity shows each one that is working.
+  Ongoing and Chats show each one that is working.
 
 ### The Inbox
 
@@ -658,10 +659,6 @@ point:
   "Work" says little.
 - **Back and forward** with two modes: each mode its own history
   (proposed), or one that crosses from one mode to the other.
-- **All of Activity.** The sidebar's list can't hold every conversation
-  that finished. Built as proposed: "All activity", under the last
-  eight, opens the whole list in the main pane, and that is where a
-  conversation is deleted.
 - **A link to an agent or a skill from a page in Library:** beside the
   page, by the rule, where an agent's page used to take the main pane.
 - **Team chat (step 8):** channels and direct conversations in Work's

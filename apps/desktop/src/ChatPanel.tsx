@@ -5,8 +5,8 @@
 // change how it works in the same way. It shows in either pane (panes.ts):
 // beside what's open, from "Ask" in the main pane's bar (AskButton), or
 // filling the window. Chats are kept on this device by the Rust
-// side (src-tauri/src/chat.rs); the earlier ones are in Activity
-// (ActivityView.tsx), and several can be answering at once (`answers`). Sawyer and each agent have
+// side (src-tauri/src/chat.rs); the earlier ones are in Chats
+// (ChatsView.tsx) or in their task, and several can be answering at once (`answers`). Sawyer and each agent have
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
@@ -115,7 +115,7 @@ interface ChatPanelProps {
   onConnect: () => void;
   onClose: () => void;
   /**
-   * A chat to show: with `chat`, that one (from Activity); otherwise a new
+   * A chat to show: with `chat`, that one (from Chats, or a task's); otherwise a new
    * one with this agent (null: Sawyer), or making one (`NEW_AGENT`), with
    * what the question starts with if it's about something, or with `ask`
    * asked at once (a skill's "Run"). Null: none asked for.
@@ -125,8 +125,8 @@ interface ChatPanelProps {
   onStarted: () => void;
   /** The chat showing changed; null: a new one, not asked in yet. */
   onShowing: (chat: string | null) => void;
-  /** At its top, the task it works on (TaskTop.tsx), with whether an answer is being written. */
-  taskTop: (on: OnTask, working: boolean) => ReactNode;
+  /** At its top, the task it works on (TaskTop.tsx). */
+  taskTop: (on: OnTask) => ReactNode;
   /** The workspace's tasks, which a conversation with an agent can be added to (TaskJoin.tsx). */
   tasks: TaskSummary[];
   /** A conversation was added to a task, maybe a new one. */
@@ -274,8 +274,8 @@ export function ChatPanel(props: ChatPanelProps) {
     if (!startWith) return;
     started.current = true;
     if (startWith.chat) {
-      open({ id: startWith.chat, agent: startWith.agent });
-      // Its model and task, which the one asking for it doesn't know.
+      open({ id: startWith.chat, agent: startWith.agent, ...startWith.task });
+      // Its model, and its task if it wasn't said, which the one asking for it doesn't know.
       void relist(startWith.chat);
       onStarted();
       return;
@@ -512,7 +512,7 @@ export function ChatPanel(props: ChatPanelProps) {
             )}
           </PaneTitleBar>
           {main && props.notices}
-          {on && props.taskTop(on, !!writing)}
+          {on && props.taskTop(on)}
           <div
             className="chat-scroll"
             ref={scroller}

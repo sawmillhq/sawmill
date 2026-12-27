@@ -12,9 +12,9 @@ export function useWorkspaceLists(openPaths: string, setError: (message: string 
   const [statuses, setStatuses] = useState<Record<string, SyncStatus | null>>({});
   const [agents, setAgents] = useState<Record<string, AgentSummary[]>>({});
   const [inboxItems, setInboxItems] = useState<Record<string, InboxItem[]>>({});
-  // Each open workspace's chats, the newest first, for Activity.
+  // Each open workspace's chats, the newest first.
   const [chats, setChats] = useState<Record<string, ChatSummary[]>>({});
-  // Each open workspace's tasks, which gather its chats and Inbox items in Activity.
+  // Each open workspace's tasks, which gather its chats and Inbox items.
   const [tasks, setTasks] = useState<Record<string, TaskSummary[]>>({});
 
   const reload = useCallback(

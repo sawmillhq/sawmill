@@ -255,6 +255,7 @@ video pipeline, which needs it.
 - [ ] **"You check" and steps that start by themselves.** (#450)
 - [x] **The Inbox by task** (#387, #388); grouping is a choice in the Inbox.
 - [x] **Marking a task done** (#386); done tasks leave Activity for "Done tasks".
+- [x] **Ongoing lists tasks, each on its current step** (#505); chats of no task are under "Chats".
 - [ ] **Tasks on every device.** With "Running an agent": run records
       written, naming their task and step, so "working" and "stuck"
       show everywhere.

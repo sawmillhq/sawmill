@@ -639,8 +639,8 @@ A run is one piece of work by an agent: a conversation, and what it changed.
 
 - **Started from a page,** it shows in the side pane beside that page, and
   carries on when you go elsewhere.
-- **Every run is in Activity,** the list in Work's sidebar of the
-  workspace's conversations and runs: those that wait for a person,
+- **Every run is in Ongoing,** the list in Work's sidebar of the
+  workspace's tasks: those that wait for a person,
   those at work and the last that finished
   ([product-design.md](product-design.md#the-sidebar), 2026-12-10).
 - **Every run leaves a record,** a small file in the agent's folder that
@@ -722,7 +722,7 @@ and the keys below are the Inbox as built.
 An Inbox item is what an agent needs from a person: something to decide,
 or something only they can do. Decided on 2026-12-11: nothing that's only
 to read, as each cost a click on "Done"; that goes in the conversation or
-a page, and Activity marks the conversation that finished
+a page, and the sidebar marks the work that finished
 ([decisions.md](decisions.md)). It belongs to the agent. The agent
 writes it as a short report, and keeps it up to date in later runs.
 

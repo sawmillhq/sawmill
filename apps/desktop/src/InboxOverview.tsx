@@ -49,7 +49,7 @@ export function InboxOverview({
             </li>
           ))}
         </ul>
-        {more > 0 && <p className="muted small inbox-more-tasks">And {more} more, in Activity.</p>}
+        {more > 0 && <p className="muted small inbox-more-tasks">And {more} more, in Ongoing.</p>}
       </section>
     );
   return (

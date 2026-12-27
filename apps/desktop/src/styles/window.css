@@ -1338,14 +1338,14 @@ button.tree-row.row-button {
   color: var(--text);
 }
 
-/* A favorite or a conversation: its icon lines up with the pages' and the agents'. */
+/* A favorite or a task: its icon lines up with the pages' and the agents'. */
 .favorites .tree-row,
 .activity .tree-row {
   padding-left: 22px;
 }
 
-/* "All activity" and "Done tasks" have no icon: their text lines up with the titles above them. */
-.activity .activity-all {
+/* "Done tasks" has no icon: its text lines up with the titles above them. */
+.activity .activity-done-tasks {
   padding-left: 48px;
 }
 
@@ -1383,11 +1383,6 @@ button.tree-row.row-button {
   color: var(--danger);
 }
 
-/* A task's conversations, under it. */
-.activity .activity-under .tree-row {
-  padding-left: 44px;
-}
-
 /* At work: the spinner, where the dot would be. */
 .activity .saw-spinner {
   flex: none;
@@ -1415,16 +1410,17 @@ button.tree-row.row-button {
   color: var(--accent);
 }
 
-/* The signs on "Activity" itself, while its list is folded away. */
+/* The signs on "Ongoing" itself while its list is folded away, and at the end of "Chats". */
 .activity-signs {
   display: flex;
   flex: none;
   align-items: center;
+  margin-left: auto;
   padding-right: 4px;
 }
 
-/* "All activity" and "Done tasks", under the conversations: quieter than one of them. */
-.activity-all {
+/* "Done tasks", under the tasks: quieter than one of them. */
+.activity-done-tasks {
   color: var(--muted);
 }
 

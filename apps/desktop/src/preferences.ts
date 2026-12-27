@@ -28,7 +28,7 @@ export const favoritesOpen = devicePref("favoritesOpen", onOff("on"), () => {});
 /** Whether Work's list of favorites (skills and their pages) is open. */
 export const workFavoritesOpen = devicePref("workFavoritesOpen", onOff("on"), () => {});
 
-/** Whether Work's list of conversations is open. */
+/** Whether "Ongoing", Work's list of tasks, is open. Named from when it was "Activity". */
 export const activityListOpen = devicePref("activityListOpen", onOff("on"), () => {});
 
 /** Whether Work's list of agents is open. */
