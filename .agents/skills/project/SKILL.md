@@ -387,10 +387,10 @@ For the `architecture` skill:
   in writing.ts).
 
 - The app's program is also the MCP server (`sawmill mcp [folder]`,
-  mcp.rs), where stdout is the protocol: nothing in the Rust backend may
-  print to stdout (`devlog` goes to stderr). It runs without Tauri, so what
-  the app gets from its `AppHandle` (settings folder, resource folder) is
-  worked out by hand there.
+  mcp.rs), where stdout is the protocol: `#![deny(clippy::print_stdout)]`
+  in the app crate and docsync (`devlog` goes to stderr). It runs without
+  Tauri, so what the app gets from its `AppHandle` (settings folder,
+  resource folder) is worked out by hand there.
 - The sync lock (`SyncEngine::lock`) is a file lock and not re-entrant: an
   engine method that holds it can't call another that takes it. Split off a
   `_locked` part, as `write_page_body` does.
@@ -501,9 +501,7 @@ For the `architecture` skill:
 - `git2` uses OpenSSL for HTTPS on every Unix, macOS and iOS too (with the
   system's trust store there); built against Homebrew's, the app wouldn't start on
   a Mac without it. So docsync builds it in (`vendored-openssl` under
-  `cfg(unix)`). After a dependency change, `otool -L
-  apps/desktop/src-tauri/target/debug/sawmill` must list no `/opt/homebrew`
-  library.
+  `cfg(unix)`). `release.yml` fails on an `/opt/homebrew` library in `otool -L`.
 - libgit2's `Indexer` with `verify` set also checks that every object a
   pack's objects point to is in that pack: a publish's pack builds on
   earlier ones, so it fails. Reading a pack through it with `verify` off
@@ -603,8 +601,8 @@ For the `architecture` skill:
   `--append-system-prompt`.
 - What every agent and Sawyer are told is in the built-in skills,
   `src-tauri/skills/<id>/SKILL.md` (`ai/skills.rs`), never in strings in
-  the code. A paragraph there is one line: the text goes to the AI as it
-  is. The `sawmill` skill is also the MCP server's instructions, for any
+  the code. A paragraph there is one line (`a_paragraph_is_one_line`).
+  The `sawmill` skill is also the MCP server's instructions, for any
   client.
 - With the real client: `claude -p "<what to do>" --mcp-config <file>
   --strict-mcp-config --allowedTools mcp__sawmill </dev/null`, the file being

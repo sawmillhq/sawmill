@@ -138,6 +138,16 @@ jobs:
           # newest one (for the website and the README). latest.json gives
           # the app the update's own link, whatever its name.
           releaseAssetNamePattern: "[name]_[arch][ext]"
+      # A library linked from Homebrew isn't on a Mac without it: the app
+      # wouldn't start there (docsync builds OpenSSL in for this).
+      - name: Check the app links no Homebrew library
+        working-directory: apps/desktop/src-tauri
+        run: |
+          otool -L target/aarch64-apple-darwin/release/sawmill
+          if otool -L target/aarch64-apple-darwin/release/sawmill | grep -q /opt/homebrew; then
+            echo "The app links a library from /opt/homebrew" >&2
+            exit 1
+          fi
       # tauri-action links the update in latest.json through GitHub's API
       # (api.github.com/.../releases/assets/<id>), which refuses a download
       # with 403 once the network's 60 unauthenticated requests an hour are

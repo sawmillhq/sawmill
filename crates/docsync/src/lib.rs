@@ -8,6 +8,9 @@
 //! See `docs/sync-design.md` in the repository for the design and the
 //! guarantees the test suite checks.
 
+// The app's MCP server calls it, and its stdout is the protocol.
+#![deny(clippy::print_stdout)]
+
 pub mod agent;
 pub mod clock;
 pub mod conflicts;
