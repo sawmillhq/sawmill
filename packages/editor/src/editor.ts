@@ -19,7 +19,7 @@ import { keymap } from "@milkdown/kit/prose/keymap";
 import { BLOCK_KEYS, blockStatePlugin } from "./blocks.ts";
 import { placeholderPlugin } from "./placeholder.ts";
 import { lists } from "./lists.ts";
-import { openOnly, openToggles, toggles } from "./toggles.ts";
+import { foldsOf, openOnly, openToggles, toggles } from "./toggles.ts";
 import { type CalloutOptions, callouts, calloutsPlugin } from "./callouts.ts";
 import { colors } from "./colors.ts";
 import { type ImageOptions, imagesPlugin } from "./images.ts";
@@ -168,13 +168,19 @@ export async function createPageEditor(options: PageEditorOptions): Promise<Page
   let reader = options.reader ?? NOBODY;
 
   let open = options.openToggles ?? [];
+  // What the open toggles were last read from: unchanged on a cursor move.
+  let foldsChecked: { doc: Node; folds: unknown } | null = null;
   const updateDirty = () => {
     if (!baseline) return;
     options.onUpdate?.(view);
-    const nowOpen = openToggles(view.state);
-    if (nowOpen.join("\n") !== open.join("\n")) {
-      open = nowOpen;
-      options.onTogglesChange?.(open);
+    const folds = foldsOf(view.state);
+    if (foldsChecked?.doc !== view.state.doc || foldsChecked.folds !== folds) {
+      foldsChecked = { doc: view.state.doc, folds };
+      const nowOpen = openToggles(view.state);
+      if (nowOpen.join("\n") !== open.join("\n")) {
+        open = nowOpen;
+        options.onTogglesChange?.(open);
+      }
     }
     const now = !view.state.doc.eq(baseline);
     if (now !== dirty) {
