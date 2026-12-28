@@ -1411,12 +1411,16 @@ work as they are. What assumes notes:
   overlapping edits, newest at the original path and the other in a copy
   that doesn't end in a code extension (`deploy.sh.conflict-laptop-ab12`).
   Never conflict markers in code.
-- **Everything in the folder gets committed.** `commit_local` runs
-  `git add -A`, and the default `.gitignore` only knows `.docsync/`. Code
-  brings `node_modules/`, `.venv/`, `target/` and build output, and a `.env`
-  would be pushed silently. Needed: a broader default ignore list, a size
-  limit before committing, and a secrets check that refuses to commit and
-  says why (one of the few times a visible warning is right).
+- **What gets committed** (partly done): the engine stages through
+  `stage()` (`engine/mod.rs`), which writes ignore rules to the
+  repository's own `.git/info/exclude` (never synced) before `git add`.
+  In an agent's scripts (`agents/<agent>/scripts/`, `docsync::scripts`)
+  it ignores the runtime folders (`node_modules/`, `.venv/`, `target/`,
+  build output and caches) and holds back a file over 1 MB or one that
+  looks like a secret (a key, a token, a `.env`); one committed before
+  keeps that version. Still open: these rules cover only agents'
+  scripts, not the rest of the workspace, and a held-back file is kept
+  off the commit silently, with no word to the user about why.
 - **The file watcher syncs on every change.** An `npm install` would cause a
   storm of syncs. The watcher should use the same ignore rules as commits.
 - **Agents are entities** (done on 2026-11-30): `layout::dir_entity` knows
