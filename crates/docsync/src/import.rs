@@ -33,6 +33,7 @@ use serde_json::Map;
 
 use crate::error::IoContext;
 use crate::layout;
+use crate::markdown::{Fences, escape, has_scheme};
 use crate::workspace::{Workspace, new_id};
 use crate::{Error, Result, front_matter};
 
@@ -481,19 +482,6 @@ fn is_size(text: &str) -> bool {
             .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
-fn escape(text: &str) -> String {
-    text.replace('[', "\\[").replace(']', "\\]")
-}
-
-fn has_scheme(dest: &str) -> bool {
-    let Some(colon) = dest.find(':') else { return false };
-    let scheme = &dest[..colon];
-    scheme.starts_with(|c: char| c.is_ascii_alphabetic())
-        && scheme
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c))
-}
-
 /// `a/./b/../c` → `a/c`, without touching the disk.
 fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
@@ -507,32 +495,6 @@ fn normalize(path: &Path) -> PathBuf {
         }
     }
     out
-}
-
-/// Tracks fenced code blocks while going through a page line by line.
-#[derive(Default)]
-struct Fences(Option<(u8, usize)>);
-
-impl Fences {
-    /// Whether `line` (the next line of the page) is part of a fenced code
-    /// block, its fences included.
-    fn code(&mut self, line: &str) -> bool {
-        let trimmed = line.trim_start_matches(' ');
-        let indented = line.len() - trimmed.len() >= 4;
-        let marker = trimmed.bytes().next().filter(|b| *b == b'`' || *b == b'~');
-        let run = marker.map_or(0, |m| trimmed.bytes().take_while(|b| *b == m).count());
-        if let Some((m, n)) = self.0 {
-            if !indented && marker == Some(m) && run >= n && trimmed[run..].trim().is_empty() {
-                self.0 = None;
-            }
-            return true;
-        }
-        if !indented && run >= 3 {
-            self.0 = Some((marker.unwrap_or(b'`'), run));
-            return true;
-        }
-        false
-    }
 }
 
 /// Rewrite the links in a page, leaving code blocks and code spans alone.
