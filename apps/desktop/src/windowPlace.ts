@@ -60,7 +60,7 @@ export function readLastWorkspace(): string | null {
   }
 }
 
-export function keepLastWorkspace(workspace: string) {
+function keepLastWorkspace(workspace: string) {
   try {
     localStorage.setItem(WORKSPACE_KEY, workspace);
   } catch {
@@ -72,7 +72,7 @@ export function keepLastWorkspace(workspace: string) {
 const COLLAPSED_KEY = "sawmill.collapsedSpaces";
 
 /** The folders whose pages are hidden in the sidebar, by id. */
-export function readCollapsed(): Set<string> {
+function readCollapsed(): Set<string> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
     return new Set(Array.isArray(saved) ? saved.filter((s) => typeof s === "string") : []);
@@ -81,7 +81,7 @@ export function readCollapsed(): Set<string> {
   }
 }
 
-export function keepCollapsed(folders: Set<string>) {
+function keepCollapsed(folders: Set<string>) {
   try {
     localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...folders]));
   } catch {

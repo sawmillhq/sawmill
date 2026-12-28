@@ -28,8 +28,6 @@
   --sidebar-work-bg: color-mix(in srgb, var(--sidebar-bg), var(--brand) 5%);
   --sidebar-work-selected: color-mix(in srgb, var(--selected), var(--brand) 22%);
   /* Friendly extra colours, for icon badges and drawings. */
-  --warm: #9a5600; /* Amber 700 */
-  --warm-soft: #fff2d9;
   --green: #1b6b43;
   --green-soft: #e0f2e7;
   --blue: #255f9c;
@@ -147,8 +145,6 @@
   --brand-text: #14213d;
   --sidebar-work-bg: color-mix(in srgb, var(--sidebar-bg), var(--brand) 5%);
   --sidebar-work-selected: color-mix(in srgb, var(--selected), var(--brand) 14%);
-  --warm: #fca311;
-  --warm-soft: #3a2b14;
   --green: #5fd39a;
   --green-soft: #16352b;
   --blue: #7fb4f0;

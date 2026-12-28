@@ -16,7 +16,7 @@ export function childrenOf(pages: PageSummary[]): Children {
 }
 
 /** Whether a page is in Library's tree: not a row, a task, or an agent's skill or a page under one. */
-export const inLibrary = (page: PageSummary) => page.kind !== "row" && page.kind !== "task" && !page.agent;
+const inLibrary = (page: PageSummary) => page.kind !== "row" && page.kind !== "task" && !page.agent;
 
 /**
  * The page before (-1) or after (1) `selected` in Library's tree, as

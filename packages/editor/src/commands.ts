@@ -514,7 +514,7 @@ function leaveQuote(view: EditorView): void {
 }
 
 /** Document range of the first place `text` appears in one text block, ignoring case. */
-export function findText(doc: Node, text: string): { from: number; to: number } | null {
+function findText(doc: Node, text: string): { from: number; to: number } | null {
   const needle = text.trim().toLowerCase();
   if (!needle) return null;
   let found: { from: number; to: number } | null = null;

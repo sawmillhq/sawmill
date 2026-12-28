@@ -327,10 +327,6 @@ span.page-icon-button {
   color: var(--accent-text);
 }
 
-.skill-schedule-time {
-  font-variant-numeric: tabular-nums;
-}
-
 .skill-schedule-add {
   display: flex;
   align-items: center;

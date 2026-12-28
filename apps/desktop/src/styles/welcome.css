@@ -179,11 +179,6 @@
   background: var(--accent-soft);
 }
 
-.tint-warm {
-  color: var(--warm);
-  background: var(--warm-soft);
-}
-
 .choice-text {
   flex: 1;
   min-width: 0;

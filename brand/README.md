@@ -327,7 +327,7 @@ cp /tmp/icons/{32x32,128x128,128x128@2x,icon}.png /tmp/icons/icon.{icns,ico} src
 | `--ok`, `--green` | Success `#1B6B43` | `#5FD39A` |
 | `--danger`, `--error` | Danger `#B42F25` | `#FF8A7A` |
 | `--blue` | Info `#255F9C` | `#7FB4F0` |
-| `--warm`, `--warn` | Amber 700 `#9A5600` | Amber `#FCA311` |
+| `--warn` | Amber 700 `#9A5600` | Amber `#FCA311` |
 
 - **Links** have their own variable, `--link`, because Ink links would look
   like the text around them. Pages' links follow it too.

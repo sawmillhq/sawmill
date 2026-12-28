@@ -66,7 +66,7 @@ export interface Overview {
 }
 
 /** As many tasks ready for their next step as the overview lists, the newest. */
-export const NEXT_LISTED = 8;
+const NEXT_LISTED = 8;
 
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
