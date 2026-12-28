@@ -29,7 +29,7 @@ import { $nodeSchema, $prose, $remark, $useKeymap } from "@milkdown/kit/utils";
 import { type Block, blockStartingAt } from "./blocks.ts";
 import { htmlOf } from "./markdown.ts";
 
-export const EMPTY_TOGGLE_HINT = "Empty toggle. Click or drop blocks inside.";
+const EMPTY_TOGGLE_HINT = "Empty toggle. Click or drop blocks inside.";
 
 const toggleSchema = $nodeSchema("toggle", () => ({
   group: "block",

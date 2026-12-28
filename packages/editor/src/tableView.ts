@@ -23,7 +23,7 @@ const COMMENT = /^<!--\s*table-widths:\s*([^]*?)\s*-->$/;
 const WIDTH = /^(\d+(?:\.\d+)?)(px|%)$/;
 
 /** The comment that goes above `table`, or null when it follows its content. */
-export function widthsComment(table: Node): string | null {
+function widthsComment(table: Node): string | null {
   const { layout, widths } = tableWidths(table);
   if (layout === "auto") return null;
   if (fitsContent({ layout, widths })) return "<!-- table-widths: full -->";
@@ -34,7 +34,7 @@ export function widthsComment(table: Node): string | null {
 }
 
 /** Reads a widths comment: full when every width is a percentage. Null if `html` isn't one. */
-export function parseWidthsComment(html: string): { full: boolean; widths: number[] } | null {
+function parseWidthsComment(html: string): { full: boolean; widths: number[] } | null {
   const match = html.trim().match(COMMENT);
   if (!match) return null;
   if (match[1] === "full") return { full: true, widths: [] };

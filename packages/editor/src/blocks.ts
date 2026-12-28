@@ -68,7 +68,7 @@ export function blockStartingAt(doc: Node, pos: number): Block | null {
 }
 
 /** The block the selection is in (or the selected block). */
-export function selectedBlock(state: EditorState): Block | null {
+function selectedBlock(state: EditorState): Block | null {
   const { selection } = state;
   if (selection instanceof NodeSelection) {
     const found = blockStartingAt(state.doc, selection.from);

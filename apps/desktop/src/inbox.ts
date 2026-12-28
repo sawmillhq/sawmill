@@ -122,7 +122,7 @@ export const isAnswer = (pick: Chosen) =>
   (pick.options.length > 0 || pick.other !== undefined) && (pick.other === undefined || pick.other.trim() !== "");
 
 /** An answer as the agent's chat shows it, on one line with what was asked: "Which hook? Use A". */
-export function saidOf(decision: Decision, pick: Chosen): string {
+function saidOf(decision: Decision, pick: Chosen): string {
   const other = pick.other?.trim();
   return `${decision.question} ${[...pick.options, ...(other ? [other] : [])].join(", ")}`;
 }

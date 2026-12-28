@@ -12,7 +12,7 @@ export const SWIPE_DISTANCE = 160;
 export const SWIPE_GAP = 150;
 
 /** What a swipe does after one more piece of scrolling. */
-export type SwipeState =
+type SwipeState =
   | { kind: "none" }
   /** On its way: -1 back, 1 forward, and how far (0 to 1). */
   | { kind: "moving"; by: -1 | 1; progress: number }
@@ -70,7 +70,7 @@ export class SwipeTracker {
 }
 
 /** Whether something from `target` up can scroll sideways in the direction `dx` scrolls. */
-export function scrollsSideways(target: EventTarget | null, dx: number): boolean {
+function scrollsSideways(target: EventTarget | null, dx: number): boolean {
   for (let el = target instanceof Element ? target : null; el && el !== document.body; el = el.parentElement) {
     const style = getComputedStyle(el);
     if (!/(auto|scroll)/.test(style.overflowX) || el.scrollWidth <= el.clientWidth) continue;

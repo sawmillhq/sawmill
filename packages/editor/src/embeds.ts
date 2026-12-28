@@ -414,7 +414,7 @@ export function embedToLink(view: EditorView, pos: number): boolean {
 }
 
 /** The link a single pasted line is, when it can be embedded. */
-export function embeddableText(text: string): string | null {
+function embeddableText(text: string): string | null {
   const url = text.trim();
   return /^\S+$/.test(url) && embedFor(url) ? url : null;
 }

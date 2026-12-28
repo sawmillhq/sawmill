@@ -9,7 +9,7 @@ import type { Node } from "@milkdown/kit/prose/model";
  * order. Formatting is left out on purpose: the check is about content going
  * missing, not about style.
  */
-export function visibleContent(doc: Node): string[] {
+function visibleContent(doc: Node): string[] {
   const out: string[] = [];
   doc.descendants((node) => {
     if (node.isTextblock) {

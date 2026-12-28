@@ -180,7 +180,7 @@ export const doneAt = (task: TaskSummary) => task.done ?? Math.max(task.made, ..
  * A task's row, from its conversations (the newest first) and how many of
  * its Inbox items are open; `workspace`: the workspace it's in.
  */
-export function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen, workspace: string): ActivityRow {
+function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen, workspace: string): ActivityRow {
   const newest = chats[0];
   // Done since the person last saw it: its newest conversation's end, unseen.
   // Marked done by the person, it's seen as it is.
@@ -225,7 +225,7 @@ export function seeing(seen: Seen, row: ActivityRow, workspace: string, kept = 2
 }
 
 /** As much finished work as the sidebar lists; the rest is under "Show all". */
-export const FINISHED_LISTED = 8;
+const FINISHED_LISTED = 8;
 
 /**
  * The rows the sidebar lists, of `rows` in their order: every one that

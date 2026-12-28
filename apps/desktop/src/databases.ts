@@ -19,9 +19,6 @@ export const COLUMN_TYPES: { type: ColumnType; label: string }[] = [
 /** Whether a column's cells are the row's own (its times), shown but never set. */
 export const isComputed = (type: ColumnType) => type === "created_time" || type === "edited_time";
 
-/** Whether a column's cells are lists: tags, or linked rows. */
-export const isList = (type: ColumnType) => type === "multi_select" || type === "relation";
-
 export const typeLabel = (type: ColumnType) =>
   type === "title" ? "Name" : (COLUMN_TYPES.find((t) => t.type === type)?.label ?? type);
 
@@ -114,7 +111,7 @@ export function timeText(ms: number): string {
 }
 
 /** A cell as words, for sorting: linked rows by their titles, times by number. */
-export function sortKey(column: Column, value: unknown, related: Record<string, Related>): unknown {
+function sortKey(column: Column, value: unknown, related: Record<string, Related>): unknown {
   if (column.type === "relation") {
     const names = listOf(value).map((id) => rowName(related[column.database ?? ""], id));
     return names.filter((n) => n !== null).join(", ") || undefined;

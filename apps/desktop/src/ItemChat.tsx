@@ -14,7 +14,7 @@ import { useEmojiInput } from "./EmojiInput.tsx";
 import { itemTask } from "./inbox.ts";
 import { WorkspaceContext, useWorkspace } from "./workspace.ts";
 
-export interface ItemChatProps {
+interface ItemChatProps {
   item: InboxItem;
   /** Its agent's name, for the message box. */
   agentName: string;

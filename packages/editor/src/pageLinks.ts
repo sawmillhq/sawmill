@@ -9,7 +9,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { textBeforeCaret } from "./emoji.ts";
 
 /** "[[Road" being typed, which the menu offers pages for. */
-export interface PageLinkTyped {
+interface PageLinkTyped {
   /** What's typed after "[[" ("Road"; "" right after "[["). */
   query: string;
   /** Range of "[[" and the query, replaced by the link. */
