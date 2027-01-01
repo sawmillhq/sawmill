@@ -246,7 +246,7 @@ follows in this order, each useful without the next.
       ([decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)).
       The sidebar's agents no longer list their skills, and "Scheduled"
       is gone.
-- [x] **An agent's page in two tabs.** (#528) "Skills and notes", then
+- [x] **An agent's page in two tabs.** (#528, PR #530) "Skills and notes", then
       "Settings"
       ([decisions.md](decisions.md#2027-01-01-an-agents-page-has-two-tabs-and-finished-work-is-kept-for-one-time)).
 - [ ] **One time to keep finished work, for the workspace.** (#529) In
