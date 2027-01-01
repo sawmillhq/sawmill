@@ -28,7 +28,7 @@ fn fast_mode_left_off_is_said_only_when_it_was_asked_for() {
     let [Event::Notice { text }] = &events[..] else {
         panic!("{events:?}")
     };
-    assert!(text.contains("extra usage"), "{text}");
+    assert!(text.contains("usage credits"), "{text}");
     let on = result.replace(r#""off""#, r#""on""#);
     let mut events = Vec::new();
     stream.line(&on, &mut |event| events.push(event));
