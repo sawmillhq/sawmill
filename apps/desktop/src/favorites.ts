@@ -22,7 +22,7 @@ export interface Favorite {
 export function favoritePages(workspace: WorkspaceInfo, pages: PageSummary[], agents: AgentSummary[] = []): Favorite[] {
   return workspace.favorites.flatMap((id) => {
     const page = pages.find((p) => p.id === id);
-    // A task is Work's, in Ongoing: not one of Library's favorites, even one made so before.
+    // A task is Work's, under its agent: not one of Library's favorites, even one made so before.
     if (!page || page.kind === "task") return [];
     const hasPages = pages.some((p) => p.parent === id && p.kind !== "row");
     const agent = page.agent ? agents.find((a) => a.id === page.agent)?.name : undefined;

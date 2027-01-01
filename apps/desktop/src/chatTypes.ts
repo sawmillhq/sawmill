@@ -98,6 +98,11 @@ export interface ChatSummary {
   item?: string | null;
   /** The Inbox items its agent reported in it, by id: answers to them carry on here. */
   reported?: string[];
+  /**
+   * When it was said to be done, in the same: by the person, or by its
+   * agent. Missing or null: it isn't. A task's conversation has none.
+   */
+  done?: number | null;
   /** Its last answer failed or was stopped. */
   failed?: boolean;
 }

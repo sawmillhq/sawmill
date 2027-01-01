@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // An agent's skills are on its page, each with its schedule and "Run", and
-// not in the sidebar, where its row only says when one starts next; the
+// not in the sidebar, where its row only says when one starts next (its
+// work under it is in agentWork.test.ts); the
 // empty Inbox says that for every agent.
 import { clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AgentList } from "./AgentList.tsx";
 import { AgentSkills } from "./AgentSkills.tsx";
+import { AgentWork } from "./AgentWork.tsx";
 import type { AgentSummary, PageSummary, Schedule, WorkspaceInfo } from "./api.ts";
 import { InboxOverview } from "./InboxOverview.tsx";
 import { allSchedules, upcoming } from "./schedules.ts";
@@ -63,13 +64,16 @@ it("lists an agent's skills on its page, each to open, to run and with its sched
 });
 
 it("shows an agent in the sidebar without its skills, with a clock when one starts by itself", () => {
+  const actions = { open: noop, openInNewTab: noop, markDone: noop, remove: noop };
   const list = (agent: AgentSummary) =>
-    act(() => root.render(createElement(AgentList, { workspace, agents: [agent], pages, open: null, onSelect: noop, onNew: noop, onChat: noop })));
+    act(() =>
+      root.render(createElement(AgentWork, { workspace, agents: [agent], pages, work: [], openAgent: null, openWork: null, onSelect: noop, onNew: noop, onChat: noop, actions })),
+    );
   list(mail());
-  expect(text(".tree-title")).toEqual(["Mail"]);
+  expect(text(".tree-title")).toEqual(["Sawyer", "Mail"]);
   expect(document.querySelector(".tree-scheduled")).toBeNull();
   list(mail([daily]));
-  expect(text(".tree-title")).toEqual(["Mail"]);
+  expect(text(".tree-title")).toEqual(["Sawyer", "Mail"]);
   expect(document.querySelector(".tree-scheduled")?.getAttribute("aria-label")).toMatch(/^“Triage” starts next: (Today|Tomorrow) at 8:00, on this device$/);
 });
 

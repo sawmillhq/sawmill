@@ -251,9 +251,10 @@ follows in this order, each useful without the next.
       ([decisions.md](decisions.md#2027-01-01-an-agents-page-has-two-tabs-and-finished-work-is-kept-for-one-time)).
 - [x] **One time to keep finished work, for the workspace.** (#529, PR #531) In
       place of a time per agent.
-- [ ] **Work by agent, and "Done".** (#314) Each agent's ongoing work
+- [x] **Work by agent, and "Done".** (#314) Each agent's ongoing work
       under it in the sidebar, and one "Done" at the bottom for what is
-      finished, by a person or by the agent itself.
+      finished, by a person or by the agent itself
+      ([tasks-design.md](tasks-design.md#work-is-listed-by-agent)).
 - [ ] **Snooze.** Put a piece of work away until a time; it comes back
       then, or sooner when it needs you.
 
@@ -271,8 +272,8 @@ video pipeline, which needs it.
       and text to write, its message box, and steps moved by dragging.
 - [ ] **"You check" and steps that start by themselves.** (#450)
 - [x] **The Inbox by task** (#387, #388); grouping is a choice in the Inbox.
-- [x] **Marking a task done** (#386); done tasks stay in Ongoing until newer work pushes them out.
-- [x] **Ongoing has one row per task or chat of none** (#505); a task opens on its current step, and "Show all" searches everything.
+- [x] **Marking a task done** (#386); a done task is under "Done" (#314).
+- [x] **One row per task or chat of none** (#505); a task opens on its current step. Since #314 the rows are under their agent, and "Done" searches what is done.
 - [ ] **Tasks on every device.** With "Running an agent": run records
       written, naming their task and step, so "working" and "stuck"
       show everywhere.

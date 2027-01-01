@@ -65,7 +65,9 @@ fn finish_definition() -> Value {
         "description": "Say your step of the task this conversation works on is done, with a \
                         line on what came of it. Only when the work is: nothing you reported for \
                         it waits in the Inbox, and nothing failed. Until you finish, the step is \
-                        open, however the conversation ends.",
+                        open, however the conversation ends. In a conversation that works on no \
+                        task, this says the conversation itself is done: it leaves the person's \
+                        list of ongoing work, and comes back when they say more.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -73,7 +75,7 @@ fn finish_definition() -> Value {
                 "pages": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "The ids of the pages the step made or changed, if any.",
+                    "description": "The ids of the pages the step made or changed, if any. Only for a task's step.",
                 },
             },
             "required": ["result"],
@@ -233,10 +235,6 @@ impl Tools {
 
     fn finish(&mut self, args: &Value) -> CmdResult<Value> {
         let agent = self.agent()?;
-        let on = self
-            .task
-            .clone()
-            .ok_or("This conversation works on no task: there's nothing to finish.")?;
         let result = args["result"]
             .as_str()
             .unwrap_or_default()
@@ -244,8 +242,13 @@ impl Tools {
             .collect::<Vec<_>>()
             .join(" ");
         if result.is_empty() {
-            return Err("Say in “result” what came of the step, in a line.".into());
+            return Err("Say in “result” what came of it, in a line.".into());
         }
+        // No task: the conversation itself is done, which the app keeps
+        // with it on this device. Nothing changes in the workspace.
+        let Some(on) = self.task.clone() else {
+            return Ok(crate::tasks::conversation_done());
+        };
         if result.chars().count() > MAX_RESULT {
             return Err(format!(
                 "“result” is one line of at most {MAX_RESULT} characters: put the rest in the task's page."

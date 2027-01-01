@@ -1236,7 +1236,7 @@ body.dragging-page .tree-row .disclosure {
   font-weight: 400;
 }
 
-/* At an agent's row's end: one of its skills starts by itself (AgentList.tsx). */
+/* At an agent's row's end: one of its skills starts by itself (AgentWork.tsx). */
 .tree-scheduled {
   flex: none;
   display: flex;
@@ -1293,15 +1293,27 @@ button.tree-row.row-button {
   color: var(--text);
 }
 
-/* A favorite or a task: its icon lines up with the pages' and the agents'. */
-.favorites .tree-row,
-.activity .tree-row {
+/* A favorite: its icon lines up with the pages' and the agents'. */
+.favorites .tree-row {
   padding-left: 22px;
 }
 
-/* "Show all" has no icon: its text lines up with the titles above them. */
-.activity .activity-all {
-  padding-left: 48px;
+/*
+ * A task or a chat under its agent, and "Show more" under them (AgentWork.tsx):
+ * no icon, as the agent's is right above, and its title under the agent's name.
+ */
+.agents .tree-row:is(.work-row, .work-more) {
+  padding-left: 34px;
+}
+
+/* "Show more", under an agent's work: quieter than a row of it. */
+.work-more {
+  color: var(--muted);
+}
+
+/* "Done", under Work's list, whatever that is scrolled to: a little apart from it. */
+.sidebar-done {
+  margin-top: 6px;
 }
 
 /* Sawyer has no picture of its own: the sparkles, as in the chat's picker. */
@@ -1339,7 +1351,7 @@ button.tree-row.row-button {
 }
 
 /* At work: the spinner, where the dot would be. */
-.activity .saw-spinner {
+.agents .saw-spinner {
   flex: none;
   margin: 0 2px;
 }
@@ -1365,18 +1377,13 @@ button.tree-row.row-button {
   color: var(--accent);
 }
 
-/* The signs on "Ongoing" itself while its list is folded away. */
+/* The signs of an agent's work on its own row while that's folded away, and of what's under "Show more". */
 .activity-signs {
   display: flex;
   flex: none;
   align-items: center;
   margin-left: auto;
   padding-right: 4px;
-}
-
-/* "Show all", under the rows: quieter than one of them. */
-.activity-all {
-  color: var(--muted);
 }
 
 /* Back or forward with two fingers on a trackpad (swipe.ts): an arrow comes in from the window's edge as the

@@ -687,6 +687,8 @@ function makeWorkspaceApi(workspace: string) {
       call<void>("chat_answer", { chat, asking, yes: reply.yes, agent, folder: reply.folder ?? null }),
     /** Put `chat` on the task and step `on`, or on a new task made from it when null: what it's on comes back. */
     joinTask: (chat: string, on: OnTask | null) => call<OnTask>("chat_join_task", { chat, on }),
+    /** Say `chat`, which works on no task, is done, or with `done` false that it isn't any more. */
+    setDone: (chat: string, done: boolean) => call<void>("chat_done", { chat, done }),
     /** Move a chat to the Trash; it was only ever on this device. */
     delete: (chat: string) => call<void>("chat_delete", { chat }),
   };

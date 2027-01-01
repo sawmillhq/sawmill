@@ -20,7 +20,7 @@ import { useTaskNotes } from "./taskNotes.ts";
 import { StepMenu, StepWho } from "./TaskStepMenus.tsx";
 import { stepActions, stepState } from "./taskSteps.ts";
 
-/** Where `task` stands, in a few words: from its row in Ongoing while it's there. */
+/** Where `task` stands, in a few words: from its row (activity.ts) while it has a conversation on this device. */
 function taskStanding(task: TaskSummary, row: ActivityRow | undefined): string {
   if (taskDone(task)) {
     const skipped = task.steps.filter((s) => s.skipped !== null).length;
@@ -111,7 +111,7 @@ export function TaskTop(props: TaskTopProps) {
       onRename={several ? () => setRenaming(true) : undefined}
       onEdit={(change) => edit({ ...change, step: step.id })}
       onNewChat={() => props.onNewChat({ agent: step.agent, task: { task: task.id, step: step.id } })}
-      onDeleteChat={showing && (showing.state === "done" || showing.state === "finished") ? () => props.onDeleteChat(showing) : undefined}
+      onDeleteChat={showing && (showing.state === "idle" || showing.state === "finished") ? () => props.onDeleteChat(showing) : undefined}
     />
   );
   return (

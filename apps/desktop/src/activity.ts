@@ -1,12 +1,11 @@
 // The workspace's work, apart from how it looks: its tasks and the
-// conversations of none, a row each ("Ongoing" in Work's sidebar,
-// Activity.tsx), those that wait for the person first, then those at work,
-// then those that finished since they were last looked at, then the rest;
-// which rows the sidebar lists; the step a task opens on; and who was
-// talked to last (product-design.md, "The sidebar"; tasks-design.md,
-// "Ongoing lists the work"). A task that is done stays, among what's done,
-// until newer work pushes it out of the sidebar's list; "All work"
-// (allWork.ts) has everything.
+// conversations of none, a row each, those that wait for the person first,
+// then those at work, then the rest; which of them are done; the step a
+// task opens on; and who was talked to last (product-design.md, "The
+// sidebar"; tasks-design.md, "Work is listed by agent"). Work's sidebar
+// lists what isn't done under its agent (agentWork.ts), and "Done" the
+// rest (allWork.ts). Looking at a row never moves it: that it was seen
+// only takes its sign away.
 import type { AgentSummary, ChatSummary, InboxItem, TaskStep, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
@@ -20,9 +19,15 @@ export interface ActivityRow extends ChatSummary {
    * them (`of.needs`); "working": it's being written; "stuck": a task's last
    * conversation failed or was stopped, with its step left open;
    * "finished": its answer ended, or its task was done, since the person
-   * last saw it.
+   * last saw it; "idle": nothing moves, and the person saw how it ended.
    */
-  state: "waiting" | "working" | "stuck" | "finished" | "done";
+  state: "waiting" | "working" | "stuck" | "finished" | "idle";
+  /**
+   * When it was done, in milliseconds: it's listed under "Done", not with
+   * its agent. A conversation someone said is done, or a task that is
+   * (`taskDone`); null while it's at work or waits for the person.
+   */
+  done?: number | null;
   /** The task it is the row of. */
   of?: TaskRow;
 }
@@ -76,9 +81,9 @@ export interface Work {
  * The conversations of `workspace` (`chats`, the newest first)
  * with the answers being written added, in one list, those of a task as
  * one row for it: those that wait for the person, then those at work, then
- * those that finished since they were last `seen`, then the rest; the
- * newest first within each. A task without a conversation on this device
- * isn't listed (`allWork` has those too).
+ * the rest; the newest first within each. Whether one was `seen` since it
+ * finished changes its state, never its place. A task without a
+ * conversation on this device has no row (`allWork` has those too).
  */
 export function activity(
   chats: ChatSummary[],
@@ -87,10 +92,12 @@ export function activity(
   seen: Seen = { since: Infinity, at: {} },
   work: Work = {},
 ): ActivityRow[] {
-  const rank = { waiting: 0, stuck: 0, working: 1, finished: 2, done: 3 } as const;
+  const rank = { waiting: 0, stuck: 0, working: 1, finished: 2, idle: 2 } as const;
   const rows = chatsWithAnswers(chats, writing, workspace).map(({ answering, asking, ...chat }): ActivityRow => {
-    const row: ActivityRow = { ...chat, state: asking ? "waiting" : answering ? "working" : "done" };
-    return row.state === "done" && !seenEnd(row, seen, workspace) ? { ...row, state: "finished" } : row;
+    // Asked in again, it isn't done any more, also before it's read again.
+    if (asking || answering) return { ...chat, state: asking ? "waiting" : "working", done: null };
+    const row: ActivityRow = { ...chat, state: "idle" };
+    return seenEnd(row, seen, workspace) ? row : { ...row, state: "finished" };
   });
   return byTask(rows, work.tasks ?? [], work.items ?? [], seen, workspace).sort(
     (a, b) => rank[a.state] - rank[b.state] || b.asked - a.asked,
@@ -110,7 +117,7 @@ function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], s
     if (done.has(task.id)) continue;
     done.add(task.id);
     // Under it, they say whether they work or wait; that one finished is the task's to say.
-    const chats = rows.filter((r) => r.task === task.id).map((r): ActivityRow => (r.state === "finished" ? { ...r, state: "done" } : r));
+    const chats = rows.filter((r) => r.task === task.id).map((r): ActivityRow => (r.state === "finished" ? { ...r, state: "idle" } : r));
     out.push(taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen, workspace));
   }
   return out;
@@ -123,7 +130,7 @@ function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], s
  */
 export function taskChats(task: string, chats: ChatSummary[], rows: ActivityRow[]): ActivityRow[] {
   const row = rows.find((r) => r.of?.task.id === task);
-  return row?.of?.chats ?? chats.filter((c) => c.task === task).map((c): ActivityRow => ({ ...c, state: "done" }));
+  return row?.of?.chats ?? chats.filter((c) => c.task === task).map((c): ActivityRow => ({ ...c, state: "idle" }));
 }
 
 /** Neither done nor skipped. */
@@ -199,7 +206,7 @@ function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: S
       : working
         ? "working"
         : allDone
-          ? unseen ? "finished" : "done"
+          ? unseen ? "finished" : "idle"
           : newest.failed && !stepClosed
             ? "stuck"
             : "waiting";
@@ -207,6 +214,8 @@ function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: S
     ...newest,
     title: task.title || newest.title,
     state,
+    // Done, with nothing of it at work or waiting any more.
+    done: allDone && (state === "finished" || state === "idle") ? doneAt(task) * 1000 : null,
     of: { task, chats, step, next, needs: needs ?? (state !== "waiting" ? null : !stepClosed ? "check" : next?.agent ? "start" : "turn"), items },
   };
 }
@@ -222,18 +231,6 @@ export function seeing(seen: Seen, row: ActivityRow, workspace: string, kept = 2
     .sort((a, b) => b[1] - a[1])
     .slice(0, kept);
   return { ...seen, at: Object.fromEntries(at) };
-}
-
-/** As much finished work as the sidebar lists; the rest is under "Show all". */
-const FINISHED_LISTED = 8;
-
-/**
- * The rows the sidebar lists, of `rows` in their order: every one that
- * waits, is at work or finished unseen, and the last `finished` of the rest.
- */
-export function listed(rows: ActivityRow[], finished = FINISHED_LISTED): ActivityRow[] {
-  const done = rows.filter((row) => row.state === "done");
-  return [...rows.filter((row) => row.state !== "done"), ...done.slice(0, finished)];
 }
 
 /** Who a new chat is with: an agent, or Sawyer (null). */

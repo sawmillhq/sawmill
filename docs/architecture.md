@@ -123,7 +123,8 @@ classDiagram
 | Person | `people/<id>/` (profile, picture, favorites), and the author and `Person-Id` of each commit; the device's person in `settings.json` | `docsync::people`, `docsync::Person`, `person.rs`, `people.rs`, `People.tsx` |
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
-| Chat | `.docsync/chats/`, device only | `chat.rs`, `chat.ts` |
+| Chat | `.docsync/chats/`, device only; one of no task says when it was marked done | `chat.rs`, `chat/done.rs`, `chat.ts` |
+| Work, as the sidebar lists it | worked out from the tasks, the chats and the answers being written: a row for each task and each chat of none, under its agent, or under "Done" | `activity.ts`, `allWork.ts`, `agentWork.ts` |
 | AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
 
 The file format, its version and the merge rules are in
@@ -180,7 +181,7 @@ flowchart LR
   page and the panes, with
   hooks beside it for what stands on its own (`workspaceLists.ts`,
   `workspaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
-  one `Place` (`history.ts`: a page, an agent, the Inbox, All work, a
+  one `Place` (`history.ts`: a page, an agent, the Inbox, what's done, a
   conversation), in tabs (`tabs.ts`), each with its own back and forward;
   `mainPlace.ts` holds it and the moves that change it, and
   `WindowDialogs.tsx` the dialogs over the workspace (search, Settings,
@@ -330,7 +331,10 @@ sequenceDiagram
 An Inbox item's conversation (`ItemChat`, in the item) asks the same way,
 through the same `answers`; a new chat's first question carries the item's id.
 A chat with an agent can be put on a task afterwards (`chat_join_task`,
-`chat/join.rs`).
+`chat/join.rs`). A chat of no task is marked done by the person
+(`chat_done`, `chat/done.rs`) or by its agent: `finish` without a task
+answers that the conversation is done, and `chat::ask` keeps that with
+the chat when the answer ends. Asking in it again clears it.
 `show_page` is the one tool that reaches the window: the server writes
 `.docsync/show.json`, the app's watcher takes it and emits `show-page`.
 Answering an Inbox item (`inbox_answer`) writes the answer on the item,

@@ -1,8 +1,12 @@
 /* ---- agents in the sidebar and an agent's page (AgentPage.tsx) ------------- */
 
-/* Rows like the pages', lined up with them. */
-.agents .tree-row {
-  padding-left: 22px;
+/*
+ * Sawyer and the agents are Work's top level (AgentWork.tsx): their icons line
+ * up with the Inbox's and the section headers', and so does "New agent".
+ */
+.agents .tree-row,
+.agents .tree-new {
+  padding-left: 8px;
 }
 
 /* Without an icon of its own, the robot, in the accent colour. */

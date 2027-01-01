@@ -328,7 +328,8 @@ pub fn step(
             changed: true,
             ..only("Took an item out of the Inbox")
         },
-        // Its task: the steps it planned, and its own step done.
+        // Its task: the steps it planned, and its own step done, or
+        // without a task the conversation.
         "plan" => Step {
             what: input["title"].as_str().map(str::to_string),
             changed: true,
@@ -337,6 +338,10 @@ pub fn step(
             } else {
                 "Planned the steps left"
             })
+        },
+        "finish" if result["done"] == "conversation" => Step {
+            what: input["result"].as_str().map(shortened),
+            ..only("Marked this conversation as done")
         },
         "finish" => Step {
             what: input["result"].as_str().map(shortened),

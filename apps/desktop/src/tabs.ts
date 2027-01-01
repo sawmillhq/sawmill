@@ -182,8 +182,8 @@ export function isPlace(v: unknown): v is Place {
       return item === null || (!!item && isString(item.agent) && isString(item.id));
     }
     case "activity": // What was in the sidebar's Activity, and
-    case "done": // its "Done tasks", are in "All work" now (`asPlace`)
-    case "all":
+    case "all": // in "All work", is under its agent now, or in "Done" (`asPlace`)
+    case "done":
     case "schedules": // "Scheduled" is gone: the Inbox, which says what starts next (`asPlace`)
       return true;
     case "new":
@@ -198,7 +198,7 @@ export function isPlace(v: unknown): v is Place {
 /** A place read back, without the workspace one kept before said it was in: they compare as they're written. */
 function asPlace(place: Place): Place {
   if (place.kind === "inbox") return { kind: "inbox", item: place.item && { agent: place.item.agent, id: place.item.id } };
-  if (["activity", "done"].includes(place.kind)) return { kind: "all" };
+  if (["activity", "all"].includes(place.kind)) return { kind: "done" };
   if ((place.kind as string) === "schedules") return { kind: "inbox", item: null };
   const { space: _, ...rest } = place as Place & { space?: unknown };
   return rest as Place;
@@ -207,7 +207,7 @@ function asPlace(place: Place): Place {
 /**
  * Whether a place kept when every workspace shared the tabs is in
  * `workspace`: then it said which (`space`). One of no workspace in
- * particular (All work, a new tab) is in every one.
+ * particular (what's done, a new tab) is in every one.
  */
 function placeIn(place: Place, workspace: string): boolean {
   const kept = place as Place & { space?: unknown; item?: { space?: unknown } | null };

@@ -15,7 +15,7 @@ const step = (id: string, agent: string | null, more: Partial<TaskStep> = {}): T
   ...more,
 });
 const task = (...steps: TaskStep[]): TaskSummary => ({ id: "t", title: "Ep. 42", made: 1, done: null, steps });
-const chat = (id: string, on: string, state: ActivityRow["state"] = "done", failed = false): ActivityRow => ({
+const chat = (id: string, on: string, state: ActivityRow["state"] = "idle", failed = false): ActivityRow => ({
   id,
   title: `Chat ${id}`,
   asked: 1,
@@ -32,9 +32,9 @@ test("where a step stands follows from whether it's done and its conversations",
   expect(stepState(edit, [chat("1", "edit")])).toEqual({ state: "open", text: "Not done yet" });
   expect(stepState(edit, [chat("2", "edit", "working"), chat("1", "edit")]).state).toBe("working");
   expect(stepState(edit, [chat("2", "edit", "working"), chat("1", "edit", "waiting")]).state).toBe("waiting");
-  expect(stepState(edit, [chat("1", "edit", "done", true)]).state).toBe("stuck");
+  expect(stepState(edit, [chat("1", "edit", "idle", true)]).state).toBe("stuck");
   expect(stepState(step("edit", "cutter", { done: 5, result: "Rough cut ready" }), [])).toEqual({ state: "done", text: "Done: Rough cut ready" });
-  expect(stepState(step("edit", "cutter", { skipped: 5 }), [chat("1", "edit", "done", true)]).state).toBe("skipped");
+  expect(stepState(step("edit", "cutter", { skipped: 5 }), [chat("1", "edit", "idle", true)]).state).toBe("skipped");
   expect([...chatsByStep([chat("1", "edit"), chat("2", "record"), chat("3", "edit")]).get("edit")!.map((c) => c.id)]).toEqual(["1", "3"]);
 });
 

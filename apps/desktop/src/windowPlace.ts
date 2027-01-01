@@ -71,36 +71,45 @@ function keepLastWorkspace(workspace: string) {
 // Named from when it held whole spaces (as workspaces were called), each one below the other in the sidebar.
 const COLLAPSED_KEY = "sawmill.collapsedSpaces";
 
-/** The folders whose pages are hidden in the sidebar, by id. */
-function readCollapsed(): Set<string> {
+/** Where it's kept whose work is folded away in Work's sidebar: agents by id, Sawyer as "". */
+const FOLDED_AGENTS_KEY = "sawmill.foldedAgents";
+
+/** What's folded away in the sidebar, by id, as kept under `key`. */
+function readCollapsed(key: string): Set<string> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     return new Set(Array.isArray(saved) ? saved.filter((s) => typeof s === "string") : []);
   } catch {
     return new Set();
   }
 }
 
-function keepCollapsed(folders: Set<string>) {
+function keepCollapsed(key: string, ids: Set<string>) {
   try {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...folders]));
+    localStorage.setItem(key, JSON.stringify([...ids]));
   } catch {
-    // Not kept: every tree shows next time.
+    // Not kept: everything shows next time.
   }
 }
 
-/** The folders whose pages are hidden: `toggle` hides or shows one's and keeps that. */
-export function useCollapsedFolders() {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = (folder: string) =>
+/** What's folded away, kept under `key`: `toggle` hides or shows one's and keeps that. */
+function useCollapsed(key: string) {
+  const [collapsed, setCollapsed] = useState(() => readCollapsed(key));
+  const toggle = (id: string) =>
     setCollapsed((now) => {
       const next = new Set(now);
-      if (!next.delete(folder)) next.add(folder);
-      keepCollapsed(next);
+      if (!next.delete(id)) next.add(id);
+      keepCollapsed(key, next);
       return next;
     });
   return { collapsed, toggle };
 }
+
+/** The folders whose pages are hidden, by id. */
+export const useCollapsedFolders = () => useCollapsed(COLLAPSED_KEY);
+
+/** Whose work is folded away in Work's sidebar: agents by id, Sawyer as "". */
+export const useFoldedAgents = () => useCollapsed(FOLDED_AGENTS_KEY);
 
 /**
  * Start where the app was left (`start`: what its selected tab showed,

@@ -67,6 +67,27 @@ The order: skills and schedules first (#526), since it only moves things;
 then work by agent and "Done" (#314); then snooze. Each is useful without
 the next.
 
+Settled while building work by agent and "Done" (#314):
+
+- **Done is said, never guessed.** A conversation of no task is done when
+  a person marks it or its agent calls `finish`, which until now only
+  finished a task's step. An answer that ended is not done, so a chat
+  stays under its agent until someone says so.
+- **What an agent finished by itself is counted on "Done"** until it is
+  looked at. Keeping it under the agent until then would bring back the
+  row that leaves when it is opened.
+- **Sawyer has a list of its own,** first, though it is not one of the
+  workspace's agents: its conversations need a place, and it is who most
+  chats start with.
+- **A task is under the agent it started with,** also when other agents
+  have steps in it.
+- **"Show all" and "All work" are gone.** What isn't done is under its
+  agent, with "Show more" for a long list, and "Done" has the rest with
+  a search. A task without a conversation on this device, which only
+  "All work" listed, is now under its agent.
+- **Saying more in a done task opens it again,** as a new conversation
+  in it already did, so anything continued is back with its agent.
+
 ## 2026-12-27: Ongoing has one row per piece of work, and a task opens on its current step
 
 Activity held tasks and chats in one list (2026-12-14), with a task's
