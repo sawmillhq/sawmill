@@ -240,7 +240,7 @@ follows in this order, each useful without the next.
       a conversation is about stays in the message box until it's taken
       out, where today it follows the page in the other pane.
 - [x] **Tabs**, one row for both modes, each with its own history (#350).
-- [x] **Skills and schedules on the agent's page.** (#526) The first of
+- [x] **Skills and schedules on the agent's page.** (#526, PR #527) The first of
       three steps that arrange Work by agent, as T3 Code arranges its
       threads by project
       ([decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)).
