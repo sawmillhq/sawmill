@@ -3,11 +3,11 @@
 // folded), and what it asks, to answer right there (InboxView.tsx). The
 // blocks and the decision are drawn the same in the item opened.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, MessageSquare } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import type { AgentSummary, InboxItem } from "./api.ts";
 import { answerHtml } from "./chat.ts";
 import { AgentIcon } from "./IconPicker.tsx";
-import { type Decision, type Chosen, blockOf, decisionOf, isAnswer, isChoice, itemWhen, wasUpdated } from "./inbox.ts";
+import { type Decision, type Chosen, answerNow, blockOf, decisionOf, isAnswer, isChoice, itemWhen, wasUpdated } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
 import { WorkspaceContext } from "./workspace.ts";
 
@@ -25,11 +25,9 @@ export function Card({
   onOpen,
   onPick,
   onAnswer,
-  onChat,
   onDone,
   onOpenLink,
   task,
-  hasChat,
 }: {
   item: InboxItem;
   from: From;
@@ -37,14 +35,11 @@ export function Card({
   task?: string;
   /** What's chosen in its decision. */
   chosen: Chosen;
-  /** It has a chat already, which "Chat" opens again. */
-  hasChat: boolean;
   /** The keyboard is on it. */
   focused: boolean;
   onOpen: () => void;
   onPick: (pick: Chosen) => void;
   onAnswer: (pick: Chosen) => void;
-  onChat: () => void;
   onDone: () => void;
   onOpenLink: (href: string) => void;
 }) {
@@ -101,8 +96,6 @@ export function Card({
             to={name}
             onPick={onPick}
             onAnswer={onAnswer}
-            onChat={onChat}
-            hasChat={hasChat}
           />
         )}
       </div>
@@ -168,34 +161,30 @@ export function BlockView({ block: raw, onOpenLink }: { block: unknown; onOpenLi
 /**
  * The one thing an item asks. Several options are one to choose, or boxes
  * to tick where several can be chosen, with `chosen` chosen: what its
- * agent recommends, until the person chooses. Where the agent offers it,
- * "Other" is one more, with a line to answer in their own words. "Send"
- * sends it. One option alone is a button, something to agree to, and a
- * click answers. The answer goes to the agent `to`. As a `card` it's part
- * of the item's card in the list, with a quiet button to chat with the
- * agent instead, or to go back to the chat about it (`hasChat`).
+ * agent recommends, until the person chooses. "Other" is always one more,
+ * with a box to answer in their own words. "Send" sends it. One option
+ * alone is a button, something to agree to, and a click answers; what's
+ * typed in the box goes in its place. The answer goes to the agent `to`.
+ * As a `card` it's part of the item's card in the list.
  */
 export function DecisionView({
   decision,
   chosen,
   to,
   card,
-  hasChat,
   onPick,
   onAnswer,
-  onChat,
 }: {
   decision: Decision;
   chosen: Chosen;
   to: string;
   card?: boolean;
-  hasChat?: boolean;
   onPick: (pick: Chosen) => void;
   onAnswer: (pick: Chosen) => void;
-  onChat?: () => void;
 }) {
   const name = useId();
   const { options, multiple } = decision;
+  const choice = isChoice(decision);
   const pick = (label: string, on: boolean) =>
     onPick(
       multiple
@@ -205,20 +194,51 @@ export function DecisionView({
   // "Other" chosen, with what's typed; where only one can be chosen, in place of an option.
   const other = (text: string | undefined) =>
     onPick(text === undefined ? { options: chosen.options } : { options: multiple ? chosen.options : [], other: text });
-  // Choosing "Other" puts the keyboard in its line.
-  const otherField = useRef<HTMLInputElement>(null);
+  // Choosing "Other" puts the keyboard in its box.
+  const otherField = useRef<HTMLTextAreaElement>(null);
   const otherChosen = chosen.other !== undefined;
   const wasChosen = useRef(otherChosen);
   useEffect(() => {
     if (otherChosen && !wasChosen.current) otherField.current?.focus();
     wasChosen.current = otherChosen;
   }, [otherChosen]);
+  // As tall as what's typed, up to a limit (styles/inbox.css).
+  useLayoutEffect(() => {
+    const el = otherField.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [chosen.other]);
+  const typed = !!chosen.other?.trim();
+  const otherBox = (
+    <textarea
+      ref={otherField}
+      className="input"
+      rows={2}
+      placeholder={choice ? "Other: say it in your own words…" : "Or say it in your own words…"}
+      aria-label="Other, in your own words"
+      value={chosen.other ?? ""}
+      onChange={(e) => other(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        // Enter sends what's typed here; with Shift it's a new line.
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (typed) onAnswer(chosen);
+        } else if (e.key === "Escape") {
+          // Left empty, it isn't chosen.
+          if (!typed) other(undefined);
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
   const enter = keysLabel("enter");
   const Question = card ? "h3" : "h2";
   return (
     <section className="inbox-decision" aria-label="Your answer">
       <Question className="inbox-question">{decision.question}</Question>
-      {isChoice(decision) && (
+      {choice ? (
         <div className="inbox-options" role={multiple ? "group" : "radiogroup"} aria-label={decision.question}>
           {options.map((option) => (
             <label key={option.label} className="check">
@@ -235,55 +255,37 @@ export function DecisionView({
               </span>
             </label>
           ))}
-          {decision.other && (
-            <div className="check inbox-other">
-              <input
-                type={multiple ? "checkbox" : "radio"}
-                name={name}
-                aria-label="Other"
-                checked={otherChosen}
-                onChange={(e) => other(e.target.checked ? (chosen.other ?? "") : undefined)}
-              />
-              <input
-                ref={otherField}
-                className="input"
-                placeholder="Other: say it in your own words…"
-                aria-label="Other, in your own words"
-                value={chosen.other ?? ""}
-                onChange={(e) => other(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing && isAnswer(chosen)) {
-                    e.preventDefault();
-                    onAnswer(chosen);
-                  } else if (e.key === "Escape") e.currentTarget.blur();
-                }}
-              />
-            </div>
-          )}
+          <div className="check inbox-other">
+            <input
+              type={multiple ? "checkbox" : "radio"}
+              name={name}
+              aria-label="Other"
+              checked={otherChosen}
+              onChange={(e) => other(e.target.checked ? (chosen.other ?? "") : undefined)}
+            />
+            {otherBox}
+          </div>
         </div>
+      ) : (
+        <div className="inbox-other">{otherBox}</div>
       )}
       <div className="inbox-actions">
-        {!isChoice(decision) ? (
+        {choice || typed ? (
+          // Quiet: with several cards, "Send all" below them is the main button.
+          <button className="button small" title={`Send (${enter})`} disabled={!isAnswer(chosen)} onClick={() => onAnswer(chosen)}>
+            {choice ? "Send" : "Send your answer"}
+          </button>
+        ) : (
           <>
-            <button className="button primary" title={`${options[0].label} (${enter})`} onClick={() => onAnswer({ options: [options[0].label] })}>
+            <button
+              className="button primary"
+              title={`${options[0].label} (${enter})`}
+              onClick={() => onAnswer(answerNow(decision, chosen))}
+            >
               {options[0].label}
             </button>
             {options[0].detail && <span className="muted">{options[0].detail}</span>}
           </>
-        ) : (
-          // Quiet: with several cards, "Send all" below them is the main button.
-          <button className="button small" title={`Send (${enter})`} disabled={!isAnswer(chosen)} onClick={() => onAnswer(chosen)}>
-            Send
-          </button>
-        )}
-        {onChat && (
-          <button
-            className="link inbox-chat"
-            title={hasChat ? `Back to your chat with ${to} about it, in the item (C)` : `When none of this will do: write to ${to} about it, in the item (C)`}
-            onClick={onChat}
-          >
-            <MessageSquare size={14} aria-hidden /> {hasChat ? "Back to the chat" : "Chat"}
-          </button>
         )}
       </div>
       {/* Said once, in the item: a list of cards doesn't repeat it. */}

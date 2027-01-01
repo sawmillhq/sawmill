@@ -84,7 +84,7 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
         "options": [{ "label": "Anna", "recommended": true }, { "label": "Tom", "recommended": false }],
         "multiple": true,
     });
-    agent.ask("report", asks.clone());
+    agent.ask("report", asks);
     assert_eq!(
         ws.read_item(&email, id).unwrap().decision,
         Some(json!({
@@ -93,14 +93,6 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
             "multiple": true,
         }))
     );
-    // With “Other”, for an answer in their own words.
-    asks["decision"] = json!({
-        "question": "Which day?",
-        "options": [{ "label": "Monday" }, { "label": "Tuesday" }],
-        "other": true,
-    });
-    agent.ask("report", asks);
-    assert_eq!(ws.read_item(&email, id).unwrap().decision.unwrap()["other"], true);
     agent.ask("report", later.clone());
     assert_eq!(ws.read_item(&email, id).unwrap().decision, None);
 

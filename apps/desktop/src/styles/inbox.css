@@ -415,6 +415,7 @@
 .inbox-options {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
   gap: 6px;
 }
 
@@ -423,18 +424,23 @@
   margin-top: 4px;
 }
 
-/* "Other": its choice beside the line it's typed in. */
-.inbox-options .inbox-other {
-  align-items: center;
+/* "Other": its choice beside the box it's typed in, which takes the width
+   and grows with what's typed (InboxCard.tsx). */
+.inbox-other {
+  display: flex;
+  align-self: stretch;
   cursor: default;
 }
 
 .inbox-options .inbox-other input {
-  margin-top: 0;
+  margin-top: 8px;
 }
 
-.inbox-other .input {
-  max-width: 420px;
+.inbox-other textarea {
+  max-height: 240px;
+  color: inherit;
+  font: inherit;
+  resize: none;
 }
 
 /* The one its agent would choose: in green, as what's fine to go with. */
@@ -452,19 +458,11 @@
   margin-left: 8px;
 }
 
-/* What sends it (or the one thing to agree to, with what's said of it),
-   and beside it, quietly, a chat for when none of it will do. */
+/* What sends it (or the one thing to agree to, with what's said of it). */
 .inbox-actions {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.inbox-chat {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
 }
 
 /* A few numbers to see at a glance. */

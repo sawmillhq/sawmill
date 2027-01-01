@@ -601,10 +601,11 @@ In the window (decided on 2026-12-10):
   which stays free for a document). One at a time, ← and → walk the items
   while one is open.
 - **The conversation about an item is part of the item.** Under its
-  report and its decision is a message box: when no option will do, what
-  is written there goes to its agent, and the conversation carries on
-  right there. "Chat" on a card shows that item one at a time with the
-  keyboard in the box, until the list is back. The item's chat is an
+  report and its decision is a message box: to ask something before
+  answering, what is written there goes to its agent, and the conversation
+  carries on right there. A card has no button for it: when no option will
+  do, "Other" takes an answer in the person's own words (2027-01-01). The
+  item's chat is an
   ordinary chat on the item's task, which the item opens in full.
 - **The Inbox helps it get shorter.** The app counts how a person answers
   each kind of thing an agent asks. After a run of answers that changed

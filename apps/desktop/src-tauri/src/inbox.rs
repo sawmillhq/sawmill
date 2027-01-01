@@ -149,8 +149,7 @@ pub async fn inbox_done(
 }
 
 /// What a person answers an item with: its id, the options they chose,
-/// by their labels, and what they wrote under “Other”, where the item
-/// offers it.
+/// by their labels, and what they wrote under “Other”.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Given {
     pub id: String,
@@ -196,9 +195,6 @@ pub fn answer(
         .filter(|label| options.iter().any(|chosen| chosen == label))
         .collect();
     let other = other.map(str::trim).filter(|other| !other.is_empty());
-    if other.is_some() && decision["other"] != true {
-        return Err("This item asks you to choose one of its options.".into());
-    }
     if other.is_some_and(|other| other.chars().count() > MAX_OTHER) {
         return Err(format!(
             "An answer in your own words is at most {MAX_OTHER} characters."
@@ -527,17 +523,14 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_in_the_persons_own_words_goes_only_where_the_item_offers_it() {
+    fn an_answer_can_always_be_in_the_persons_own_words() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let (coach, id) = asking(&ws);
-        assert!(answer(&ws, &coach, &id, &[], Some("Neither: open with the joke")).is_err());
-
+        let (coach, _) = asking(&ws);
         let mut asks = report("date", "Date for the call");
         asks.decision = Some(json!({
             "question": "Which day?",
             "options": [{ "label": "Monday" }, { "label": "Tuesday" }],
-            "other": true,
         }));
         let date = ws.report(&coach, &asks, 100).unwrap().id;
         // One answer, where it asks for one: an option or their own words, not both.
@@ -560,7 +553,6 @@ mod tests {
             "question": "Which extras?",
             "options": [{ "label": "Chapters" }, { "label": "Captions" }],
             "multiple": true,
-            "other": true,
         }));
         let extras = ws.report(&coach, &asks, 100).unwrap().id;
         let prompt = answer(

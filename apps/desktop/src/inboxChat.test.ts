@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
-// The conversation about an Inbox item, in the item: "Chat" on a card shows
-// the item alone with its message box, what's written there goes to its
-// agent on the item's task, the answer shows in the item, and the list
-// comes back as the person had it.
+// An Inbox item's answer in the person's own words, typed on its card, and
+// the conversation about it, in the item opened: what's written there goes
+// to its agent on the item's task, and the answer shows in the item.
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { act, createElement, useState } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AgentSummary, InboxItem } from "./api.ts";
-import { type ItemRef, inboxLayout } from "./inbox.ts";
+import { type ItemAnswer, type ItemRef, inboxLayout } from "./inbox.ts";
 import { InboxView } from "./InboxView.tsx";
 import { WorkspaceContext } from "./workspace.ts";
 
@@ -33,11 +32,14 @@ const ITEMS = [item("reply", "Reply to the landlord", { task: "t1", step: "s1" }
 
 /** What was asked of the agent. */
 let asked: Record<string, unknown>[] = [];
+/** The answers sent. */
+let answered: ItemAnswer[] = [];
 let root: Root;
 beforeEach(() => {
   localStorage.clear();
   inboxLayout.set("list");
   asked = [];
+  answered = [];
   mockIPC((cmd, args) => {
     if (cmd === "chat_ask") {
       const { onProgress: _, workspace: __, ...rest } = args as Record<string, unknown>;
@@ -69,7 +71,7 @@ function Inbox() {
       open,
       onOpen: setOpen,
       onDone: () => {},
-      onAnswer: () => {},
+      onAnswer: (given: ItemAnswer[]) => void answered.push(...given),
       chatOf: () => null,
       onOpenChat: () => {},
       onBeforeAsk: async () => {},
@@ -85,25 +87,49 @@ function Inbox() {
 const box = () => document.querySelector<HTMLTextAreaElement>("textarea[aria-label='Write to Mail']");
 const steps = () => document.querySelector(".inbox-steps")?.textContent;
 
-it("chats about an item in the item, shown one at a time until the list is back", async () => {
+/** Type `text` in a text box. */
+const type = (into: HTMLTextAreaElement, text: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(into, text);
+    into.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+it("answers on the card in the person's own words, in place of the one option", async () => {
+  await act(async () => root.render(createElement(Inbox)));
+  const card = document.querySelector(".inbox-card")!;
+  const other = card.querySelector<HTMLTextAreaElement>(".inbox-other textarea")!;
+  const button = () => card.querySelector<HTMLButtonElement>(".inbox-actions button")!;
+  const enter = (shiftKey = false) =>
+    act(async () => void other.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey, bubbles: true, cancelable: true })));
+  expect(button().textContent).toBe("Send");
+  // Enter in the empty box doesn't agree to the option.
+  await enter();
+  expect(answered).toEqual([]);
+
+  await type(other, "Say Friday instead\nand keep it short");
+  expect(button().textContent).toBe("Send your answer");
+  await enter(true);
+  expect(answered).toEqual([]);
+  await enter();
+  expect(answered).toMatchObject([{ id: "reply", options: [], other: "Say Friday instead\nand keep it short" }]);
+
+  await type(other, "");
+  await act(async () => button().click());
+  expect(answered[1]).toMatchObject({ id: "reply", options: ["Send"] });
+  expect(answered[1].other).toBeUndefined();
+});
+
+it("holds the conversation about an item in the item opened", async () => {
   await act(async () => root.render(createElement(Inbox)));
   expect(document.querySelectorAll(".inbox-list .inbox-card")).toHaveLength(2);
   expect(box()).toBeNull();
 
-  // "Chat" on the first card: that item alone, with the keyboard in its message box.
-  const chat = document.querySelector<HTMLButtonElement>(".inbox-card .inbox-chat");
-  await act(async () => chat!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>(".inbox-card .inbox-row")!.click());
   expect(document.querySelector(".inbox-list")).toBeNull();
   expect(document.querySelector(".page-title")?.textContent).toBe("Reply to the landlord");
-  expect(steps()).toBe("1 of 2");
-  expect(document.activeElement).toBe(box());
 
   // What's written goes to its agent, about the item and on its task; the answer shows in the item.
-  const write = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-  await act(async () => {
-    write.call(box(), "Say Friday instead");
-    box()!.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await type(box()!, "Say Friday instead");
   await act(async () => box()!.form!.requestSubmit());
   await vi.waitFor(() => expect(document.querySelector(".inbox-talk .chat-answer")?.textContent).toContain("Friday it is."));
   expect(asked).toEqual([
@@ -111,15 +137,9 @@ it("chats about an item in the item, shown one at a time until the list is back"
   ]);
   expect(document.querySelector(".inbox-talk .chat-question")?.textContent).toBe("Say Friday instead");
 
-  // Away from the box, the arrows walk the items, and the next one's box leaves the keyboard where it was.
-  box()!.blur();
-  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })));
-  expect(steps()).toBe("2 of 2");
-  expect(document.activeElement).not.toBe(box());
-  // Esc: the list, as the person had it.
+  // Esc: the list again.
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(document.querySelectorAll(".inbox-list .inbox-card")).toHaveLength(2);
-  expect(inboxLayout.get()).toBe("list");
 });
 
 it("keeps one at a time when that's how the person has it, and steps to the next item's own conversation", async () => {
