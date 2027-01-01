@@ -7,6 +7,20 @@ under "What's New…", and the Release workflow puts a version's section in
 its GitHub release. How to write it: .agents/skills/release/SKILL.md.
 -->
 
+## 0.13.0 — 1 January 2027
+
+- **Diagrams and math in pages.** A Mermaid code block shows as its diagram, and `$…$` and `$$…$$` as math. Switch between the drawing and its code, add a caption, or download it as a PNG. The slash menu has "Diagram", "Equation" and "Inline equation".
+- **People.** Everyone who edits a workspace has a profile there, with a picture, name and colour you set under Settings › Account. Settings › Workspace lists the people and the agents. On a second device, choose yourself under "On another device?" there, so you're one person everywhere.
+- **Ongoing.** It replaces Activity in Work, with one row per task or loose chat, and what waits for you first. "Show all" lists every one, with a search in their titles.
+- **A task opens on its current step,** with that step's conversation in the main pane. The dots at the top take you to its other steps.
+- **Answer any Inbox item in your own words.** Every item that asks something now has "Other", with a text box. To chat about an item, open it and use its message box; the Chat button on cards and its C shortcut are gone.
+- **Claude Opus 5.6 and Sonnet 5.6.** Opus 5.6 is now suggested for chats and Sonnet 5.6 for writing. If you changed a model before, your choices stay; pick the new ones in Settings › AI.
+- In an agent's own table, a select column's menu sets which choices mean a row is finished.
+- Commands an agent runs one after another show as one line in the chat, which opens to show each.
+- A change to an agent now reaches the chats you already have with it.
+- Fixes for a page's menu cut off in Library, and for long lists at the top of a task's conversation.
+- Plus smaller improvements to style, wording, performance and security, and fixes.
+
 ## 0.12.0 — 21 December 2026
 
 - **Tasks with several steps.** An agent plans a task's steps, and you can add, rename, reorder, skip or reassign them in the task's view. "Start" hands an agent its step, and a conversation on the task shows the line of steps at the top.
