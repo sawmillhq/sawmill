@@ -47,6 +47,11 @@ Decided on 2026-12-14:
   task's chat. Since 2027-01-01 (#314) the rows are under their agent,
   and what is done is under "Done"
   ([Work is listed by agent](#work-is-listed-by-agent)).
+- **A task stays in one project, with its chats and a checklist of
+  milestones** (2027-01-02, #535; not built yet). A project is what an
+  agent was (#534). No step will be another agent's, so what this note
+  says of tasks that pass between agents holds only until then
+  ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
 - **A person's step isn't an Inbox item.** "Your turn: Record" shows on
   the task and on its row in the sidebar. The Inbox stays for what's
   answered in a click.
@@ -178,6 +183,8 @@ Work's sidebar lists the work under who it is with, one row for each task
 and each conversation that belongs to none, and what is done under one
 "Done" at the bottom. Decided on 2027-01-01 (#314,
 [decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)).
+The conversations with Sawyer are of no agent and come first, without a
+row over them, as the threads of no project do in T3 Code (2027-01-02).
 Before, "Ongoing" (2026-12-27, #505) was one list for all agents, which
 kept what had finished until it was looked at and then only the last few:
 a row went away because someone opened it.
@@ -185,8 +192,7 @@ a row went away because someone opened it.
 ```text
 | [ New chat           ] |
 | Inbox                4 |
-| * Sawyer               |
-|     Title ideas        |
+| * Title ideas          |
 | o Email             () |
 |     Triage, Mon 8:00 ! |
 |     Reply to Anna    ✓ |
@@ -207,15 +213,20 @@ a row went away because someone opened it.
 - **A row is under the agent the work is with.** A conversation's agent;
   a task's, the agent it started with: who its oldest conversation on
   this device is with, or else the first of its steps that is an
-  agent's. Sawyer has a list too, first, for its own conversations, one
-  that is making a new agent, and what was with an agent that is gone.
+  agent's.
+- **A conversation with Sawyer is of no agent.** It is at the top level,
+  over the agents, with Sawyer's sign where an agent has its icon, and
+  so are one that is making a new agent and what was with an agent that
+  is gone. Sawyer has no row: "New chat" starts a conversation, and the
+  agents' rows each start one with that agent. For a day (2027-01-01)
+  Sawyer had a row with a list under it, like an agent.
 - **Looking never moves a row.** What waits for a person or is stuck
   comes first, then what is at work, then the rest, the newest first,
   whether it was seen or not. A green tick and a bold title say an
   answer wasn't seen yet, and only they go away when it is.
 - **A list shows all that moves and the newest six of the rest,** then
-  "Show 3 more". An agent's work folds away under its row, which then
-  has the signs of it.
+  "Show 3 more", and so do the conversations with Sawyer. An agent's
+  work folds away under its row, which then has the signs of it.
 - **A task without a conversation on this device is listed too,**
   without a sign, since this device can't tell whether it is at work on
   another. Its open Inbox items are in the Inbox.
@@ -249,6 +260,15 @@ it leaves its agent's list for "Done", whoever it was with.
 - **There is no list of everything any more.** "Show all" and "All
   work" are gone: what isn't done is under its agent, all of it behind
   "Show more".
+- **What is done is cleared after the workspace's Keep time**
+  (2027-01-02), as the rest of what agents finished is
+  ([agents-design.md](agents-design.md#keeping-the-data-small)): a
+  conversation that long after it was done, and one whose task is gone
+  that long after its last answer, since the task was cleared or
+  deleted and its conversations would otherwise be back as chats of no
+  task. Each device clears its own conversations, which don't sync.
+  Cleared is gone, not in the Trash. A done task is cleared as before:
+  only one a schedule started.
 
 ### The task
 

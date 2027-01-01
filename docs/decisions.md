@@ -10,6 +10,37 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2027-01-02: Projects, and a task stays in one
+
+Looking at work by agent and "Done" (#314, PR #533): the top level of
+Work is a place for work, not a worker, and a piece of work has one
+place.
+
+Decided:
+
+- **The top level is called a project,** not an agent (#534). A project
+  is what an agent was: its skills, notes, settings and schedules, with
+  its chats and tasks under it. This takes back "An agent is one thing
+  with a name and a handle, not a project and an agent" (2027-01-01) as
+  far as the name goes.
+- **The chats with Sawyer are the chats of no project.** They are at the
+  top of the sidebar as rows of their own, and Sawyer has no row or list
+  (built in PR #533). This takes back "Sawyer has a list of its own"
+  below.
+- **A task stays in one project** and never moves to another (#535).
+- **No more tasks that several agents work on.** A task that passes
+  between agents has no one place to be listed. This takes back "Several agents on one piece
+  of work is what a task's steps are for" (2027-01-01).
+- **A task is a collection of chats and a checklist of milestones,** its
+  steps (#535).
+- **Moving a chat to a project** may come later, as a feature of its own.
+- **The Keep time clears done chats too** (built in PR #533): a chat that
+  long after it was done, and a cleared task's chats with it.
+
+The order: PR #533 gets Sawyer's chats on top and the clearing. Then the
+name (#534) and the task (#535), each with its questions settled first;
+then snooze.
+
 ## 2027-01-01: An agent's page has two tabs, and finished work is kept for one time
 
 With its skills on it (#526), an agent's page was long: skills, what it
@@ -78,7 +109,8 @@ Settled while building work by agent and "Done" (#314):
   row that leaves when it is opened.
 - **Sawyer has a list of its own,** first, though it is not one of the
   workspace's agents: its conversations need a place, and it is who most
-  chats start with.
+  chats start with. Taken back a day later (2027-01-02): its chats are
+  rows at the top, with no row of Sawyer's over them.
 - **A task is under the agent it started with,** also when other agents
   have steps in it.
 - **"Show all" and "All work" are gone.** What isn't done is under its

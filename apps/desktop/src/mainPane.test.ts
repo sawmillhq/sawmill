@@ -215,7 +215,7 @@ const openAgent = async () => {
   await vi.waitFor(() => expect(agentRow("Mail")).not.toBeNull());
   await click(agentRow("Mail"));
 };
-/** The rows of work that isn't done, under who each is with in Work's sidebar: Sawyer's, then each agent's. */
+/** The rows of work that isn't done, in Work's sidebar: the chats with Sawyer, then each agent's. */
 const ongoing = () => [...document.querySelectorAll<HTMLButtonElement>(".agents .work-row > button.row-button")];
 const workRow = (title: string) => ongoing().find((b) => b.textContent === title) ?? null;
 const openChat = async (title: string) => {
@@ -622,12 +622,12 @@ const atStep = () => document.querySelector(".task-dot-step.current .task-dot-ti
 const beside = () => document.querySelector("aside.chat:not([aria-hidden]):not(.chat-main)");
 const inTop = (text: string) => [...taskTop()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text) ?? null;
 
-it("lists a task under its agent as one row, and Sawyer's chats under Sawyer, and opens the task on its current step, its conversation in the main pane, with the other steps a click away", async () => {
+it("lists a task under its agent as one row, and the chats with Sawyer over the agents, and opens the task on its current step, its conversation in the main pane, with the other steps a click away", async () => {
   addEpisode();
   await start();
   await click(button("Work"));
   await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Plan the week", "Sort the mail", "Ep. 42"]));
-  expect([...document.querySelectorAll(".agents ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Sawyer's work", "Mail's work"]);
+  expect([...document.querySelectorAll(".agents ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work"]);
   await click(workRow("Ep. 42"));
   // Not the newest conversation's step, which is done, but the one still open.
   await showing("chat", "Work");
@@ -694,7 +694,7 @@ it("marks a chat as done from its title bar, which moves it to Done, until it's 
   const inBar = (text: string) => [...document.querySelectorAll<HTMLButtonElement>(".chat-main .titlebar button")].find((b) => b.textContent === text) ?? null;
   await vi.waitFor(() => expect(inBar("Mark as done")).not.toBeNull());
   await click(inBar("Mark as done"));
-  // It leaves Sawyer's list, and stays open.
+  // It leaves the sidebar's list, and stays open.
   await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Plan the week"]));
   await showing("chat", "Work");
   expect(inBar("Reopen")).not.toBeNull();

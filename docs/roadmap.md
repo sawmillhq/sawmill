@@ -255,8 +255,16 @@ follows in this order, each useful without the next.
       under it in the sidebar, and one "Done" at the bottom for what is
       finished, by a person or by the agent itself
       ([tasks-design.md](tasks-design.md#work-is-listed-by-agent)).
+      Sawyer's chats are on top, as chats of no agent, and the Keep time
+      clears done chats
+      ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
+- [ ] **Call the top level "projects".** (#534) A project is what an
+      agent was; the words people see change, not a workspace's files.
+- [ ] **A task stays in one project.** (#535) Its chats and a checklist
+      of milestones; no more steps by other agents.
 - [ ] **Snooze.** Put a piece of work away until a time; it comes back
       then, or sooner when it needs you.
+- [ ] **Move a chat to a project.** Later, if it's missed.
 
 ### Tasks
 

@@ -70,10 +70,10 @@ it("shows an agent in the sidebar without its skills, with a clock when one star
       root.render(createElement(AgentWork, { workspace, agents: [agent], pages, work: [], openAgent: null, openWork: null, onSelect: noop, onNew: noop, onChat: noop, actions })),
     );
   list(mail());
-  expect(text(".tree-title")).toEqual(["Sawyer", "Mail"]);
+  expect(text(".tree-title")).toEqual(["Mail"]);
   expect(document.querySelector(".tree-scheduled")).toBeNull();
   list(mail([daily]));
-  expect(text(".tree-title")).toEqual(["Sawyer", "Mail"]);
+  expect(text(".tree-title")).toEqual(["Mail"]);
   expect(document.querySelector(".tree-scheduled")?.getAttribute("aria-label")).toMatch(/^“Triage” starts next: (Today|Tomorrow) at 8:00, on this device$/);
 });
 

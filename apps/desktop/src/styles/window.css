@@ -1306,6 +1306,14 @@ button.tree-row.row-button {
   padding-left: 34px;
 }
 
+/*
+ * A chat with Sawyer is of no agent: at Work's top level, over the agents,
+ * with Sawyer's sign where an agent has its icon.
+ */
+.agents .loose-work .tree-row:is(.work-row, .work-more) {
+  padding-left: 8px;
+}
+
 /* "Show more", under an agent's work: quieter than a row of it. */
 .work-more {
   color: var(--muted);

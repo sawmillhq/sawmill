@@ -242,7 +242,7 @@ function Choices({
 
 /**
  * Which of a select column's choices finish a row, in an agent's own table:
- * rows with one are cleared after the agent's Keep time (docsync's keep.rs).
+ * rows with one are cleared after the workspace's Keep time (docsync's keep.rs).
  */
 function FinishedChoices({ column, onChange }: { column: Column; onChange: (finished: string[]) => void }) {
   const finished = column.finished;
@@ -257,7 +257,7 @@ function FinishedChoices({ column, onChange }: { column: Column; onChange: (fini
             role="menuitemcheckbox"
             aria-checked={on}
             className={"menu-item" + (on ? " selected" : "")}
-            title={`Rows set to ${option} are cleared after the agent's “Keep finished work” time`}
+            title={`Rows set to ${option} are cleared after the workspace's “Keep finished work” time`}
             onClick={() =>
               onChange(on ? finished.filter((f) => f !== option) : column.options.filter((o) => o === option || finished.includes(o)))
             }

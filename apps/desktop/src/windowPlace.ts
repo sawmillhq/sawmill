@@ -71,7 +71,7 @@ function keepLastWorkspace(workspace: string) {
 // Named from when it held whole spaces (as workspaces were called), each one below the other in the sidebar.
 const COLLAPSED_KEY = "sawmill.collapsedSpaces";
 
-/** Where it's kept whose work is folded away in Work's sidebar: agents by id, Sawyer as "". */
+/** Where it's kept whose work is folded away in Work's sidebar: agents by id. */
 const FOLDED_AGENTS_KEY = "sawmill.foldedAgents";
 
 /** What's folded away in the sidebar, by id, as kept under `key`. */
@@ -108,7 +108,7 @@ function useCollapsed(key: string) {
 /** The folders whose pages are hidden, by id. */
 export const useCollapsedFolders = () => useCollapsed(COLLAPSED_KEY);
 
-/** Whose work is folded away in Work's sidebar: agents by id, Sawyer as "". */
+/** Whose work is folded away in Work's sidebar: agents by id. */
 export const useFoldedAgents = () => useCollapsed(FOLDED_AGENTS_KEY);
 
 /**

@@ -1,7 +1,7 @@
 /* ---- agents in the sidebar and an agent's page (AgentPage.tsx) ------------- */
 
 /*
- * Sawyer and the agents are Work's top level (AgentWork.tsx): their icons line
+ * The chats with Sawyer and the agents are Work's top level (AgentWork.tsx): their icons line
  * up with the Inbox's and the section headers', and so does "New agent".
  */
 .agents .tree-row,

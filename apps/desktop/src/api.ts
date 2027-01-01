@@ -32,7 +32,7 @@ export interface PersonInfo {
   you: boolean;
 }
 
-/** How long a workspace keeps what its agents finished: run records, closed Inbox items, finished rows of their tables, the tasks their schedules made. */
+/** How long a workspace keeps what its agents finished: run records, closed Inbox items, finished rows of their tables, the tasks their schedules made, and on each device its done chats. */
 export type Keep = "7d" | "30d" | "90d" | "1y" | "always";
 
 export interface WorkspaceInfo {

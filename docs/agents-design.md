@@ -321,7 +321,10 @@ every file the workspace ever had. Deleting helps the first, never the second.
   window never makes a table an agent's. Past the Keep time the app clears
   ended run records, closed Inbox items, finished rows (from their last
   edit) and done tasks a schedule made with nothing of theirs left in the
-  Inbox; what has pages under it stays. Every device clears, after a sync
+  Inbox; what has pages under it stays. Since 2027-01-02 each device also
+  clears its own conversations that were done that long ago, and those
+  of a task that is gone ([tasks-design.md](tasks-design.md#done)): they
+  don't sync, so there is no commit for them. Every device clears, after a sync
   and at most once an hour, in a commit of its own ("Clear finished
   items") that the Trash leaves out. A row edited on one device while
   another cleared it comes back, as any deleted entity does
@@ -726,7 +729,8 @@ A run is one piece of work by an agent: a conversation, and what it changed.
   finished work" in its settings (`keep_finished` in `workspace.json`):
   for the last 7 days, 30 days, 90 days, a year, or never clear. It
   covers the agents' run records, closed Inbox items, the finished rows of
-  their queue tables and the done tasks a schedule made
+  their queue tables, the done tasks a schedule made and the
+  conversations that are done
   ([Keeping the data small](#keeping-the-data-small)). It syncs, so
   every device clears the same records. Without a choice it is 90 days. A
   record of a run that hasn't finished is never cleared; cancelling it

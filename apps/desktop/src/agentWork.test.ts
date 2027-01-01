@@ -108,7 +108,7 @@ const titles = () => rows().map((row) => row.textContent);
 const press = (target: Element | null | undefined) => act(() => (target as HTMLElement).click());
 const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent === label);
 
-test("the sidebar lists each agent with its work under it, which opens, folds away, and is marked done from its menu", async () => {
+test("the sidebar lists the chats with Sawyer, then each agent with its work under it, which opens, folds away, and is marked done from its menu", async () => {
   const tasks = [task("ep", "Ep. 42", [step("edit", "video")])];
   const chats = [
     chat("9", "Cut the teaser", 900, "video", { task: "ep", step: "edit" }),
@@ -121,8 +121,10 @@ test("the sidebar lists each agent with its work under it, which opens, folds aw
   const show = (openWork: string | null = null) =>
     act(() => root.render(createElement(AgentWork, { workspace, agents, pages: [], work, openAgent: null, openWork, onSelect, onNew, onChat, actions })));
   show();
-  // Sawyer first, then the agents by name; Mail's shows what's at work and its newest six.
-  expect([...document.querySelectorAll(".agents ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Sawyer's work", "Mail's work", "Video's work"]);
+  // The chats with Sawyer first, with no row over them, then the agents by name; Mail's shows what's at work and its newest six.
+  expect([...document.querySelectorAll(".agents ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work", "Video's work"]);
+  expect([...document.querySelectorAll(".agents .tree-row:not(.work-row) .tree-title")].map((t) => t.textContent)).toEqual(["Mail", "Video"]);
+  expect(document.querySelectorAll(".work-row .who-sawyer")).toHaveLength(1);
   expect(titles()).toEqual(["Title ideas", "Mail 2", "Mail 8", "Mail 7", "Mail 6", "Mail 5", "Mail 4", "Mail 3", "Ep. 42"]);
   expect(rows().map((row) => row.getAttribute("aria-label"))).toContain("Mail 2, at work");
   expect(document.querySelector(".work-more")).toBeNull();
@@ -146,13 +148,11 @@ test("the sidebar lists each agent with its work under it, which opens, folds aw
   await press(menuItem("Open in new tab"));
   expect(actions.openInNewTab).toHaveBeenCalledWith(expect.objectContaining({ key: "2" }));
 
-  // An agent's row opens its page, Sawyer's a chat with it, and each has a button for a new chat.
+  // An agent's row opens its page, and has a button for a new chat with it.
   await press([...document.querySelectorAll(".tree-title")].find((t) => t.textContent === "Mail"));
   expect(onSelect).toHaveBeenCalledWith("mail");
   await press(document.querySelector("button[aria-label='New chat with Video']"));
   expect(onChat).toHaveBeenLastCalledWith("video");
-  await press([...document.querySelectorAll(".tree-title")].find((t) => t.textContent === "Sawyer"));
-  expect(onChat).toHaveBeenLastCalledWith(null);
   await press([...document.querySelectorAll("button")].find((b) => b.textContent === "New agent"));
   expect(onNew).toHaveBeenCalled();
 

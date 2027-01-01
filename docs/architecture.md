@@ -115,7 +115,7 @@ classDiagram
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
 | Agent, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
 | An agent's secrets | their names in `agent.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `agents/secrets.rs`, `SecretSettings.tsx` |
-| Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it | `docsync::keep`, `worker.rs` |
+| Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
 | Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
 | Task | a page whose `meta.json` has `task`, with its steps (keyed by id); chats and Inbox items name it, and a chat can join one later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskSteps.ts`, `activity.ts` |
 | Inbox item, with its conversation | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
@@ -362,7 +362,8 @@ then asks its agent through the same `chat::ask`.
   channel: `Edited`, `FilesChanged`, `RemoteChanged`, `SyncNow`, `Focused`,
   `Shown`, `Stop`. It is the only one that commits on a timer and syncs,
   and after a sync, at most once an hour, it clears what agents finished
-  past the workspace's Keep time (`SyncEngine::clear_finished`), in a commit of its own.
+  past the workspace's Keep time (`SyncEngine::clear_finished`), in a commit of its own,
+  and this device's chats that were done that long ago (`chat::done::clear`).
 - **The sync lock** (`.git/docsync.lock`, a file lock) serialises
   everything that changes a workspace: the worker's commits and syncs, the
   window's writes and every MCP tool call, across processes. It isn't

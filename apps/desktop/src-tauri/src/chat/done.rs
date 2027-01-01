@@ -2,14 +2,17 @@
 //! (`docs/tasks-design.md`, "Done"): the person does from the window, and
 //! its agent with `finish` (`chat.rs`). Done, it's listed under "Done" in
 //! Work's sidebar, not with its agent. A task's conversation has no done of
-//! its own: the task says when it is.
+//! its own: the task says when it is. A conversation done longer ago than
+//! the workspace's Keep time is cleared, as the rest of what's finished is
+//! (`docsync::keep`), and so is one left behind by a task that's gone.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use docsync::Workspace;
 use tauri::State;
 
-use super::{Chat, check_id};
+use super::{Chat, ChatSummary, check_id};
 use crate::commands::{self, AppState, CmdResult};
 use crate::tasks;
 use crate::util::now_ms;
@@ -28,6 +31,29 @@ pub(crate) fn set(root: &Path, id: &str, done: bool) -> CmdResult<()> {
     Chat::change(root, id, |chat| chat.done = done.then(now_ms)).map_err(|e| e.to_string())
 }
 
+/// Clear the conversations of the workspace at `root` that finished longer
+/// ago than its Keep time, at `now` (seconds since the Unix epoch): how
+/// many. One that was done, since then. One whose task is gone, since its
+/// last answer: the task was cleared as finished, or deleted, and without
+/// this its conversations would be back under their agent as chats of no
+/// task. They're gone, not in the Trash, as the other finished work that's
+/// cleared. One asked in again isn't done any more, so none of those is at
+/// work.
+pub(crate) fn clear(root: &Path, now: i64) -> usize {
+    let ws = Workspace::new(root);
+    let keep = ws.keep();
+    let finished = |chat: &ChatSummary| {
+        let left = || chat.task.as_ref().filter(|task| ws.read_task(task).is_err());
+        chat.done
+            .or_else(|| left().map(|_| chat.answered.unwrap_or(chat.asked)))
+    };
+    super::list(root)
+        .into_iter()
+        .filter(|chat| finished(chat).is_some_and(|at| keep.expired((at / 1000) as i64, now)))
+        .filter(|chat| fs::remove_file(Chat::path(root, &chat.id)).is_ok())
+        .count()
+}
+
 /// The person marks chat `chat` done, or opens it again.
 #[tauri::command]
 pub async fn chat_done(
@@ -43,6 +69,7 @@ pub async fn chat_done(
 
 #[cfg(test)]
 mod tests {
+    use docsync::Workspace;
     use docsync::tasks::{By, Done, NewStep};
     use serde_json::json;
 
@@ -112,6 +139,41 @@ mod tests {
         set(root, "100", true).unwrap();
         go(&provider, root, "100", None, None);
         assert_eq!(done_of(root, "100"), None);
+    }
+
+    #[test]
+    fn a_chat_done_longer_ago_than_the_keep_time_is_cleared() {
+        let dir = workspace();
+        let root = dir.path();
+        let provider = Scripted::default();
+        for chat in ["100", "200"] {
+            go(&provider, root, chat, None, None);
+        }
+        set(root, "100", true).unwrap();
+        let day = 24 * 60 * 60;
+        let now = (now_ms() / 1000) as i64;
+        // Kept for 90 days, without a time of the workspace's own.
+        assert_eq!(clear(root, now + 89 * day), 0);
+        assert_eq!(clear(root, now + 91 * day), 1);
+        // The one that isn't done stays, however old.
+        let left = || -> Vec<String> { list(root).into_iter().map(|chat| chat.id).collect() };
+        assert_eq!(left(), ["200"]);
+
+        // A task's conversation stays while the task is there, and goes
+        // once the task is gone, that long after its last answer.
+        let ws = Workspace::new(root);
+        let email = ws.create_agent("Email", "").unwrap();
+        go(&provider, root, "300", Some(&email), None);
+        let on = join::join(&ws, "300", None, None).unwrap();
+        assert_eq!(clear(root, now + 91 * day), 0);
+        ws.delete_page(&on.task).unwrap();
+        assert_eq!(clear(root, now + 89 * day), 0);
+        assert_eq!(clear(root, now + 91 * day), 1);
+        assert_eq!(left(), ["200"]);
+
+        ws.set_keep(docsync::keep::Keep::Always).unwrap();
+        set(root, "200", true).unwrap();
+        assert_eq!(clear(root, now + 3650 * day), 0);
     }
 
     #[test]

@@ -1,13 +1,14 @@
 // Work's sidebar below the Inbox (product-design.md, "The sidebar";
-// tasks-design.md, "Work is listed by agent"): Sawyer and the workspace's
-// agents, by name, each with its work that isn't done under it, one row
-// for a task or a chat of none, and "New agent" after the last. An agent's
-// row opens its page, where its skills and their schedules are
-// (AgentSkills.tsx); its button starts a chat with it, and a clock says
-// when a skill of its starts by itself next. Its work folds away, and then
-// its row has the signs of it. "…" or a right-click opens an agent's menu
-// (pageRows.tsx) or a row of work's, which marks it done. What's done is
-// under "Done" (DoneView.tsx). The logic is in agentWork.ts.
+// tasks-design.md, "Work is listed by agent"): the chats with Sawyer that
+// aren't done, which are of no agent and so have no row over them, then
+// the workspace's agents, by name, each with its work that isn't done
+// under it, one row for a task or a chat of none, and "New agent" after
+// the last. An agent's row opens its page, where its skills and their
+// schedules are (AgentSkills.tsx); its button starts a chat with it, and a
+// clock says when a skill of its starts by itself next. Its work folds
+// away, and then its row has the signs of it. "…" or a right-click opens
+// an agent's menu (pageRows.tsx) or a row of work's, which marks it done.
+// What's done is under "Done" (DoneView.tsx). The logic is in agentWork.ts.
 import { useState } from "react";
 import { AppWindow, ChevronDown, ChevronRight, CircleCheck, Clock, Ellipsis, Plus, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { StateSign, StateSigns, stateLabel } from "./Activity.tsx";
@@ -50,10 +51,17 @@ interface AgentWorkProps {
   onSelect: (id: string) => void;
   /** Make a new agent. */
   onNew: () => void;
-  /** A new chat with an agent, or with Sawyer (null). */
-  onChat: (agent: string | null) => void;
+  /** A new chat with an agent. */
+  onChat: (agent: string) => void;
   actions: WorkActions;
 }
+
+/** Sawyer's sign, on a chat with it: the sparkles, as in the chat's picker. */
+const sawyer = (
+  <span className="tree-icon" aria-hidden>
+    <Sparkles className="who-sawyer" size={16} />
+  </span>
+);
 
 /** Its answer ended: it can be marked done or deleted. */
 const ended = (state: ActivityRow["state"]) => state === "idle" || state === "finished";
@@ -108,7 +116,7 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
   const named = [...agents].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const now = Date.now();
 
-  /** The rows of work under Sawyer (`agent` null) or an agent, and whether they show. */
+  /** The rows of work with Sawyer (`agent` null) or under an agent, and whether they show. */
   const under = (agent: AgentSummary | null) => {
     const id = agent?.id ?? "";
     const entries = byAgent.get(agent?.id ?? null) ?? [];
@@ -117,7 +125,8 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
     return { id, entries, open: !folded.collapsed.has(id), shown: all ? entries : listed, more, all };
   };
 
-  const workRow = (entry: WorkEntry) => {
+  /** A row of work; `loose`: with Sawyer, so with Sawyer's sign, where an agent's row has its icon. */
+  const workRow = (entry: WorkEntry, loose: boolean) => {
     const id = entry.task?.id ?? entry.chat!.id;
     const rowKey = `work\n${id}`;
     const on = openWork === id;
@@ -134,6 +143,7 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
             aria-current={on ? "page" : undefined}
             onClick={() => actions.open(entry)}
           >
+            {loose && sawyer}
             <span className={"tree-title" + (state === "finished" ? " activity-new-answer" : "")}>{title}</span>
             <StateSign state={state} />
           </button>
@@ -143,10 +153,10 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
     );
   };
 
-  /** What's under an agent's row: its work, and "Show more" when there's more of it that doesn't move. */
-  const workList = (name: string, { id, shown, more, all }: ReturnType<typeof under>) => (
-    <ul className="tree-level" aria-label={`${name}'s work`}>
-      {shown.map(workRow)}
+  /** A list of work, named `label`: its rows, and "Show more" when there's more of it that doesn't move. */
+  const workList = (label: string, { id, shown, more, all }: ReturnType<typeof under>, loose = false) => (
+    <ul className={"tree-level" + (loose ? " loose-work" : "")} aria-label={label}>
+      {shown.map((entry) => workRow(entry, loose))}
       {more.length > 0 && (
         <li>
           <button
@@ -160,6 +170,7 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
               })
             }
           >
+            {loose && <span className="tree-icon" aria-hidden />}
             <span className="tree-title">{all ? "Show less" : `Show ${more.length} more`}</span>
             {!all && <StateSigns states={more.map(entryState)} />}
           </button>
@@ -176,31 +187,12 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
       </button>
     );
 
-  const chatButton = (name: string, agent: string | null) => (
-    <button className="icon-button row-action" title={`New chat with ${name}`} aria-label={`New chat with ${name}`} onClick={() => onChat(agent)}>
-      <SquarePen size={14} />
-    </button>
-  );
-
   const sawyers = under(null);
   return (
-    <section className="agents" aria-label="Agents and their work">
+    <section className="agents" aria-label={`Chats with ${ASSISTANT}, and the agents with their work`}>
+      {/* Of no agent: no row over them, and "New chat" above the Inbox starts one. */}
+      {sawyers.entries.length > 0 && workList(`Chats with ${ASSISTANT}`, sawyers, true)}
       <ul className="tree-level">
-        <li>
-          {/* Sawyer has no page: its row starts a chat with it. */}
-          <div className="tree-row">
-            {fold(ASSISTANT, sawyers)}
-            <button className="row-button" title="The general assistant, works with any page" onClick={() => onChat(null)}>
-              <span className="tree-icon" aria-hidden>
-                <Sparkles className="who-sawyer" size={16} />
-              </span>
-              <span className="tree-title">{ASSISTANT}</span>
-            </button>
-            {!sawyers.open && <StateSigns states={sawyers.entries.map(entryState)} />}
-            {chatButton(ASSISTANT, null)}
-          </div>
-          {sawyers.open && sawyers.entries.length > 0 && workList(ASSISTANT, sawyers)}
-        </li>
         {named.map((agent) => {
           const its = under(agent);
           const shown = openAgent === agent.id;
@@ -230,14 +222,16 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
                 )}
                 {!its.open && <StateSigns states={its.entries.map(entryState)} />}
                 <RowAgentMenu rows={rows} rowKey={rowKey} agent={agent} />
-                {chatButton(agent.name, agent.id)}
+                <button className="icon-button row-action" title={`New chat with ${agent.name}`} aria-label={`New chat with ${agent.name}`} onClick={() => onChat(agent.id)}>
+                  <SquarePen size={14} />
+                </button>
                 {starts && (
                   <span className="tree-scheduled" role="img" title={starts} aria-label={starts}>
                     <Clock size={12} aria-hidden />
                   </span>
                 )}
               </div>
-              {its.open && its.entries.length > 0 && workList(agent.name, its)}
+              {its.open && its.entries.length > 0 && workList(`${agent.name}'s work`, its)}
             </li>
           );
         })}

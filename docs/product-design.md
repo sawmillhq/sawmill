@@ -268,13 +268,13 @@ In Work:
 | Search          | Script coach              | Ep. 42        [] x  |
 | [Work]  Library |                           |                     |
 | Inbox         4 | You: check the hook       | # Git worktrees     |
-| * Sawyer        |                           | explained           |
-|     Title ideas | Script coach: the first   |                     |
-| o Email         | line promises more than   | Hook                |
-|     Triage    ! | the video shows...        | Most developers     |
-| o Script coach  |                           | have never...       |
-|     Ep. 42    ~ | [Check the hook]          |                     |
-| + New agent     | [Tighten the intro]       |                     |
+| * Title ideas   |                           | explained           |
+| o Email         | Script coach: the first   |                     |
+|     Triage    ! | line promises more than   | Hook                |
+| o Script coach  | the video shows...        | Most developers     |
+|     Ep. 42    ~ |                           | have never...       |
+| + New agent     | [Check the hook]          |                     |
+|                 | [Tighten the intro]       |                     |
 |                 |                           |                     |
 | Done            | About: Ep. 42             |                     |
 | Trash    Synced | Ask Script coach...       |                     |
@@ -456,8 +456,10 @@ In Work:
   the switch.
 - **The agents, each with its work under it** (2027-01-01, #314): the
   top level of Work's list, without a header, as projects are in T3 Code.
-  Sawyer is first, then the workspace's agents by name, then "New
-  agent". Under each is its work that isn't done, one row for a task or
+  The conversations with Sawyer are first, as rows of their own with no
+  row over them (2027-01-02): they are of no agent, as threads of no
+  project are in T3 Code. Then the workspace's agents by name, then "New
+  agent". Under each agent is its work that isn't done, one row for a task or
   a conversation of none: what waits for a person first, then what is at
   work, then the rest, the newest first, six of them and "Show more". A
   green tick and a bold title say an answer wasn't seen yet; looking at
@@ -479,8 +481,7 @@ In Work:
   on Activity's row). It starts by choosing who to talk to: the agent talked to last is chosen
   already, or Sawyer when there is none
   ([Conversations](#conversations)). An agent's own row has a button
-  that starts one with that agent, and Sawyer's row starts one with
-  Sawyer. "New chat" was a row of its own first,
+  that starts one with that agent. "New chat" was a row of its own first,
   with the pictures of the agents talked to most beside it: a row for
   one action, between two places to go.
 - **Favorites** (2026-12-20): the agents' skills, and pages under them,
