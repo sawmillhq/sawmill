@@ -189,7 +189,7 @@ const shows = () =>
     ? "chat"
     : main()?.querySelector(".new-tab")
       ? "new tab"
-      : main()?.querySelector(".agent-page-home")
+      : main()?.querySelector(".agent-page")
         ? "agent"
         : main()?.textContent?.includes("Nothing in your Inbox") || main()?.querySelector(".inbox-list")
           ? "inbox"
@@ -218,7 +218,7 @@ const openChat = async (title: string) => {
   await click(workRow(title));
 };
 /** The title of the tab that shows. */
-const tabTitle = () => document.querySelector("[role='tab'][aria-selected='true']")?.textContent;
+const tabTitle = () => document.querySelector(".tab-strip [role='tab'][aria-selected='true']")?.textContent;
 const showing = (what: string, inMode: string) =>
   vi.waitFor(() => {
     expect(shows()).toBe(what);
@@ -415,7 +415,7 @@ it("opens the tabs kept when each place said its workspace, as they were", async
   );
   await act(async () => root.render(createElement("div", null, createElement(App), createElement(Dialogs))));
   await showing("chat", "Work");
-  const tabs = () => [...document.querySelectorAll<HTMLElement>("[role='tab']")];
+  const tabs = () => [...document.querySelectorAll<HTMLElement>(".tab-strip [role='tab']")];
   await vi.waitFor(() => expect(tabs().map((t) => t.textContent)).toEqual(["Notes", "Mail", "Plan the week"]));
   await click(tabs()[0]);
   await showing("page", "Library");
@@ -430,14 +430,14 @@ describe("moving the page to the Trash", () => {
     act(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", shiftKey: true, metaKey: isMac, ctrlKey: !isMac, bubbles: true }));
     });
-  const tabCount = () => document.querySelectorAll("[role='tab']").length;
+  const tabCount = () => document.querySelectorAll(".tab-strip [role='tab']").length;
 
   it("closes its tab, and shows the tab beside it", async () => {
     await start();
     await click(button("New tab"));
     await openAgent();
     await showing("agent", "Work");
-    await click(document.querySelectorAll<HTMLElement>("[role='tab']")[0]);
+    await click(document.querySelectorAll<HTMLElement>(".tab-strip [role='tab']")[0]);
     await showing("page", "Library");
     expect(tabCount()).toBe(2);
 
@@ -485,6 +485,28 @@ it("opens a skill from its agent's page, not the sidebar, and lists and makes th
   expect(mode()).toBe("Work");
   const trail = () => [...document.querySelectorAll(".breadcrumb .breadcrumb-title")].map((b) => b.textContent);
   await vi.waitFor(() => expect(trail()).toEqual(["Mail", "Triage", "Untitled"]));
+});
+
+it("shows an agent's page in two tabs: its skills and notes first, its settings in the other", async () => {
+  await start();
+  await openAgent();
+  await showing("agent", "Work");
+  const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>(".agent-tabs [role='tab']")].find((t) => t.textContent === name) ?? null;
+  /** The headings of the tab that shows. */
+  const headings = () => [...document.querySelectorAll(".agent-tab-panel:not([hidden]) h2")].map((h) => h.textContent);
+  expect(tab("Skills and notes")?.getAttribute("aria-selected")).toBe("true");
+  expect(headings()).toEqual(["Skills", "Notes"]);
+
+  await click(tab("Settings"));
+  expect(tab("Settings")?.getAttribute("aria-selected")).toBe("true");
+  expect(headings()).toEqual(["Finished work", "On this device", "Secrets"]);
+  // What's typed in the notes stays while the settings show: their editor isn't taken away.
+  expect(document.querySelector(".agent-tab-panel[hidden] .ProseMirror")).not.toBeNull();
+
+  // The arrows go from one tab to the other.
+  await act(async () => void tab("Settings")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+  expect(headings()).toEqual(["Skills", "Notes"]);
+  expect(document.activeElement).toBe(tab("Skills and notes"));
 });
 
 it("opens an agent's files beside its page, and the developer panel, in developer mode only", async () => {

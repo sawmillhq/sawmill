@@ -643,8 +643,10 @@ ask you to approve.
 It says in plain words what the agent may do: what it does alone, what it
 asks first and how the person answered, its connections, when it starts
 and where it runs, with its skills, its recent activity and the feedback
-it was given ([agents-design.md](agents-design.md#the-agent-page)). Its
-skills are a list there, each with when it starts by itself and "Run".
+it was given ([agents-design.md](agents-design.md#the-agent-page)). It
+has two tabs (2027-01-01, #528). "Skills and notes" is how it works: its
+skills as a list, each with when it starts by itself and "Run", then its
+notes. "Settings" has what it may use on this device and its secrets.
 
 ### Developer mode
 

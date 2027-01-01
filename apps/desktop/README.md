@@ -377,11 +377,12 @@ and only itself. "New agent", last in the picker, makes one: Sawyer asks
 what it should do, then writes its name, description and first skills in
 the workspace (`--agent new`), and from then on the chat is with the new
 agent. With an agent chosen, the picker also leads to its page
-(`src/AgentPage.tsx`), an overview where its name and icon are changed by
-hand and its notes edited, through the component pages use
-(`src/PageBody.tsx`). Its skills are pages, listed on its page with
-when each starts by itself and "Run" (`src/AgentSkills.tsx`),
-and open in the page view (`src/skillPages.tsx`). The line on what it
+(`src/AgentPage.tsx`), where its name and icon are changed by
+hand, in two tabs. "Skills and notes" has its skills, which are pages,
+listed with when each starts by itself and "Run"
+(`src/AgentSkills.tsx`) and opened in the page view
+(`src/skillPages.tsx`), and its notes, edited through the component pages
+use (`src/PageBody.tsx`). "Settings" has the rest. The line on what it
 does is always the AI's: written again when a skill is left changed; a
 skill has none. What an agent
 has for you later goes in the Inbox (below).

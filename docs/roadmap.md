@@ -246,6 +246,11 @@ follows in this order, each useful without the next.
       ([decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)).
       The sidebar's agents no longer list their skills, and "Scheduled"
       is gone.
+- [x] **An agent's page in two tabs.** (#528, PR #530) "Skills and notes", then
+      "Settings"
+      ([decisions.md](decisions.md#2027-01-01-an-agents-page-has-two-tabs-and-finished-work-is-kept-for-one-time)).
+- [ ] **One time to keep finished work, for the workspace.** (#529) In
+      place of a time per agent.
 - [ ] **Work by agent, and "Done".** (#314) Each agent's ongoing work
       under it in the sidebar, and one "Done" at the bottom for what is
       finished, by a person or by the agent itself.
@@ -413,7 +418,11 @@ moved to [step 5](#5-agents-as-files) on 2026-11-30.
       says so instead of disappearing.
 - [ ] **Mentions.** `@` opens a menu of people and agents (also pages and
       dates) and inserts a link to the person's id. A "person" column type
-      for databases, for assigning rows.
+      for databases, for assigning rows. An agent gets a handle here, the
+      short name typed after `@`: made from its name, unique among the
+      workspace's agents and people, and changed in the agent's settings.
+      A mention keeps the agent's id, so a new handle breaks nothing
+      ([decisions.md](decisions.md#2027-01-01-an-agents-page-has-two-tabs-and-finished-work-is-kept-for-one-time)).
 - [ ] **Tasks.** A task's step is given to a named person
       ([tasks-design.md](tasks-design.md), which replaced "a thread with
       an owner and a status" on 2026-12-14). Whether it then shows in

@@ -1,12 +1,14 @@
-// An agent's page, opened from the sidebar or the chat's picker: who it is,
-// what it can do (its skills, each with its schedule, AgentSkills.tsx) and
-// what people told it about its work (its notes, edited right here as a
-// page is), with a button to talk to it. Its name
-// and icon are changed here by hand; the line on what it does is the AI's,
-// never edited by hand (agents-design.md). What it may use on this device
-// besides the pages is set here too (DeviceSettings.tsx), and so are the
-// credentials its scripts need (SecretSettings.tsx). In developer mode
-// its files open beside it (FilesPane.tsx).
+// An agent's page, opened from the sidebar or the chat's picker: who it
+// is, with a button to talk to it, over two tabs. "Skills and notes" says
+// how it works: what it can do (its skills, each with its schedule,
+// AgentSkills.tsx) and what people told it about its work (its notes,
+// edited right here as a page is). "Settings" has the rest: how long its
+// finished work is kept, what it may use on this device besides the pages
+// (DeviceSettings.tsx) and the credentials its scripts need
+// (SecretSettings.tsx). Its name and icon are changed here by hand; the
+// line on what it does is the AI's, never edited by hand
+// (agents-design.md). In developer mode its files open beside it
+// (FilesPane.tsx).
 import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ChevronDown, FolderTree, MessageSquare } from "lucide-react";
 import type { PageEditor } from "@sawmill/editor";
@@ -26,6 +28,13 @@ import { AgentIcon, IconControl } from "./IconPicker.tsx";
 import { useKeptPlace } from "./pageScroll.ts";
 import { useWorkspace } from "./workspace.ts";
 import { Waiting } from "./Waiting.tsx";
+
+/** The page's tabs, the first the one it opens on. */
+const TABS = [
+  ["work", "Skills and notes"],
+  ["settings", "Settings"],
+] as const;
+type Tab = (typeof TABS)[number][0];
 
 /** What the title bar's menu does to the open agent's page. */
 export interface AgentPageHandle {
@@ -78,6 +87,9 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
   const loadDevice = useCallback(() => agents.device(id), [agents, id]);
   const saveDevice = useCallback((access: DeviceAccess) => agents.setDevice(id, access), [agents, id]);
   const developer = developerMode.use() === "on";
+  // The tab shown, of the agent it was chosen for: another agent's page opens on the first.
+  const [chosen, setChosen] = useState<{ agent: string; tab: Tab }>({ agent: id, tab: "work" });
+  const tab = chosen.agent === id ? chosen.tab : "work";
   const loaded = !!agent && agent.id === id && initialNotes !== null;
   useKeptPlace(`agent\n${workspace.path}\n${id}`, loaded);
 
@@ -112,20 +124,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
         <TextField inputRef={nameField} className="page-title" label="Name" value={agent.name} onSave={(name) => void change("name", name)} />
       </header>
       {agent.description && <p className="agent-page-about">{agent.description}</p>}
-      <label className="agent-page-home" title="Its runs, closed Inbox items, finished rows of its tables and the tasks its schedules made are cleared after this.">
-        <span className="muted">Keep finished work</span>
-        <span className="select-picker">
-          <select className="input" value={agent.keep} onChange={(e) => void change("keep", e.target.value)}>
-            {KEEP.map(([keep, label]) => (
-              <option key={keep} value={keep}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={14} aria-hidden />
-        </span>
-      </label>
-      <div className="row">
+      <div className="row agent-page-actions">
         <button className="button primary" onClick={onChat}>
           <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
         </button>
@@ -136,42 +135,87 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
         )}
       </div>
 
-      {summary && (
-        <AgentSkills
-          workspace={workspace}
-          agent={summary}
-          pages={linkable.pages}
-          onOpen={skills.open}
-          onNew={skills.add}
-          onRun={skills.run}
-          onMove={skills.move}
+      <div className="agent-tabs" role="tablist" aria-label={agent.name}>
+        {TABS.map(([name, label]) => (
+          <button
+            key={name}
+            id={`agent-tab-${name}`}
+            role="tab"
+            aria-selected={tab === name}
+            aria-controls={`agent-panel-${name}`}
+            tabIndex={tab === name ? 0 : -1}
+            className={"view-tab" + (tab === name ? " selected" : "")}
+            onClick={() => setChosen({ agent: id, tab: name })}
+            onKeyDown={(e) => {
+              // The arrows go to the other tab, as in any row of tabs.
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              const other = TABS[(TABS.findIndex(([t]) => t === name) + 1) % TABS.length][0];
+              setChosen({ agent: id, tab: other });
+              document.getElementById(`agent-tab-${other}`)?.focus();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Both stay: the notes keep what's typed, and the settings what they read, while the other shows. */}
+      <div className="agent-tab-panel" id="agent-panel-work" role="tabpanel" aria-labelledby="agent-tab-work" hidden={tab !== "work"}>
+        {summary && (
+          <AgentSkills
+            workspace={workspace}
+            agent={summary}
+            pages={linkable.pages}
+            onOpen={skills.open}
+            onNew={skills.add}
+            onRun={skills.run}
+            onMove={skills.move}
+            onChanged={onChanged}
+            onError={onError}
+          />
+        )}
+
+        <h2>Notes</h2>
+        <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
+        {gone && <div className="banner banner-warn">This agent was removed meanwhile. Your latest edits weren't saved.</div>}
+        <NotesEditor
+          agent={id}
+          initial={initialNotes}
+          latest={agent.notes}
           onChanged={onChanged}
+          onGone={() => setGone(true)}
+          onOpenLink={onOpenLink}
           onError={onError}
+          linkable={linkable}
         />
-      )}
+        <Backlinks to={{ agent: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
+      </div>
 
-      <h2>On this device</h2>
-      <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
-      <DeviceSettings name={agent.name} load={loadDevice} save={saveDevice} onError={onError} />
+      <div className="agent-tab-panel" id="agent-panel-settings" role="tabpanel" aria-labelledby="agent-tab-settings" hidden={tab !== "settings"}>
+        <h2>Finished work</h2>
+        <p className="agent-page-about">Its runs, closed Inbox items, finished rows of its tables and the tasks its schedules made are cleared after this time.</p>
+        <label className="agent-page-keep">
+          <span className="muted">Keep finished work</span>
+          <span className="select-picker">
+            <select className="input" value={agent.keep} onChange={(e) => void change("keep", e.target.value)}>
+              {KEEP.map(([keep, label]) => (
+                <option key={keep} value={keep}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={14} aria-hidden />
+          </span>
+        </label>
 
-      <h2>Secrets</h2>
-      <p className="agent-page-about">The keys and passwords {agent.name}'s scripts need. Each stays in this device's keychain: it isn't shown again, and every device has its own.</p>
-      <SecretSettings agent={id} name={agent.name} diskVersion={diskVersion} onError={onError} />
+        <h2>On this device</h2>
+        <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
+        <DeviceSettings name={agent.name} load={loadDevice} save={saveDevice} onError={onError} />
 
-      <h2>Notes</h2>
-      <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
-      {gone && <div className="banner banner-warn">This agent was removed meanwhile. Your latest edits weren't saved.</div>}
-      <NotesEditor
-        agent={id}
-        initial={initialNotes}
-        latest={agent.notes}
-        onChanged={onChanged}
-        onGone={() => setGone(true)}
-        onOpenLink={onOpenLink}
-        onError={onError}
-        linkable={linkable}
-      />
-      <Backlinks to={{ agent: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
+        <h2>Secrets</h2>
+        <p className="agent-page-about">The keys and passwords {agent.name}'s scripts need. Each stays in this device's keychain: it isn't shown again, and every device has its own.</p>
+        <SecretSettings agent={id} name={agent.name} diskVersion={diskVersion} onError={onError} />
+      </div>
     </article>
   );
 }

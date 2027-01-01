@@ -10,6 +10,34 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2027-01-01: An agent's page has two tabs, and finished work is kept for one time
+
+With its skills on it (#526), an agent's page was long: skills, what it
+may use on the device, secrets, then the notes at the very end. "An agent
+is a page" (2026-12-01) said it has no tabs; that held while it was short.
+
+Decided:
+
+- **Two tabs** (#528). "Skills and notes" is the first: both say how the
+  agent works, so they belong together. "Settings" has the rest: commands,
+  web, folders, secrets, and whatever setting an agent gets later.
+- **The pages under a skill stay on the skill's page.** The agent's list
+  has a row per skill.
+- **Finished work is kept for one time, set for the workspace** (#529),
+  not per agent. "Done" will hold the finished work of all agents in one
+  list, and a time per agent makes it hard to say when something goes.
+  Nobody set it per agent. A workspace takes the longest time its agents
+  had.
+- **An agent's handle comes with mentions.** It is what is typed after
+  `@`, in a comment for one; until something reads it, it would be a
+  setting without an effect.
+- **An agent is one thing with a name and a handle,** not a project and
+  an agent. The work is listed under the agent, and a mention addresses
+  the agent. Several agents on one piece of work is what a task's steps
+  are for. A mention keeps the agent's id and a task keeps the agent it
+  is under, so a grouping above agents can still come without changing
+  either.
+
 ## 2027-01-01: Work is arranged by agent, as T3 Code's projects are
 
 Finished work stayed under "Ongoing" until it was opened, and then it was

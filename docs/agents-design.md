@@ -585,7 +585,8 @@ and the icon shows wherever the agent does.
 Where it is going (decided on 2026-12-01): an agent opens as a page in
 the middle, built the way a Notion page is, with properties at the top, a
 body to edit in place and its skills listed on it (in the sidebar until
-2027-01-01). It has no tabs.
+2027-01-01). It had no tabs until it grew too long
+([The page's two tabs](#the-pages-two-tabs)).
 
 ```text
 Agents             +    | [pic] Email                                [...] |
@@ -641,6 +642,21 @@ developer mode only.
   right-click) and in its page's title bar; it has Rename, New chat, New
   skill and Move to Trash so far, and Pause and Duplicate are still to
   come.
+
+### The page's two tabs
+
+Built on 2027-01-01 (#528). With its skills, what it may use on the
+device, its secrets and its notes one under the other, the page was long,
+and the notes came last. Under the header (picture, name, what it does
+and the chat button) it has two tabs:
+
+| Tab | What it holds |
+|---|---|
+| **Skills and notes** | How the agent works: its skills, then its notes. The page opens on it |
+| **Settings** | The rest: how long finished work is kept (until that is the workspace's, #529), then what belongs to this device: commands, web, folders and secrets. Connections and what it asks first go here when they come, and so does its handle, with mentions |
+
+Both tabs stay in the page while the other shows, so the notes keep what
+is being typed. Another agent's page opens on the first tab again.
 
 ### Skills on the agent's page
 

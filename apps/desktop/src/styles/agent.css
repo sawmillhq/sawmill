@@ -19,16 +19,31 @@
   color: var(--muted);
 }
 
-.agent-page-home {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 12px 0 18px;
-  font-size: 13px;
+/* The chat button, under the line on what it does. */
+.agent-page-actions {
+  margin-top: 16px;
 }
 
-.agent-page-home .muted {
-  margin-right: 2px;
+/* Its two tabs, which look as a database's views do (.view-tab, databases.css). */
+.agent-tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* A tab's first heading is nearer the tabs than a heading is to what's over it. */
+.agent-tab-panel > h2:first-child,
+.agent-tab-panel > .agent-skills:first-child .agent-skills-header {
+  margin-top: 24px;
+}
+
+/* How long its finished work is kept, in "Settings". */
+.agent-page-keep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
 }
 
 .agent-page h2 {
