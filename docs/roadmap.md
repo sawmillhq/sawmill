@@ -258,7 +258,7 @@ follows in this order, each useful without the next.
       Sawyer's chats are on top, as chats of no agent, and the Keep time
       clears done chats
       ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
-- [x] **Call the top level "projects".** (#534) A project is what an
+- [x] **Call the top level "projects".** (#534, PR #537) A project is what an
       agent was, and its agent is the AI with its skills. The words
       people see change here; a workspace's files follow in #536.
 - [ ] **A task stays in one project.** (#535) Its chats and a checklist
