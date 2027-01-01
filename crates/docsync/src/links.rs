@@ -9,6 +9,7 @@
 use std::ops::Range;
 
 use crate::Result;
+use crate::markdown::{Fences, escape, has_scheme};
 use crate::workspace::Workspace;
 
 /// What a link goes to.
@@ -151,28 +152,7 @@ pub(crate) fn retitle_links(ws: &Workspace, target: Target, old: &str, new: &str
 /// `body` with the links to `target` that read `old` reading `new`
 /// instead; `None` when it has none. Code blocks are left as they are.
 fn retitle(body: &str, target: Target, old: &str, new: &str) -> Option<String> {
-    let mut changed = false;
-    let mut fence: Option<&str> = None;
-    let mut out = String::with_capacity(body.len());
-    for line in body.split_inclusive('\n') {
-        let marker = line.trim_start().get(..3).filter(|m| *m == "```" || *m == "~~~");
-        match (fence, marker) {
-            (None, Some(m)) => fence = Some(m),
-            (Some(f), Some(m)) if f == m => fence = None,
-            _ => {}
-        }
-        match (fence.is_none() && marker.is_none())
-            .then(|| retitle_line(line, target, old, new))
-            .flatten()
-        {
-            Some(line) => {
-                out.push_str(&line);
-                changed = true;
-            }
-            None => out.push_str(line),
-        }
-    }
-    changed.then_some(out)
+    change_lines(body, |line| retitle_line(line, target, old, new))
 }
 
 fn retitle_line(line: &str, target: Target, old: &str, new: &str) -> Option<String> {
@@ -208,20 +188,9 @@ pub(crate) fn rewrite_addresses(
     body: &str,
     mut change: impl FnMut(&str) -> Option<String>,
 ) -> Option<String> {
-    let mut changed = false;
-    let mut fence: Option<&str> = None;
-    let mut out = String::with_capacity(body.len());
-    for line in body.split_inclusive('\n') {
-        let marker = line.trim_start().get(..3).filter(|m| *m == "```" || *m == "~~~");
-        match (fence, marker) {
-            (None, Some(m)) => fence = Some(m),
-            (Some(f), Some(m)) if f == m => fence = None,
-            _ => {}
-        }
-        if fence.is_some() || marker.is_some() {
-            out.push_str(line);
-            continue;
-        }
+    change_lines(body, |line| {
+        let mut out = String::with_capacity(line.len());
+        let mut changed = false;
         let mut rest = line;
         while let Some(at) = rest.find("](") {
             out.push_str(&rest[..at + 2]);
@@ -245,6 +214,24 @@ pub(crate) fn rewrite_addresses(
             }
         }
         out.push_str(rest);
+        changed.then_some(out)
+    })
+}
+
+/// `body` with each line outside code blocks changed by `change`, which
+/// gives the new line or `None` to leave it; `None` when none changed.
+fn change_lines(body: &str, mut change: impl FnMut(&str) -> Option<String>) -> Option<String> {
+    let mut changed = false;
+    let mut fences = Fences::default();
+    let mut out = String::with_capacity(body.len());
+    for line in body.split_inclusive('\n') {
+        match (!fences.code(line)).then(|| change(line)).flatten() {
+            Some(line) => {
+                out.push_str(&line);
+                changed = true;
+            }
+            None => out.push_str(line),
+        }
     }
     changed.then_some(out)
 }
@@ -260,28 +247,6 @@ fn unescape(text: &str) -> String {
         }
     }
     out
-}
-
-/// A title as link text: what Markdown would read otherwise escaped.
-fn escape(text: &str) -> String {
-    let mut out = String::new();
-    for c in text.chars() {
-        if matches!(c, '\\' | '[' | ']' | '*' | '_' | '`' | '<' | '>') {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
-}
-
-/// "https:", "mailto:", …: an address somewhere else, not a page here.
-fn has_scheme(address: &str) -> bool {
-    let name = address.split(':').next().unwrap_or_default();
-    name.len() < address.len()
-        && name.starts_with(|c: char| c.is_ascii_alphabetic())
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
 }
 
 #[cfg(test)]
@@ -360,6 +325,20 @@ mod tests {
              [Web](https://example.com/tone.md) [Other](other.md)\n"
         );
         assert_eq!(rewrite_addresses("[Other](other.md)", |_| None), None);
+    }
+
+    #[test]
+    fn a_shorter_fence_inside_a_code_block_does_not_end_it() {
+        let body = "````\n```js\n[Plan](../p1/page.md)\n````\n[Plan](../p1/page.md)\n";
+        let code = "````\n```js\n[Plan](../p1/page.md)\n````\n";
+        assert_eq!(
+            retitle(body, Target::Page("p1"), "Plan", "New").unwrap(),
+            format!("{code}[New](../p1/page.md)\n")
+        );
+        assert_eq!(
+            rewrite_addresses(body, |_| Some("../p2/page.md".into())).unwrap(),
+            format!("{code}[Plan](../p2/page.md)\n")
+        );
     }
 
     #[test]

@@ -15,7 +15,7 @@
 //! > Footage lives on the external drive.
 //! ```
 
-use super::Fences;
+use crate::markdown::Fences;
 
 /// The page with each `<aside>` block (outside code blocks) turned into a callout.
 pub(super) fn from_asides(text: &str) -> String {

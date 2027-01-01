@@ -24,6 +24,7 @@ pub mod json_merge;
 pub mod keep;
 pub mod layout;
 pub mod links;
+mod markdown;
 mod merge;
 pub mod people;
 pub mod schedule;
