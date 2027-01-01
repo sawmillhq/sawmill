@@ -249,7 +249,7 @@ follows in this order, each useful without the next.
 - [x] **An agent's page in two tabs.** (#528, PR #530) "Skills and notes", then
       "Settings"
       ([decisions.md](decisions.md#2027-01-01-an-agents-page-has-two-tabs-and-finished-work-is-kept-for-one-time)).
-- [ ] **One time to keep finished work, for the workspace.** (#529) In
+- [x] **One time to keep finished work, for the workspace.** (#529) In
       place of a time per agent.
 - [ ] **Work by agent, and "Done".** (#314) Each agent's ongoing work
       under it in the sidebar, and one "Done" at the bottom for what is

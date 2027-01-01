@@ -159,6 +159,7 @@ pub fn run() {
             commands::workspace_info,
             commands::rename_workspace,
             commands::set_workspace_icon,
+            commands::set_workspace_keep,
             commands::set_device_name,
             people::people_list,
             people::set_profile,

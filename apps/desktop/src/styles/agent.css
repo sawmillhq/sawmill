@@ -38,14 +38,6 @@
   margin-top: 24px;
 }
 
-/* How long its finished work is kept, in "Settings". */
-.agent-page-keep {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
 .agent-page h2 {
   margin: 36px 0 10px;
   font-size: 18px;

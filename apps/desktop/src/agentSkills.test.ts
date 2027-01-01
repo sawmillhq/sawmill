@@ -17,7 +17,7 @@ import { WorkspaceContext } from "./workspace.ts";
 
 const workspace = { path: "/workspaces/team", name: "Team", deviceId: "mac" } as WorkspaceInfo;
 const daily: Schedule = { skill: "triage", days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], times: ["08:00"], device: "mac", deviceName: "Mac", prompt: "" };
-const mail = (schedules: Schedule[] = []): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules, keep: "90d" });
+const mail = (schedules: Schedule[] = []): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
 const page = (id: string, title: string, kind: PageSummary["kind"], parent: string | null = null): PageSummary => ({
   id,
   title,

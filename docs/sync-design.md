@@ -12,7 +12,7 @@ may have several; the engine syncs each one on its own.
 ## On-disk format
 
 ```text
-workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"?}
+workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"?, "keep_finished"?}
 assets/...                          the workspace's own files (an uploaded icon)
 pages/<page-id>/meta.json           {"id", "name", "parent", "folder"?, "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?, "task"?: {...}}
 pages/<page-id>/page.md             page body (Markdown)

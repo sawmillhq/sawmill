@@ -7,7 +7,6 @@ use std::sync::LazyLock;
 
 use docsync::Workspace;
 use docsync::agent::AGENT_ICON;
-use docsync::keep::Keep;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
@@ -34,9 +33,6 @@ pub struct AgentSummary {
     pub icon: Option<String>,
     /// When its skills start by themselves.
     pub schedules: Vec<schedule::ScheduleInfo>,
-    /// How long what it finished is kept: `7d`, `30d`, `90d`, `1y` or
-    /// `always` (`docsync::keep`).
-    pub keep: &'static str,
 }
 
 /// An agent as its page shows it: who it is and its notes. Its skills are
@@ -56,7 +52,6 @@ pub struct AgentDetails {
 pub enum Field {
     Name,
     Icon,
-    Keep,
 }
 
 /// What saving the notes did, as `write_page`
@@ -121,7 +116,6 @@ fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
     let schedules = ws.schedules(&agent.id).unwrap_or_default();
     AgentSummary {
         schedules: schedules.into_iter().map(Into::into).collect(),
-        keep: ws.agent_keep(&agent.id).as_str(),
         name: name(&agent),
         id: agent.id,
         description: agent.description,
@@ -241,7 +235,7 @@ pub async fn agent_read(
     .await
 }
 
-/// Change agent `id`'s name, icon or Keep time by hand. A name can't be
+/// Change agent `id`'s name or icon by hand. A name can't be
 /// emptied; an empty icon is removed.
 pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdResult<()> {
     read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
@@ -254,17 +248,11 @@ pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdRe
             }
             (AGENT_ICON, value)
         }
-        Field::Keep => {
-            let keep = value
-                .and_then(Keep::parse)
-                .ok_or("That's not a time to keep things for.")?;
-            return ws.set_agent_keep(id, keep).map_err(text);
-        }
     };
     ws.set_agent_field(id, key, value.map(Value::from)).map_err(text)
 }
 
-/// Change the agent `id`'s name, icon or Keep time; null removes the icon.
+/// Change the agent `id`'s name or icon; null removes the icon.
 #[tauri::command]
 pub async fn agent_set(
     state: State<'_, AppState>,
@@ -447,12 +435,6 @@ mod tests {
         set(&ws, &id, Field::Icon, None).unwrap();
         assert_eq!(list(&ws)[0].icon, None);
         assert_eq!(list(&ws)[0].name, "Inbox");
-
-        assert_eq!(list(&ws)[0].keep, "90d");
-        set(&ws, &id, Field::Keep, Some("7d")).unwrap();
-        assert_eq!(list(&ws)[0].keep, "7d");
-        assert!(set(&ws, &id, Field::Keep, Some("5d")).is_err());
-        assert!(set(&ws, &id, Field::Keep, None).is_err());
     }
 
     #[test]

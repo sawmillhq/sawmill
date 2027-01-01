@@ -647,6 +647,8 @@ it was given ([agents-design.md](agents-design.md#the-agent-page)). It
 has two tabs (2027-01-01, #528). "Skills and notes" is how it works: its
 skills as a list, each with when it starts by itself and "Run", then its
 notes. "Settings" has what it may use on this device and its secrets.
+How long finished work is kept is not an agent's setting: it is one time
+for the workspace, in its settings (#529).
 
 ### Developer mode
 

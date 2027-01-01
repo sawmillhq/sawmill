@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use docsync::keep::Keep;
 use docsync::layout;
 use docsync::{SyncEngine, SystemClock, Workspace};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
@@ -30,6 +31,9 @@ pub struct WorkspaceInfo {
     /// An emoji, `fluent:<name>`, or `assets/<file>` for an image in the
     /// workspace's own folder (see `docsync::Workspace::icon`).
     pub icon: Option<String>,
+    /// How long what its agents finished is kept: `7d`, `30d`, `90d`, `1y`
+    /// or `always` (`docsync::keep`).
+    pub keep: &'static str,
     pub device: String,
     /// What tells this device apart from others with the same name: the
     /// app install's id. Conflict blocks record it with each version.
@@ -160,6 +164,7 @@ impl Session {
             path: root.display().to_string(),
             name: String::new(),
             icon: None,
+            keep: Keep::DEFAULT.as_str(),
             device: engine.device_name(),
             device_id: install_id().to_string(),
             person: None,
@@ -246,6 +251,7 @@ impl Session {
         WorkspaceInfo {
             name: ws.name().unwrap_or_else(|| folder_label(root)),
             icon: ws.icon(),
+            keep: ws.keep().as_str(),
             person: writer.person,
             person_id: writer.person_id,
             favorites: ws.favorites(&self.person_id()),
@@ -289,6 +295,16 @@ impl Session {
             .set_icon(icon)
             .map_err(|e| e.to_string())?;
         devlog::info("app", format!("Workspace icon: {}", icon.unwrap_or("removed")));
+        self.worker.edit_notifier()();
+        Ok(self.info())
+    }
+
+    /// How long what the workspace's agents finished is kept, on every device.
+    pub fn set_keep(&self, keep: Keep) -> Result<WorkspaceInfo, String> {
+        Workspace::new(self.engine.root())
+            .set_keep(keep)
+            .map_err(|e| e.to_string())?;
+        devlog::info("app", format!("Finished work is kept: {}", keep.as_str()));
         self.worker.edit_notifier()();
         Ok(self.info())
     }

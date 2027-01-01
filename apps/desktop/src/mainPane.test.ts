@@ -20,6 +20,7 @@ const info = (path: string, name: string): WorkspaceInfo => ({
   path,
   name,
   icon: null,
+  keep: "90d",
   device: "Laptop",
   deviceId: "d1",
   person: null,
@@ -40,7 +41,7 @@ const page = (id: string, title: string, agent?: string): PageSummary => ({
   position: null,
   icon: null,
 });
-const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [], keep: "90d" };
+const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
 const chat = (id: string, title: string, asked: number): Partial<ChatSummary> => ({ id, title, asked, agent: null });
 // Each workspace's pages, agents, chats and tasks: a page is only there in its own.
 const WORKSPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
@@ -499,7 +500,7 @@ it("shows an agent's page in two tabs: its skills and notes first, its settings 
 
   await click(tab("Settings"));
   expect(tab("Settings")?.getAttribute("aria-selected")).toBe("true");
-  expect(headings()).toEqual(["Finished work", "On this device", "Secrets"]);
+  expect(headings()).toEqual(["On this device", "Secrets"]);
   // What's typed in the notes stays while the settings show: their editor isn't taken away.
   expect(document.querySelector(".agent-tab-panel[hidden] .ProseMirror")).not.toBeNull();
 

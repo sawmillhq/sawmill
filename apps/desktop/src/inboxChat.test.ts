@@ -13,7 +13,7 @@ import { WorkspaceContext } from "./workspace.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mail: AgentSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [], keep: "90d" };
+const mail: AgentSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
 const item = (id: string, title: string, more: Partial<InboxItem> = {}): InboxItem => ({
   id,
   agent: "mail",

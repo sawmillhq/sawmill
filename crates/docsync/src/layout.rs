@@ -1,7 +1,7 @@
 //! How a workspace is laid out on disk.
 //!
 //! ```text
-//! workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"}
+//! workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon", "keep_finished"}
 //! assets/...                          the workspace's own files (an uploaded icon)
 //! pages/<page-id>/meta.json           name, parent, folder, properties (+ their types), display, database, row, agent
 //! pages/<page-id>/page.md             page body

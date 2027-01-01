@@ -3,9 +3,9 @@
 // with (AiSettings.tsx), the GitHub account, and what this build is.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { ChevronDown, CircleUser, FolderOpen, Info, Keyboard, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { AiSettings } from "./AiSettings.tsx";
-import { type DevInfo, type WorkspaceInfo, api, devApi, errorText, failed, workspaceApi } from "./api.ts";
+import { type DevInfo, type Keep, type WorkspaceInfo, api, devApi, errorText, failed, workspaceApi } from "./api.ts";
 import { DeleteWorkspace } from "./DeleteWorkspace.tsx";
 import { showInFolderLabel } from "./fileManager.ts";
 import { FontChoices } from "./PageStyleMenu.tsx";
@@ -103,6 +103,15 @@ export function Settings(props: SettingsProps) {
     </div>
   );
 }
+
+/** The choices for how long a workspace keeps what its agents finished, as its Keep field has them. */
+const KEEP: [Keep, string][] = [
+  ["7d", "For 7 days"],
+  ["30d", "For 30 days"],
+  ["90d", "For 90 days"],
+  ["1y", "For a year"],
+  ["always", "Always"],
+];
 
 /** The workspace's icon, or its letter, which opens the icon picker. */
 function WorkspaceIconButton({
@@ -292,6 +301,15 @@ function WorkspaceSettings({
     }
   };
 
+  const saveKeep = async (keep: Keep) => {
+    try {
+      setProblem(null);
+      onWorkspaceChange(await at.setWorkspaceKeep(keep));
+    } catch (e) {
+      setProblem(failed("change how long finished work is kept", e));
+    }
+  };
+
   // Moving, closing and deleting change the sidebar's workspaces, and close
   // Settings, which was about this one.
   const leave = (change: () => Promise<unknown>) => {
@@ -319,6 +337,18 @@ function WorkspaceSettings({
       {problem && <p className="error small">{problem}</p>}
       <Row label="Icon" hint="Shown beside its name in the sidebar.">
         <WorkspaceIconButton workspace={workspace} onWorkspaceChange={onWorkspaceChange} onError={setProblem} />
+      </Row>
+      <Row label="Keep finished work" hint="What its agents finished is cleared after this time: their runs, closed Inbox items, finished rows of their tables and the tasks their schedules made. The same on all devices.">
+        <span className="select-picker">
+          <select className="input" aria-label="Keep finished work" value={workspace.keep} onChange={(e) => void saveKeep(e.target.value as Keep)}>
+            {KEEP.map(([keep, label]) => (
+              <option key={keep} value={keep}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden />
+        </span>
       </Row>
       <Row label="Kept in" hint="Where it syncs to reach your other devices.">
         <span className="settings-value" title={workspace.remote ?? undefined}>

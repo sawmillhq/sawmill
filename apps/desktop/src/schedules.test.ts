@@ -144,7 +144,7 @@ describe("every schedule", () => {
     position: null,
     icon: null,
   });
-  const agent = (id: string, schedules: Schedule[]): AgentSummary => ({ id, name: id, description: "", icon: null, schedules, keep: "90d" });
+  const agent = (id: string, schedules: Schedule[]): AgentSummary => ({ id, name: id, description: "", icon: null, schedules });
 
   it("lists the next to run first, leaving out skills that aren't their agent's any more", () => {
     const agents = [

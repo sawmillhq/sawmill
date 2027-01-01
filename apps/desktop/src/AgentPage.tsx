@@ -2,18 +2,17 @@
 // is, with a button to talk to it, over two tabs. "Skills and notes" says
 // how it works: what it can do (its skills, each with its schedule,
 // AgentSkills.tsx) and what people told it about its work (its notes,
-// edited right here as a page is). "Settings" has the rest: how long its
-// finished work is kept, what it may use on this device besides the pages
+// edited right here as a page is). "Settings" has the rest: what it may
+// use on this device besides the pages
 // (DeviceSettings.tsx) and the credentials its scripts need
 // (SecretSettings.tsx). Its name and icon are changed here by hand; the
 // line on what it does is the AI's, never edited by hand
 // (agents-design.md). In developer mode its files open beside it
 // (FilesPane.tsx).
 import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { ChevronDown, FolderTree, MessageSquare } from "lucide-react";
+import { FolderTree, MessageSquare } from "lucide-react";
 import type { PageEditor } from "@sawmill/editor";
 import { type AgentDetails, type AgentSummary, type DeviceAccess, type PageSummary, type WorkspaceInfo, failed } from "./api.ts";
-import type { Keep } from "./agentApi.ts";
 import { AgentSkills } from "./AgentSkills.tsx";
 import { Backlinks } from "./Backlinks.tsx";
 import { log } from "./devlog.ts";
@@ -100,7 +99,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
       </div>
     );
 
-  const change = async (field: "name" | "icon" | "keep", value: string | null) => {
+  const change = async (field: "name" | "icon", value: string | null) => {
     const before = agent;
     setAgent({ ...agent, [field]: value });
     try {
@@ -108,7 +107,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
       onChanged();
     } catch (e) {
       setAgent(before);
-      onError(failed(field === "name" ? "rename the agent" : field === "icon" ? "change the agent's picture" : "change how long the agent keeps things", e));
+      onError(failed(field === "name" ? "rename the agent" : "change the agent's picture", e));
     }
   };
 
@@ -192,22 +191,6 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
       </div>
 
       <div className="agent-tab-panel" id="agent-panel-settings" role="tabpanel" aria-labelledby="agent-tab-settings" hidden={tab !== "settings"}>
-        <h2>Finished work</h2>
-        <p className="agent-page-about">Its runs, closed Inbox items, finished rows of its tables and the tasks its schedules made are cleared after this time.</p>
-        <label className="agent-page-keep">
-          <span className="muted">Keep finished work</span>
-          <span className="select-picker">
-            <select className="input" value={agent.keep} onChange={(e) => void change("keep", e.target.value)}>
-              {KEEP.map(([keep, label]) => (
-                <option key={keep} value={keep}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={14} aria-hidden />
-          </span>
-        </label>
-
         <h2>On this device</h2>
         <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
         <DeviceSettings name={agent.name} load={loadDevice} save={saveDevice} onError={onError} />
@@ -219,15 +202,6 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
     </article>
   );
 }
-
-/** The choices for how long an agent keeps what it finished, as the agent's Keep field has them. */
-const KEEP: [Keep, string][] = [
-  ["7d", "For 7 days"],
-  ["30d", "For 30 days"],
-  ["90d", "For 90 days"],
-  ["1y", "For a year"],
-  ["always", "Always"],
-];
 
 /**
  * The agent's notes, edited as a page is (PageBody.tsx): saved as they're
