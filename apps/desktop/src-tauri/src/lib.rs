@@ -1,6 +1,9 @@
 //! The desktop app's Rust side: opens a workspace with docsync, decides
 //! when to commit and sync, and answers the window's commands.
 
+// The program is also the MCP server, whose stdout is the protocol.
+#![deny(clippy::print_stdout)]
+
 mod agents;
 mod ai;
 mod chat;

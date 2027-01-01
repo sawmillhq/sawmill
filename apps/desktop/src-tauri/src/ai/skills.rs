@@ -134,6 +134,64 @@ mod tests {
         }
     }
 
+    /// The lines that continue the text of the line before them: a
+    /// paragraph or list item broken over lines. Code, headings, tables,
+    /// HTML and math are left alone.
+    fn wrapped_lines(text: &str) -> Vec<&str> {
+        let mut wrapped = Vec::new();
+        let mut fence: Option<&str> = None;
+        let mut after_text = false;
+        for line in text.lines() {
+            let start = line.trim_start();
+            if let Some(marker) = fence {
+                if start.starts_with(marker) {
+                    fence = None;
+                }
+                continue;
+            }
+            let indented_code = line.starts_with("    ") || line.starts_with('\t');
+            if start.is_empty() || (indented_code && !after_text) {
+                after_text = false;
+                continue;
+            }
+            if let Some(marker) = ["```", "~~~"].into_iter().find(|m| start.starts_with(m)) {
+                fence = Some(marker);
+                after_text = false;
+                continue;
+            }
+            let item = start.starts_with("- ")
+                || start.starts_with("* ")
+                || start.starts_with("+ ")
+                || start.starts_with('>')
+                || start
+                    .split_once(". ")
+                    .is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+            let other_block = ["#", "|", "<", "$$", "---"].iter().any(|m| start.starts_with(m));
+            if after_text && !item && !other_block {
+                wrapped.push(line);
+            }
+            after_text = !other_block;
+        }
+        wrapped
+    }
+
+    /// The text goes to the AI as it is, so a paragraph is one line.
+    #[test]
+    fn a_paragraph_is_one_line() {
+        for skill in ALL {
+            let name = field(&skill, "name").unwrap();
+            assert_eq!(wrapped_lines(skill.instructions()), Vec::<&str>::new(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_line_break_inside_a_paragraph_or_item_is_found() {
+        let text = "# Title\nOne line.\n- An item\n- Another, wrapped\n  over two lines.\n\n\
+            1. First\n> A quote\n\n| a | b |\n|---|---|\n\n```\ncode\nmore code\n```\n\n    \
+            indented\n    code\n\n<details>\n<summary>S</summary>\n\nA paragraph\nwrapped.";
+        assert_eq!(wrapped_lines(text), ["  over two lines.", "wrapped."]);
+    }
+
     #[test]
     fn the_skills_read_when_needed_are_listed_with_what_they_are_for() {
         assert!(on_demand("sawmill/scripts").is_some());
