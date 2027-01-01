@@ -12,9 +12,7 @@
 // out of the Inbox, on every device. The Inbox shows its items that way, as
 // a list, or one at a time (`inboxLayout`): an item as it shows opened, with
 // a way to the one before and after it. An item opened holds the
-// conversation about it (ItemChat.tsx), and "Chat" on a card shows that item
-// one at a time, with the keyboard in its message box, until the list is
-// back. Items of one task stand together
+// conversation about it (ItemChat.tsx). Items of one task stand together
 // under a line for it, unless the person chose one list (`inboxByTask`); an empty Inbox shows where the tasks stand instead
 // (InboxOverview.tsx).
 import { type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -104,29 +102,11 @@ const OWN_KEYS: [selector: string, keys: string[]][] = [
 export function InboxView(props: InboxViewProps) {
   const { items, open, onOpen, onAnswer, onUndo, onDone } = props;
   const order = inboxOrder.use();
-  const chosenLayout = inboxLayout.use();
-  // "Chat" on a card shows that item alone, with its conversation, until the list is back.
-  const [visit, setVisit] = useState(false);
-  const layout: InboxLayout = visit ? "one" : chosenLayout;
-  // The item the person asked to write about, until its message box has the keyboard.
-  const [writeTo, setWriteTo] = useState<string | null>(null);
-  const onChat = (item: InboxItem) => {
-    if (chosenLayout === "list") setVisit(true);
-    onOpen(refOf(item));
-    setWriteTo(itemKey(item));
-  };
-  const toList = () => {
-    setVisit(false);
-    onOpen(null);
-  };
+  const layout = inboxLayout.use();
   const pickLayout = (to: InboxLayout) => {
     if (to === "list" && layout === "one") onOpen(null);
-    setVisit(false);
     inboxLayout.set(to);
   };
-  useEffect(() => {
-    if (!items.length) setVisit(false);
-  }, [items.length]);
   const grouping = inboxByTask.use() === "on";
   // The cards in the order they show: those of one task together, when they're grouped.
   const groups = grouping ? byTask(ordered(items, order), props.tasks) : null;
@@ -181,7 +161,6 @@ export function InboxView(props: InboxViewProps) {
       onAnswer(action.answers);
     }
     else if (action.kind === "open") onOpen(action.item);
-    else if (action.kind === "chat") onChat(action.item);
     else onDone(action.item);
   };
   // The keys, while nothing is being typed: on the list, or on the item that's open.
@@ -198,7 +177,7 @@ export function InboxView(props: InboxViewProps) {
       onUndo();
       setCursor((now) => sentFrom.current ?? now);
     }
-    else if (!mod && key === "escape" && item && (layout === "list" || visit)) toList();
+    else if (!mod && key === "escape" && item && layout === "list") onOpen(null);
     else if (!mod && OWN_KEYS.some(([selector, own]) => own.includes(key) && target.closest(selector))) done = false;
     else if (!mod && item && layout === "one" && oneStep(key)) {
       const to = stepFrom(listed, item, oneStep(key) as -1 | 1);
@@ -233,8 +212,6 @@ export function InboxView(props: InboxViewProps) {
         task={taskOf(item, props.tasks)}
         picks={picks}
         onPick={onPick}
-        writeTo={writeTo}
-        onWriting={() => setWriteTo(null)}
         onLayout={pickLayout}
         one={layout === "one" ? { at: itemAt, of: listed.length, step: (step) => stepFrom(listed, item, step) } : undefined}
       />
@@ -257,12 +234,10 @@ export function InboxView(props: InboxViewProps) {
         // Grouped, the line above says it.
         task={grouping ? undefined : taskOf(item, props.tasks)?.title}
         chosen={decision ? chosenIn(item, decision, picks) : { options: [] }}
-        hasChat={!!props.chatOf(item)}
         focused={itemKey(item) === cursor}
         onOpen={() => onOpen(ref)}
         onPick={(pick) => onPick(item, pick)}
         onAnswer={(pick) => decision && onAnswer([answerOf(item, decision, pick)])}
-        onChat={() => onChat(item)}
         onDone={() => onDone(ref)}
         onOpenLink={props.onOpenLink}
       />
@@ -402,8 +377,6 @@ function ItemView({
   onOpenTask,
   picks,
   onPick,
-  writeTo,
-  onWriting,
   onLayout,
   one,
 }: InboxViewProps & {
@@ -413,10 +386,6 @@ function ItemView({
   task: TaskSummary | null;
   picks: Picks;
   onPick: (item: InboxItem, pick: Chosen) => void;
-  /** Its message box takes the keyboard when this goes up. */
-  /** The item whose message box is to take the keyboard, if any. */
-  writeTo: string | null;
-  onWriting: () => void;
   onLayout: (to: InboxLayout) => void;
   /** One at a time: where the item is among them, and the one a step away, if any. */
   one?: { at: number; of: number; step: (step: -1 | 1) => InboxItem | null };
@@ -519,8 +488,6 @@ function ItemView({
         item={item}
         agentName={from.name}
         chat={chat}
-        focus={writeTo === itemKey(item)}
-        onFocused={onWriting}
         pages={pages}
         onOpenLink={onOpenLink}
         onOpenPage={onOpenPage}

@@ -79,12 +79,11 @@ export const BLOCK_KEYS: { label: string; keys: string[] }[] = [
 export const INBOX_KEYS: { label: string; keys?: string[]; typed?: string }[] = [
   { label: "Next / previous item", keys: ["j", "k"] },
   { label: "One at a time: previous / next item", keys: ["arrowleft", "arrowright"] },
-  { label: "Choose an option, by its number", typed: "1–5" },
+  { label: "Choose an option, by its number (“Other” is the last)", typed: "1–6" },
   { label: "Send the item's answer", keys: ["enter"] },
   { label: "Send all answers", keys: ["mod+enter"] },
   { label: "Take back what was just sent", keys: ["mod+z"] },
   { label: "Open the item / back to the list", keys: ["o", "escape"] },
-  { label: "Chat with the item's agent", keys: ["c"] },
   { label: "Mark an item with nothing to answer done", keys: ["d"] },
 ];
 

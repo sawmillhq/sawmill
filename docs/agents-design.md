@@ -753,10 +753,11 @@ writes it as a short report, and keeps it up to date in later runs.
 | Send this reply?                                                   |
 | [Send it]   As drafted                                             |
 | [Skip]      Leave her email for you                                |
-| [ Or say what should change                          ]  [Send]     |
+| ( ) [ Other: say it in your own words…                      ]      |
+| [Send]                                                             |
 | Your answer goes to Email, which carries on from it.               |
 |                                                                    |
-| [ When none of this will do, write to Email…            ]  [^]     |
+| [ Ask Email about it…                                   ]  [^]     |
 ```
 
 **The context** is the same on every item, so nobody has to open the
@@ -773,23 +774,25 @@ conversation to understand it:
 decision, and it is answered in the item itself, without opening a
 conversation.
 
-- **Options, and a line of your own where it's offered.** A question
+- **Options, and always a box of your own.** A question
   with up to five options, each with a line on what it means when that
   helps; one alone is something to agree to ("Send it"). Several can be
-  chosen when the agent says so. From 2026-12-17 the agent can also offer
-  "Other" (`"other": true`): one more choice with a line beside it, to
-  answer in the person's own words (another date, a name, a change to a
-  draft). It is sent with the other answers, faster than a chat, and the
-  agent reads it as "none of your options" or, where several can be
-  chosen, as something added to them (#426).
+  chosen when the agent says so. Every decision also has "Other": one more
+  choice with a text box beside it, to answer in the person's own words
+  (another date, a name, a change to a draft). The app adds it; until
+  2027-01-01 it was there only where the agent offered it (#426, #518). It is
+  sent with the other answers, and the agent reads it as "none of your
+  options" or, where several can be chosen, as something added to them.
+  Beside a lone button the box stands alone, and what's typed there is
+  sent in the button's place.
 - **Chosen, then sent.** Several options are radio buttons, or checkboxes
   where several can be chosen, with a small "Send" below them. Choosing
   sends nothing, so a choice can be changed first. One option alone is a
   button, and a click on it is the answer.
-- **When no option will do, a chat.** The conversation about an item is
+- **To ask something first, a chat.** The conversation about an item is
   in the item itself (#444): a message box under its decision, and what's
-  said there shows above the box. A quiet "Chat" beside "Send" on the
-  card shows that item one at a time with the keyboard in the box. What's
+  said there shows above the box. The card has no button for it: "Other"
+  is how to answer when no option will do (2027-01-01). What's
   written first starts a chat with the item's agent on the item's task;
   the chat keeps the item's id, so the agent is told which item it's
   about, and the item shows that chat from then on (#426). The agent knows
@@ -807,7 +810,8 @@ conversation.
   something is chosen in each of them, so nothing is sent that nobody
   chose or was advised. An agent gets its answers as one message, in one
   conversation, all of them or none: if they don't arrive, every one of
-  its items is back. A lone button to agree with isn't pressed by it.
+  its items is back. A lone button to agree with isn't pressed by it, but
+  what's typed in its place is sent.
 - **A choice lasts while the question does.** What the person chose in an
   item stays chosen when its agent updates the item, as long as the
   question and the options' labels are the same; once they change, the

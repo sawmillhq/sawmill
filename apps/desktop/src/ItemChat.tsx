@@ -1,6 +1,6 @@
 // The conversation about an Inbox item, in the item, under its report and
-// its decision (product-design.md, "The Inbox"). When no option will do,
-// what's written here goes to the item's agent: in the chat the item has
+// its decision (product-design.md, "The Inbox"). To ask something before
+// answering, what's written here goes to the item's agent: in the chat the item has
 // (`chatOf` in inbox.ts), or else in a new one about the item, on its task.
 // The conversation carries on here, and it's an ordinary chat too, listed
 // under its task, which the item's bar opens in full (InboxView.tsx).
@@ -20,9 +20,6 @@ interface ItemChatProps {
   agentName: string;
   /** The chat the item has; null: none yet. */
   chat: string | null;
-  /** The person asked to write about the item: the message box takes the keyboard, then says so. */
-  focus: boolean;
-  onFocused: () => void;
   pages: PageSummary[];
   onOpenLink: (href: string) => void;
   onOpenPage: (id: string) => void;
@@ -35,8 +32,6 @@ export function ItemChat({
   item,
   agentName,
   chat: known,
-  focus,
-  onFocused,
   pages,
   onOpenLink,
   onOpenPage,
@@ -79,13 +74,6 @@ export function ItemChat({
       }),
     [workspace, chat],
   );
-
-  useEffect(() => {
-    if (!focus) return;
-    input.current?.focus();
-    input.current?.scrollIntoView({ block: "nearest" });
-    onFocused();
-  }, [focus]);
 
   // As tall as what's typed, up to a few lines (styles/chat.css has the limit).
   useEffect(() => {
@@ -145,7 +133,7 @@ export function ItemChat({
             ref={input}
             rows={1}
             value={draft}
-            placeholder={writing ? "Steer it while it works…" : `When none of this will do, write to ${agentName}…`}
+            placeholder={writing ? "Steer it while it works…" : `Ask ${agentName} about it…`}
             aria-label={`Write to ${agentName}`}
             {...emoji.fieldProps}
             onKeyDown={(e) => {

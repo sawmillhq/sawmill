@@ -76,22 +76,21 @@ export const needsYou = (item: InboxItem) => !!item.needs || !!decisionOf(item.d
 /**
  * The one thing an item asks: options to choose one of, or several when
  * `multiple`; one alone is something to agree to. Where there's a choice,
- * its agent may say which it recommends. With `other`, the person can also
- * choose "Other" and answer in their own words.
+ * its agent may say which it recommends. Whatever it asks, the person can
+ * also answer in their own words ("Other").
  */
 export interface Decision {
   question: string;
   options: { label: string; detail?: string; recommended?: true }[];
   multiple: boolean;
-  other: boolean;
 }
 
 /** Whether a decision is a choice to make, rather than one button to agree with. */
-export const isChoice = (decision: Decision) => decision.options.length > 1 || decision.other;
+export const isChoice = (decision: Decision) => decision.options.length > 1;
 
 /** An item's decision as written by its agent; null when it asks nothing this version can show. */
 export function decisionOf(raw: unknown): Decision | null {
-  const asked = (raw ?? {}) as { question?: unknown; options?: unknown; multiple?: unknown; other?: unknown };
+  const asked = (raw ?? {}) as { question?: unknown; options?: unknown; multiple?: unknown };
   if (typeof asked.question !== "string") return null;
   const written = (Array.isArray(asked.options) ? asked.options : []).filter(
     (option: { label?: unknown } | null) => typeof option?.label === "string",
@@ -105,7 +104,7 @@ export function decisionOf(raw: unknown): Decision | null {
     ...(typeof option.detail === "string" ? { detail: option.detail } : {}),
     ...(written.length > 1 && recommended.includes(option) ? { recommended: true as const } : {}),
   }));
-  return { question: asked.question, options, multiple, other: asked.other === true };
+  return { question: asked.question, options, multiple };
 }
 
 /**
@@ -121,15 +120,22 @@ export interface Chosen {
 export const isAnswer = (pick: Chosen) =>
   (pick.options.length > 0 || pick.other !== undefined) && (pick.other === undefined || pick.other.trim() !== "");
 
-/** An answer as the agent's chat shows it, on one line with what was asked: "Which hook? Use A". */
+/** What's typed under "Other", if anything. */
+const typed = (pick: Chosen) => pick.other?.trim() || undefined;
+
+/** What sending a decision answers: what's chosen, or the one thing to agree to unless something is typed. */
+export const answerNow = (decision: Decision, pick: Chosen): Chosen =>
+  isChoice(decision) || typed(pick) ? pick : { options: [decision.options[0].label] };
+
+/** An answer as the agent's chat shows it, after what was asked: "Which hook? Use A". */
 function saidOf(decision: Decision, pick: Chosen): string {
-  const other = pick.other?.trim();
+  const other = typed(pick);
   return `${decision.question} ${[...pick.options, ...(other ? [other] : [])].join(", ")}`;
 }
 
 /** The answer `pick` gives to `item`'s `decision`, on its way to the item's agent. */
 export function answerOf(item: InboxItem, decision: Decision, pick: Chosen): ItemAnswer {
-  const other = pick.other?.trim();
+  const other = typed(pick);
   return {
     agent: item.agent,
     id: item.id,
@@ -164,7 +170,7 @@ export type Picks = Record<string, Chosen>;
  */
 export function pickKey(item: InboxItem): string {
   const decision = decisionOf(item.decision);
-  const asks = decision && [decision.question, decision.multiple, decision.other, ...decision.options.map((o) => o.label)];
+  const asks = decision && [decision.question, decision.multiple, ...decision.options.map((o) => o.label)];
   return `${itemKey(item)}\n${JSON.stringify(asks)}`;
 }
 
@@ -178,40 +184,42 @@ export function chosenIn(item: InboxItem, decision: Decision, picks: Picks): Cho
     options: decision.options.filter((option) => option.recommended).map((option) => option.label),
   };
   const options = decision.options.map((option) => option.label).filter((label) => picked.options.includes(label));
-  return decision.other && picked.other !== undefined ? { options, other: picked.other } : { options };
+  return picked.other !== undefined ? { options, other: picked.other } : { options };
 }
 
 /**
  * The answers to send for all of `items` that have something to choose,
  * each with what's chosen in it; `ready` once something is chosen in every
- * one. An item with one option alone, to agree to, is answered by itself.
+ * one. An item with one option alone, to agree to, is answered by itself,
+ * unless the person typed an answer of their own.
  */
 export function answersFor(items: InboxItem[], picks: Picks): { answers: ItemAnswer[]; ready: boolean } {
   let ready = true;
   const answers = items.flatMap((item) => {
     const decision = decisionOf(item.decision);
-    if (!decision || !isChoice(decision)) return [];
+    if (!decision) return [];
     const pick = chosenIn(item, decision, picks);
+    if (!isChoice(decision) && !typed(pick)) return [];
     if (!isAnswer(pick)) ready = false;
     return [answerOf(item, decision, pick)];
   });
   return { answers, ready: ready && answers.length > 0 };
 }
 
-/** What a key does in the Inbox: the keyboard on another card, a choice made, answers sent, or an item opened, chatted about or marked done. */
+/** What a key does in the Inbox: the keyboard on another card, a choice made, answers sent, or an item opened or marked done. */
 export type InboxAction =
   | { kind: "move"; to: InboxItem }
   | { kind: "pick"; item: InboxItem; pick: Chosen }
   | { kind: "send"; answers: ItemAnswer[] }
-  | { kind: "open" | "chat" | "done"; item: InboxItem };
+  | { kind: "open" | "done"; item: InboxItem };
 
 /**
  * What `key` does (as `KeyboardEvent.key`, in lower case; `mod` with ⌘ or
  * Ctrl held) with `items` listed in this order and the keyboard on the
  * card `cursor`; null when it does nothing. J and K, or the arrows, move
  * between cards; a number chooses that option; Enter sends the card's
- * answer and ⌘Enter everyone's; O opens the item, C chats with its agent
- * and D marks one with nothing to answer done.
+ * answer and ⌘Enter everyone's; O opens the item and D marks one with
+ * nothing to answer done.
  */
 export function keyAction(
   key: string,
@@ -234,19 +242,17 @@ export function keyAction(
   const item = items[at];
   if (!item) return null;
   if (key === "o" || key === "arrowright") return { kind: "open", item };
-  if (key === "c") return { kind: "chat", item };
   const decision = decisionOf(item.decision);
   if (!decision) return key === "d" ? { kind: "done", item } : null;
   const chosen = chosenIn(item, decision, picks);
   const { options } = decision;
   if (key === "enter") {
-    // One alone is what Enter agrees to.
-    const answer = isChoice(decision) ? chosen : { options: [options[0].label] };
+    const answer = answerNow(decision, chosen);
     return isAnswer(answer) ? { kind: "send", answers: [answerOf(item, decision, answer)] } : null;
   }
-  const n = isChoice(decision) && /^[1-9]$/.test(key) ? Number(key) : 0;
+  const n = /^[1-9]$/.test(key) ? Number(key) : 0;
   // The number after the last option is "Other".
-  if (decision.other && n === options.length + 1) {
+  if (n === options.length + 1) {
     const pick = !decision.multiple
       ? { options: [], other: chosen.other ?? "" }
       : chosen.other === undefined
@@ -254,7 +260,8 @@ export function keyAction(
         : { options: chosen.options };
     return { kind: "pick", item, pick };
   }
-  const option = n ? options[n - 1] : undefined;
+  // One alone is a button, with nothing to choose.
+  const option = n && isChoice(decision) ? options[n - 1] : undefined;
   if (!option) return null;
   // Where several can be chosen, its number ticks it or unticks it.
   const pick = !decision.multiple

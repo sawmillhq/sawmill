@@ -470,12 +470,12 @@ card with a choice, once something is chosen in each, and each agent gets
 its answers as one message; it stays at the bottom of the window while
 those cards run off it. A card that asks something shows the start of the
 item's text, so what's decided on can be read without opening it, and one
-that's only to read has "Done". When no option will do, "Chat" on the
-card, or "Chat with …" in the item opened, starts a chat with its agent
-that begins with the item's title. The list works from the keyboard while
-nothing is being typed: J and K move between cards, a number chooses that
+that's only to read has "Done". When no option will do, "Other" takes an
+answer in your own words (Enter sends it, Shift+Enter starts a new line).
+The item opened has a message box to ask its agent about it first. The
+list works from the keyboard while nothing is being typed: J and K move between cards, a number chooses that
 option, Enter sends the card's answer and ⌘Enter all of them, O opens the
-item (Esc goes back), C chats and D marks done; ⌘/ lists the keys. An
+item (Esc goes back) and D marks done; ⌘/ lists the keys. An
 answer leaves the list at once and goes to its agent a few seconds later:
 until then a small box at the bottom of the window
 says so, and its "Undo" (⌘Z) takes it back.

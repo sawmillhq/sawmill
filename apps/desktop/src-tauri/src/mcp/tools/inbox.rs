@@ -110,13 +110,9 @@ pub fn definitions(who: &For) -> Vec<Value> {
                                         it shows as recommended and is chosen for them already, \
                                         to change or to send as it is. A single \
                                         option is something to agree to (“Agreed”, “Send it”). \
-                                        With \"other\": true they can also pick “Other” and \
-                                        type an answer in their own words, a line or two: offer \
-                                        it when a short answer of theirs may well fit better \
-                                        than your options (a different date, a name, a tweak \
-                                        to a draft). Without it the options are all they can \
-                                        answer with, and when none suits them they start a \
-                                        conversation with you instead.",
+                                        They can always answer in their own words instead, \
+                                        under “Other”, which the app adds: never make an \
+                                        option for that yourself.",
                     },
                     "changed": line("When you change an item: what is different from before, in a line, such as “4 new since 8:00”."),
                 },
@@ -257,9 +253,6 @@ fn decision(decision: &Value) -> CmdResult<Value> {
     let mut kept = json!({ "question": question, "options": options });
     if multiple {
         kept["multiple"] = true.into();
-    }
-    if decision["other"] == true {
-        kept["other"] = true.into();
     }
     Ok(kept)
 }
