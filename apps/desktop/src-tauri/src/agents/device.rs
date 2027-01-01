@@ -70,7 +70,7 @@ pub async fn agent_set_device(
 pub(crate) fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
     let ws = Workspace::new(root);
     if !ws.agent_exists(id) {
-        return Err("This agent isn't in the workspace any more.".into());
+        return Err("This project isn't in the workspace any more.".into());
     }
     let kept = access.checked(&[root.to_path_buf()])?;
     write(&ws, id, &kept).map_err(|e| format!("Couldn't keep what the agent may use: {e}"))?;

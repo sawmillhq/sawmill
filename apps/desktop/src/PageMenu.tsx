@@ -66,7 +66,7 @@ export function MenuItem({
 }
 
 /** The moves that ask where to, and what each is called. */
-const MOVES = { folder: "Move to folder", agent: "Move to an agent", library: "Move to Library" };
+const MOVES = { folder: "Move to folder", agent: "Move to a project", library: "Move to Library" };
 
 /** What the menu's heading calls each kind of page. */
 const KIND: Record<string, string> = { page: "Page", skill: "Skill", database: "Database", row: "Row" };
@@ -171,7 +171,7 @@ export function PageMenu({
                   ? "No page found."
                   : agents.length
                     ? "Nothing found."
-                    : "This workspace has no agents yet."
+                    : "This workspace has no projects yet."
             }
             onChoose={(place) => {
               setOpen(false);

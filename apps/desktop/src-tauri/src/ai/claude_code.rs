@@ -404,7 +404,7 @@ fn on_device(command: &mut Command, device: &OnDevice) -> Result<Vec<String>, St
     // An agent's code, in the workspace: it syncs like any file there.
     if let Some(scripts) = &device.scripts {
         std::fs::create_dir_all(scripts)
-            .map_err(|e| format!("Couldn't make the agent's scripts folder: {e}"))?;
+            .map_err(|e| format!("Couldn't make the project's scripts folder: {e}"))?;
         let scripts = std::fs::canonicalize(scripts).map_err(|e| e.to_string())?;
         command.arg(format!("--add-dir={}", scripts.display()));
         allowed.push(changing_files_in(&scripts));

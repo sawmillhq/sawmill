@@ -41,7 +41,7 @@ pub enum Content {
     },
 }
 
-const GONE: &str = "This agent isn't in the workspace any more.";
+const GONE: &str = "This project isn't in the workspace any more.";
 
 /// What's in agent `id`'s folder: folders first, then files, each by name,
 /// a folder's content right after it.
@@ -94,14 +94,14 @@ fn locate(ws: &Workspace, id: &str, path: &str) -> CmdResult<PathBuf> {
     super::read(ws, id).ok_or(GONE)?;
     let relative = Path::new(path);
     if path.is_empty() || !relative.components().all(|c| matches!(c, Component::Normal(_))) {
-        return Err("That file isn't in the agent's folder.".into());
+        return Err("That file isn't in the project's folder.".into());
     }
     let mut file: PathBuf = ws.agent_dir(id).map_err(|_| GONE)?;
     for part in relative.components() {
         file.push(part);
         let kind = fs::symlink_metadata(&file).map_err(|_| "That file isn't there any more.")?;
         if kind.file_type().is_symlink() {
-            return Err("That file isn't in the agent's folder.".into());
+            return Err("That file isn't in the project's folder.".into());
         }
     }
     if !fs::metadata(&file).map_err(|e| e.to_string())?.is_file() {

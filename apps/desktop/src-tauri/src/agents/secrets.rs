@@ -301,7 +301,7 @@ fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<Agen
         .collect())
 }
 
-const GONE: &str = "This agent isn't in the workspace any more.";
+const GONE: &str = "This project isn't in the workspace any more.";
 
 /// The secrets agent `id` gets here: those it needs that are set on this
 /// device. None when it has none, or they can't be read.

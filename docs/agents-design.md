@@ -11,6 +11,14 @@ Until 2026-11-25 this document called the bundle it describes a "task". It
 is now an **agent**, and a **task** is a piece of work owned by a person or
 an agent ([product-design.md](product-design.md#the-model)).
 
+Since 2027-01-02 the window calls that bundle a **project** (#534,
+[decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)):
+a kind of work with its skills, notes and settings, and its chats and
+tasks under it. Its **agent** is the AI together with the project's
+skills: who a chat in it is with, and who gets the handle when mentions
+come. This document still says agent for both, as the files do
+(`agents/<id>/`), until the stored format follows (#536).
+
 ## The idea
 
 Pages and databases stay central, as in Notion, but agents also do actual
@@ -626,7 +634,8 @@ Agents             +    | [pic] Email                                [...] |
 The agent's folder, with a view of the code, is in the `...` menu in
 developer mode only.
 
-- **Adding an agent** is a conversation, not a form. "New agent" asks what
+- **Adding an agent** is a conversation, not a form. "New project" (it
+  said "New agent" until 2027-01-02) asks what
   it should do, then writes the first skill and asks for the connections
   it needs. Built on 2026-12-01 in the agent panel, without connections: Sawyer asks, makes the agent with its name, description and
   first skills, and the chat is with the new agent from then on.

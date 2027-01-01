@@ -34,7 +34,7 @@ impl Target<'_> {
     /// What a link to it reads when it has no name: as the window shows it.
     fn unnamed(&self) -> &'static str {
         match self {
-            Target::Agent(_) => "Untitled agent",
+            Target::Agent(_) => "Untitled project",
             _ => "Untitled",
         }
     }

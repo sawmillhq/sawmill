@@ -1,6 +1,6 @@
 // The conversation, the AI chat: talk to Sawyer, the built-in assistant, or
 // an agent of the workspace about what's open, or have pages, databases and
-// rows made or changed. "New agent" makes an agent by talking about what it should
+// rows made or changed. "New project" makes one by talking about what it should
 // do; the chat is with that agent from then on, and any agent can be asked to
 // change how it works in the same way. It shows in either pane (panes.ts):
 // beside what's open, from "Ask" in the main pane's bar (AskButton), or
@@ -380,9 +380,9 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const shown = [...(turns ?? []), ...(writing ? [writing] : [])];
   const agentName = (id: string) =>
-    id === NEW_AGENT ? "New agent" : (agents.find((a) => a.id === id)?.name ?? "An agent");
+    id === NEW_AGENT ? "New project" : (agents.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
-  /** The picture of who the conversation is with: Sawyer's, the agent's own, or "New agent"'s. */
+  /** The picture of who the conversation is with: Sawyer's, the agent's own, or "New project"'s. */
   const whoIcon = (size: number) =>
     agent === NEW_AGENT ? (
       <Plus size={size} />
@@ -460,7 +460,7 @@ export function ChatPanel(props: ChatPanelProps) {
                     ))}
                     <div className="menu-separator" role="separator" />
                     <PickerItem
-                      name="New agent"
+                      name="New project"
                       line="Say what it should do, and it's made for you"
                       icon={<Plus size={14} />}
                       selected={agent === NEW_AGENT}
@@ -485,7 +485,7 @@ export function ChatPanel(props: ChatPanelProps) {
                           <span className="menu-check">
                             <Settings2 size={14} />
                           </span>
-                          <span className="menu-label">{agent ? "Agent settings" : `${ASSISTANT} settings`}</span>
+                          <span className="menu-label">{agent ? "Project settings" : `${ASSISTANT} settings`}</span>
                         </button>
                       </>
                     )}
@@ -543,10 +543,10 @@ export function ChatPanel(props: ChatPanelProps) {
                 </span>
                 {ai && agent === NEW_AGENT ? (
                   <>
-                    <h2>Make a new agent</h2>
+                    <h2>Make a new project</h2>
                     <p>
-                      Say what it should do. It's set up in “{props.workspaceName}” with a name and its first skills, and
-                      you can talk to it here from then on.
+                      Say what it's for. It's set up in “{props.workspaceName}” with a name and its first skills, and
+                      you can talk to its agent here from then on.
                     </p>
                   </>
                 ) : ai && agent ? (

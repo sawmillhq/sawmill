@@ -22,7 +22,7 @@ pub(crate) fn join(ws: &Workspace, id: &str, on: Option<OnTask>, by: Option<By>)
     let chat = Chat::load(root, id);
     let agent = match chat.agent.as_deref() {
         _ if chat.turns.is_empty() => return Err("Ask something in it first.".into()),
-        None | Some(NEW_AGENT) => return Err("Only a chat with an agent can work on a task.".into()),
+        None | Some(NEW_AGENT) => return Err("Only a chat in a project can work on a task.".into()),
         Some(agent) => agent.to_string(),
     };
     let on = match on {

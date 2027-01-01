@@ -282,7 +282,7 @@ pub fn step(
         "create_agent" => Step {
             what: input["name"].as_str().map(str::to_string),
             changed: true,
-            ..only("Made the agent")
+            ..only("Made the project")
         },
         "update_agent" => Step {
             changed: true,
@@ -760,7 +760,7 @@ mod tests {
             "create_agent",
             json!({"name": "Script coach", "description": "Helps with scripts."}),
         );
-        assert_eq!(made, changed("Made the agent", Some("Script coach")));
+        assert_eq!(made, changed("Made the project", Some("Script coach")));
         let (made, skill) = workspace.call(
             "make_skill",
             json!({"title": "Check the hook", "text": "Read it."}),

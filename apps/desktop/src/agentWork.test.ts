@@ -153,7 +153,7 @@ test("the sidebar lists the chats with Sawyer, then each agent with its work und
   expect(onSelect).toHaveBeenCalledWith("mail");
   await press(document.querySelector("button[aria-label='New chat with Video']"));
   expect(onChat).toHaveBeenLastCalledWith("video");
-  await press([...document.querySelectorAll("button")].find((b) => b.textContent === "New agent"));
+  await press([...document.querySelectorAll("button")].find((b) => b.textContent === "New project"));
   expect(onNew).toHaveBeenCalled();
 
   // Folded away, its row has the signs of its work, and it stays folded.

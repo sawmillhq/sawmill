@@ -215,14 +215,14 @@ pub fn move_page(
     match owner {
         Owner::Agent(agent) => {
             if parent.is_some() {
-                return Err("A skill is directly under its agent.".into());
+                return Err("A skill is directly under its project.".into());
             }
             if !ws.agent_exists(agent) {
-                return Err("The agent to move it to no longer exists.".into());
+                return Err("The project to move it to no longer exists.".into());
             }
         }
         Owner::Library if under_agent => {
-            return Err("The page to move it into is an agent's, not Library's.".into());
+            return Err("The page to move it into is a project's, not Library's.".into());
         }
         _ => {}
     }

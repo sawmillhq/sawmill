@@ -45,7 +45,7 @@ export function usePageLinks(from: LinkedText, linkable: Linkable, onError: (mes
           (agent): PageChoice => ({
             title: agent.name,
             href: hrefTo({ agent: agent.id }, from),
-            detail: "Agent",
+            detail: "Project",
             icon: <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={14} />,
           }),
         );

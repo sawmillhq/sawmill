@@ -384,7 +384,7 @@ fn a_chat_with_an_agent_stays_with_it() {
     fs::remove_dir_all(root.join("agents").join(&coach)).unwrap();
     assert_eq!(
         ask_in("100", None).unwrap_err(),
-        "This agent isn't in the workspace any more."
+        "This project isn't in the workspace any more."
     );
     assert_eq!(provider.asked.lock().unwrap().len(), 3);
     assert_eq!(Chat::load(root, "100").turns.len(), 2);
@@ -437,7 +437,7 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
 
     let provider = made(false);
     let turn = ask_in(&provider, "100", None);
-    assert_eq!(turn.steps[0].did, "Made the agent");
+    assert_eq!(turn.steps[0].did, "Made the project");
     assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(coach.as_str()));
     ask_in(&provider, "100", None);
     let asked = provider.asked.lock().unwrap();

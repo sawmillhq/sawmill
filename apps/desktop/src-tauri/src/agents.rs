@@ -92,7 +92,7 @@ impl TextWrite {
 /// The name an agent goes by, also when its manifest has none.
 fn name(agent: &docsync::agent::Agent) -> String {
     if agent.name.is_empty() {
-        "Untitled agent".into()
+        "Untitled project".into()
     } else {
         agent.name.clone()
     }
@@ -162,7 +162,9 @@ pub static MAKING: LazyLock<String> = LazyLock::new(|| {
 pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     let agent = read(ws, id)?;
     let mut text = format!(
-        "You are “{}”, an agent in Sawmill, an app where a team keeps its pages and databases.",
+        "You are “{}”, the agent of the project with that name in Sawmill, an app where a team keeps \
+         its pages and databases. A project is a kind of work with its skills, notes, chats and \
+         tasks: that is what the person calls it, and you are the AI that does its work.",
         name(&agent)
     );
     if !agent.description.is_empty() {
@@ -230,7 +232,7 @@ pub async fn agent_read(
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("agent_read", move || {
         details(&Workspace::new(&root), &id)
-            .ok_or_else(|| "This agent isn't in the workspace any more.".into())
+            .ok_or_else(|| "This project isn't in the workspace any more.".into())
     })
     .await
 }
@@ -238,10 +240,10 @@ pub async fn agent_read(
 /// Change agent `id`'s name or icon by hand. A name can't be
 /// emptied; an empty icon is removed.
 pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdResult<()> {
-    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    read(ws, id).ok_or("This project isn't in the workspace any more.")?;
     let value = value.map(str::trim).filter(|v| !v.is_empty());
     let (key, value) = match field {
-        Field::Name => ("name", Some(value.ok_or("The agent needs a name.")?)),
+        Field::Name => ("name", Some(value.ok_or("The project needs a name.")?)),
         Field::Icon => {
             if let Some(icon) = value {
                 pages::check_icon(icon)?;
@@ -294,7 +296,7 @@ pub async fn agent_write_notes(
 /// Make a skill for agent `id`, untitled and with no steps yet, as a new
 /// page is; returns its id.
 pub fn new_skill(ws: &Workspace, id: &str) -> CmdResult<String> {
-    read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    read(ws, id).ok_or("This project isn't in the workspace any more.")?;
     ws.create_skill(id, "", "").map_err(text)
 }
 
@@ -321,7 +323,7 @@ pub async fn agent_new_skill(
 pub async fn agent_delete(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
     state
         .change(&workspace, "agent_delete", move |engine| {
-            crate::trash::move_to_trash(engine, "Move an agent to the Trash", |ws| {
+            crate::trash::move_to_trash(engine, "Move a project to the Trash", |ws| {
                 ws.delete_agent(&id).map_err(text)
             })?;
             devlog::info("app", format!("Moved agent {id} to the Trash"));
@@ -349,7 +351,7 @@ mod tests {
             [
                 (email.as_str(), "email"),
                 (coach.as_str(), "Script coach"),
-                (nameless.as_str(), "Untitled agent"),
+                (nameless.as_str(), "Untitled project"),
             ]
         );
         assert_eq!(agents[0].description, "Does the email");
@@ -363,7 +365,9 @@ mod tests {
             .create_agent("Script coach", "Helps write video scripts.")
             .unwrap();
         let plain = instructions(&ws, &id).unwrap();
-        assert!(plain.starts_with("You are “Script coach”, an agent in Sawmill"));
+        assert!(
+            plain.starts_with("You are “Script coach”, the agent of the project with that name in Sawmill")
+        );
         assert!(plain.contains("What you do: Helps write video scripts."));
         for skill in [skills::WORKING, skills::SKILLS, skills::INBOX, skills::TASKS] {
             assert!(plain.contains(skill.instructions()));
@@ -402,7 +406,7 @@ mod tests {
         let id = ws.create_agent("", "Helps write video scripts.").unwrap();
         ws.add_note(&id, "Keep it short.").unwrap();
         let agent = details(&ws, &id).unwrap();
-        assert_eq!(agent.summary.name, "Untitled agent");
+        assert_eq!(agent.summary.name, "Untitled project");
         assert_eq!(agent.summary.description, "Helps write video scripts.");
         assert_eq!(agent.notes, "- Keep it short.\n");
     }

@@ -176,7 +176,7 @@ impl Tools {
         let name = optional(args, "name").map(str::trim);
         let description = optional(args, "description").map(str::trim);
         if name.is_some_and(str::is_empty) {
-            return Err("The agent needs a name.".into());
+            return Err("The project needs a name.".into());
         }
         if name.is_none() && description.is_none() {
             return Err("Give a new “name”, “description” or both.".into());

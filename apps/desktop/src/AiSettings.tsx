@@ -55,7 +55,7 @@ export function AiSettings() {
       )}
       <h3 className="settings-subtitle">Sawyer on this device</h3>
       <p className="settings-row-hint">
-        What Sawyer, the built-in assistant, may use here besides your pages. Each agent has its own, on its page.
+        What Sawyer, the built-in assistant, may use here besides your pages. Each project has its own, on its page.
       </p>
       <DeviceSettings name="Sawyer" load={aiApi.sawyerDevice} save={aiApi.setSawyerDevice} onError={setProblem} />
     </>
