@@ -246,7 +246,7 @@ mod with_a_program {
     const SCRIPT: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 case "$1 $2" in
-  "--version ") echo "9.9.9 (Claude Code)" ;;
+  "--version ") echo "$(cat "$here/version") (Claude Code)" ;;
   "auth status") cat "$here/auth.json"; [ -f "$here/signed-in" ] ;;
   "auth login") touch "$here/signed-in"; echo '{"loggedIn": true, "email": "ada@example.com", "subscriptionType": "max"}' > "$here/auth.json" ;;
   *)
@@ -286,6 +286,7 @@ esac
         fs::write(&program, SCRIPT).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(dir.path().join("auth.json"), r#"{"loggedIn": false}"#).unwrap();
+        fs::write(dir.path().join("version"), "9.9.9").unwrap();
         wait_until_runnable(&program);
         Installed {
             claude: ClaudeCode {
@@ -502,6 +503,26 @@ esac
         let arguments = installed.arguments();
         assert_eq!(after(&arguments, "--resume"), "session-1");
         assert!(!arguments.iter().any(|a| a == "--no-session-persistence"));
+    }
+
+    #[test]
+    fn a_continued_conversation_gets_the_instructions_as_they_are_now() {
+        let installed = install();
+        let workspace = tempfile::tempdir().unwrap();
+        let mut request = request(workspace.path(), Conversation::Continue("session-1".into()));
+        request.instructions = "Changed since.".into();
+        for (version, takes_it) in [("2.1.252", false), ("2.1.257", true), ("2.2.0", true)] {
+            fs::write(installed.dir.path().join("version"), version).unwrap();
+            installed.ask(&request);
+            let arguments = installed.arguments();
+            assert_eq!(after(&arguments, "--system-prompt"), "Changed since.");
+            // An older one refuses the option, and has no need of it.
+            let given = arguments.iter().any(|a| a == "--system-prompt-snapshot");
+            assert_eq!(given, takes_it, "{version}");
+            if takes_it {
+                assert_eq!(after(&arguments, "--system-prompt-snapshot"), "off");
+            }
+        }
     }
 
     #[test]

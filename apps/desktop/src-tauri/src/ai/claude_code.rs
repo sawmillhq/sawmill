@@ -125,6 +125,17 @@ struct Found {
     version: String,
 }
 
+impl Found {
+    /// Whether it's version `wanted` or newer. One that can't be read isn't.
+    fn at_least(&self, wanted: [u32; 3]) -> bool {
+        let parts: Result<Vec<u32>, _> = self.version.split('.').map(str::parse).collect();
+        parts.is_ok_and(|parts| parts.as_slice() >= wanted.as_slice())
+    }
+}
+
+/// The first version that takes `--system-prompt-snapshot`.
+const TAKES_SNAPSHOT: [u32; 3] = [2, 1, 257];
+
 /// What `claude auth status --json` says, as far as the app shows it.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -291,6 +302,11 @@ impl ClaudeCode {
             "--system-prompt",
             &request.instructions,
         ]);
+        // The instructions as they are now: without this a conversation
+        // keeps those it began with, whatever changed in the agent since.
+        if found.at_least(TAKES_SNAPSHOT) {
+            command.args(["--system-prompt-snapshot", "off"]);
+        }
         if let Some(model) = &request.model.model {
             command.args(["--model", model]);
         }

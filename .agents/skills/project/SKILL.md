@@ -658,7 +658,8 @@ For the `architecture` skill:
   `--allowedTools`, as a folder's name may hold a space.
 - `claude --print --resume <session>` continues a session under the same
   id. One it doesn't have prints "No conversation found" and fails; the
-  adapter then starts a new one.
+  adapter then starts a new one. It sends the system prompt the session
+  began with, not the one given now, without `--system-prompt-snapshot off`.
 - Answers in the making each have a place (`AiState::begin(what)`): every
   chat its own (`chat_stop` stops it), the writing commands and "Try it"
   share `ai::ONCE` (`ai_stop`). In the window they live in `answers`
