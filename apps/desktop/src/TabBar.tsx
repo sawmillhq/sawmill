@@ -5,7 +5,7 @@
 // the page's colour and opens onto it; the bar around it is the sidebar's.
 // Its empty parts move the window, as the title bar's do.
 import type { ReactNode } from "react";
-import { Activity, CalendarClock, Inbox, Plus, X } from "lucide-react";
+import { Activity, Inbox, Plus, X } from "lucide-react";
 import { WhoIcon } from "./Activity.tsx";
 import type { AgentSummary, ChatSummary, PageSummary, TaskSummary } from "./api.ts";
 import type { Place } from "./history.ts";
@@ -55,8 +55,6 @@ function label(place: Place | null, { workspace, pages, agents, chats, tasks }: 
       return { title: "Inbox", icon: <Inbox size={ICON} /> };
     case "all":
       return { title: "All work", icon: <Activity size={ICON} /> };
-    case "schedules":
-      return { title: "Scheduled", icon: <CalendarClock size={ICON} /> };
     case "chat": {
       const chat = place.chat ? chats?.find((c) => c.id === place.chat) : undefined;
       const who = { agent: chat ? chat.agent : (place.agent ?? null) };

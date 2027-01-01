@@ -1,6 +1,6 @@
 /* ---- agents in the sidebar and an agent's page (AgentPage.tsx) ------------- */
 
-/* Rows like the pages', lined up with them: an agent's row, and its skills under it. */
+/* Rows like the pages', lined up with them. */
 .agents .tree-row {
   padding-left: 22px;
 }
@@ -39,6 +39,109 @@
 /* The notes: a line on what they are, then the editor. */
 .agent-page h2 + .agent-page-about {
   margin: 0 0 18px;
+}
+
+/* Its skills (AgentSkills.tsx): the heading with "New skill" at its end, then a row each. */
+.agent-skills-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 36px 0 10px;
+}
+
+.agent-skills-header h2 {
+  margin: 0;
+}
+
+.agent-skills .agent-page-about {
+  margin: 0 0 12px;
+}
+
+/* Holds the line that shows where a dragged skill would go. */
+.agent-skills-list {
+  position: relative;
+}
+
+.agent-skill {
+  gap: 8px;
+  padding: 6px 8px;
+  cursor: grab;
+}
+
+.agent-skill.dragging {
+  opacity: 0.4;
+}
+
+/* Its title, which opens it, over when it starts by itself. */
+.agent-skill-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+}
+
+.agent-skill-open {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.agent-skill-open:hover {
+  text-decoration: underline;
+}
+
+.agent-skill-open.untitled {
+  color: var(--muted);
+}
+
+.agent-skill .tree-rename {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+}
+
+/* The schedule's button as a line under the title, not a property's value. */
+.agent-skill .popover-root {
+  max-width: 100%;
+}
+
+/* The line is as wide as its text, and cut short only where the row ends. */
+.agent-skill .skill-schedule-value {
+  min-width: 0;
+  max-width: none;
+  height: 20px;
+  margin-left: -4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Its menu's button shows on the row under the pointer, and while its menu is open. */
+.agent-skill:is(:hover, :focus-within) .row-action,
+.agent-skill .row-action[aria-expanded="true"] {
+  visibility: visible;
+  opacity: 1;
+}
+
+.agent-skill-run {
+  flex: none;
+  padding: 3px 10px;
 }
 
 /* A link back, above a title: an Inbox item's to the list. */

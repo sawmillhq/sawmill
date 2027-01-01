@@ -175,7 +175,7 @@
   margin-bottom: 12px;
 }
 
-/* All work, and the lists that look like it (SchedulesView.tsx, InboxOverview.tsx). */
+/* All work, and the lists that look like it (InboxOverview.tsx, AgentSkills.tsx). */
 .chat-list {
   margin: 0;
   padding: 0;

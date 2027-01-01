@@ -949,48 +949,6 @@ body.resizing {
   flex: 1;
 }
 
-/* A row with a button of its own beside it: "Scheduled" and "New schedule". */
-/* It lights up and shows it's open as one row, the width of the others. */
-.sidebar-split {
-  display: flex;
-  align-items: center;
-  margin: 0 8px 2px;
-  padding-right: 2px;
-  border-radius: 6px;
-  color: var(--muted);
-}
-
-.sidebar-split:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.sidebar-split.selected {
-  background: var(--selected);
-  color: var(--text);
-}
-
-.sidebar-split .sidebar-row,
-.sidebar-split .sidebar-row:hover {
-  flex: 1;
-  margin: 0;
-  background: none;
-  color: inherit;
-}
-
-/* Its button shows on the row under the pointer, as "+" on a section does. */
-.sidebar-split .icon-button {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  opacity: 0;
-}
-
-.sidebar-split:hover .icon-button,
-.sidebar-split:focus-within .icon-button {
-  opacity: 1;
-}
-
 .sidebar-footer {
   position: relative;
   display: flex;
@@ -1272,24 +1230,21 @@ body.dragging-page .tree-row .disclosure {
   color: var(--muted);
 }
 
-/* After a title: whose a favorite is (an agent's), and that a row with its own icon is a skill. */
-.tree-detail,
-.tree-skill {
+/* After a title: whose a favorite is (an agent's). */
+.tree-detail {
   color: var(--muted);
   font-weight: 400;
 }
 
-.tree-skill {
+/* At an agent's row's end: one of its skills starts by itself (AgentList.tsx). */
+.tree-scheduled {
   flex: none;
-  margin-left: 6px;
+  display: flex;
+  margin: 0 4px;
+  color: var(--muted);
 }
 
-/* A skill's mark sits right after its name, not at the row's end. */
-.tree-title:has(+ .tree-skill) {
-  flex: 0 1 auto;
-}
-
-/* A row that is a button (a skill), or the button in one, beside its other buttons (an agent, a favorite). */
+/* The button in a row, beside its other buttons (an agent, a favorite). */
 .row-button {
   border: 0;
   background: none;

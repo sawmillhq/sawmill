@@ -1,19 +1,35 @@
 // The empty Inbox (InboxView.tsx): nothing waits for the person, so it
 // shows where the work stands instead, as tasks: those at work, those
-// ready for their next step, and those done today (inboxTasks.ts).
+// ready for their next step, and those done today (inboxTasks.ts); and
+// the skills that start by themselves next (schedules.ts), each leading
+// to its page, where its schedule is.
+import { useContext } from "react";
 import { CircleCheck, Inbox, ListChecks } from "lucide-react";
 import { SawSpinner } from "./Graphics.tsx";
+import { AgentIcon } from "./IconPicker.tsx";
 import type { Overview, TaskLine } from "./inboxTasks.ts";
+import { type ScheduleRow, startsNext } from "./schedules.ts";
+import { WorkspaceContext } from "./workspace.ts";
 
 export function InboxOverview({
   overview,
+  scheduled,
+  device,
   onOpenTask,
+  onOpenSkill,
 }: {
   overview: Overview;
+  /** The skills that start by themselves, the next first. */
+  scheduled: ScheduleRow[];
+  /** This device's id: a schedule says where it runs. */
+  device: string;
   onOpenTask: (task: string) => void;
+  onOpenSkill: (skill: string) => void;
 }) {
+  const workspace = useContext(WorkspaceContext);
   const { working, next, done, moreNext } = overview;
-  if (!working.length && !next.length && !done.length) {
+  const now = Date.now();
+  if (!working.length && !next.length && !done.length && !scheduled.length) {
     return (
       <div className="empty">
         <span className="choice-icon tint-accent" aria-hidden>
@@ -57,10 +73,30 @@ export function InboxOverview({
       <header className="page-header">
         <h1 className="page-title">Inbox</h1>
       </header>
-      <p className="muted">Nothing waits for you. Where your tasks stand:</p>
+      <p className="muted">Nothing waits for you. Where the work stands:</p>
       {group("At work", working, "working")}
       {group("Ready for their next step", next, "next", moreNext)}
       {group("Done today", done, "done")}
+      {scheduled.length > 0 && (
+        <section aria-label="Scheduled next">
+          <h2 className="inbox-group">Scheduled next</h2>
+          <ul className="chat-list">
+            {scheduled.map((row) => (
+              <li key={`${row.agent.id}\n${row.skill.id}`} className="chat-list-item">
+                <button className="chat-list-open" onClick={() => onOpenSkill(row.skill.id)}>
+                  <span className="chat-list-icon" aria-hidden>
+                    {workspace && <AgentIcon icon={row.agent.icon} agent={row.agent.id} workspace={workspace} size={16} />}
+                  </span>
+                  <span className="chat-list-text">
+                    <span className="chat-list-title">{row.skill.title || "Untitled"}</span>
+                    <span className="chat-list-line muted small">{[row.agent.name, startsNext(row, device, now)].join(" · ")}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </article>
   );
 }

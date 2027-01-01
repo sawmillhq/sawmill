@@ -362,72 +362,6 @@ span.page-icon-button {
   resize: vertical;
 }
 
-/* "Scheduled" (SchedulesView.tsx): its title with "New schedule" beside it, and each one's next time. */
-.schedules-header {
-  align-items: center;
-}
-
-.schedules-header .button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-
-.schedules-next {
-  flex: none;
-  line-height: 20px;
-  white-space: nowrap;
-}
-
-/* "New schedule" (NewSchedule.tsx): the days and times as on a skill's page, without the menu's insets. */
-.new-schedule-skill {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* The skill to pick: the app's own field, with a chevron in place of WebKit's look. */
-.new-schedule .db-menu-title {
-  padding: 0;
-}
-
-.new-schedule .skill-schedule-days,
-.new-schedule .skill-schedule-add,
-.new-schedule .db-choices {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.new-schedule .skill-schedule-add .input {
-  flex: none;
-  width: 140px;
-}
-
-.new-schedule .skill-schedule-day {
-  flex: none;
-  width: 36px;
-}
-
-.new-schedule .skill-schedule-note {
-  padding: 0;
-}
-
-.new-schedule .skill-schedule-more {
-  margin-left: 0;
-}
-
-.new-schedule .skill-schedule-prompt {
-  width: 100%;
-  margin: 0;
-}
-
-.new-schedule-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .save-problem {
   font-size: 12px;
   color: var(--muted);
@@ -538,7 +472,7 @@ span.page-icon-button {
   border-top: 1px solid var(--border);
 }
 
-/* "Pages inside" a row (RowPages.tsx) above it: one rule between them is enough. */
+/* "Pages inside" a row or a skill (RowPages.tsx) above it: one rule between them is enough. */
 .row-pages + .backlinks {
   margin-top: 24px;
 }

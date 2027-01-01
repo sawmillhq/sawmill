@@ -7,7 +7,7 @@ import { type MouseEvent, type PointerEvent, useCallback, useLayoutEffect, useRe
 import { onMenuKeyDown, useDismiss } from "./menu.ts";
 import { modHeld } from "./shortcuts.ts";
 
-/** The rows that open something in the main pane: an item in the sidebar's lists, a page in a tree, Inbox and Scheduled. */
+/** The rows that open something in the main pane: an item in the sidebar's lists, a page in a tree, the Inbox. */
 const ROWS = ".row-button, [data-page], [data-tab]";
 
 /**

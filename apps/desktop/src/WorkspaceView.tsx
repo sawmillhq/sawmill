@@ -7,7 +7,6 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ActivityRow, type Who, activity, seenChats, taskChats, talkedToLast } from "./activity.ts";
 import { AllWorkView } from "./AllWorkView.tsx";
 import { useAddPage } from "./AddPageDialog.tsx";
-import { SchedulesView } from "./SchedulesView.tsx";
 import { useAppUpdates } from "./appUpdates.ts";
 import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, workspaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
@@ -189,7 +188,7 @@ export function WorkspaceView({
     [shownChats, writing, here, seen, shownTasks, shownItems],
   );
   // The moves between what the main pane and the conversation show (mainPlace.ts).
-  const { showChat, showTask, openTask, fillChat, chatBeside, showNothing, select, selectAgent, openInbox, openList, openBlank } =
+  const { showChat, showTask, openTask, fillChat, chatBeside, showNothing, select, selectAgent, openInbox, openAll, openBlank } =
     mainMoves(mainPlace, { page, side, tasks: shownTasks, chats: shownChats, rows: activityRows, items: shownItems, takeNewTab: () => newTab.take(), inNewTab: () => tabs.inNewTab() });
 
   /** A workspace's info changed: a rename, a move, who is signed in. */
@@ -368,8 +367,8 @@ export function WorkspaceView({
           : select(place.page)
         : place.kind === "agent"
           ? selectAgent(place.agent)
-          : place.kind === "all" || place.kind === "schedules"
-            ? openList(place.kind)
+          : place.kind === "all"
+            ? openAll()
             : place.kind === "new"
               ? openBlank(place.mode)
             : openInbox(place.item);
@@ -557,7 +556,7 @@ export function WorkspaceView({
 
   return (
     <WorkspaceContext.Provider value={here}>
-      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, workspace: current, pages: shownPages, agents: shownAgents, folders: shownFolders, openInNewTab }}>
+      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, workspace: current, pages: shownPages, agents: shownAgents, folders: shownFolders, openInNewTab, newPageIn: (agent, page) => void newSkill(agent, page) }}>
       <div
         inert={adding}
         className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
@@ -577,7 +576,6 @@ export function WorkspaceView({
           agents={shownAgents}
           openAgent={openAgent}
           onSelectAgent={(id) => void selectAgent(id)}
-          onNewSkill={(agent, parent) => void newSkill(agent, parent)}
           onRunSkill={runSkill}
           onNewAgent={newAgent}
           inboxCount={shownInbox.length}
@@ -586,8 +584,7 @@ export function WorkspaceView({
           work={activityRows}
           openWork={mode === "work" && sideKind !== "chat" ? (taskInView ?? chatInView) : null}
           onOpenWork={(row) => (row.of ? void select(row.of.task.id) : openChat(row))}
-          allWork={{ any: activityRows.length + shownTasks.length > 0, open: main?.kind === "all", onOpen: () => void openList("all") }}
-          scheduled={{ open: main?.kind === "schedules", onOpen: () => void openList("schedules"), onNew: () => setDialog("schedule") }}
+          allWork={{ any: activityRows.length + shownTasks.length > 0, open: main?.kind === "all", onOpen: () => void openAll() }}
           talkedToLast={lastTalkedTo}
           onNewChat={newChat}
           collapsed={collapsed}
@@ -639,16 +636,6 @@ export function WorkspaceView({
             <div className="main-scroll">
               {main?.kind === "new" ? (
                 <NewTabSearch key={tabs.strip.at} workspace={searched} onAction={(action) => runSearch(action, true)} />
-              ) : main?.kind === "schedules" ? (
-                <SchedulesView
-                  workspace={current}
-                  agents={shownAgents}
-                  pages={shownPages}
-                  onOpen={(id) => void select(id)}
-                  onNew={() => setDialog("schedule")}
-                  onChanged={reloadCurrent}
-                  onError={setError}
-                />
               ) : main?.kind === "all" ? (
                 <AllWorkView
                   tasks={shownTasks}
@@ -663,6 +650,7 @@ export function WorkspaceView({
                   items={shownInbox}
                   agents={shownAgents}
                   pages={shownPages}
+                  device={current.deviceId}
                   open={main.item}
                   onOpen={openItem}
                   onDone={(item) => void doneItem(item)}
@@ -684,6 +672,13 @@ export function WorkspaceView({
                   id={openAgent}
                   workspace={current}
                   diskVersion={diskVersion}
+                  summary={openAgentSummary}
+                  skills={{
+                    open: (id) => void select(id),
+                    add: () => void newSkill(openAgent),
+                    run: (skill) => runSkill(openAgent, skill),
+                    move: (id, move) => void movePage(id, move),
+                  }}
                   onChat={() => chatBeside({ agent: openAgent })}
                   files={{ open: !!files.shown, toggle: files.toggle }}
                   onChanged={agentChanged}
@@ -811,9 +806,9 @@ export function WorkspaceView({
           />
         )}
         {newTab.menu}
-        <WindowDialogs dialogs={dialogs} workspace={current} searched={searched} agents={shownAgents} pages={shownPages}
+        <WindowDialogs dialogs={dialogs} workspace={current} searched={searched}
           devPanel={dev.enabled} onSearch={runSearch} onRestored={(chat) => (chat ? listChats(here) : reloadCurrent())}
-          onChanged={reloadCurrent} onWorkspaceChange={updateInfo} onWorkspacesChange={changeWorkspaces} onError={setError} />
+          onWorkspaceChange={updateInfo} onWorkspacesChange={changeWorkspaces} onError={setError} />
         {addPage.dialog}
       </div>
       </PageRowsContext.Provider>

@@ -1,7 +1,7 @@
-// An agent's page, opened from the sidebar or the chat's picker: who it is
-// and what people told it about its work (its notes, edited right here as a
-// page is), with a button to talk to it. Its skills are pages, under it in
-// Work's sidebar, opened in the page view from there. Its name
+// An agent's page, opened from the sidebar or the chat's picker: who it is,
+// what it can do (its skills, each with its schedule, AgentSkills.tsx) and
+// what people told it about its work (its notes, edited right here as a
+// page is), with a button to talk to it. Its name
 // and icon are changed here by hand; the line on what it does is the AI's,
 // never edited by hand (agents-design.md). What it may use on this device
 // besides the pages is set here too (DeviceSettings.tsx), and so are the
@@ -10,12 +10,14 @@
 import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ChevronDown, FolderTree, MessageSquare } from "lucide-react";
 import type { PageEditor } from "@sawmill/editor";
-import { type AgentDetails, type DeviceAccess, type WorkspaceInfo, failed } from "./api.ts";
+import { type AgentDetails, type AgentSummary, type DeviceAccess, type PageSummary, type WorkspaceInfo, failed } from "./api.ts";
 import type { Keep } from "./agentApi.ts";
+import { AgentSkills } from "./AgentSkills.tsx";
 import { Backlinks } from "./Backlinks.tsx";
 import { log } from "./devlog.ts";
 import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
+import type { PageMove } from "./pageMoves.ts";
 import { PageSaver } from "./pageSaver.ts";
 import { developerMode } from "./preferences.ts";
 import { SecretSettings } from "./SecretSettings.tsx";
@@ -37,6 +39,10 @@ interface AgentPageProps {
   workspace: WorkspaceInfo;
   /** Goes up when files change on disk: the agent may have changed itself. */
   diskVersion: number;
+  /** It as the workspace lists it, with its schedules; undefined until it's listed. */
+  summary: AgentSummary | undefined;
+  /** Its skills: open one's page, make one, start one, and put one where it was dragged. */
+  skills: { open: (skill: string) => void; add: () => void; run: (skill: PageSummary) => void; move: (skill: string, move: PageMove) => void };
   /** Start a new chat with it. */
   onChat: () => void;
   /** In developer mode: its files in the side pane, open or not; toggles them. */
@@ -49,7 +55,7 @@ interface AgentPageProps {
   linkable: Linkable;
 }
 
-export function AgentPage({ id, workspace, diskVersion, onChat, files, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
+export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat, files, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
   const nameField = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({
     rename: () => {
@@ -129,6 +135,20 @@ export function AgentPage({ id, workspace, diskVersion, onChat, files, onChanged
           </button>
         )}
       </div>
+
+      {summary && (
+        <AgentSkills
+          workspace={workspace}
+          agent={summary}
+          pages={linkable.pages}
+          onOpen={skills.open}
+          onNew={skills.add}
+          onRun={skills.run}
+          onMove={skills.move}
+          onChanged={onChanged}
+          onError={onError}
+        />
+      )}
 
       <h2>On this device</h2>
       <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>

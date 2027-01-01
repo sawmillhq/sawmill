@@ -1,9 +1,10 @@
-// A skill's schedule, at the top of its page (docs/agents-design.md,
-// "Schedules"): when it starts by itself, on which device and with what
-// prompt, set in a menu under it, where another device can take it over.
-// A change is saved once it has a day and a time: a time or the prompt
-// when its field or the menu is left; the window on that device starts it
-// (schedules.ts).
+// A skill's schedule (docs/agents-design.md, "Schedules"): when it starts
+// by itself, on which device and with what prompt, set in a menu under
+// what it says, where another device can take it over. It's at the top of
+// the skill's page, as a property, and with the skill on its agent's page
+// (AgentSkills.tsx). A change is saved once it has a day and a time: a time
+// or the prompt when its field or the menu is left; the window on that
+// device starts it (schedules.ts).
 import { useEffect, useRef, useState } from "react";
 import { Clock, Laptop, Trash2 } from "lucide-react";
 import { type AgentSummary, failed, workspaceApi } from "./api.ts";
@@ -11,14 +12,7 @@ import { Popover } from "./Popover.tsx";
 import { ScheduleFields, SchedulePrompt } from "./ScheduleFields.tsx";
 import { cleanTimes, scheduleLabel } from "./schedules.ts";
 
-export function SkillSchedule({
-  workspace,
-  here,
-  agent,
-  skill,
-  onChanged,
-  onError,
-}: {
+interface ScheduleProps {
   workspace: string;
   /** This device's id (`WorkspaceInfo.deviceId`). */
   here: string;
@@ -27,7 +21,24 @@ export function SkillSchedule({
   /** The agent's schedules changed: read them again. */
   onChanged: () => void;
   onError: (message: string) => void;
-}) {
+}
+
+/** The schedule as a property at the top of the skill's page. */
+export function SkillSchedule(props: ScheduleProps) {
+  return (
+    <section className="page-properties skill-schedule" aria-label="Schedule">
+      <div className="page-property">
+        <span className="page-property-name skill-schedule-name">
+          <Clock size={14} /> Schedule
+        </span>
+        <ScheduleMenu {...props} />
+      </div>
+    </section>
+  );
+}
+
+/** What the schedule says, or "Not scheduled", as a button that opens the menu to set it. */
+export function ScheduleMenu({ workspace, here, agent, skill, onChanged, onError }: ScheduleProps) {
   const schedule = agent.schedules.find((s) => s.skill === skill);
   const [days, setDays] = useState<string[]>(schedule?.days ?? []);
   // Not scheduled yet, it offers 9:00 for when a day is picked.
@@ -63,78 +74,71 @@ export function SkillSchedule({
   };
 
   return (
-    <section className="page-properties skill-schedule" aria-label="Schedule">
-      <div className="page-property">
-        <span className="page-property-name skill-schedule-name">
-          <Clock size={14} /> Schedule
-        </span>
-        <Popover
-          label="Schedule"
-          open={open}
-          onOpenChange={(next) => {
-            setOpen(next);
-            // Leaving the menu keeps what was typed in a time or the prompt.
-            if (!next) save(days, times);
-          }}
-          trigger={(toggleMenu, open) => (
+    <Popover
+      label="Schedule"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // Leaving the menu keeps what was typed in a time or the prompt.
+        if (!next) save(days, times);
+      }}
+      trigger={(toggleMenu, open) => (
+        <button
+          className={"skill-schedule-value" + (schedule ? "" : " muted")}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={toggleMenu}
+        >
+          {schedule ? scheduleLabel(schedule, here) : "Not scheduled"}
+        </button>
+      )}
+    >
+      {() => (
+        <>
+          <ScheduleFields
+            days={days}
+            times={times}
+            onChange={save}
+            onTimeEdited={setTimes}
+            onTimeLeft={() => save(days, times)}
+          />
+          <SchedulePrompt prompt={prompt} onChange={setPrompt} onBlur={() => save(days, times)} />
+          <p className="db-sort-note muted skill-schedule-note">
+            It runs while the app is open on that device. A time missed while it's closed runs once when it opens.
+          </p>
+          {schedule && <div className="menu-separator" role="separator" />}
+          {schedule && schedule.device !== here && (
             <button
-              className={"skill-schedule-value" + (schedule ? "" : " muted")}
-              aria-haspopup="menu"
-              aria-expanded={open}
-              onClick={toggleMenu}
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                void act("move the schedule to this device", () => api.takeSchedule(agent.id, skill));
+              }}
             >
-              {schedule ? scheduleLabel(schedule, here) : "Not scheduled"}
+              <span className="menu-check">
+                <Laptop size={14} />
+              </span>
+              <span className="menu-label">Run on this device instead</span>
             </button>
           )}
-        >
-          {() => (
-            <>
-              <ScheduleFields
-                days={days}
-                times={times}
-                onChange={save}
-                onTimeEdited={setTimes}
-                onTimeLeft={() => save(days, times)}
-              />
-              <SchedulePrompt prompt={prompt} onChange={setPrompt} onBlur={() => save(days, times)} />
-              <p className="db-sort-note muted skill-schedule-note">
-                It runs while the app is open on that device. A time missed while it's closed runs once when it opens.
-              </p>
-              {schedule && <div className="menu-separator" role="separator" />}
-              {schedule && schedule.device !== here && (
-                <button
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    setOpen(false);
-                    void act("move the schedule to this device", () => api.takeSchedule(agent.id, skill));
-                  }}
-                >
-                  <span className="menu-check">
-                    <Laptop size={14} />
-                  </span>
-                  <span className="menu-label">Run on this device instead</span>
-                </button>
-              )}
-              {schedule && (
-                <button
-                  role="menuitem"
-                  className="menu-item danger"
-                  onClick={() => {
-                    setOpen(false);
-                    void act("remove the schedule", () => api.setSchedule(agent.id, skill, [], []));
-                  }}
-                >
-                  <span className="menu-check">
-                    <Trash2 size={14} />
-                  </span>
-                  <span className="menu-label">Remove the schedule</span>
-                </button>
-              )}
-            </>
+          {schedule && (
+            <button
+              role="menuitem"
+              className="menu-item danger"
+              onClick={() => {
+                setOpen(false);
+                void act("remove the schedule", () => api.setSchedule(agent.id, skill, [], []));
+              }}
+            >
+              <span className="menu-check">
+                <Trash2 size={14} />
+              </span>
+              <span className="menu-label">Remove the schedule</span>
+            </button>
           )}
-        </Popover>
-      </div>
-    </section>
+        </>
+      )}
+    </Popover>
   );
 }

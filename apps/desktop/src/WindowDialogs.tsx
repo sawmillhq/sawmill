@@ -1,9 +1,7 @@
 // The window's dialogs over a workspace: search (⌘K), the keyboard
-// shortcuts, Settings, What's New, the Trash and a new schedule. One shows
-// at a time.
+// shortcuts, Settings, What's New and the Trash. One shows at a time.
 import { useEffect, useState } from "react";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
-import { NewSchedule } from "./NewSchedule.tsx";
+import type { WorkspaceInfo } from "./api.ts";
 import { Search } from "./Search.tsx";
 import type { SearchAction, SearchWorkspace } from "./search.ts";
 import { Settings, type SettingsSection } from "./Settings.tsx";
@@ -12,7 +10,7 @@ import { TrashView } from "./TrashView.tsx";
 import { WhatsNew } from "./WhatsNew.tsx";
 import { WorkspaceContext } from "./workspace.ts";
 
-type Dialog = "search" | "shortcuts" | "settings" | "whatsNew" | "trash" | "schedule";
+type Dialog = "search" | "shortcuts" | "settings" | "whatsNew" | "trash";
 
 /** The dialog that shows, if any. `aiVersion` counts the times Settings closed: another AI may have been connected. */
 export function useWindowDialogs() {
@@ -38,12 +36,9 @@ export function WindowDialogs({
   dialogs: { dialog, setDialog, settingsSection },
   workspace,
   searched,
-  agents,
-  pages,
   devPanel,
   onSearch,
   onRestored,
-  onChanged,
   onWorkspaceChange,
   onWorkspacesChange,
   onError,
@@ -51,14 +46,10 @@ export function WindowDialogs({
   dialogs: ReturnType<typeof useWindowDialogs>;
   workspace: WorkspaceInfo;
   searched: SearchWorkspace;
-  agents: AgentSummary[];
-  pages: PageSummary[];
   devPanel: boolean;
   onSearch: (action: SearchAction) => void;
   /** Something came back from the Trash: a chat, or a page or agent. */
   onRestored: (chat: boolean) => void;
-  /** A schedule was saved. */
-  onChanged: () => void;
   onWorkspaceChange: (w: WorkspaceInfo) => void;
   onWorkspacesChange: Parameters<typeof Settings>[0]["onWorkspacesChange"];
   onError: (message: string | null) => void;
@@ -71,8 +62,6 @@ export function WindowDialogs({
       return <WhatsNew onClose={close} />;
     case "trash":
       return <TrashView workspace={workspace.path} onRestored={(item) => onRestored(item.kind === "chat")} onError={onError} onClose={close} />;
-    case "schedule":
-      return <NewSchedule workspace={workspace} agents={agents} pages={pages} onSaved={onChanged} onClose={close} />;
     case "shortcuts":
       return <ShortcutsHelp devPanel={devPanel} onClose={close} />;
     case "settings":

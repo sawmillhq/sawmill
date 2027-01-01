@@ -310,7 +310,7 @@ pub fn new_skill(ws: &Workspace, id: &str) -> CmdResult<String> {
     ws.create_skill(id, "", "").map_err(text)
 }
 
-/// A new skill for agent `id` ("+" beside it in the sidebar), to be titled
+/// A new skill for agent `id` ("New skill" on its page), to be titled
 /// on its page.
 #[tauri::command]
 pub async fn agent_new_skill(

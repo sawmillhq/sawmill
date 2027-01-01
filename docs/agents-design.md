@@ -94,7 +94,8 @@ developer mode ([In the window](#in-the-window)).
 - **An agent is a page with its skills under it** (2026-12-01), the way a
   Notion page has properties, a body and pages under it. Its properties say
   what it may do, its body is its notes, and its skills are pages under it
-  in the sidebar ([The agent page](#the-agent-page)).
+  ([The agent page](#the-agent-page)): in the sidebar at first, on its
+  page since 2027-01-01.
 - **Rules are what it asks first** (2026-12-01): a property on each action
   with side effects, which the app enforces, not text the agent reads.
   Every such action asks first until a person allows it. There are two
@@ -413,7 +414,7 @@ What is different from other pages, and nothing else:
 
 | | A skill | Any other page |
 |---|---|---|
-| **Listed** | Under its agent, in Work's sidebar; Library's page tree leaves it out | In Library's page tree |
+| **Listed** | On its agent's page, in Work; Library's page tree leaves it out | In Library's page tree |
 | **Mode** | Work: it opens in Work's main pane, with its agent before it in the bar | Library |
 | **At the top** | "Run" and its schedule | The page's properties, when it's a row |
 | **Read by** | Its agent, which has it in its prompt | Whoever opens or is linked to it |
@@ -549,9 +550,10 @@ window opens it as one.
 ### The agent page
 
 "Agents" in the sidebar lists the workspace's agents
-by name, each with its skills under it; it folds away as a
+by name; it folds away as a
 folder does. It is in Work's sidebar, open: that is the mode for changing
-a skill or making an agent.
+a skill or making an agent. Until 2027-01-01 each agent had its skills
+under it there ([Skills on the agent's page](#skills-on-the-agents-page)).
 Talking to an agent starts from its row there, or from a new chat
 ([product-design.md](product-design.md#the-sidebar), 2026-12-10). A new chat's
 picker lists them too. One opens its page in the
@@ -559,8 +561,9 @@ middle, with a button that starts a new chat with it in the agent panel.
 "+" there makes a new agent: it starts the same conversation as "New
 agent" in the panel. (While several spaces showed in one window, the
 picker listed each space's agents under its name, and "+" first asked
-which space the agent would live in.) Later the list also shows its next scheduled run
-with the device it runs on, and its state. The states
+which space the agent would live in.) An agent with a schedule has a
+clock at its row's end, which says which skill starts next, when and on
+which device (2027-01-01). Later the list also shows its state. The states
 are idle, working, needs you, and can't run, with the reason: mail isn't
 connected, say.
 
@@ -581,17 +584,23 @@ and the icon shows wherever the agent does.
 
 Where it is going (decided on 2026-12-01): an agent opens as a page in
 the middle, built the way a Notion page is, with properties at the top, a
-body to edit in place and its skills under it in the sidebar. It has no
-tabs.
+body to edit in place and its skills listed on it (in the sidebar until
+2027-01-01). It has no tabs.
 
 ```text
-Agents                  | [pic] Email                       [Run v]  [...] |
-  v Email          +    | Triages the inbox and drafts replies             |
-      Triage the inbox  |                                                  |
-      Draft replies     | Lives in      Private                            |
-  > Video pipeline +    | Asks first    Sending an email         [Change]  |
+Agents             +    | [pic] Email                                [...] |
+  Email          (o)    | Triages the inbox and drafts replies             |
+  Video pipeline        |                                                  |
+                        | Lives in      Private                            |
+                        | Asks first    Sending an email         [Change]  |
                         | Connections   Gmail, connected on this Mac       |
                         | Keep          Finished items for 90 days         |
+                        |                                                  |
+                        | Skills                             [+ New skill] |
+                        | Triage the inbox                         [Run]   |
+                        |   Weekdays at 8:00 and 16:00, on this device     |
+                        | Draft replies                            [Run]   |
+                        |   Not scheduled                                  |
                         |                                                  |
                         | Don't draft replies to recruiters, archive them. |
                         | Follow [Refund policy] for anything about money. |
@@ -609,7 +618,7 @@ Agents                  | [pic] Email                       [Run v]  [...] |
 | **Properties** | What the app enforces, in plain words: where it lives and what it can read, what it asks first and what it does alone, with how the person answered ([Asks first](#asks-first)), its connections and whether they work on this device, how long finished items are kept. Later `changes` with drafts |
 | **Body** | Its notes (`notes.md`), edited in place like any page: what holds for all its work, links to the pages it follows, and views of its own tables, such as the drafts ([Notes](#notes)). The tables aren't in the page tree |
 | **Activity** | The latest runs, on whichever device they ran; "All activity" lists every one. Opening one shows its record, and its conversation on the device it ran on |
-| **Under it** | Its skills, in the sidebar ([Skills](#skills)) |
+| **Skills** | Its skills, each a page, with when it starts by itself and "Run" ([Skills on the agent's page](#skills-on-the-agents-page)) |
 
 The agent's folder, with a view of the code, is in the `...` menu in
 developer mode only.
@@ -632,6 +641,30 @@ developer mode only.
   right-click) and in its page's title bar; it has Rename, New chat, New
   skill and Move to Trash so far, and Pause and Duplicate are still to
   come.
+
+### Skills on the agent's page
+
+Built on 2027-01-01 (#526). A skill is set up once and seldom changed
+after, so the skills left the sidebar, which is for the work, and are a
+list on their agent's page (`src/AgentSkills.tsx`):
+
+- **A row per skill,** with its title, which opens its page, the line on
+  when it starts by itself, "…" for its menu and "Run". "New skill" is
+  over the list, and in the agent's menu.
+- **The line is the schedule.** A click opens the same menu as
+  "Schedule" on the skill's page: days, times, a prompt, "Run on this
+  device instead" and "Remove the schedule" ([Schedules](#schedules)).
+  "Not scheduled" gives the skill one. This replaces the "Scheduled" list
+  and its "New schedule" dialog.
+- **Their order** is changed by dragging a row, and is the order the
+  agent's prompt has them in.
+- **Moving one** is in its menu: "Move to an agent…" lists the other
+  agents, their skills and the pages under them, and "Move to Library…"
+  makes it an ordinary page again. Dragging between agents went with the
+  sidebar's rows.
+- **The pages under a skill** are on the skill's page, under "Pages
+  inside", as the pages in a database's row are; "New page inside" in
+  the skill's menu makes one.
 
 ### Runs and the Inbox
 
@@ -1170,11 +1203,15 @@ property on the skill's page.
   device last saw of each schedule, for catching up, stays in its window
   (`schedules.ts`): a new or changed schedule starts from then, not with a
   time earlier that day.
-- **All of them in one place.** "Scheduled" in Work's sidebar lists every
-  schedule in the workspace, the next to run first, with its agent,
-  days, times, device and next time; one opens its skill's page. "+"
-  beside it, and "New schedule" there, give any agent's skill a schedule
-  in a dialog, on this device.
+- **Where they show.** Each is on its skill: a line under the skill on
+  its agent's page, and "Schedule" on the skill's own page, both of
+  which set and change it
+  ([Skills on the agent's page](#skills-on-the-agents-page)). The agent's
+  row in the sidebar has a clock that says what starts next, and the
+  empty Inbox lists the next five of all agents. Until 2027-01-01
+  "Scheduled" in Work's sidebar listed every schedule in the workspace,
+  with a "New schedule" dialog (#320): a list to look at beside the work,
+  which the agents' pages and the Inbox now cover.
 - **Until runs arrive** a scheduled start is a chat with the agent asking
   it to do the skill, as "Run" is; it shows with the other chats, and
   its questions wait in it as theirs do.
@@ -1291,7 +1328,7 @@ Built on 2026-12-10 (#284, step 3, `crates/docsync/src/scripts.rs`):
 **Read when needed.** The prompt holds who the agent is, the built-in
 skills that always apply and a list of the rest with what each is for. A
 tool reads a skill, and the pages under it, when the work needs it. The
-pages under an agent's own skill show under it in the sidebar, for the
+pages under an agent's own skill show on the skill's page, for the
 details a skill points to.
 
 Built on 2026-12-10 for an agent's own skills (#284, step 2), as Markdown
@@ -1300,9 +1337,10 @@ pages under the skill (`docsync::skills::skill_pages`). The agent's prompt
 holds each of its skills whole, with the pages under it listed by title
 and id; it reads one with `read_page`, makes one with `create_page` and
 the skill as parent, and changes it with `update_page`. In the window the
-pages are under their skill in the sidebar and are edited in the page
-editor; a link to one in the skill opens it. "+" beside a skill makes
-one, its title first, then its text.
+pages are listed on their skill's page, under "Pages inside" (in the
+sidebar until 2027-01-01), and are edited in the page
+editor; a link to one in the skill opens it. "New page inside" in a
+skill's menu makes one, its title first, then its text.
 
 ## Harnesses: Claude Code and Codex
 

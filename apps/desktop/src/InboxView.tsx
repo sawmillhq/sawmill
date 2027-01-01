@@ -61,6 +61,7 @@ import {
 import { InboxOverview } from "./InboxOverview.tsx";
 import { ItemChat } from "./ItemChat.tsx";
 import { byTask, inboxByTask, overview, stepsDone, taskOf } from "./inboxTasks.ts";
+import { allSchedules, upcoming } from "./schedules.ts";
 import { keysLabel, modHeld } from "./shortcuts.ts";
 import { WorkspaceContext } from "./workspace.ts";
 
@@ -69,6 +70,8 @@ interface InboxViewProps {
   items: InboxItem[];
   agents: AgentSummary[];
   pages: PageSummary[];
+  /** This device's id (`WorkspaceInfo.deviceId`): the empty Inbox says where a skill starts next. */
+  device: string;
   /** The item that's open; the list without one. */
   open: ItemRef | null;
   onOpen: (item: ItemRef | null) => void;
@@ -83,7 +86,7 @@ interface InboxViewProps {
   onOpenChat: (item: InboxItem, chat: string) => void;
   /** Saves what's open, before something is written to an agent. */
   onBeforeAsk: () => Promise<void>;
-  /** Open a page the open item is about. */
+  /** Open a page: one the open item is about, or a skill that starts next. */
   onOpenPage: (id: string) => void;
   onOpenLink: (href: string) => void;
   /** The workspace's tasks, and the rows (activity.ts) that say which are at work. */
@@ -221,7 +224,15 @@ export function InboxView(props: InboxViewProps) {
   const all = answersFor(listed, picks);
   const unchosen = all.answers.filter((answer) => !answer.options.length && !answer.other).length;
   if (items.length === 0) {
-    return <InboxOverview overview={overview(props.tasks, props.rows)} onOpenTask={props.onOpenTask} />;
+    return (
+      <InboxOverview
+        overview={overview(props.tasks, props.rows)}
+        scheduled={upcoming(allSchedules(props.agents, props.pages, Date.now()))}
+        device={props.device}
+        onOpenTask={props.onOpenTask}
+        onOpenSkill={props.onOpenPage}
+      />
+    );
   }
   const card = (item: InboxItem) => {
     const ref = refOf(item);

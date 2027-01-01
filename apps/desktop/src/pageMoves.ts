@@ -1,7 +1,8 @@
 // Moving pages, kept apart from React so it can be tested: what a drop in
-// the sidebar does to a page's parent and position, in Library's tree and
-// among the agents' skills in Work, and what the page menu's "Move to an
-// agent…", "Move to Library…" and "Move to folder…" do.
+// Library's tree does to a page's parent and position, what a skill
+// dragged on its agent's page does to the order of its skills, and what
+// the page menu's "Move to an agent…", "Move to Library…" and "Move to
+// folder…" do.
 import type { AgentSummary, FolderInfo, PageSummary } from "./api.ts";
 import { childrenOf, pagesInside } from "./pageTree.ts";
 import { dropPositions } from "./positions.ts";
@@ -14,19 +15,6 @@ import { dropPositions } from "./positions.ts";
  * arranged.
  */
 export type PageDrop = { inside: string } | { parent: string | null; index: number; folder?: string } | { folder: string };
-
-/**
- * Where a page dragged among the agents' skills would land: inside a skill
- * or a page under one (last, among the pages nobody arranged); onto an
- * agent, as one of its skills nobody arranged; among an agent's skills,
- * before the one at `index` of those other than itself; or among the
- * pages under `parent`, likewise.
- */
-export type SkillDrop =
-  | { inside: string }
-  | { agent: string }
-  | { agent: string; index: number }
-  | { parent: string; index: number };
 
 /**
  * What a drop changes: the page's parent, and positions by page id (null
@@ -75,28 +63,23 @@ export function planMove(pages: PageSummary[], id: string, drop: PageDrop): Page
   return folder === undefined ? { parent: drop.parent, positions } : { parent: null, folder, positions };
 }
 
-/** An agent's skills, in sidebar order. */
+/** An agent's skills, in their order. */
 export function skillsOf(pages: PageSummary[], agent: string): PageSummary[] {
   return pages.filter((p) => p.kind === "skill" && p.agent === agent);
 }
 
 /**
- * What dropping page `id` (a skill, or a page under one) at `drop` changes,
- * or null when it changes nothing or isn't allowed. `pages` are one workspace's,
- * in sidebar order.
+ * What putting skill `id` before the one at `index` of its agent's other
+ * skills changes, or null when that's where it is. `pages` are one
+ * workspace's, in the order they're listed.
  */
-export function planSkillMove(pages: PageSummary[], id: string, drop: SkillDrop): PageMove | null {
-  const shown = pages.filter((p) => p.kind !== "row");
-  const page = shown.find((p) => p.id === id);
-  if (!page?.agent) return null;
-  // Inside a page or among the pages under one, as in Library's tree.
-  if (!("agent" in drop)) return planMove(shown, id, drop);
-  const already = page.kind === "skill" && page.agent === drop.agent;
-  if (!("index" in drop)) return already ? null : { parent: null, agent: drop.agent, positions: { [id]: null } };
-  const skills = skillsOf(shown, drop.agent);
-  if (already && skills.findIndex((p) => p.id === id) === drop.index) return null;
+export function planSkillOrder(pages: PageSummary[], id: string, index: number): PageMove | null {
+  const page = pages.find((p) => p.id === id);
+  if (page?.kind !== "skill" || !page.agent) return null;
+  const skills = skillsOf(pages, page.agent);
+  if (skills.findIndex((p) => p.id === id) === index) return null;
   const others = skills.filter((p) => p.id !== id);
-  return { parent: null, agent: drop.agent, positions: dropPositions(others, drop.index, page, key) };
+  return { parent: null, agent: page.agent, positions: dropPositions(others, index, page, key) };
 }
 
 /**
@@ -157,9 +140,14 @@ export function folderPlaces(page: PageSummary, folders: FolderInfo[]): MovePlac
     .map((folder): MovePlace => ({ kind: "folder", folder, depth: 0 }));
 }
 
-/** Where a page of Library's can go in Work: each agent (`agents` in the sidebar's order), then its skills and the pages under them. */
-export function agentPlaces(pages: PageSummary[], agents: AgentSummary[]): MovePlace[] {
-  return agents.flatMap((agent): MovePlace[] => {
+/**
+ * Where a page can go in Work: each agent (`agents` in the sidebar's
+ * order), then its skills and the pages under them. For a page that is an
+ * agent's already (`moving`): without where it is, itself and what's
+ * inside it.
+ */
+export function agentPlaces(pages: PageSummary[], agents: AgentSummary[], moving?: PageSummary): MovePlace[] {
+  const places = agents.flatMap((agent): MovePlace[] => {
     const own = pages.filter((p) => p.agent === agent.id);
     return [
       { kind: "agent", agent, depth: 0 },
@@ -169,6 +157,12 @@ export function agentPlaces(pages: PageSummary[], agents: AgentSummary[]): MoveP
       ]),
     ];
   });
+  if (!moving) return places;
+  return places.filter((place) =>
+    place.kind === "agent"
+      ? !(moving.kind === "skill" && moving.agent === place.agent.id)
+      : place.kind === "page" && place.page.id !== moving.parent && canMoveInto(pages, moving.id, place.page.id),
+  );
 }
 
 /**
