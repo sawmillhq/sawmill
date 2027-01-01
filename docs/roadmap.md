@@ -251,7 +251,7 @@ follows in this order, each useful without the next.
       ([decisions.md](decisions.md#2027-01-01-an-agents-page-has-two-tabs-and-finished-work-is-kept-for-one-time)).
 - [x] **One time to keep finished work, for the workspace.** (#529, PR #531) In
       place of a time per agent.
-- [x] **Work by agent, and "Done".** (#314) Each agent's ongoing work
+- [x] **Work by agent, and "Done".** (#314, PR #533) Each agent's ongoing work
       under it in the sidebar, and one "Done" at the bottom for what is
       finished, by a person or by the agent itself
       ([tasks-design.md](tasks-design.md#work-is-listed-by-agent)).
