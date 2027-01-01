@@ -312,11 +312,12 @@ mod tests {
         choose(
             &mut settings,
             &CLAUDE,
-            models(fast(OPUS), fast(HAIKU), choice(HAIKU, "low"), &[]),
+            models(fast(OPUS), fast(HAIKU), fast("claude-opus-5-6"), &[]),
         )
         .unwrap();
         assert!(for_task(&settings, &CLAUDE, Task::Chat).fast);
         assert!(!for_task(&settings, &CLAUDE, Task::Writing).fast);
+        assert!(!for_task(&settings, &CLAUDE, Task::Small).fast);
     }
 
     #[test]

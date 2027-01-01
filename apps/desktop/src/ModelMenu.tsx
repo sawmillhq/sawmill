@@ -316,7 +316,7 @@ export function ModelMenu({
                     }
                     title={
                       speed.on && model?.fast
-                        ? "Answers faster, and uses up more of your plan's usage"
+                        ? "Answers faster, and costs extra on top of your plan"
                         : undefined
                     }
                     disabled={!model?.fast}

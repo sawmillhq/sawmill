@@ -49,22 +49,27 @@ const fn one(id: &'static str, name: &'static str) -> Choosable {
     }
 }
 
-/// A model with fast mode, which a plan counts as extra usage.
+/// A model with fast mode, which is paid from usage credits, not from what
+/// a plan includes.
 const fn fast(id: &'static str, name: &'static str) -> Choosable {
     Choosable { id, name, fast: true }
 }
 
 const FABLE: &str = "claude-fable-5-2";
-const OPUS: &str = "claude-opus-5-5";
-const SONNET: &str = "claude-sonnet-5-5";
+const OPUS: &str = "claude-opus-5-6";
+const SONNET: &str = "claude-sonnet-5-6";
 const HAIKU: &str = "claude-haiku-5-5";
 
 /// By their full names, as Claude Code takes them: an alias ("opus") would
-/// move on to a newer model than the name shown.
-const MODELS: [Choosable; 4] = [
+/// move on to a newer model than the name shown. The 5.5 models stay: Opus
+/// 5.6 has no fast mode on a plan, and an Enterprise plan has the 5.6 ones
+/// off until an admin turns them on.
+const MODELS: [Choosable; 6] = [
     fast(FABLE, "Fable 5.2"),
-    fast(OPUS, "Opus 5.5"),
-    one(SONNET, "Sonnet 5.5"),
+    one(OPUS, "Opus 5.6"),
+    fast("claude-opus-5-5", "Opus 5.5"),
+    one(SONNET, "Sonnet 5.6"),
+    one("claude-sonnet-5-5", "Sonnet 5.5"),
     one(HAIKU, "Haiku 5.5"),
 ];
 
@@ -108,6 +113,10 @@ const SESSION_VARIABLES: &[&str] = &[
     "CLAUDE_CODE_MESSAGING_SOCKET",
     "CLAUDE_CODE_MESSAGING_TOKEN",
     "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_TASK_LIST_ID",
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+    "CLAUDE_CODE_STARTUP_FAILURE_RESULTS",
+    "CLAUDE_AGENT_SDK_VERSION",
     "CLAUDE_PID",
     "CLAUDE_EFFORT",
 ];
@@ -679,7 +688,7 @@ impl Stream {
 fn fast_mode_off(reason: Option<&str>) -> String {
     let why = match reason {
         Some("extra_usage_disabled") => {
-            ": it counts as extra usage, which is off for this Claude account. Turn it on in Claude's settings under Usage."
+            ": it's paid from usage credits, which are off for this Claude account. Turn them on in Claude's settings under Usage."
         }
         _ => ".",
     };
