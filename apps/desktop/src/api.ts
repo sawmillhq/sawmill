@@ -32,11 +32,16 @@ export interface PersonInfo {
   you: boolean;
 }
 
+/** How long a workspace keeps what its agents finished: run records, closed Inbox items, finished rows of their tables, the tasks their schedules made. */
+export type Keep = "7d" | "30d" | "90d" | "1y" | "always";
+
 export interface WorkspaceInfo {
   path: string;
   name: string;
   /** An emoji, `fluent:<name>`, or `assets/<file>` for an image in the workspace's own folder. */
   icon: string | null;
+  /** How long what its agents finished is kept before it's cleared (docsync's keep.rs). */
+  keep: Keep;
   /** This device's name, as it appears with the person's in conflict blocks. Set in Settings. */
   device: string;
   /** What tells this device apart from others with the same name: the app install's id. */
@@ -498,6 +503,8 @@ function makeWorkspaceApi(workspace: string) {
     renameWorkspace: (name: string) => call<WorkspaceInfo>("rename_workspace", { name }),
     /** An emoji, `fluent:<name>`, or `assets/<file>` (from `addWorkspaceAsset`); null removes it. */
     setWorkspaceIcon: (icon: string | null) => call<WorkspaceInfo>("set_workspace_icon", { icon }),
+    /** How long what its agents finished is kept, on every device. */
+    setWorkspaceKeep: (keep: Keep) => call<WorkspaceInfo>("set_workspace_keep", { keep }),
     /** Close it and take it off the list; its files stay. */
     closeWorkspace: () => call<void>("close_workspace"),
     /** Move it into a new folder inside `parent`. On failure it reopens where it was. */

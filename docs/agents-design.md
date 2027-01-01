@@ -308,8 +308,8 @@ every file the workspace ever had. Deleting helps the first, never the second.
   and what it read never lands in git.
 - **Queue tables clear their finished rows.** A table says which of its
   statuses are finished (sent, skipped), and finished rows are deleted
-  after the agent's `keep_finished` time, along with its finished run
-  records. Rows still waiting are never deleted. A table without finished
+  after the workspace's `keep_finished` time, along with the agents'
+  finished run records. Rows still waiting are never deleted. A table without finished
   statuses, such as KPIs over time, is the agent's product and is kept.
   This also keeps every commit small: a row is a file, and git writes a
   folder's whole listing again with each change in it.
@@ -595,7 +595,6 @@ Agents             +    | [pic] Email                                [...] |
                         | Lives in      Private                            |
                         | Asks first    Sending an email         [Change]  |
                         | Connections   Gmail, connected on this Mac       |
-                        | Keep          Finished items for 90 days         |
                         |                                                  |
                         | Skills                             [+ New skill] |
                         | Triage the inbox                         [Run]   |
@@ -616,7 +615,7 @@ Agents             +    | [pic] Email                                [...] |
 | Part | What it holds |
 |---|---|
 | **Header** | Its picture, name and the one-line description that lists and pickers show |
-| **Properties** | What the app enforces, in plain words: where it lives and what it can read, what it asks first and what it does alone, with how the person answered ([Asks first](#asks-first)), its connections and whether they work on this device, how long finished items are kept. Later `changes` with drafts |
+| **Properties** | What the app enforces, in plain words: where it lives and what it can read, what it asks first and what it does alone, with how the person answered ([Asks first](#asks-first)), its connections and whether they work on this device. Later `changes` with drafts |
 | **Body** | Its notes (`notes.md`), edited in place like any page: what holds for all its work, links to the pages it follows, and views of its own tables, such as the drafts ([Notes](#notes)). The tables aren't in the page tree |
 | **Activity** | The latest runs, on whichever device they ran; "All activity" lists every one. Opening one shows its record, and its conversation on the device it ran on |
 | **Skills** | Its skills, each a page, with when it starts by itself and "Run" ([Skills on the agent's page](#skills-on-the-agents-page)) |
@@ -653,7 +652,7 @@ and the chat button) it has two tabs:
 | Tab | What it holds |
 |---|---|
 | **Skills and notes** | How the agent works: its skills, then its notes. The page opens on it |
-| **Settings** | The rest: how long finished work is kept (until that is the workspace's, #529), then what belongs to this device: commands, web, folders and secrets. Connections and what it asks first go here when they come, and so does its handle, with mentions |
+| **Settings** | The rest, which today all belongs to this device: commands, web, folders and secrets. Connections and what it asks first go here when they come, and so does its handle, with mentions. How long finished work is kept was here for a day; it is the workspace's ([Runs and the Inbox](#runs-and-the-inbox)) |
 
 Both tabs stay in the page while the other shows, so the notes keep what
 is being typed. Another agent's page opens on the first tab again.
@@ -723,14 +722,20 @@ A run is one piece of work by an agent: a conversation, and what it changed.
 - **An agent's activity is made from the records, the Inbox from its
   items** ([Inbox items](#inbox-items)). Both sync, so they are the same
   on every device.
-- **How long records are kept is a setting on the agent,** its "Keep"
-  property: finished items for the last 7 days, 30 days, 90 days, a year,
-  or never clear. It covers run records, closed Inbox items and the
-  finished rows of its queue tables
+- **How long records are kept is one setting of the workspace,** "Keep
+  finished work" in its settings (`keep_finished` in `workspace.json`):
+  for the last 7 days, 30 days, 90 days, a year, or never clear. It
+  covers the agents' run records, closed Inbox items, the finished rows of
+  their queue tables and the done tasks a schedule made
   ([Keeping the data small](#keeping-the-data-small)). It syncs, so
   every device clears the same records. Without a choice it is 90 days. A
   record of a run that hasn't finished is never cleared; cancelling it
-  ends that.
+  ends that. Until 2027-01-01 (#529) each agent had a time of its own, on
+  its page. One list of finished work for all agents ("Done") needs one
+  time, or nobody can say when something goes. A workspace that has none
+  of its own yet takes the longest its agents had, so nothing is cleared
+  sooner than someone chose; an agent's own time is no longer read once
+  the workspace has one.
 - **A record can be deleted by hand,** from its `...` menu in the activity.
   It goes on every device, with the conversation on the device that ran
   it. What the run changed stays: the pages, the rows, the emails sent.

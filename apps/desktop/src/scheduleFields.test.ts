@@ -20,7 +20,7 @@ const scheduled: Schedule = {
   deviceName: "Mac",
   prompt: "",
 };
-const agent = (schedules: Schedule[]): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules, keep: "90d" });
+const agent = (schedules: Schedule[]): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
 let root: Root;
 let saved: Record<string, unknown>[];
 beforeEach(() => {

@@ -1,13 +1,13 @@
-//! Keeping an agent's data small (`docs/agents-design.md`, "Keeping the
-//! data small"): what an agent has finished is cleared after its Keep time,
-//! `keep_finished` in its agent.json:
+//! Keeping the agents' data small (`docs/agents-design.md`, "Keeping the
+//! data small"): what the agents have finished is cleared after the
+//! workspace's Keep time, `keep_finished` in its workspace.json:
 //!
-//! - its run records that ended;
-//! - its Inbox items that were closed;
-//! - the finished rows of its own tables: rows whose choice in a select
+//! - their run records that ended;
+//! - their Inbox items that were closed;
+//! - the finished rows of their own tables: rows whose choice in a select
 //!   column is one of that column's `finished` ones (sent, skipped);
-//! - the tasks a schedule started for one of its skills, once done, with
-//!   nothing of theirs left in the Inbox.
+//! - the tasks a schedule started for a skill, once done, with nothing of
+//!   theirs left in the Inbox.
 //!
 //! Each counts from when it finished: a run's end, an item's close, a
 //! row's last edit, a task's last step. What has pages under it is kept,
@@ -15,6 +15,10 @@
 //! the Keep time syncs: two devices deleting one file merge without a
 //! conflict, and a row edited on one device while another cleared it comes
 //! back whole.
+//!
+//! The time was each agent's own at first, in its agent.json. A workspace
+//! that has none of its own yet takes the longest its agents had, so
+//! nothing is cleared sooner than someone chose.
 //!
 //! Clearing is one commit of its own ([`CLEARED`]), which the Trash leaves
 //! out: what's cleared is gone from the app, and only the history keeps it.
@@ -27,12 +31,13 @@ use serde_json::Value;
 use crate::agent::RunStatus;
 use crate::database::{ColumnType, row_times};
 use crate::error::IoContext;
-use crate::skills::page_agent;
+use crate::layout::WORKSPACE_FILE;
 use crate::tasks::{By, Task};
 use crate::workspace::row_database;
 use crate::{Result, SyncEngine, Workspace};
 
-/// The field of agent.json that holds its Keep time.
+/// The field of workspace.json that holds the Keep time, and of an
+/// agent.json from when each agent had its own.
 pub const KEEP_FIELD: &str = "keep_finished";
 
 /// The message of the commit that clears; the Trash leaves its deletions
@@ -41,8 +46,9 @@ pub const CLEARED: &str = "Clear finished items";
 
 const DAY: i64 = 24 * 60 * 60;
 
-/// How long an agent's finished items are kept.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How long finished items are kept. Ordered from the shortest time to
+/// the longest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Keep {
     /// For this many days after they finished.
     Days(i64),
@@ -60,10 +66,10 @@ impl Keep {
         Keep::Always,
     ];
 
-    /// The Keep time of an agent that has none.
+    /// The Keep time of a workspace that has none.
     pub const DEFAULT: Keep = Keep::Days(90);
 
-    /// As agent.json has it: `7d`, `30d`, `90d`, `1y` or `always`.
+    /// As workspace.json has it: `7d`, `30d`, `90d`, `1y` or `always`.
     pub fn as_str(self) -> &'static str {
         match self {
             Keep::Days(7) => "7d",
@@ -116,32 +122,39 @@ struct Page {
 }
 
 impl Workspace {
-    /// Agent `id`'s Keep time: [`Keep::DEFAULT`] when it has none, or one
-    /// this version can't read.
-    pub fn agent_keep(&self, id: &str) -> Keep {
-        self.read_agent_json(id)
-            .ok()
-            .and_then(|manifest| manifest[KEEP_FIELD].as_str().and_then(Keep::parse))
-            .unwrap_or(Keep::DEFAULT)
+    /// The workspace's Keep time. Without one of its own (or with one this
+    /// version can't read), the longest its agents had while each had its
+    /// own, an agent without one counting as [`Keep::DEFAULT`]; that too
+    /// with no agents.
+    pub fn keep(&self) -> Keep {
+        let chosen = |json: Result<Value>| json.ok()?.get(KEEP_FIELD)?.as_str().and_then(Keep::parse);
+        chosen(self.read_json(&self.root().join(WORKSPACE_FILE))).unwrap_or_else(|| {
+            let agents = self.list_agents().unwrap_or_default();
+            let theirs = agents
+                .iter()
+                .map(|agent| chosen(self.read_agent_json(agent)).unwrap_or(Keep::DEFAULT));
+            theirs.max().unwrap_or(Keep::DEFAULT)
+        })
     }
 
-    /// Set agent `id`'s Keep time.
-    pub fn set_agent_keep(&self, id: &str, keep: Keep) -> Result<()> {
-        self.set_agent_field(id, KEEP_FIELD, Some(keep.as_str().into()))
+    /// Set the workspace's Keep time.
+    pub fn set_keep(&self, keep: Keep) -> Result<()> {
+        let path = self.root().join(WORKSPACE_FILE);
+        if !path.exists() {
+            return self.write_json(&path, &serde_json::json!({ KEEP_FIELD: keep.as_str() }));
+        }
+        self.update_json(&path, |settings| {
+            settings.insert(KEEP_FIELD.into(), keep.as_str().into());
+        })
     }
 
-    /// Clear what every agent finished longer ago than its Keep time, at
-    /// `now` (seconds since the Unix epoch). See the module's documentation.
+    /// Clear what the agents finished longer ago than the workspace's Keep
+    /// time, at `now` (seconds since the Unix epoch). See the module's
+    /// documentation.
     pub fn clear_finished(&self, now: i64) -> Result<Cleared> {
         let mut cleared = Cleared::default();
-        let keeps: HashMap<String, Keep> = self
-            .list_agents()?
-            .into_iter()
-            .map(|agent| {
-                let keep = self.agent_keep(&agent);
-                (agent, keep)
-            })
-            .collect();
+        let keep = self.keep();
+        let agents: HashSet<String> = self.list_agents()?.into_iter().collect();
         let pages: Vec<Page> = self
             .list_pages()?
             .into_iter()
@@ -158,7 +171,7 @@ impl Workspace {
             .collect();
         let mut open_tasks: HashSet<String> = HashSet::new();
 
-        for (agent, keep) in &keeps {
+        for agent in &agents {
             for run in self.list_runs(agent)? {
                 let ended = !matches!(run.status, RunStatus::Working | RunStatus::NeedsYou);
                 if ended && keep.expired(run.ended.unwrap_or(run.started), now) {
@@ -183,14 +196,14 @@ impl Workspace {
         }
 
         // The agents' tables, with the columns that say a row is finished.
-        let mut finished_in: HashMap<String, (Keep, Vec<FinishedChoices>)> = HashMap::new();
+        let mut finished_in: HashMap<String, Vec<FinishedChoices>> = HashMap::new();
         for db in self.list_databases()? {
             let Ok(schema) = self.read_schema(&db) else {
                 continue;
             };
-            let Some(keep) = schema.agent.as_ref().and_then(|agent| keeps.get(agent)) else {
+            if !schema.agent.as_ref().is_some_and(|agent| agents.contains(agent)) {
                 continue;
-            };
+            }
             let columns: Vec<FinishedChoices> = schema
                 .columns
                 .into_iter()
@@ -198,7 +211,7 @@ impl Workspace {
                 .map(|c| (c.id, c.finished))
                 .collect();
             if !columns.is_empty() {
-                finished_in.insert(db, (*keep, columns));
+                finished_in.insert(db, columns);
             }
         }
 
@@ -207,7 +220,7 @@ impl Workspace {
                 continue;
             }
             let clear = if let Some(db) = row_database(&page.meta) {
-                finished_in.get(db).is_some_and(|(keep, columns)| {
+                finished_in.get(db).is_some_and(|columns| {
                     let finished = columns.iter().any(|(column, finished)| {
                         page.meta["properties"][column]
                             .as_str()
@@ -217,11 +230,10 @@ impl Workspace {
                     finished && edited.is_some_and(|ms| keep.expired(ms / 1000, now))
                 })
             } else if let Some(task) = Task::from_meta(&page.id, &page.meta) {
-                !open_tasks.contains(&task.id)
-                    && self
-                        .scheduled_by(&task, &keeps)
-                        .zip(finished_at(&task))
-                        .is_some_and(|(keep, at)| keep.expired(at, now))
+                // One a schedule made: a person's, or an agent's own, is theirs to clear.
+                matches!(task.by, Some(By::Schedule(_)))
+                    && !open_tasks.contains(&task.id)
+                    && finished_at(&task).is_some_and(|at| keep.expired(at, now))
             } else {
                 false
             };
@@ -234,21 +246,6 @@ impl Workspace {
             }
         }
         Ok(cleared)
-    }
-
-    /// The Keep time of the agent whose skill's schedule made `task`;
-    /// `None` for a task a person or an agent made. A skill that's gone
-    /// leaves the agent of its steps.
-    fn scheduled_by(&self, task: &Task, keeps: &HashMap<String, Keep>) -> Option<Keep> {
-        let Some(By::Schedule(skill)) = &task.by else {
-            return None;
-        };
-        let meta = self.read_page_meta(skill).ok();
-        let agent = meta
-            .as_ref()
-            .and_then(|meta| page_agent(meta).map(String::from))
-            .or_else(|| task.steps.iter().find_map(|step| step.agent.clone()))?;
-        Some(keeps.get(&agent).copied().unwrap_or(Keep::DEFAULT))
     }
 
     fn remove_file(&self, path: &std::path::Path) -> Result<()> {
@@ -302,20 +299,48 @@ mod tests {
 
     #[test]
     fn the_keep_time_reads_back_and_is_90_days_without_one() {
-        let (_dir, ws, agent) = workspace();
-        assert_eq!(ws.agent_keep(&agent), Keep::Days(90));
-        ws.set_agent_keep(&agent, Keep::Days(7)).unwrap();
-        assert_eq!(ws.read_agent_json(&agent).unwrap()[KEEP_FIELD], "7d");
-        assert_eq!(ws.agent_keep(&agent), Keep::Days(7));
-        ws.set_agent_field(&agent, KEEP_FIELD, Some("forever".into()))
-            .unwrap();
-        assert_eq!(ws.agent_keep(&agent), Keep::DEFAULT);
+        let (dir, ws, _agent) = workspace();
+        assert_eq!(ws.keep(), Keep::Days(90));
+        ws.set_keep(Keep::Days(7)).unwrap();
+        let settings = || ws.read_json(&dir.path().join(WORKSPACE_FILE)).unwrap();
+        assert_eq!(settings()[KEEP_FIELD], "7d");
+        assert_eq!(ws.keep(), Keep::Days(7));
+        // The workspace's other settings stay.
+        ws.set_name("Team").unwrap();
+        ws.set_keep(Keep::Always).unwrap();
+        assert_eq!(settings()["name"], "Team");
+        assert_eq!(ws.keep(), Keep::Always);
+        // One this version can't read: as without one.
+        ws.update_json(&dir.path().join(WORKSPACE_FILE), |settings| {
+            settings.insert(KEEP_FIELD.into(), "forever".into());
+        })
+        .unwrap();
+        assert_eq!(ws.keep(), Keep::DEFAULT);
         for keep in Keep::CHOICES {
             assert_eq!(Keep::parse(keep.as_str()), Some(keep));
         }
         assert!(!Keep::Always.expired(0, NOW));
         assert!(Keep::Days(7).expired(NOW - 7 * DAY, NOW));
         assert!(!Keep::Days(7).expired(NOW - 7 * DAY + 1, NOW));
+    }
+
+    #[test]
+    fn a_workspace_without_a_keep_time_takes_the_longest_its_agents_had() {
+        let (_dir, ws, email) = workspace();
+        let had = |agent: &str, keep: &str| ws.set_agent_field(agent, KEEP_FIELD, Some(keep.into())).unwrap();
+        // The only agent's own time, even one shorter than 90 days.
+        had(&email, "7d");
+        assert_eq!(ws.keep(), Keep::Days(7));
+        // An agent that never had one kept things for 90 days.
+        let video = ws.create_agent("Video", "").unwrap();
+        assert_eq!(ws.keep(), Keep::Days(90));
+        had(&video, "30d");
+        assert_eq!(ws.keep(), Keep::Days(30));
+        had(&email, "always");
+        assert_eq!(ws.keep(), Keep::Always);
+        // Once the workspace has its own, theirs no longer count.
+        ws.set_keep(Keep::Days(365)).unwrap();
+        assert_eq!(ws.keep(), Keep::Days(365));
     }
 
     #[test]
@@ -341,9 +366,9 @@ mod tests {
         assert_eq!(left.len(), 3);
         assert!(!left.contains(&old));
 
-        ws.set_agent_keep(&agent, Keep::Days(7)).unwrap();
+        ws.set_keep(Keep::Days(7)).unwrap();
         assert_eq!(ws.clear_finished(NOW).unwrap().runs, 1);
-        ws.set_agent_keep(&agent, Keep::Always).unwrap();
+        ws.set_keep(Keep::Always).unwrap();
         assert!(ws.clear_finished(NOW + 3650 * DAY).unwrap().is_empty());
     }
 

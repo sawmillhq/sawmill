@@ -88,7 +88,7 @@ const reply = { ...page("reply"), kind: "skill" as const, agent: "email" };
 const tone = { ...page("tone", "reply"), agent: "email" };
 const formal = { ...page("formal", "tone"), agent: "email" };
 const r1 = { ...page("r1", "a"), kind: "row" as const };
-const agentNamed = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [], keep: "90d" as const });
+const agentNamed = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
 const names = (places: MovePlace[]) =>
   places.map((p) => [
     p.kind === "top" ? "top" : p.kind === "folder" ? `folder ${p.folder.id}` : p.kind === "agent" ? `agent ${p.agent.id}` : p.page.id,

@@ -260,6 +260,18 @@ pub async fn set_workspace_icon(
     state.with(&workspace, |s| s.set_icon(icon.as_deref()))?
 }
 
+/// How long what a workspace's agents finished is kept, on every device:
+/// `7d`, `30d`, `90d`, `1y` or `always`.
+#[tauri::command]
+pub async fn set_workspace_keep(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    keep: String,
+) -> CmdResult<WorkspaceInfo> {
+    let keep = docsync::keep::Keep::parse(keep.trim()).ok_or("That's not a time to keep things for.")?;
+    state.with(&workspace, |s| s.set_keep(keep))?
+}
+
 /// Open a workspace's folder in Finder, Explorer or the file manager: its
 /// files, not the folder around it with the workspace's folder selected.
 #[tauri::command]
