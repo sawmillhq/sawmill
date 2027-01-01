@@ -238,14 +238,27 @@ const bodyStart = (pos: number, toggle: Node) => pos + 1 + toggle.firstChild!.no
 
 // --- Open and closed ----------------------------------------------------------
 
-/** The closed toggles, by position. Everything else is open. */
-const foldKey = new PluginKey<number[]>("page-toggles");
+/**
+ * The closed toggles, by position (everything else is open), and their
+ * decorations, made again only when the page or the folds change.
+ */
+interface Folds {
+  folded: number[];
+  decorations: DecorationSet;
+}
+
+const foldKey = new PluginKey<Folds>("page-toggles");
 
 /** One toggle opened or closed, or (`open`) every toggle closed but these. */
 type FoldChange = { pos: number; folded: boolean } | { open: number[] };
 
 export function isFolded(state: EditorState, pos: number): boolean {
-  return foldKey.getState(state)?.includes(pos) ?? false;
+  return foldKey.getState(state)?.folded.includes(pos) ?? false;
+}
+
+/** The toggles' fold state: the same object until the page or a fold changes. */
+export function foldsOf(state: EditorState): unknown {
+  return foldKey.getState(state);
 }
 
 /** Opens or closes the toggle at `pos`. Closing it takes the cursor out of what it hides. */
@@ -269,7 +282,7 @@ export function setFolded(state: EditorState, pos: number, folded: boolean): Tra
  * toggles with that line come before it.
  */
 export function openToggles(state: EditorState): string[] {
-  const folded = foldKey.getState(state) ?? [];
+  const folded = foldKey.getState(state)?.folded ?? [];
   return toggleKeys(state.doc)
     .filter(([pos]) => !folded.includes(pos))
     .map(([, key]) => key);
@@ -339,8 +352,12 @@ function foldPlugin(): Plugin {
     key: foldKey,
     state: {
       // A page opens with its toggles closed.
-      init: (_config, state) => allToggles(state.doc),
-      apply: (tr, folded, old, state) => {
+      init: (_config, state) => {
+        const folded = allToggles(state.doc);
+        return { folded, decorations: decorate(state.doc, folded) };
+      },
+      apply: (tr, folds, old, state) => {
+        const { folded } = folds;
         let next = folded;
         if (tr.docChanged) {
           next = [];
@@ -359,24 +376,12 @@ function foldPlugin(): Plugin {
         const { anchor, head } = state.selection;
         const hiding = next.filter((p) => hides(state.doc, p, anchor) || hides(state.doc, p, head));
         if (hiding.length) next = next.filter((p) => !hiding.includes(p));
-        return next;
+        if (next === folded && !tr.docChanged) return folds;
+        return { folded: next, decorations: decorate(state.doc, next) };
       },
     },
     props: {
-      decorations(state) {
-        const folded = foldKey.getState(state)!;
-        const decorations: Decoration[] = [];
-        state.doc.descendants((node, pos) => {
-          if (!isToggle(node)) return !node.isTextblock;
-          if (folded.includes(pos)) {
-            decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "page-toggle-closed" }));
-          } else if (node.childCount === 1) {
-            decorations.push(Decoration.widget(bodyStart(pos, node), emptyHint, { side: 1, key: "empty-toggle", ignoreSelection: true }));
-          }
-          return true;
-        });
-        return DecorationSet.create(state.doc, decorations);
-      },
+      decorations: (state) => foldKey.getState(state)!.decorations,
       handleDOMEvents: {
         mousedown: (view, event) => {
           const target = event.target as HTMLElement | null;
@@ -396,6 +401,21 @@ function foldPlugin(): Plugin {
       },
     },
   });
+}
+
+/** Closed toggles get a class; open, empty ones a hint where their blocks would be. */
+function decorate(doc: Node, folded: number[]): DecorationSet {
+  const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (!isToggle(node)) return !node.isTextblock;
+    if (folded.includes(pos)) {
+      decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "page-toggle-closed" }));
+    } else if (node.childCount === 1) {
+      decorations.push(Decoration.widget(bodyStart(pos, node), emptyHint, { side: 1, key: "empty-toggle", ignoreSelection: true }));
+    }
+    return true;
+  });
+  return DecorationSet.create(doc, decorations);
 }
 
 function emptyHint(): HTMLElement {

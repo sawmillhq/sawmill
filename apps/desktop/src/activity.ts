@@ -99,19 +99,30 @@ export function activity(
 
 /** `rows` (the newest first) with those of each of `tasks` as one row for it, in the place of its newest. */
 function byTask(rows: ActivityRow[], tasks: TaskSummary[], items: InboxItem[], seen: Seen, workspace: string): ActivityRow[] {
+  const byId = new Map<string, TaskSummary>();
+  for (const task of tasks) if (!byId.has(task.id)) byId.set(task.id, task);
+  // Each task's rows, in their order; under it, they say whether they work or
+  // wait; that one finished is the task's to say.
+  const chatsOf = new Map<string, ActivityRow[]>();
+  for (const row of rows) {
+    if (!row.task || !byId.has(row.task)) continue;
+    const chats = chatsOf.get(row.task) ?? [];
+    chats.push(row.state === "finished" ? { ...row, state: "done" } : row);
+    chatsOf.set(row.task, chats);
+  }
+  const itemsOf = new Map<string, number>();
+  for (const item of items) if (item.task) itemsOf.set(item.task, (itemsOf.get(item.task) ?? 0) + 1);
   const out: ActivityRow[] = [];
   const done = new Set<string>();
   for (const row of rows) {
-    const task = row.task ? tasks.find((t) => t.id === row.task) : undefined;
+    const task = row.task ? byId.get(row.task) : undefined;
     if (!task) {
       out.push(row);
       continue;
     }
     if (done.has(task.id)) continue;
     done.add(task.id);
-    // Under it, they say whether they work or wait; that one finished is the task's to say.
-    const chats = rows.filter((r) => r.task === task.id).map((r): ActivityRow => (r.state === "finished" ? { ...r, state: "done" } : r));
-    out.push(taskRow(task, chats, items.filter((i) => i.task === task.id).length, seen, workspace));
+    out.push(taskRow(task, chatsOf.get(task.id)!, itemsOf.get(task.id) ?? 0, seen, workspace));
   }
   return out;
 }

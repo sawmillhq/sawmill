@@ -103,7 +103,7 @@ export function WorkspaceView({
 }) {
   // Every open workspace keeps syncing, and its Inbox counts on the switch;
   // the window shows only `current` (product-design.md, "One workspace in a window").
-  const all = workspaces.flatMap((s) => (s.info ? [s.info] : []));
+  const all = useMemo(() => workspaces.flatMap((s) => (s.info ? [s.info] : [])), [workspaces]);
   const mainPlace = useMainPlace();
   const { main, setMain, selected, selectedPage, openAgent, reveal, chatNow, chatMain, chatUsed, chatPane, chatOpened } = mainPlace;
   const { chatWith, setChatWith, clearChatWith, showingChat, setShowingChat } = mainPlace;
@@ -317,12 +317,17 @@ export function WorkspaceView({
     if (listed && !selected) onShown();
   }, [listed, selected, onShown]);
   // The workspace's Inbox items that need the person, without those whose answer is on its way.
-  const shownInbox = lastUpdatedFirst(shownItems).filter(
-    (item) => needsYou(item) && !heldAnswers.some((answer) => sameItem(answer, item)),
+  const shownInbox = useMemo(
+    () => lastUpdatedFirst(shownItems).filter((item) => needsYou(item) && !heldAnswers.some((answer) => sameItem(answer, item))),
+    [shownItems, heldAnswers],
   );
   // Each open workspace's, for the switch; the app's icon counts them all.
-  const inboxCounts = Object.fromEntries(
-    all.map((w) => [w.path, w.path === here ? shownInbox.length : (inboxItems[w.path] ?? []).filter(needsYou).length]),
+  const inboxCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        all.map((w) => [w.path, w.path === here ? shownInbox.length : (inboxItems[w.path] ?? []).filter(needsYou).length]),
+      ),
+    [all, here, shownInbox, inboxItems],
   );
   useBadge(Object.values(inboxCounts).reduce((sum, n) => sum + n, 0));
 

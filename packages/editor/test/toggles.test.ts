@@ -130,6 +130,17 @@ describe("open and closed", () => {
     expect(folded(editor)).toEqual([true]);
   });
 
+  test("a closed toggle is drawn closed, and open again once opened", async () => {
+    const editor = await open(toggle("Title", "Body."));
+    const closed = () => editor.view.dom.querySelectorAll(".page-toggle-closed").length;
+    expect(closed()).toBe(1);
+    cursor(editor, "Title");
+    press(editor, "Enter", { ctrlKey: true });
+    expect(closed()).toBe(0);
+    press(editor, "Enter", { ctrlKey: true });
+    expect(closed()).toBe(1);
+  });
+
   test("closing takes the cursor out of what it hides", async () => {
     const editor = await open(toggle("Title", "Body."));
     const [pos] = toggles(editor);
