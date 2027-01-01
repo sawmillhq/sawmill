@@ -68,6 +68,7 @@ function Inbox() {
       items: ITEMS,
       agents: [mail],
       pages: [],
+      device: "d1",
       open,
       onOpen: setOpen,
       onDone: () => {},

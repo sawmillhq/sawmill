@@ -98,6 +98,13 @@ beforeEach(() => {
         case "delete_page":
           lists.pages = lists.pages.filter((p) => p.id !== id);
           return null;
+        case "create_page": {
+          // Under a page of an agent's, it is that agent's too.
+          const { parent } = args as { parent: string | null };
+          const above = lists.pages.find((p) => p.id === parent);
+          lists.pages = [...lists.pages, { ...page("made", "", above?.agent), kind: "page", parent }];
+          return "made";
+        }
         case "agent_list":
           return lists.agents;
         case "agent_read":
@@ -454,6 +461,30 @@ describe("moving the page to the Trash", () => {
     await showing("agent", "Work");
     expect(tabCount()).toBe(1);
   });
+});
+
+it("opens a skill from its agent's page, not the sidebar, and lists and makes the pages inside it there", async () => {
+  WORKSPACES[WORKSPACE].pages = [...WORKSPACES[WORKSPACE].pages, { ...page("policy", "Policy", "mail"), kind: "page", parent: "triage" }];
+  await start();
+  await openAgent();
+  await showing("agent", "Work");
+  // The sidebar has the agent, without its skills.
+  expect(document.querySelector(".sidebar .agents")?.textContent).not.toContain("Triage");
+  const skills = () => [...document.querySelectorAll<HTMLButtonElement>(".agent-skill-open")];
+  expect(skills().map((s) => s.textContent)).toEqual(["Triage"]);
+  await click(skills()[0]);
+  await showing("page", "Work");
+  expect(tabTitle()).toBe("Triage");
+  const inside = () => [...document.querySelectorAll(".row-pages .backlink")].map((b) => b.textContent);
+  await vi.waitFor(() => expect(inside()).toEqual(["Policy"]));
+
+  // From the skill's menu: a page under it, opened to be titled, which leads back by its trail.
+  await click(button("More for “Triage”"));
+  await click([...document.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find((b) => b.textContent === "New page inside") ?? null);
+  await vi.waitFor(() => expect(tabTitle()).toBe("Untitled"));
+  expect(mode()).toBe("Work");
+  const trail = () => [...document.querySelectorAll(".breadcrumb .breadcrumb-title")].map((b) => b.textContent);
+  await vi.waitFor(() => expect(trail()).toEqual(["Mail", "Triage", "Untitled"]));
 });
 
 it("opens an agent's files beside its page, and the developer panel, in developer mode only", async () => {

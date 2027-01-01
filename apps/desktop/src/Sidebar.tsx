@@ -1,4 +1,4 @@
-import { CalendarClock, CircleArrowUp, Inbox, Library, ListChecks, Plus, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
+import { CircleArrowUp, Inbox, Library, ListChecks, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
 import { type DOMAttributes, type ReactNode, useMemo, useState } from "react";
 import { OngoingList } from "./Activity.tsx";
 import { type ActivityRow, type Who, whoName } from "./activity.ts";
@@ -31,7 +31,7 @@ interface SidebarProps {
   inboxCounts: Record<string, number>;
   /** Show another workspace in the window. */
   onSwitch: (path: string) => void;
-  /** The workspace's pages; its agents' skills too. */
+  /** The workspace's pages, its agents' skills among them. */
   pages: PageSummary[];
   /** Its folders of pages, in order. */
   folders: FolderInfo[];
@@ -39,7 +39,7 @@ interface SidebarProps {
   onFoldersChanged: () => void;
   /** Its sync status. */
   status: SyncStatus | null;
-  /** The open page (an agent's skill, or a page under one, too). */
+  /** The open page. */
   selected: string | null;
   /** This person's favorite pages, of both modes (favoritesOf). */
   favorites: Favorite[];
@@ -48,9 +48,7 @@ interface SidebarProps {
   /** The agent whose page is open. */
   openAgent: string | null;
   onSelectAgent: (id: string) => void;
-  /** Make a skill of `agent`, or with `parent` a page under one of its skills or their pages. */
-  onNewSkill: (agent: string, parent?: string) => void;
-  /** Start a skill: a new chat with its agent, filling the window. */
+  /** Start a favorite skill: a new chat with its agent, filling the window. */
   onRunSkill: (agent: string, skill: PageSummary) => void;
   /** Make a new agent. */
   onNewAgent: () => void;
@@ -59,8 +57,6 @@ interface SidebarProps {
   /** The Inbox is what's open. */
   inboxOpen: boolean;
   onOpenInbox: () => void;
-  /** "Scheduled", every skill that starts by itself, is what's open; and opening it, or "New schedule". */
-  scheduled: { open: boolean; onOpen: () => void; onNew: () => void };
   /** The workspace's tasks and its chats of none, those that wait for the person first (activity.ts). */
   work: ActivityRow[];
   /** Which of them is in the main pane: a task's id, or a chat's. */
@@ -81,7 +77,7 @@ interface SidebarProps {
   onCreate: (parent: string | null, folder?: string) => void;
   /** "+" by a folder or a page: asks what to add there. */
   onAdd: (parent: string | null, folder?: string) => void;
-  /** Move a page dragged in the tree. */
+  /** Move a page dragged in Library's tree. */
   onMove: (id: string, move: PageMove) => void;
   /** Import Markdown files and folders as pages. */
   onImport: (sources: string[]) => void;
@@ -154,7 +150,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 export function Sidebar(props: SidebarProps) {
   const { workspaces, current, pages, selected, mode } = props;
   const path = current.path;
-  // Library's trees leave out the agents' skills, which are under their agent in Work, and the tasks, in Ongoing.
+  // Library's trees leave out the agents' skills, which are on their agent's page, and the tasks, in Ongoing.
   const library = useMemo(() => pages.filter((p) => !p.agent && p.kind !== "task"), [pages]);
   // A new folder's name is being typed.
   const [naming, setNaming] = useState(false);
@@ -223,21 +219,6 @@ export function Sidebar(props: SidebarProps) {
                   </span>
                 )}
               </button>
-              <div className={"sidebar-split" + (props.scheduled.open ? " selected" : "")}>
-                <button
-                  className="sidebar-row"
-                  data-tab
-                  title="Every skill that starts by itself"
-                  aria-current={props.scheduled.open ? "page" : undefined}
-                  onClick={props.scheduled.onOpen}
-                >
-                  <CalendarClock size={16} aria-hidden />
-                  <span>Scheduled</span>
-                </button>
-                <button className="icon-button" title="New schedule" aria-label="New schedule" onClick={props.scheduled.onNew}>
-                  <Plus size={14} />
-                </button>
-              </div>
               <nav className="tree" aria-label="Favorites, ongoing work and agents">
                 <Favorites
                   mode="work"
@@ -252,14 +233,9 @@ export function Sidebar(props: SidebarProps) {
                   agents={props.agents}
                   pages={pages}
                   open={props.openAgent}
-                  selected={selected}
                   onSelect={props.onSelectAgent}
-                  onOpenPage={props.onSelect}
-                  onNewSkill={props.onNewSkill}
-                  onRun={props.onRunSkill}
                   onNew={props.onNewAgent}
                   onChat={(agent) => props.onNewChat({ agent })}
-                  onMove={props.onMove}
                 />
               </nav>
             </div>

@@ -10,6 +10,35 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2027-01-01: Work is arranged by agent, as T3 Code's projects are
+
+Finished work stayed under "Ongoing" until it was opened, and then it was
+gone: opening marked it seen, and only the last few seen rows are listed.
+A list should not change because someone looked at it. More broadly, Work
+had four lists (Ongoing, Favorites, Agents with their skills, Scheduled)
+for what T3 Code shows as one: projects with their threads.
+
+Decided:
+
+- **An agent is what a project is in T3 Code.** The agents are the top
+  level of Work's sidebar, without an "Agents" header, each with its
+  ongoing work under it.
+- **One "Done" at the bottom** holds everything that is finished, of any
+  agent. Work gets there because someone said so: a person marks it done,
+  or the agent does when it has finished, as a thread is settled. Looking
+  at a row never moves it. Continuing a chat or a task that is done puts
+  it back under its agent.
+- **Snooze** puts work away until a time; it comes back then, or sooner
+  when it needs a person.
+- **Skills and schedules are on the agent's page,** not in the sidebar.
+  People seldom change a skill, and a schedule belongs to its skill, so a
+  list of either beside the work is in the way. The sidebar is for chats
+  and tasks.
+
+The order: skills and schedules first (#526), since it only moves things;
+then work by agent and "Done" (#314); then snooze. Each is useful without
+the next.
+
 ## 2026-12-27: Ongoing has one row per piece of work, and a task opens on its current step
 
 Activity held tasks and chats in one list (2026-12-14), with a task's

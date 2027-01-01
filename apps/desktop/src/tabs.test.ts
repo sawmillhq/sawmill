@@ -249,6 +249,11 @@ describe("kept on the device", () => {
     expect(readTabs(saved).tabs[0].history.places).toEqual([{ kind: "all" }, inbox, { kind: "all" }]);
   });
 
+  it("reads back Scheduled, which is gone, as the Inbox, which says what starts next", () => {
+    const saved = JSON.stringify({ at: 0, tabs: [{ places: [{ kind: "schedules" }], at: 0 }] });
+    expect(readTabs(saved).tabs[0].history.places).toEqual([{ kind: "inbox", item: null }]);
+  });
+
   it("takes only a workspace's places from the tabs every workspace shared", () => {
     const elsewhere = kept.page("/other", "x");
     const saved = JSON.stringify({ at: 1, tabs: [{ places: [elsewhere], at: 0 }, { places: [kept.page("/s", "a"), kept.item("/other"), inbox, kept.agent], at: 3 }] });

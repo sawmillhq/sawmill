@@ -3,15 +3,17 @@
 // the same everywhere, headed by what kind of page it is: rename,
 // duplicate, Favorites, moving it between Library and Work, and the Trash;
 // in the title bar also locking it, so it isn't edited by accident.
-// Moving is what a drag can't do, as Library and Work never show at once:
-// on a page of Library, "Move to an agent…": an agent, to be its skill, or a
-// skill or a page under one, to go under it. On a skill or a page under one, "Move to Library…": where in
-// Library's tree. In a workspace with more than one folder, a page of Library's
+// Moving is what a drag can't do, as Library and Work never show at once,
+// and an agent's skills are only on its page: "Move to an agent…": an
+// agent, to be its skill, or a skill or a page under one, to go under it.
+// A skill or a page under one has that too, for another agent or another
+// page, with "New page inside" and "Move to Library…": where in Library's
+// tree. In a workspace with more than one folder, a page of Library's
 // also has "Move to folder…", to the top of another folder; dragging does
 // that too, but only between folders that show at once. The pages under it
 // go along (pageMoves.ts).
 import { type ReactNode, useState } from "react";
-import { AppWindow, BookOpen, Bot, Copy, Ellipsis, FolderInput, Lock, LockOpen, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import { AppWindow, BookOpen, Bot, Copy, Ellipsis, FilePlus, FolderInput, Lock, LockOpen, Pencil, Star, StarOff, Trash2 } from "lucide-react";
 import type { AgentSummary, FolderInfo, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
@@ -35,6 +37,8 @@ export interface PageMenuActions {
   openInNewTab?: () => void;
   /** In the title bar, for a page that can be locked: lock or unlock it. */
   setLocked?: (locked: boolean) => void;
+  /** For a page of an agent's, which no tree lists: a new page under it. */
+  newInside?: () => void;
 }
 
 /** A command in a menu of the sidebar's or the title bar's, with its icon; the first takes the keyboard. */
@@ -60,6 +64,9 @@ export function MenuItem({
     </button>
   );
 }
+
+/** The moves that ask where to, and what each is called. */
+const MOVES = { folder: "Move to folder", agent: "Move to an agent", library: "Move to Library" };
 
 /** What the menu's heading calls each kind of page. */
 const KIND: Record<string, string> = { page: "Page", skill: "Skill", database: "Database", row: "Row" };
@@ -98,13 +105,12 @@ export function PageMenu({
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
-  // The first step lists the commands; the second, where it goes: to an agent or Library, or to a folder.
-  const [choosing, setChoosing] = useState<"owner" | "folder" | null>(null);
+  // The first step lists the commands; the second, where it goes: to an agent, to Library, or to a folder.
+  const [choosing, setChoosing] = useState<keyof typeof MOVES | null>(null);
   const title = page.title || "Untitled";
-  // A page of an agent's goes to Library; a page of Library's (no database, no row) to an agent.
+  // A page of an agent's goes to Library, or to another agent or page of one; a page of Library's (no database, no row) to an agent.
   const toLibrary = !!page.agent;
-  const movable = toLibrary || page.kind === "page";
-  const moveLabel = toLibrary ? "Move to Library" : "Move to an agent";
+  const toAgent = toLibrary || page.kind === "page";
   // A page of Library's, in a workspace with more than one folder.
   const toFolder = !page.agent && (page.kind === "page" || page.kind === "database") && folders.length > 1;
   // The first item shown takes the keyboard, whichever it is.
@@ -114,6 +120,15 @@ export function PageMenu({
     shownYet = true;
     return <MenuItem icon={icon} label={label} {...options} first={first} onClick={() => (setOpen(false), act())} />;
   };
+  // A command that leads to the second step.
+  const choose = (move: keyof typeof MOVES, icon: ReactNode) => (
+    <button role="menuitem" className="menu-item" onClick={() => setChoosing(move)}>
+      <span className="menu-check" aria-hidden>
+        {icon}
+      </span>
+      <span className="menu-label">{MOVES[move]}…</span>
+    </button>
+  );
 
   return (
     <Popover
@@ -140,19 +155,19 @@ export function PageMenu({
       {() =>
         choosing ? (
           <PlaceChoices
-            title={choosing === "folder" ? "Move to folder" : moveLabel}
+            title={MOVES[choosing]}
             places={
               choosing === "folder"
                 ? folderPlaces(page, folders)
-                : toLibrary
+                : choosing === "library"
                   ? libraryPlaces(pages, folders)
-                  : agentPlaces(pages, agents)
+                  : agentPlaces(pages, agents, toLibrary ? page : undefined)
             }
             workspace={workspace}
             empty={
               choosing === "folder"
                 ? "No folder found."
-                : toLibrary
+                : choosing === "library"
                   ? "No page found."
                   : agents.length
                     ? "Nothing found."
@@ -179,22 +194,10 @@ export function PageMenu({
               (locked
                 ? item(<LockOpen size={14} />, "Unlock page", () => actions.setLocked!(false))
                 : item(<Lock size={14} />, "Lock page", () => actions.setLocked!(true)))}
-            {toFolder && (
-              <button role="menuitem" className="menu-item" onClick={() => setChoosing("folder")}>
-                <span className="menu-check" aria-hidden>
-                  <FolderInput size={14} />
-                </span>
-                <span className="menu-label">Move to folder…</span>
-              </button>
-            )}
-            {movable && (
-              <button role="menuitem" className="menu-item" onClick={() => setChoosing("owner")}>
-                <span className="menu-check" aria-hidden>
-                  {toLibrary ? <BookOpen size={14} /> : <Bot size={14} />}
-                </span>
-                <span className="menu-label">{moveLabel}…</span>
-              </button>
-            )}
+            {actions.newInside && item(<FilePlus size={14} />, "New page inside", actions.newInside)}
+            {toFolder && choose("folder", <FolderInput size={14} />)}
+            {toAgent && choose("agent", <Bot size={14} />)}
+            {toLibrary && choose("library", <BookOpen size={14} />)}
             <div className="menu-separator" role="separator" />
             {item(<Trash2 size={14} />, "Move to Trash", actions.remove, { danger: true })}
           </>

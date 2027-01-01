@@ -471,13 +471,18 @@ In Work:
   one action, between two places to go.
 - **Favorites** (2026-12-20): the agents' skills, and pages under them,
   a person added to Favorites, above the conversations, each with its
-  agent's name and a skill with "Run", as under its agent. No row at all
+  agent's name and a skill with "Run", as on its agent's page. No row at all
   while there are none; the rest of the favorites are Library's.
-- **Agents:** the workspace's agents in one list, open, each with its
-  skills as pages under it and "+" for a new one
-  ([agents-design.md](agents-design.md#skills)). This is the mode for
-  changing a skill or making an agent, so they no longer sit folded under
-  the page trees. Agents' files stay out of the page tree: the `agents/`
+- **Agents:** the workspace's agents in one list, open, with "+" for a
+  new one. An agent's row opens its page and has a button for a new chat
+  with it. Its skills are on its page, not under its row (2027-01-01,
+  #526): a skill is set up once and seldom changed after, and the sidebar
+  is for the work
+  ([agents-design.md](agents-design.md#the-agent-page)). An agent with a
+  skill that starts by itself has a small clock at its row's end, which
+  says which skill starts next, when and on which device. There is no
+  list of all schedules: each is on its skill, on the agent's page, and
+  the empty Inbox says what starts next. Agents' files stay out of the page tree: the `agents/`
   folders never show in it, and neither do an agent's own tables, which
   show as views in the agent's page.
 
@@ -613,7 +618,10 @@ In the window (decided on 2026-12-10):
   person decides
   ([agents-design.md](agents-design.md#asks-first)).
 - **An empty Inbox is the overview:** what agents did without the person
-  today, what is at work now and what is scheduled next.
+  today, what is at work now and what is scheduled next. "Scheduled
+  next" has the next five skills that start by themselves, in any agent,
+  each with its agent, its time and its device; one opens its skill
+  (2027-01-01, #526).
 
 Items that are done leave the Inbox and stay in the agent's
 activity; one that's done is never opened again, and news about it makes a
@@ -635,7 +643,8 @@ ask you to approve.
 It says in plain words what the agent may do: what it does alone, what it
 asks first and how the person answered, its connections, when it starts
 and where it runs, with its skills, its recent activity and the feedback
-it was given ([agents-design.md](agents-design.md#the-agent-page)).
+it was given ([agents-design.md](agents-design.md#the-agent-page)). Its
+skills are a list there, each with when it starts by itself and "Run".
 
 ### Developer mode
 

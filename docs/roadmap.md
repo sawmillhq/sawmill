@@ -191,7 +191,8 @@ Right after step 4 and in this order, so both can be used daily.
 - [x] **Agent data stays small.** (#437, #382, PR #440)
 - [x] **First agent: email.** Triage, drafts and sending after approval, in
       daily use; approval is an Inbox item's decision.
-- [x] **Schedules on one device.** (#320, PR #322) With "Scheduled" in Work.
+- [x] **Schedules on one device.** (#320, PR #322) With "Scheduled" in Work,
+      until each schedule moved to its skill on the agent's page (#526).
 - [ ] **Video pipeline.** After "Steps" under [Tasks](#tasks), which is
       where a video's steps show. The pipeline's scripts, scripts for the videos
       and settings live in the agent's folder; footage and renders stay in
@@ -239,6 +240,17 @@ follows in this order, each useful without the next.
       a conversation is about stays in the message box until it's taken
       out, where today it follows the page in the other pane.
 - [x] **Tabs**, one row for both modes, each with its own history (#350).
+- [x] **Skills and schedules on the agent's page.** (#526) The first of
+      three steps that arrange Work by agent, as T3 Code arranges its
+      threads by project
+      ([decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)).
+      The sidebar's agents no longer list their skills, and "Scheduled"
+      is gone.
+- [ ] **Work by agent, and "Done".** (#314) Each agent's ongoing work
+      under it in the sidebar, and one "Done" at the bottom for what is
+      finished, by a person or by the agent itself.
+- [ ] **Snooze.** Put a piece of work away until a time; it comes back
+      then, or sooner when it needs you.
 
 ### Tasks
 

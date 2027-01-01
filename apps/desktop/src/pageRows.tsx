@@ -1,6 +1,6 @@
 // The page and agent menus (PageMenu.tsx, AgentMenu.tsx) as the window
-// shows them: in the title bar, and on the sidebar's rows (Library's tree,
-// the agents and their skills, Favorites), where "…" at the row's end or a
+// shows them: in the title bar, and on the rows of a list (Library's tree,
+// the agents, a skill on its agent's page, Favorites), where "…" at the row's end or a
 // right-click anywhere on it opens one, with "Open in new tab" first, and
 // "Rename" turns the row's title into a field. One list opens
 // one menu at a time. The window says, through `PageRowsContext`, what the
@@ -40,6 +40,8 @@ export interface PageRows {
   folders: FolderInfo[];
   /** A row's page or agent, opened in a new tab (tabs.ts). */
   openInNewTab: (open: { page: string } | { agent: string }) => void;
+  /** A new page under `page`, a page of `agent`'s: made untitled, and opened to be titled. */
+  newPageIn: (agent: string, page: string) => void;
 }
 
 export const PageRowsContext = createContext<PageRows | null>(null);
@@ -108,6 +110,7 @@ export function WorkspacePageMenu({
         remove: () => actions.remove(page.id),
         openInNewTab: inNewTab ? () => shared.openInNewTab({ page: page.id }) : undefined,
         setLocked: lock?.set,
+        newInside: page.agent ? () => shared.newPageIn(page.agent!, page.id) : undefined,
       }}
       {...rest}
     />

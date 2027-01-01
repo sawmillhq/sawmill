@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { PageSummary } from "./api.ts";
-import { agentPlaces, canMoveInto, folderPlaces, libraryPlaces, type MovePlace, moveTo, planMove, planSkillMove } from "./pageMoves.ts";
+import { agentPlaces, canMoveInto, folderPlaces, libraryPlaces, type MovePlace, moveTo, planMove, planSkillOrder } from "./pageMoves.ts";
 
 const page = (id: string, parent: string | null = null, position: number | null = null): PageSummary => ({
   id,
@@ -72,44 +72,16 @@ const work = [
   page("plans"),
 ];
 
-test("skills are put in order among their agent's skills only", () => {
-  expect(planSkillMove(work, "sort", { agent: "email", index: 0 })).toEqual({
-    parent: null,
-    agent: "email",
-    positions: { sort: 0, reply: 1 },
-  });
-  expect(planSkillMove(work, "reply", { agent: "email", index: 0 })).toBeNull();
-  expect(planSkillMove(work, "sort", { agent: "email" })).toBeNull();
+test("a skill is put in order among its agent's skills", () => {
+  expect(planSkillOrder(work, "sort", 0)).toEqual({ parent: null, agent: "email", positions: { sort: 0, reply: 1 } });
+  // Where it is already: nothing to do.
+  expect(planSkillOrder(work, "reply", 0)).toBeNull();
+  expect(planSkillOrder(work, "sort", 1)).toBeNull();
 });
 
-test("a skill moves to another agent, onto it or among its skills", () => {
-  expect(planSkillMove(work, "reply", { agent: "video" })).toEqual({
-    parent: null,
-    agent: "video",
-    positions: { reply: null },
-  });
-  expect(planSkillMove(work, "reply", { agent: "video", index: 0 })).toEqual({
-    parent: null,
-    agent: "video",
-    positions: { reply: 0, cut: 1 },
-  });
-});
-
-test("a page under a skill moves under another, or becomes a skill", () => {
-  expect(planSkillMove(work, "tone", { inside: "cut" })).toEqual({ parent: "cut", positions: { tone: null } });
-  expect(planSkillMove(work, "tone", { inside: "reply" })).toBeNull();
-  expect(planSkillMove(work, "tone", { agent: "email", index: 1 })).toEqual({
-    parent: null,
-    agent: "email",
-    positions: { reply: 0, tone: 1, sort: 2 },
-  });
-  // A skill can go under another one, but not under a page inside itself.
-  expect(planSkillMove(work, "sort", { parent: "reply", index: 0 })).toEqual({ parent: "reply", positions: { sort: 0, tone: 1 } });
-  expect(planSkillMove(work, "reply", { inside: "tone" })).toBeNull();
-});
-
-test("only an agent's pages are dragged among the skills", () => {
-  expect(planSkillMove(work, "plans", { agent: "email" })).toBeNull();
+test("only a skill is put in order: not a page under one, nor a page of Library", () => {
+  expect(planSkillOrder(work, "tone", 0)).toBeNull();
+  expect(planSkillOrder(work, "plans", 0)).toBeNull();
 });
 
 const reply = { ...page("reply"), kind: "skill" as const, agent: "email" };
@@ -142,6 +114,23 @@ test("Work's places are each agent, with its skills and the pages under them", (
     ["tone", 2],
     ["formal", 3],
     ["agent video", 0],
+  ]);
+});
+
+test("a page that is an agent's already can go to another agent, or under another page of one", () => {
+  const cut = { ...page("cut"), kind: "skill" as const, agent: "video" };
+  const all = [...pages, reply, tone, formal, cut];
+  const agents = [agentNamed("email"), agentNamed("video")];
+  // A skill: not to its own agent, itself or a page inside it.
+  expect(names(agentPlaces(all, agents, reply))).toEqual([
+    ["agent video", 0],
+    ["cut", 1],
+  ]);
+  // A page under a skill: to its own agent to become a skill, but not where it is or inside itself.
+  expect(names(agentPlaces(all, agents, tone))).toEqual([
+    ["agent email", 0],
+    ["agent video", 0],
+    ["cut", 1],
   ]);
 });
 

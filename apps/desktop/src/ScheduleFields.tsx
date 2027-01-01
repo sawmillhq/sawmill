@@ -1,6 +1,6 @@
-// The days, times and prompt of a schedule, as they're picked: under a
-// skill's schedule on its page (SkillSchedule.tsx) and in "New schedule"
-// (NewSchedule.tsx). They only say what changed; where it goes is theirs.
+// The days, times and prompt of a schedule, as they're picked in a skill's
+// schedule menu (SkillSchedule.tsx). They only say what changed; where it
+// goes is the menu's.
 import { Plus, X } from "lucide-react";
 import { DAYS, DAY_NAMES, cleanTimes, laterTime, timesLabel } from "./schedules.ts";
 

@@ -47,10 +47,12 @@ function listed(items: string[]): string {
   return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
+/** The device a schedule runs on: "this device", or the other one's name. */
+const where = (schedule: Schedule, here: string) => (schedule.device === here ? "this device" : schedule.deviceName || "another device");
+
 /** "Weekdays at 8:00 and 16:00, on this device", or "…, on Anna's Mac mini". */
 export function scheduleLabel(schedule: Schedule, here: string): string {
-  const where = schedule.device === here ? "this device" : schedule.deviceName || "another device";
-  return `${daysLabel(schedule.days)} at ${timesLabel(schedule.times)}, on ${where}`;
+  return `${daysLabel(schedule.days)} at ${timesLabel(schedule.times)}, on ${where(schedule, here)}`;
 }
 
 /**
@@ -98,7 +100,7 @@ export function nextLabel(at: number, now: number): string {
   return `${day} at ${timesLabel([`${pad(then.getHours())}:${pad(then.getMinutes())}`])}`;
 }
 
-/** A schedule in the list of every one: its skill and agent, and when it runs next. */
+/** A schedule among every one: its skill and agent, and when it runs next. */
 export interface ScheduleRow {
   agent: AgentSummary;
   skill: PageSummary;
@@ -116,6 +118,19 @@ export function allSchedules(agents: AgentSummary[], pages: PageSummary[], now: 
     }
   }
   return rows.sort((a, b) => (a.next ?? Infinity) - (b.next ?? Infinity) || a.skill.title.localeCompare(b.skill.title));
+}
+
+/** As many skills as the empty Inbox says start next. */
+const UPCOMING = 5;
+
+/** Of `rows` (the next to run first), the first few that start again: what the empty Inbox lists (InboxOverview.tsx). */
+export function upcoming(rows: ScheduleRow[], listed = UPCOMING): ScheduleRow[] {
+  return rows.filter((row) => row.next !== null).slice(0, listed);
+}
+
+/** When and where `row`'s skill starts next: "Today at 16:00, on this device". Null for one that never does. */
+export function startsNext(row: ScheduleRow, here: string, now: number): string | null {
+  return row.next === null ? null : `${nextLabel(row.next, now)}, on ${where(row.schedule, here)}`;
 }
 
 /** What this device last did for a schedule: when it last looked, for which days, times and device. */

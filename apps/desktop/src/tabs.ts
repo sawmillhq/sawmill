@@ -184,7 +184,7 @@ export function isPlace(v: unknown): v is Place {
     case "activity": // What was in the sidebar's Activity, and
     case "done": // its "Done tasks", are in "All work" now (`asPlace`)
     case "all":
-    case "schedules":
+    case "schedules": // "Scheduled" is gone: the Inbox, which says what starts next (`asPlace`)
       return true;
     case "new":
       return p.mode === "work" || p.mode === "library";
@@ -199,6 +199,7 @@ export function isPlace(v: unknown): v is Place {
 function asPlace(place: Place): Place {
   if (place.kind === "inbox") return { kind: "inbox", item: place.item && { agent: place.item.agent, id: place.item.id } };
   if (["activity", "done"].includes(place.kind)) return { kind: "all" };
+  if ((place.kind as string) === "schedules") return { kind: "inbox", item: null };
   const { space: _, ...rest } = place as Place & { space?: unknown };
   return rest as Place;
 }

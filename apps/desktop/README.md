@@ -38,7 +38,7 @@ tests use the `git` on `PATH` to set up repositories. Universal macOS builds are
   pages. Drag a page to move it, as in Notion's sidebar: onto a page to put
   it inside, between two to put it there, below a list's last page to take
   it out, far right to go in a level (`src/treeDrag.tsx`,
-  `src/treeGaps.ts`); an agent's skills are dragged the same way in Work.
+  `src/treeGaps.ts`); an agent's skills are put in order the same way on its page.
   Drag the sidebar's edge to resize it (double-click resets it); its
   width and whether it's shown are kept per device.
 - **Title bar.** The app draws its own (`src/TitleBar.tsx`): the sidebar
@@ -379,8 +379,9 @@ the workspace (`--agent new`), and from then on the chat is with the new
 agent. With an agent chosen, the picker also leads to its page
 (`src/AgentPage.tsx`), an overview where its name and icon are changed by
 hand and its notes edited, through the component pages use
-(`src/PageBody.tsx`). Its skills are pages, under it in Work's sidebar,
-and open in the page view (`src/skillPages.ts`). The line on what it
+(`src/PageBody.tsx`). Its skills are pages, listed on its page with
+when each starts by itself and "Run" (`src/AgentSkills.tsx`),
+and open in the page view (`src/skillPages.tsx`). The line on what it
 does is always the AI's: written again when a skill is left changed; a
 skill has none. What an agent
 has for you later goes in the Inbox (below).

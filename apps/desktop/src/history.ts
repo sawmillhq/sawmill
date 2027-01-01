@@ -17,8 +17,6 @@ export type Place =
   | { kind: "inbox"; item: ItemRef | null }
   /** Every task and every conversation of none, from "Show all" under "Ongoing". */
   | { kind: "all" }
-  /** Every skill that starts by itself, from the sidebar's "Scheduled". */
-  | { kind: "schedules" }
   /**
    * The conversation, filling the main pane, and which chat it shows once
    * that's known (none: a new one, or one not known yet). Each chat is a

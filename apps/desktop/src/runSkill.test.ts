@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-// "Run" on a skill: the sidebar's skill rows have it, and the chat it opens
-// asks the agent to do the skill at once, on the step of its task.
+// "Run" on a skill: a favorite skill's row has it (and its row on its
+// agent's page, agentSkills.test.ts), and the chat it opens asks the agent
+// to do the skill at once, on the step of its task.
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AgentList } from "./AgentList.tsx";
-import type { AgentSummary, InboxItem, OnTask, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary, InboxItem, OnTask, PageSummary, TaskSummary } from "./api.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { Favorites } from "./Favorites.tsx";
 import { runQuestion } from "./schedules.ts";
@@ -38,32 +38,6 @@ afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
   clearMocks();
-});
-
-it("runs a skill from its row in the sidebar, not a page under it", () => {
-  const onRun = vi.fn();
-  const noop = () => {};
-  act(() =>
-    root.render(
-      createElement(AgentList, {
-        workspace: { path: WORKSPACE, name: "Team" } as WorkspaceInfo,
-        agents: [agent],
-        pages: [triage, policy],
-        open: null,
-        selected: null,
-        onSelect: noop,
-        onOpenPage: noop,
-        onNewSkill: noop,
-        onRun,
-        onNew: noop,
-        onChat: noop,
-        onMove: noop,
-      }),
-    ),
-  );
-  expect(document.querySelector("[aria-label='Run Policy']")).toBeNull();
-  act(() => document.querySelector<HTMLButtonElement>("[aria-label='Run Triage']")!.click());
-  expect(onRun).toHaveBeenCalledWith("mail", triage);
 });
 
 it("runs a favorite skill from its row in Work's favorites, not a page under it", () => {
