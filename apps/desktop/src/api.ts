@@ -5,7 +5,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { LinkedText } from "./links.ts";
 import { agentApi, inboxApi } from "./agentApi.ts";
-import { type OnTask, taskApi } from "./taskApi.ts";
+import { taskApi } from "./taskApi.ts";
 import { type AiChoice, type AiChoosable, askApi } from "./aiApi.ts";
 import { type CellValue, type Column, type ColumnChange, type ColumnType, type Related, databaseApi } from "./databaseApi.ts";
 
@@ -646,7 +646,7 @@ function makeWorkspaceApi(workspace: string) {
      * the end, also when the answer failed or was stopped (`stop`): it says
      * so itself. `model`, `effort` and `fast` are the ones picked for it; without
      * them, the chat's own, or the chats' in Settings. `task`: the task
-     * and step a new chat works on; `item`: the Inbox item of its agent
+     * a new chat works on; `item`: the Inbox item of its agent
      * it's about, by id.
      */
     ask: (
@@ -658,7 +658,7 @@ function makeWorkspaceApi(workspace: string) {
       model: string | null = null,
       effort: string | null = null,
       fast: boolean | null = null,
-      task: OnTask | null = null,
+      task: string | null = null,
       item: string | null = null,
     ) => {
       const channel = new Channel<ChatProgress>();
@@ -685,8 +685,8 @@ function makeWorkspaceApi(workspace: string) {
     /** Say whether the answer being written in `chat`, with `agent` (null: Sawyer), may do what it asked (`ChatAsking`). */
     answer: (chat: string, asking: string, reply: ChatReply, agent: string | null) =>
       call<void>("chat_answer", { chat, asking, yes: reply.yes, agent, folder: reply.folder ?? null }),
-    /** Put `chat` on the task and step `on`, or on a new task made from it when null: what it's on comes back. */
-    joinTask: (chat: string, on: OnTask | null) => call<OnTask>("chat_join_task", { chat, on }),
+    /** Put `chat` on the task `on` of its project, or on a new task made from it when null: the task's id comes back. */
+    joinTask: (chat: string, on: string | null) => call<string>("chat_join_task", { chat, on }),
     /** Say `chat`, which works on no task, is done, or with `done` false that it isn't any more. */
     setDone: (chat: string, done: boolean) => call<void>("chat_done", { chat, done }),
     /** Move a chat to the Trash; it was only ever on this device. */

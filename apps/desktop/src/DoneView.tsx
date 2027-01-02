@@ -6,19 +6,12 @@
 // so does "Reopen"; a conversation of no task can be deleted.
 import { CircleCheck, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { type ActivityRow, doneAt, stepChats, whoName } from "./activity.ts";
+import { type ActivityRow, doneAt, whoName } from "./activity.ts";
 import { StateSign, WhoIcon } from "./Activity.tsx";
 import { type WorkEntry, allWork, workTitle } from "./allWork.ts";
 import type { AgentSummary, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { useKeptPlace } from "./pageScroll.ts";
-import { stepState } from "./taskSteps.ts";
-
-/** What a done task's line says: when it was done, and how much of it was skipped. */
-function taskLine(task: TaskSummary): string {
-  const skipped = task.steps.filter((s) => s.skipped !== null).length;
-  return [`Done ${chatWhen(doneAt(task) * 1000)}`, skipped ? `${skipped} skipped` : null].filter(Boolean).join(" · ");
-}
 
 export function DoneView({
   tasks,
@@ -33,8 +26,7 @@ export function DoneView({
   /** The workspace's tasks and conversations as rows (activity.ts). */
   rows: ActivityRow[];
   agents: AgentSummary[];
-  /** A task, at `step` or the one it's at now. */
-  onOpenTask: (task: TaskSummary, step?: string) => void;
+  onOpenTask: (task: TaskSummary) => void;
   onOpenChat: (chat: ActivityRow) => void;
   /** Back to its agent: a conversation of no task, or a task someone marked done. */
   onReopen: (entry: WorkEntry) => void;
@@ -57,16 +49,13 @@ export function DoneView({
   }
 
   /** Who it's with, what state its sign shows, and its line. */
-  const about = ({ task, step, chat, row }: WorkEntry) => {
+  const about = ({ task, chat, row }: WorkEntry) => {
     if (chat) {
-      const line = [task && chat.title, whoName(agents, chat), task ? chatWhen(chat.answered ?? chat.asked) : `Done ${chatWhen(chat.done ?? chat.asked)}`];
-      return { who: chat, state: chat.state, line: line.filter(Boolean).join(" · ") };
+      const line = [whoName(agents, chat), task ? chatWhen(chat.answered ?? chat.asked) : `Done ${chatWhen(chat.done ?? chat.asked)}`];
+      return { who: chat, state: chat.state, line: line.join(" · ") };
     }
-    if (step) {
-      const { state, text } = stepState(step, stepChats(task!, step.id, row?.of?.chats ?? []));
-      return { who: step, state: null, line: text || (state === "open" ? "Not started" : "") };
-    }
-    return { who: row ?? { agent: task!.steps[0]?.agent ?? null }, state: row?.state ?? null, line: taskLine(task!) };
+    const who = { agent: task!.project };
+    return { who, state: row?.state ?? null, line: `${whoName(agents, who)} · Done ${chatWhen(doneAt(task!) * 1000)}` };
   };
 
   return (
@@ -96,14 +85,14 @@ export function DoneView({
       {!entries.length && <p className="muted">Nothing that's done has “{query.trim()}” in its title.</p>}
       <ul className="chat-list" aria-label="Done">
         {entries.map((entry) => {
-          const { task, step, chat } = entry;
+          const { task, chat } = entry;
           const { who, state, line } = about(entry);
           const title = workTitle(entry);
-          // What's found inside a task is the task's to reopen, on its own line; one whose steps are all done reopens at a step.
-          const reopens = task ? !step && task.done !== null : true;
+          // What's found inside a task is the task's to reopen, on its own line.
+          const reopens = !task || !chat;
           return (
             <li key={entry.key} className="chat-list-item">
-              <button className="chat-list-open" onClick={() => (chat ? onOpenChat(chat) : onOpenTask(task!, step?.id))}>
+              <button className="chat-list-open" onClick={() => (chat ? onOpenChat(chat) : onOpenTask(task!))}>
                 <span className="chat-list-icon" aria-hidden>
                   <WhoIcon agents={agents} who={who} size={16} />
                 </span>

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { ActivityRow } from "./activity.ts";
-import type { InboxItem, TaskStep, TaskSummary } from "./api.ts";
-import { byTask, overview, stepsDone } from "./inboxTasks.ts";
+import type { InboxItem, TaskSummary } from "./api.ts";
+import { byTask, overview } from "./inboxTasks.ts";
 
 const item = (id: string, task: string | null): InboxItem => ({
   id,
@@ -16,24 +16,19 @@ const item = (id: string, task: string | null): InboxItem => ({
   made: 100,
   updated: 100,
   task,
-  step: null,
 });
 
-const step = (id: string, done: number | null = null, result: string | null = null): TaskStep => ({
+const task = (id: string, made = 100, done: number | null = null, ticks: (number | null)[] = []): TaskSummary => ({
   id,
   title: id,
-  agent: "email",
-  skill: null,
+  made,
+  project: "email",
   done,
-  result,
-  pages: [],
-  skipped: null,
+  checklist: ticks.map((done, n) => ({ id: `${n}`, title: `Item ${n}`, done })),
 });
 
-const task = (id: string, steps: TaskStep[], made = 100): TaskSummary => ({ id, title: id, made, done: null, steps });
-
 test("items of one task stand together, where its first one is; one of no task alone", () => {
-  const tasks = [task("t1", [step("s")]), task("t2", [step("s")])];
+  const tasks = [task("t1"), task("t2")];
   const groups = byTask([item("1", "t1"), item("2", null), item("3", "t2"), item("4", "t1"), item("5", "gone")], tasks);
   expect(groups.map((g) => [g.task?.id ?? null, g.items.map((i) => i.id)])).toEqual([
     ["t1", ["1", "4"]],
@@ -44,34 +39,31 @@ test("items of one task stand together, where its first one is; one of no task a
   ]);
 });
 
-test("how far a task is says nothing for one with a single step", () => {
-  expect(stepsDone(task("t", [step("a")]))).toBeNull();
-  expect(stepsDone(task("t", [step("a", 5), step("b"), step("c")]))).toBe("1 of 3 steps");
-});
-
-test("the overview: at work, ready for the next step, done today; not done earlier", () => {
+test("the overview: at work, open, done today; not done earlier", () => {
   const now = new Date(2026, 11, 14, 15, 0).getTime();
   const today = new Date(2026, 11, 14, 9, 0).getTime() / 1000;
   const yesterday = new Date(2026, 11, 13, 9, 0).getTime() / 1000;
-  const working = task("working", [step("Edit")], 5);
-  const stuck = task("stuck", [step("Script", today), step("Edit")], 4);
-  const next = task("next", [step("Script", today), step("Thumbnail")], 3);
-  const done = task("done", [step("Send", today, "Sent five")], 2);
-  const old = task("old", [step("Send", yesterday)], 1);
-  const row = (t: TaskSummary, state: ActivityRow["state"]) =>
-    ({ state, of: { task: t, chats: [], step: t.steps[0], needs: null, items: 0 } }) as unknown as ActivityRow;
-  const seen = overview([old, done, next, stuck, working], [row(working, "working"), row(stuck, "stuck")], now);
-  expect(seen.working.map((l) => [l.task.id, l.line])).toEqual([["working", "Working on Edit"]]);
-  expect(seen.next.map((l) => [l.task.id, l.line])).toEqual([
-    ["stuck", "Stopped at Edit"],
-    ["next", "Next: Thumbnail"],
+  const working = task("working", 5);
+  const stuck = task("stuck", 4, null, [today, null]);
+  const open = task("open", 3, null, [today, today]);
+  const plain = task("plain", 2);
+  const done = task("done", 2, today, [null]);
+  const old = task("old", 1, yesterday);
+  const row = (t: TaskSummary, state: ActivityRow["state"]) => ({ state, of: { task: t, chats: [], items: 0 } }) as unknown as ActivityRow;
+  const seen = overview([old, done, plain, open, stuck, working], [row(working, "working"), row(stuck, "stuck")], now);
+  expect(seen.working.map((l) => [l.task.id, l.line])).toEqual([["working", "Working"]]);
+  // Every item ticked, it's still open: only someone saying so makes it done.
+  expect(seen.open.map((l) => [l.task.id, l.line])).toEqual([
+    ["stuck", "Stopped · 1 of 2 ticked"],
+    ["open", "2 of 2 ticked"],
+    ["plain", "Open"],
   ]);
-  expect(seen.done.map((l) => [l.task.id, l.line])).toEqual([["done", "Sent five"]]);
+  expect(seen.done.map((l) => [l.task.id, l.line])).toEqual([["done", "Done"]]);
 });
 
-test("the overview lists the newest tasks ready for their next step, and counts the rest", () => {
-  const tasks = [1, 2, 3].map((n) => task(`t${n}`, [step("s")], n));
+test("the overview lists the newest open tasks, and counts the rest", () => {
+  const tasks = [1, 2, 3].map((n) => task(`t${n}`, n));
   const seen = overview(tasks, [], Date.now(), 2);
-  expect(seen.next.map((l) => l.task.id)).toEqual(["t3", "t2"]);
-  expect(seen.moreNext).toBe(1);
+  expect(seen.open.map((l) => l.task.id)).toEqual(["t3", "t2"]);
+  expect(seen.moreOpen).toBe(1);
 });

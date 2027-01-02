@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // "Run" on a skill: a favorite skill's row has it (and its row on its
 // agent's page, agentSkills.test.ts), and the chat it opens asks the agent
-// to do the skill at once, on the step of its task.
+// to do the skill at once, on its task.
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AgentSummary, InboxItem, OnTask, PageSummary, TaskSummary } from "./api.ts";
+import type { AgentSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { Favorites } from "./Favorites.tsx";
 import { runQuestion } from "./schedules.ts";
@@ -64,34 +64,31 @@ it("runs a favorite skill from its row in Work's favorites, not a page under it"
 
 /** What was asked of the AI, as the backend got it. */
 let asked: Record<string, unknown>[] = [];
-const TASK = {
+const TASK: TaskSummary = {
   id: "t1",
   title: "Triage, Mon 8:00",
   made: 1,
+  project: "mail",
   done: null,
-  steps: [
-    { id: "s1", title: "Triage", agent: "mail", skill: "triage", done: null, result: null, pages: [], skipped: null },
-    { id: "s2", title: "Report", agent: "mail", skill: null, done: null, result: null, pages: [], skipped: null },
+  checklist: [
+    { id: "i1", title: "Triage", done: null },
+    { id: "i2", title: "Report", done: null },
   ],
 };
 
 const TOP = {
-  task: TASK as TaskSummary,
-  step: "s1",
+  task: TASK,
+  own: false,
   row: undefined,
   chats: [],
   chat: null,
   items: [],
-  agents: [agent],
-  pages: [triage],
   diskVersion: 0,
-  onOpenStep: () => {},
   onOpenNotes: () => {},
   onOpenChat: () => {},
   onNewChat: () => {},
   onDeleteChat: () => {},
   onOpenItem: () => {},
-  onOpenPage: () => {},
   onChanged: () => {},
   onError: () => {},
 };
@@ -138,28 +135,26 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           tasks: [],
           onJoined: noop,
           done: null,
-          taskTop: (on: OnTask) => (on.task === task.id ? createElement(TaskTop, { ...TOP, task, step: on.step }) : null),
+          taskTop: (on: string) => (on === task.id ? createElement(TaskTop, { ...TOP, task }) : null),
         }),
       ),
     ),
   );
 }
 
-it("asks the agent to do the skill in a new chat on its task's step, beside the open page", async () => {
+it("asks the agent to do the skill in a new chat on its task, beside the open page", async () => {
   const question = runQuestion(triage.title);
-  await showChat({ agent: "mail", ask: question, task: { task: "t1", step: "s1" } });
+  await showChat({ agent: "mail", ask: question, task: "t1" });
   await vi.waitFor(() => expect(asked).toHaveLength(1));
-  expect(asked[0]).toMatchObject({ workspace: WORKSPACE, agent: "mail", question, page: "triage", task: { task: "t1", step: "s1" } });
-  // The conversation says which task it works on.
+  expect(asked[0]).toMatchObject({ workspace: WORKSPACE, agent: "mail", question, page: "triage", task: "t1" });
+  // The conversation says which task it works on, with its checklist.
   expect(document.querySelector(".chat-task-name")?.textContent).toBe("Triage, Mon 8:00");
-  // Its steps are a line of dots, with this conversation's marked.
-  const line = [...document.querySelectorAll(".task-dot-step")];
-  expect(line.map((step) => [step.textContent, step.getAttribute("aria-current")])).toEqual([["Triage", "step"], ["Report", null], ["Add", null]]);
+  expect([...document.querySelectorAll(".task-item-title")].map((item) => item.textContent)).toEqual(["Triage", "Report"]);
   expect(document.querySelector(".chat-picker")?.textContent).toBe("Mail");
 });
 
-it("asks a new chat started on a task's step on that step", async () => {
-  await showChat({ agent: "mail", task: { task: "t1", step: "s1" } });
+it("asks a new chat started on a task on that task", async () => {
+  await showChat({ agent: "mail", task: "t1" });
   await vi.waitFor(() => expect(document.querySelector(".chat-task-name")?.textContent).toBe("Triage, Mon 8:00"));
   const field = document.querySelector<HTMLTextAreaElement>("[aria-label='Your question']")!;
   await vi.waitFor(() => expect(field.disabled).toBe(false));
@@ -170,38 +165,21 @@ it("asks a new chat started on a task's step on that step", async () => {
   });
   await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label='Ask']")!.click());
   await vi.waitFor(() => expect(asked).toHaveLength(1));
-  expect(asked[0]).toMatchObject({ agent: "mail", question: "Only the urgent ones", task: { task: "t1", step: "s1" } });
+  expect(asked[0]).toMatchObject({ agent: "mail", question: "Only the urgent ones", task: "t1" });
 });
 
-it("shows all of a task of one step at the top of its conversation: where it stands, what came of it, and marking it done", async () => {
-  const one: TaskSummary = { ...TASK, steps: [{ ...TASK.steps[0], done: 5, result: "14 archived, 5 sent" }] };
-  await showChat({ agent: "mail", task: { task: "t1", step: "s1" } }, one);
-  const top = () => document.querySelector("[aria-label='Task “Triage, Mon 8:00”']");
-  await vi.waitFor(() => expect(top()).not.toBeNull());
-  expect(top()!.querySelector(".chat-task-name")?.textContent).toBe("Triage, Mon 8:00");
-  expect(top()!.textContent).toContain("Done");
-  expect(top()!.querySelector(".chat-task-result")?.textContent).toBe("14 archived, 5 sent");
-  // Done by its step: nothing to mark. And no line of dots for one step.
-  const labels = () => [...top()!.querySelectorAll("button")].map((b) => b.textContent);
-  expect(labels()).not.toContain("Mark as done");
-  expect(top()!.querySelector(".task-dots")).toBeNull();
-  await showChat({ agent: "mail", task: { task: "t1", step: "s1" } }, { ...TASK, steps: [TASK.steps[0]] });
-  await vi.waitFor(() => expect(labels()).toEqual(expect.arrayContaining(["Mark as done", "Add a step"])));
-});
-
-it("lists a step's conversations at the top of each, the open one marked, so the list stays the same", () => {
-  const one: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
+it("lists a task's conversations at the top of each, the open one marked, so the list stays the same", () => {
   const row = (id: string, title: string, asked: number) =>
-    ({ id, title, agent: "mail", asked, answered: asked, task: "t1", step: "s1", failed: false, state: "idle" }) as const;
+    ({ id, title, agent: "mail", asked, answered: asked, task: "t1", failed: false, state: "idle" }) as const;
   const chats = [row("3", "Send the declines", 3), row("1", "Run skill “Triage”", 1)];
   const onOpenChat = vi.fn();
-  const top = (chat: string, task: TaskSummary = one) =>
+  const top = (chat: string) =>
     act(() =>
       root.render(
         createElement(
           WorkspaceContext.Provider,
           { value: WORKSPACE },
-          createElement(TaskTop, { ...TOP, task, chats, chat, onOpenChat }),
+          createElement(TaskTop, { ...TOP, chats, chat, onOpenChat }),
         ),
       ),
     );
@@ -222,17 +200,11 @@ it("lists a step's conversations at the top of each, the open one marked, so the
   expect(marked()).toEqual(["Run skill “Triage”"]);
   // The one showing says so.
   expect(rows()[1].textContent).toContain("Showing");
-
-  // A task of several steps lists those of the step that shows.
-  chats.push({ ...row("9", "Write the report", 1), step: "s2" } as never);
-  top("3", TASK);
-  expect(titles()).toEqual(["Send the declines", "Run skill “Triage”"]);
 });
 
 it("shows the first few of a long list at the top, the rest a click away, so the conversation keeps its room", () => {
-  const one: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
   const items = Array.from({ length: 12 }, (_, i) => ({ agent: "mail", id: `i${i}`, title: `Reply ${i}`, task: "t1" }) as InboxItem);
-  const row = (id: string) => ({ id, title: `Chat ${id}`, agent: "mail", asked: 1, answered: 1, task: "t1", step: "s1", failed: false, state: "idle" }) as const;
+  const row = (id: string) => ({ id, title: `Chat ${id}`, agent: "mail", asked: 1, answered: 1, task: "t1", failed: false, state: "idle" }) as const;
   const chats = ["6", "5", "4", "3", "2", "1"].map(row);
   const top = (chat: string, list: InboxItem[] = items) =>
     act(() =>
@@ -240,7 +212,7 @@ it("shows the first few of a long list at the top, the rest a click away, so the
         createElement(
           WorkspaceContext.Provider,
           { value: WORKSPACE },
-          createElement(TaskTop, { ...TOP, task: one, chats, chat, items: list }),
+          createElement(TaskTop, { ...TOP, chats, chat, items: list }),
         ),
       ),
     );

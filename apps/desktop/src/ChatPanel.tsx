@@ -13,7 +13,7 @@
 // is in chat.ts.
 import { type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, Plus, Settings2, Sparkles, Square, SquarePen } from "lucide-react";
-import { type AgentSummary, type AiChoice, type AiChoosable, type ChatSummary, type ChatTurn, type OnTask, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
+import { type AgentSummary, type AiChoice, type AiChoosable, type ChatSummary, type ChatTurn, type PageSummary, type TaskSummary, aiApi, errorText, failed } from "./api.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { AgentIcon } from "./IconPicker.tsx";
 import { WorkspaceContext, useWorkspace } from "./workspace.ts";
@@ -77,10 +77,6 @@ export function AskButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** The task and step a chat summary says it works on, if any. */
-const onTask = (chat: Pick<ChatSummary, "task" | "step">): OnTask | null =>
-  chat.task && chat.step ? { task: chat.task, step: chat.step } : null;
-
 const DONE_SHOWS = 4000;
 
 interface ChatPanelProps {
@@ -121,13 +117,13 @@ interface ChatPanelProps {
    * what the question starts with if it's about something, or with `ask`
    * asked at once (a skill's "Run"). Null: none asked for.
    */
-  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: OnTask } | null;
+  startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: string } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
   /** The chat showing changed; null: a new one, not asked in yet. */
   onShowing: (chat: string | null) => void;
   /** At its top, the task it works on (TaskTop.tsx). */
-  taskTop: (on: OnTask) => ReactNode;
+  taskTop: (task: string) => ReactNode;
   /** The workspace's tasks, which a conversation with an agent can be added to (TaskJoin.tsx). */
   tasks: TaskSummary[];
   /** A conversation was added to a task, maybe a new one. */
@@ -166,8 +162,8 @@ export function ChatPanel(props: ChatPanelProps) {
   showing.current = chat;
   // Who it's with: an agent's id, or null for Sawyer.
   const [agent, setAgent] = useState<string | null>(null);
-  // The task and step it works on, if any.
-  const [on, setOn] = useState<OnTask | null>(null);
+  // The task it works on, if any.
+  const [on, setOn] = useState<string | null>(null);
   // Its questions and answers; null while they're read.
   const [turns, setTurns] = useState<ChatTurn[] | null>(null);
   // The answer being written in it, if any.
@@ -186,10 +182,10 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const fail = (e: unknown) => setProblem(errorText(e));
 
-  const open = (opened: Pick<ChatSummary, "id" | "agent" | "model" | "effort" | "fast" | "task" | "step">) => {
+  const open = (opened: Pick<ChatSummary, "id" | "agent" | "model" | "effort" | "fast" | "task">) => {
     setChat(opened.id);
     setAgent(opened.agent);
-    setOn(onTask(opened));
+    setOn(opened.task ?? null);
     setChatChoice(choiceOf(opened));
     setPicked({});
     setTurns(null);
@@ -199,7 +195,7 @@ export function ChatPanel(props: ChatPanelProps) {
   };
 
   /** A new chat with `withAgent`, on `task` if it's given. */
-  const startNew = (withAgent = agent, task: OnTask | null = null) => {
+  const startNew = (withAgent = agent, task: string | null = null) => {
     setChat(null);
     setAgent(withAgent);
     setOn(task);
@@ -211,9 +207,9 @@ export function ChatPanel(props: ChatPanelProps) {
   };
 
   // With the model, effort and speed picked, if they were: otherwise the chat's own, or the chats'.
-  // A new chat on a task's step (a skill started) says which.
+  // A new chat on a task (a skill started) says which.
   const askOn =
-    (task: OnTask | null = null): typeof chatApi.ask =>
+    (task: string | null = null): typeof chatApi.ask =>
     (chat, agent, question, page, onProgress) =>
       chatApi.ask(chat, agent, question, page, onProgress, picked.model ?? null, picked.effort ?? null, picked.fast ?? null, task, null);
   const askWith = askOn();
@@ -225,7 +221,7 @@ export function ChatPanel(props: ChatPanelProps) {
     question: string,
     withAgent: string | null,
     inChat: string | null = null,
-    task: OnTask | null = null,
+    task: string | null = null,
   ) => {
     const id = inChat ?? newChatId();
     setChat(id);
@@ -234,7 +230,7 @@ export function ChatPanel(props: ChatPanelProps) {
     if (!inChat) setOn(task);
     setProblem(null);
     following.current = true;
-    const where = { workspace, chat: id, agent: withAgent, ...task };
+    const where = { workspace, chat: id, agent: withAgent, task };
     void answers.ask(askOn(task), where, question, page, onBeforeAsk);
     if (!inChat) answers.name(where, question, chatApi.name);
   };
@@ -251,7 +247,7 @@ export function ChatPanel(props: ChatPanelProps) {
         setAgent(now.agent);
         setChatChoice(choiceOf(now));
         // Its first report may have made its task.
-        setOn(onTask(now));
+        setOn(now.task ?? null);
       }
     }, () => {});
 
@@ -280,7 +276,7 @@ export function ChatPanel(props: ChatPanelProps) {
     if (!startWith) return;
     started.current = true;
     if (startWith.chat) {
-      open({ id: startWith.chat, agent: startWith.agent, ...startWith.task });
+      open({ id: startWith.chat, agent: startWith.agent, task: startWith.task });
       // Its model, and its task if it wasn't said, which the one asking for it doesn't know.
       void relist(startWith.chat);
       onStarted();
@@ -358,12 +354,12 @@ export function ChatPanel(props: ChatPanelProps) {
       return;
     }
     setDraft("");
-    // A new chat started on a task's step is asked on it.
+    // A new chat started on a task is asked on it.
     begin(question, agent, chat, chat ? null : on);
   };
 
-  /** Put the chat showing on a task's step, or on a new task made from it (null). */
-  const joinTask = (to: OnTask | null) => {
+  /** Put the chat showing on a task of its project, or on a new task made from it (null). */
+  const joinTask = (to: string | null) => {
     if (!chat) return;
     chatApi.joinTask(chat, to).then((now) => {
       setOn(now);
@@ -504,7 +500,7 @@ export function ChatPanel(props: ChatPanelProps) {
               </button>
             )}
             {/* Only an agent works on a task, in a chat that has started. */}
-            {chat && !on && agent && agent !== NEW_AGENT && <TaskJoin tasks={props.tasks} onJoin={joinTask} />}
+            {chat && !on && agent && agent !== NEW_AGENT && <TaskJoin tasks={props.tasks} project={agent} onJoin={joinTask} />}
             {/* Filling the window, a new chat is the sidebar's "New chat". */}
             {!main && (
               <>

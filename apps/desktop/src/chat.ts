@@ -239,9 +239,8 @@ export interface Answering {
   chat: string;
   /** The agent the chat is with; null: Sawyer. */
   agent: string | null;
-  /** The task and step it works on, when that's known as it starts. */
+  /** The task it works on, when that's known as it starts. */
   task?: string | null;
-  step?: string | null;
   /** The Inbox item of its agent it was started about, by id, if any. */
   item?: string | null;
   turn: ChatTurn;
@@ -419,7 +418,6 @@ export function chatsWithAnswers(
       asked: a.turn.asked,
       agent: a.agent,
       task: a.task,
-      step: a.step,
     }));
   return [...started.reverse(), ...chats].map((c) => {
     const writing = here.find((a) => a.chat === c.id);

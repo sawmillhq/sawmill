@@ -123,10 +123,11 @@ developer mode ([In the window](#in-the-window)).
 - **Workflows are databases** (2026-11-30, to build later): the options of
   a Status column are the steps, and a step can have a skill attached
   ([Workflows](#workflows)). Changed on 2026-12-14: the rows are tasks,
-  and the steps are theirs ([tasks-design.md](tasks-design.md#workflows)).
-- **A started skill makes a task** (2026-12-14, to build): a page with
-  steps that gathers the run's conversations and Inbox items and says
-  whether the work is done ([tasks-design.md](tasks-design.md)).
+  which since 2027-01-02 have a checklist and no steps
+  ([tasks-design.md](tasks-design.md#workflows)).
+- **A started skill makes a task** (2026-12-14): a page with a checklist
+  that gathers the run's conversations and Inbox items and says whether
+  the work is done ([tasks-design.md](tasks-design.md)).
 - **Agents run on the user's own Claude Code or Codex**, connected the way
   T3 Code does it, not an agent we ship. Which harness runs an agent is a
   setting on it, so others can follow.
@@ -1025,7 +1026,6 @@ An item's file:
   "made": 1764489600,
   "name": "reply-anna-sponsorship",
   "needs": "Sending an email asks first",
-  "step": "<step-id>",
   "summary": "Sponsorship Q1: she asks whether the March slot is still open",
   "task": "<task page id>",
   "title": "Reply to Anna de Vries",
@@ -1033,9 +1033,10 @@ An item's file:
 }
 ```
 
-`task` and `step` name the task the item came from
+`task` names the task the item came from
 ([tasks-design.md](tasks-design.md#the-format)), kept from its first
-report; an answer carries on in that task.
+report; an answer carries on in that task. An item from before 2027-01-02
+may also have a `step`, which nothing reads.
 
 `needs` says why the item waits for a person; `report` refuses an item
 without it and without a `decision` (2026-12-11), and the window leaves
@@ -1114,9 +1115,9 @@ Until then:
   on a device could act without asking. What its tools may touch there
   is set on that device
   ([Harnesses](#harnesses-claude-code-and-codex)).
-- **A task has two moments the app controls:** a step starts when a
-  person presses "Start", and a step set to "you check" is done when
-  they say so ([tasks-design.md](tasks-design.md#where-a-task-stands)).
+- **A task gives the app nothing to hold back** since 2027-01-02: its
+  checklist starts nothing, and "Start" and "you check" went with the
+  steps ([tasks-design.md](tasks-design.md#decided-so-far)).
 
 Decided on 2026-12-01. What an agent may do without a person is not
 written in its notes or skills, which the agent reads but could ignore. It
@@ -1257,9 +1258,10 @@ property on the skill's page.
 ### Workflows
 
 To build later. Changed on 2026-12-14: a workflow is a database whose
-rows are tasks, each with steps of its own, which a new row starts with
+rows are tasks. Since 2027-01-02 a task has a checklist and no steps, so
+where a row is stays its Status
 ([tasks-design.md](tasks-design.md#workflows)). What follows is the
-sketch from before, which the step bar and the board survive.
+sketch from before.
 
 A workflow, such as the video pipeline, is a database whose
 Status options are the steps. Each step can have a skill attached, or be a

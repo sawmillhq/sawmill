@@ -2,10 +2,10 @@
 // conversations of none, each saying whether it's done, and what a search
 // in them finds. Work's sidebar lists what isn't done under its agent
 // (agentWork.ts), and "Done" the rest (DoneView.tsx). A task's conversation
-// is found as the task at its step, so nobody has to know which of the two
-// they're looking for (tasks-design.md, "Work is listed by agent").
+// is found too, under its task's name, so nobody has to know which of the
+// two they're looking for (tasks-design.md, "Work is listed by agent").
 import { type ActivityRow, doneAt, taskDone } from "./activity.ts";
-import type { TaskStep, TaskSummary } from "./api.ts";
+import type { TaskSummary } from "./api.ts";
 
 /** One line of the list: a conversation of no task, a task, or what a search found inside a task. */
 export interface WorkEntry {
@@ -15,8 +15,6 @@ export interface WorkEntry {
   /** It's done, or what was found is inside a task that is: it's under "Done". */
   done: boolean;
   task?: TaskSummary;
-  /** The step of `task` it was found at. */
-  step?: TaskStep;
   /** The conversation it is, or the one of `task` that was found. */
   chat?: ActivityRow;
   /** Where `task` stands, with a conversation on this device. */
@@ -32,8 +30,8 @@ const wordsOf = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean
  * All of the workspace's work, the newest first: its `tasks`, also those
  * without a conversation on this device, and of `rows` (activity.ts) the
  * conversations of none. With a `query`, those whose title has every word of
- * it, and what's inside a task: a conversation, or a step without one that
- * matches, when a word is in its own title and the rest there or in the task's.
+ * it, and a task's conversation, when a word is in its own title and the
+ * rest there or in the task's.
  */
 export function allWork(tasks: TaskSummary[], rows: ActivityRow[], query = ""): WorkEntry[] {
   const words = wordsOf(query);
@@ -55,18 +53,15 @@ export function allWork(tasks: TaskSummary[], rows: ActivityRow[], query = ""): 
     const inside = (title: string) => title !== task.title && some(title) && has(`${task.title} ${title}`);
     const chats = (row?.of?.chats ?? [])
       .filter((chat) => inside(chat.title))
-      .map((chat): WorkEntry => ({ key: `${task.id}\n${chat.id}`, at: chatAt(chat), done, task, step: task.steps.find((s) => s.id === chat.step), chat }));
-    const steps = task.steps
-      .filter((step) => inside(step.title) && !chats.some((c) => c.step === step))
-      .map((step): WorkEntry => ({ key: `${task.id}\n${step.id}`, at, done, task, step, row }));
-    return [...whole, ...chats, ...steps];
+      .map((chat): WorkEntry => ({ key: `${task.id}\n${chat.id}`, at: chatAt(chat), done, task, chat }));
+    return [...whole, ...chats];
   });
   return [...loose, ...inTasks].sort((a, b) => b.at - a.at);
 }
 
-/** What an entry is called: "Ep. 42 › Script" for what's inside a task of several steps. */
-export function workTitle({ task, step, chat }: WorkEntry): string {
+/** What an entry is called: "Ep. 42 › Script" for a conversation found inside a task. */
+export function workTitle({ task, chat }: WorkEntry): string {
   if (!task) return chat?.title || "Untitled";
   const title = task.title || "Untitled";
-  return step && task.steps.length > 1 ? `${title} › ${step.title || "Untitled"}` : title;
+  return chat ? `${title} › ${chat.title || "Untitled"}` : title;
 }

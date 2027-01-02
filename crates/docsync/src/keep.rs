@@ -10,7 +10,7 @@
 //!   theirs left in the Inbox.
 //!
 //! Each counts from when it finished: a run's end, an item's close, a
-//! row's last edit, a task's last step. What has pages under it is kept,
+//! row's last edit, a task's being done. What has pages under it is kept,
 //! as those are work of their own. Every device clears the same things, as
 //! the Keep time syncs: two devices deleting one file merge without a
 //! conflict, and a row edited on one device while another cleared it comes
@@ -236,7 +236,7 @@ impl Workspace {
                 // One a schedule made: a person's, or an agent's own, is theirs to clear.
                 matches!(task.by, Some(By::Schedule(_)))
                     && !open_tasks.contains(&task.id)
-                    && finished_at(&task).is_some_and(|at| keep.expired(at, now))
+                    && task.done.is_some_and(|done| keep.expired(done.at, now))
             } else {
                 false
             };
@@ -259,20 +259,6 @@ impl Workspace {
     }
 }
 
-/// When a done task finished: the last that was said of it or its steps.
-/// `None` while it isn't done.
-fn finished_at(task: &Task) -> Option<i64> {
-    if task.done.is_none() && !task.all_done() {
-        return None;
-    }
-    let steps = task.steps.iter().flat_map(|step| {
-        let done = step.done.as_ref().map(|d| d.at);
-        let skipped = step.skipped.as_ref().map(|s| s.at);
-        done.into_iter().chain(skipped)
-    });
-    task.done.as_ref().map(|d| d.at).into_iter().chain(steps).max()
-}
-
 impl SyncEngine {
     /// [`Workspace::clear_finished`], as a commit of its own that the Trash
     /// leaves out.
@@ -289,7 +275,7 @@ mod tests {
     use crate::agent::Run;
     use crate::database::ColumnChange;
     use crate::inbox::Report;
-    use crate::tasks::{Done, NewStep, Said};
+    use crate::tasks::Said;
 
     const NOW: i64 = 1_000 * DAY;
 
@@ -472,57 +458,22 @@ mod tests {
     fn done_tasks_a_schedule_made_are_cleared() {
         let (_dir, ws, agent) = workspace();
         let skill = ws.create_skill(&agent, "Triage", "").unwrap();
-        let step = NewStep {
-            title: "Triage".into(),
-            agent: Some(agent.clone()),
-            skill: Some(skill.clone()),
+        let made = |by: By| {
+            ws.create_task("Email, Mon 8:00", Some(&by), Some(&agent), &[], NOW - 200 * DAY)
+                .unwrap()
+                .id
         };
+        let done = |task: &str, at: i64| ws.finish_task(task, &Said { at, by: None }).unwrap();
         let task = |by: By| {
-            let task = ws
-                .create_task(
-                    "Email, Mon 8:00",
-                    Some(&by),
-                    std::slice::from_ref(&step),
-                    NOW - 200 * DAY,
-                )
-                .unwrap();
-            let done = Done {
-                at: NOW - 100 * DAY,
-                by: None,
-                result: String::new(),
-                pages: vec![],
-            };
-            ws.finish_step(&task.id, &task.steps[0].id, &done).unwrap();
-            task.id
+            let id = made(by);
+            done(&id, NOW - 100 * DAY);
+            id
         };
         let scheduled = task(By::Schedule(skill.clone()));
         let by_person = task(By::Person("me".into()));
-        let open = ws
-            .create_task(
-                "Email, Tue 8:00",
-                Some(&By::Schedule(skill.clone())),
-                std::slice::from_ref(&step),
-                NOW - 200 * DAY,
-            )
-            .unwrap()
-            .id;
-        let marked = ws
-            .create_task(
-                "Email, Wed 8:00",
-                Some(&By::Schedule(skill.clone())),
-                std::slice::from_ref(&step),
-                NOW - 200 * DAY,
-            )
-            .unwrap()
-            .id;
-        ws.finish_task(
-            &marked,
-            &Said {
-                at: NOW - DAY,
-                by: None,
-            },
-        )
-        .unwrap();
+        let open = made(By::Schedule(skill.clone()));
+        let marked = made(By::Schedule(skill.clone()));
+        done(&marked, NOW - DAY);
         // Something of it still in the Inbox: kept.
         let waits = task(By::Schedule(skill.clone()));
         let report = Report {

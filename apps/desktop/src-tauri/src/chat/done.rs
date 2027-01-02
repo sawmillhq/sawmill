@@ -70,17 +70,16 @@ pub async fn chat_done(
 #[cfg(test)]
 mod tests {
     use docsync::Workspace;
-    use docsync::tasks::{By, Done, NewStep};
+    use docsync::tasks::By;
     use serde_json::json;
 
     use super::super::tests::{Scripted, workspace};
     use super::super::{With, ask, join, list};
     use super::*;
     use crate::ai::{Event, Stop};
-    use crate::tasks::OnTask;
 
     /// Ask in `chat` with `agent`, on `task` if it's given.
-    fn go(provider: &Scripted, root: &Path, chat: &str, agent: Option<&str>, task: Option<OnTask>) {
+    fn go(provider: &Scripted, root: &Path, chat: &str, agent: Option<&str>, task: Option<String>) {
         ask(
             provider,
             root,
@@ -166,7 +165,7 @@ mod tests {
         go(&provider, root, "300", Some(&email), None);
         let on = join::join(&ws, "300", None, None).unwrap();
         assert_eq!(clear(root, now + 91 * day), 0);
-        ws.delete_page(&on.task).unwrap();
+        ws.delete_page(&on).unwrap();
         assert_eq!(clear(root, now + 89 * day), 0);
         assert_eq!(clear(root, now + 91 * day), 1);
         assert_eq!(left(), ["200"]);
@@ -203,7 +202,7 @@ mod tests {
         go(&failed, root, "200", Some(&email), None);
         assert_eq!(done_of(root, "200"), None);
 
-        // A step that's finished is the task's, not the conversation's.
+        // A task that's finished is the task's to say, not the conversation's.
         go(&finishing(json!({ "ok": true })), root, "300", Some(&email), None);
         assert_eq!(done_of(root, "300"), None);
     }
@@ -224,49 +223,17 @@ mod tests {
         assert!(set(root, "100", true).is_err());
 
         // Carrying on in a task that was marked done opens it again.
-        tasks::finish(&ws, &on.task, Some(By::Person("me".into()))).unwrap();
-        assert!(ws.read_task(&on.task).unwrap().done.is_some());
+        tasks::finish(&ws, &on, Some(By::Person("me".into()))).unwrap();
+        assert!(ws.read_task(&on).unwrap().done.is_some());
         go(&provider, root, "100", Some(&email), None);
-        let task = ws.read_task(&on.task).unwrap();
-        assert!(task.done.is_none() && !task.all_done());
-    }
+        assert!(ws.read_task(&on).unwrap().done.is_none());
 
-    #[test]
-    fn carrying_on_opens_a_task_whose_steps_were_all_done_not_one_still_open() {
-        let dir = workspace();
-        let root = dir.path();
-        let ws = Workspace::new(root);
-        let email = ws.create_agent("Email", "").unwrap();
-        let step = || NewStep {
-            agent: Some(email.clone()),
-            ..NewStep::default()
-        };
-        let task = ws.create_task("Sponsors", None, &[step(), step()], 1).unwrap();
-        let on = |i: usize| OnTask {
-            task: task.id.clone(),
-            step: task.steps[i].id.clone(),
-        };
-        let finish = |i: usize| {
-            let done = Done {
-                at: 1,
-                by: None,
-                result: "Done".into(),
-                pages: vec![],
-            };
-            ws.finish_step(&task.id, &task.steps[i].id, &done).unwrap();
-        };
-        let provider = Scripted::default();
-        go(&provider, root, "100", Some(&email), Some(on(0)));
-
-        // Its step is done and another is open: saying more leaves it done.
-        finish(0);
-        go(&provider, root, "100", Some(&email), None);
-        assert!(ws.read_task(&task.id).unwrap().steps[0].done.is_some());
-
-        // Every step done: saying more opens the conversation's step again.
-        finish(1);
-        go(&provider, root, "100", Some(&email), None);
-        let now = ws.read_task(&task.id).unwrap();
-        assert!(now.steps[0].done.is_none() && now.steps[1].done.is_some());
+        // A task is its project's: a chat of another project can't join it.
+        let video = ws.create_agent("Video", "").unwrap();
+        go(&provider, root, "200", Some(&video), None);
+        let refused = join::join(&ws, "200", Some(on.clone()), None).unwrap_err();
+        assert_eq!(refused, "This task is in another project.");
+        go(&provider, root, "300", Some(&email), None);
+        assert_eq!(join::join(&ws, "300", Some(on.clone()), None).unwrap(), on);
     }
 }

@@ -174,7 +174,7 @@ export function isPlace(v: unknown): v is Place {
   const p = v as Record<string, unknown>;
   switch (p.kind) {
     case "page":
-      return isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true) && isOptional(p.step) && (p.notes === undefined || p.notes === true);
+      return isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true) && (p.notes === undefined || p.notes === true);
     case "agent":
       return isString(p.agent);
     case "inbox": {
@@ -200,7 +200,8 @@ function asPlace(place: Place): Place {
   if (place.kind === "inbox") return { kind: "inbox", item: place.item && { agent: place.item.agent, id: place.item.id } };
   if (["activity", "all"].includes(place.kind)) return { kind: "done" };
   if ((place.kind as string) === "schedules") return { kind: "inbox", item: null };
-  const { space: _, ...rest } = place as Place & { space?: unknown };
+  // A task's step, from when it had those: the task itself, which opens where it is now.
+  const { space: _, step: __, ...rest } = place as Place & { space?: unknown; step?: unknown };
   return rest as Place;
 }
 

@@ -344,8 +344,8 @@ impl ClaudeCode {
             if let Some(agent) = &request.agent {
                 args.extend([json!("--agent"), json!(agent)]);
             }
-            if let Some(on) = &request.task {
-                args.extend([json!("--task"), json!(on.task), json!("--step"), json!(on.step)]);
+            if let Some(task) = &request.task {
+                args.extend([json!("--task"), json!(task)]);
             }
             let servers = json!({ "mcpServers": { SERVER: { "command": server, "args": args } } });
             command.args(["--mcp-config", &servers.to_string()]);

@@ -42,7 +42,10 @@ pub const OTHER_CHANGES_LABEL: &str = "Changed elsewhere";
 ///   a top-level page's meta.json names its folder. A workspace gets a
 ///   first folder holding every page
 ///   ([`crate::Workspace::give_pages_a_folder`]).
-pub const WORKSPACE_FORMAT: u32 = 5;
+/// - 6: a task has a checklist and names its project (see
+///   [`crate::tasks`]), where it had steps, each a person's or an agent's
+///   ([`crate::Workspace::turn_steps_into_checklists`]).
+pub const WORKSPACE_FORMAT: u32 = 6;
 
 /// How a workspace's first commit names its id: a line of its message.
 const ROOT_ID_PREFIX: &str = "Workspace ";
@@ -342,6 +345,7 @@ impl SyncEngine {
         changed |= self.give_id(&workspace)?;
         // After the id, which the first folder takes.
         changed |= workspace.give_pages_a_folder()? > 0;
+        changed |= workspace.turn_steps_into_checklists()? > 0;
         if workspace.format() < WORKSPACE_FORMAT {
             workspace.set_format(WORKSPACE_FORMAT)?;
             changed = true;

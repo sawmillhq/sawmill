@@ -8,7 +8,6 @@ import {
   byAgent,
   answersChat,
   chatOf,
-  itemTask,
   chosenIn,
   decisionOf,
   needsYou,
@@ -310,10 +309,8 @@ test("one at a time steps to the item before or after, and stops at either end",
   expect([oneStep("arrowleft"), oneStep("k"), oneStep("arrowright"), oneStep("j"), oneStep("d")]).toEqual([-1, -1, 1, 1, 0]);
 });
 
-test("a chat about an item is on the item's task, and answers carry on where the items were reported", () => {
-  const hook = item("hook", { agent: "coach", title: "Hook", task: "ep42", step: "s1" });
-  expect(itemTask(hook)).toEqual({ task: "ep42", step: "s1" });
-  expect(itemTask({ ...hook, task: null, step: null })).toBeNull();
+test("a chat about an item is found by the item, and answers carry on where the items were reported", () => {
+  const hook = item("hook", { agent: "coach", title: "Hook", task: "ep42" });
   const chat = (id: string, more = {}) => ({ id, title: "", asked: 0, agent: "coach", ...more });
   expect(chatOf(hook, "/ws", [chat("5", { item: "hook" })], [])).toBe("5");
 

@@ -1,8 +1,8 @@
 // The Inbox by task, apart from how it looks (InboxView.tsx): items of one
 // task together under it, and the empty Inbox's overview of the tasks
 // (tasks-design.md, "In the Inbox").
-import type { ActivityRow } from "./activity.ts";
-import type { InboxItem, TaskStep, TaskSummary } from "./api.ts";
+import { type ActivityRow, doneAt, taskDone, ticked } from "./activity.ts";
+import type { InboxItem, TaskSummary } from "./api.ts";
 import { devicePref } from "./devicePref.ts";
 
 /** Whether the Inbox shows items of one task together, under it, on this device: it does unless the person chose one list, from the Inbox's header. */
@@ -44,29 +44,23 @@ export function byTask(items: InboxItem[], tasks: TaskSummary[]): ItemGroup[] {
   return groups;
 }
 
-/** How far a task is, for its line: "2 of 5 steps"; nothing for one with a single step. */
-export function stepsDone(task: TaskSummary): string | null {
-  if (task.steps.length < 2) return null;
-  return `${task.steps.filter((step) => step.done !== null).length} of ${task.steps.length} steps`;
-}
-
 /** A task in the empty Inbox's overview, with a line on where it stands. */
 export interface TaskLine {
   task: TaskSummary;
   line: string;
 }
 
-/** The empty Inbox's overview: tasks at work, those ready for their next step, and those done today. */
+/** The empty Inbox's overview: tasks at work, those that are open without anything at work, and those done today. */
 export interface Overview {
   working: TaskLine[];
-  next: TaskLine[];
+  open: TaskLine[];
   done: TaskLine[];
-  /** How many more are ready for their next step than `next` lists. */
-  moreNext: number;
+  /** How many more are open than `open` lists. */
+  moreOpen: number;
 }
 
-/** As many tasks ready for their next step as the overview lists, the newest. */
-const NEXT_LISTED = 8;
+/** As many open tasks as the overview lists, the newest. */
+const OPEN_LISTED = 8;
 
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -80,28 +74,19 @@ export function overview(
   tasks: TaskSummary[],
   rows: ActivityRow[],
   now = Date.now(),
-  listed = NEXT_LISTED,
+  listed = OPEN_LISTED,
 ): Overview {
   const today = new Date(now);
   const rowOf = (task: TaskSummary) => rows.find((row) => row.of?.task.id === task.id);
   const working: TaskLine[] = [];
-  const next: TaskLine[] = [];
+  const open: TaskLine[] = [];
   const done: TaskLine[] = [];
   const all = [...tasks].sort((a, b) => b.made - a.made);
   for (const task of all) {
     const row = rowOf(task);
-    const open = task.steps.find((step) => step.done === null);
-    if (row?.state === "working") working.push({ task, line: atWork(row.of?.step ?? open ?? null) });
-    else if (open) next.push({ task, line: row?.state === "stuck" ? `Stopped at ${open.title}` : `Next: ${open.title}` });
-    else if (task.steps.length) {
-      const last = Math.max(...task.steps.map((step) => step.done ?? 0));
-      if (sameDay(new Date(last * 1000), today)) {
-        const result = [...task.steps].reverse().find((step) => step.result)?.result;
-        done.push({ task, line: result ?? "Done" });
-      }
-    }
+    if (row?.state === "working") working.push({ task, line: ticked(task) ?? "Working" });
+    else if (!taskDone(task)) open.push({ task, line: [row?.state === "stuck" ? "Stopped" : null, ticked(task)].filter(Boolean).join(" · ") || "Open" });
+    else if (sameDay(new Date(doneAt(task) * 1000), today)) done.push({ task, line: "Done" });
   }
-  return { working, next: next.slice(0, listed), done, moreNext: Math.max(0, next.length - listed) };
+  return { working, open: open.slice(0, listed), done, moreOpen: Math.max(0, open.length - listed) };
 }
-
-const atWork = (step: TaskStep | null) => (step ? `Working on ${step.title}` : "Working");

@@ -1,7 +1,7 @@
 // Skills that start by themselves (docs/agents-design.md, "Schedules").
 // Each schedule names one device; only there, while the app is open, does
 // the window start the skill at its times, as a task with a chat with its
-// agent on its step, the way "Run" would. A time missed while the app was closed is caught up once,
+// agent, the way "Run" would. A time missed while the app was closed is caught up once,
 // however many passed. What this device last did for each schedule is kept
 // in the window's local storage: lost, it starts again from now, and only
 // skips a catch-up.
@@ -261,7 +261,7 @@ export function useSchedules(
         // As a task of its own, which its conversation works on.
         void api.tasks.start(s.agent, s.schedule.skill, taskTitle(s.title), true).then(
           (task) => {
-            const where = { workspace: s.workspace, chat, agent: s.agent, ...task };
+            const where = { workspace: s.workspace, chat, agent: s.agent, task };
             void answers.ask(
               (chat, agent, question, page, onProgress) => api.chat.ask(chat, agent, question, page, onProgress, null, null, null, task),
               where,

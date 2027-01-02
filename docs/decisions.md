@@ -55,10 +55,16 @@ Settled later that day:
   An item is ticked by the AI, by the person, or by both, and a tick can
   be taken back. "Milestones" was the word for a morning; "checklist"
   keeps a task from sounding like a project.
+- **A checklist item starts nothing, and a task is never done by its
+  ticks** (#535). The checklist only helps to see what parts are
+  completed. A task is done when its agent or a person says so. So an
+  item has no owner and no skill, and "Start", "Your turn", a step's
+  result and "you check" (#450) went with the steps.
 - **The stored format follows the names** (#536): `agents/<id>/` and the
   keys that say `agent` for a project. The app has one user, so a
   workspace is converted when it's opened and the old format isn't kept
-  alive beside the new.
+  alive beside the new. The code's own names follow too, as consistently
+  as they can: types, files and the AI's tools.
 
 The order now: the words (#534), then the task (#535) and the stored
 format (#536), each designed in the notes first; then snooze.

@@ -48,9 +48,8 @@ pub struct Item {
     pub made: i64,
     pub updated: i64,
     pub closed: Option<Closed>,
-    /// The task it came from (`crate::tasks`) and the step, by id.
+    /// The task it came from (`crate::tasks`), by id.
     pub task: Option<String>,
-    pub step: Option<String>,
 }
 
 /// How an item left the Inbox.
@@ -105,7 +104,6 @@ impl Item {
                 updated: closed["updated"].as_i64().unwrap_or_default(),
             }),
             task: text("task"),
-            step: text("step"),
         })
     }
 }
@@ -122,10 +120,9 @@ pub struct Report {
     pub decision: Option<Value>,
     /// For an update: what it changes.
     pub changed: Option<String>,
-    /// The task and step it belongs to. Kept from the first report that
-    /// names them: an update without them leaves them as they are.
+    /// The task it belongs to. Kept from the first report that names it:
+    /// an update without it leaves it as it is.
     pub task: Option<String>,
-    pub step: Option<String>,
 }
 
 impl Report {
@@ -143,10 +140,8 @@ impl Report {
             "blocks": self.blocks,
             "decision": self.decision,
         });
-        for (key, value) in [("task", &self.task), ("step", &self.step)] {
-            if let Some(value) = value {
-                fields[key] = value.as_str().into();
-            }
+        if let Some(task) = &self.task {
+            fields["task"] = task.as_str().into();
         }
         match fields {
             Value::Object(map) => map,
@@ -350,16 +345,12 @@ mod tests {
         let (_dir, ws, agent) = workspace();
         let mut first = replies("6 replies");
         first.task = Some("task".into());
-        first.step = Some("step".into());
         let id = ws.report(&agent, &first, 100).unwrap().id;
         // An update that doesn't name it leaves it.
         ws.report(&agent, &replies("5 replies"), 200).unwrap();
         let item = ws.read_item(&agent, &id).unwrap();
         assert_eq!(item.title, "5 replies");
-        assert_eq!(
-            (item.task.as_deref(), item.step.as_deref()),
-            (Some("task"), Some("step"))
-        );
+        assert_eq!(item.task.as_deref(), Some("task"));
     }
 
     #[test]

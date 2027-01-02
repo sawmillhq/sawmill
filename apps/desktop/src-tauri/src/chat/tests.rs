@@ -750,7 +750,7 @@ fn a_chat_keeps_the_task_it_works_on_and_its_agent_is_told_of_it() {
     )
     .unwrap();
     let provider = Scripted::default();
-    let ask_in = |chat: &str, task: Option<OnTask>| {
+    let ask_in = |chat: &str, task: Option<String>| {
         ask(
             &provider,
             root,
@@ -769,30 +769,29 @@ fn a_chat_keeps_the_task_it_works_on_and_its_agent_is_told_of_it() {
     ask_in("100", Some(on.clone()));
     let prompt = provider.asked.lock().unwrap()[0].0.clone();
     assert!(
-        prompt.contains("the step “Triage the inbox” of the task “Triage, Mon 8:00”"),
+        prompt.contains("works on the task “Triage, Mon 8:00”"),
         "{prompt}"
     );
     let listed = &list(root)[0];
-    assert_eq!(
-        (listed.task.as_deref(), listed.step.as_deref()),
-        (Some(on.task.as_str()), Some(on.step.as_str()))
-    );
+    assert_eq!(listed.task.as_deref(), Some(on.as_str()));
     assert!(!listed.failed);
 
     // A started chat keeps its own.
     ask_in("100", None);
-    assert_eq!(list(root)[0].task.as_deref(), Some(on.task.as_str()));
+    assert_eq!(list(root)[0].task.as_deref(), Some(on.as_str()));
 
-    // A new one on a step that was done opens it again.
-    let done = docsync::tasks::Done {
-        at: 1,
-        by: None,
-        result: "Done".into(),
-        pages: vec![],
-    };
-    ws.finish_step(&on.task, &on.step, &done).unwrap();
+    // A new one on a task that was done opens it again.
+    crate::tasks::finish(&ws, &on, None).unwrap();
     ask_in("200", Some(on.clone()));
-    assert!(!ws.read_task(&on.task).unwrap().all_done());
+    assert!(ws.read_task(&on).unwrap().done.is_none());
+
+    // One kept while tasks had steps named its step too: its task is read.
+    let path = Chat::path(root, "100");
+    let mut kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    kept["task"] = json!({ "task": on, "step": "s" });
+    std::fs::write(&path, kept.to_string()).unwrap();
+    let old = list(root).into_iter().find(|c| c.id == "100").unwrap();
+    assert_eq!(old.task.as_deref(), Some(on.as_str()));
 }
 
 #[test]
@@ -802,9 +801,9 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
     let ws = Workspace::new(root);
     let email = ws.create_agent("Email", "").unwrap();
     let made = ws
-        .create_task("Reply to Anna", None, &[docsync::tasks::NewStep::default()], 1)
+        .create_task("Reply to Anna", None, Some(&email), &[], 1)
         .unwrap();
-    let called = |tool: &str, task: &str, step: &str| Scripted {
+    let called = |tool: &str, task: &str| Scripted {
         events: vec![
             Event::Tool {
                 id: "1".into(),
@@ -814,7 +813,7 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
             Event::ToolDone {
                 id: "1".into(),
                 failed: false,
-                result: json!({ "id": "x", "did": "made", "task": task, "step": step }).to_string(),
+                result: json!({ "id": "x", "did": "made", "task": task }).to_string(),
             },
         ],
         ..Scripted::default()
@@ -835,29 +834,25 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
         )
         .unwrap()
     };
-    let step = made.steps[0].id.clone();
-    let reported = |task: &str, step: &str| called("report", task, step);
-    go(&reported(&made.id, &step), "100");
+    let reported = |task: &str| called("report", task);
+    go(&reported(&made.id), "100");
     let listed = list(root).into_iter().find(|c| c.id == "100").unwrap();
-    assert_eq!(
-        (listed.task.as_deref(), listed.step.as_deref()),
-        (Some(made.id.as_str()), Some(step.as_str()))
-    );
+    assert_eq!(listed.task.as_deref(), Some(made.id.as_str()));
     // It keeps what it reported, once each: answers to it carry on here.
-    go(&reported(&made.id, &step), "100");
+    go(&reported(&made.id), "100");
     let listed = list(root).into_iter().find(|c| c.id == "100").unwrap();
     assert_eq!(listed.reported, ["x"]);
     assert!(is_with(root, "100", &email) && !is_with(root, "100", "other"));
     assert!(is_with(root, "999", "other"));
 
     // A plan that made a task does the same.
-    go(&called("plan", &made.id, &step), "150");
+    go(&called("plan", &made.id), "150");
     let listed = list(root).into_iter().find(|c| c.id == "150").unwrap();
     assert_eq!(listed.task.as_deref(), Some(made.id.as_str()));
     assert!(listed.reported.is_empty());
 
     // Only a task the workspace has.
-    go(&reported("../elsewhere", "s"), "200");
+    go(&reported("../elsewhere"), "200");
     let listed = list(root).into_iter().find(|c| c.id == "200").unwrap();
     assert_eq!(listed.task, None);
 }
@@ -891,46 +886,20 @@ fn a_chat_with_an_agent_joins_a_task_or_makes_one() {
     assert!(join::join(&ws, "200", None, None).is_err());
 
     go(Some(&email), "100");
-    let task = ws
-        .create_task("Sponsors", None, &[docsync::tasks::NewStep::default()], 1)
-        .unwrap();
-    let on = OnTask {
-        task: task.id.clone(),
-        step: task.steps[0].id.clone(),
-    };
-    ws.finish_step(
-        &on.task,
-        &on.step,
-        &docsync::tasks::Done {
-            at: 1,
-            by: None,
-            result: String::new(),
-            pages: Vec::new(),
-        },
-    )
-    .unwrap();
-    let gone = OnTask {
-        task: "gone".into(),
-        step: "s".into(),
-    };
-    assert!(join::join(&ws, "100", Some(gone), None).is_err());
+    let on = ws.create_task("Sponsors", None, Some(&email), &[], 1).unwrap().id;
+    crate::tasks::finish(&ws, &on, None).unwrap();
+    assert!(join::join(&ws, "100", Some("gone".into()), None).is_err());
     assert_eq!(join::join(&ws, "100", Some(on.clone()), None).unwrap(), on);
     let listed = list(root).into_iter().find(|c| c.id == "100").unwrap();
-    assert_eq!(listed.task.as_deref(), Some(task.id.as_str()));
-    // The step it joins is open again.
-    assert!(
-        ws.read_task(&on.task)
-            .unwrap()
-            .step(&on.step)
-            .unwrap()
-            .done
-            .is_none()
-    );
+    assert_eq!(listed.task.as_deref(), Some(on.as_str()));
+    // The task it joins is open again.
+    assert!(ws.read_task(&on).unwrap().done.is_none());
 
-    // A new one, named after it, with one step for its agent.
+    // A new one, named after it, in its project, without a checklist.
     go(Some(&email), "300");
     let made = join::join(&ws, "300", None, None).unwrap();
-    let task = ws.read_task(&made.task).unwrap();
+    let task = ws.read_task(&made).unwrap();
     assert_eq!(task.title, "Reply to Anna about March");
-    assert_eq!(task.steps[0].agent.as_deref(), Some(email.as_str()));
+    assert_eq!(task.project.as_deref(), Some(email.as_str()));
+    assert!(task.checklist.is_empty());
 }

@@ -7,16 +7,14 @@ import type { WorkEntry } from "./allWork.ts";
 import type { AgentSummary } from "./api.ts";
 
 /**
- * Whose list `entry` is in, of `agents`: a conversation's agent; a task's,
- * the agent it started with, which is who its oldest conversation on this
- * device is with, or else the first of its steps that's an agent's. Null:
- * Sawyer's, also a conversation that makes a new agent, and what was with
- * an agent that's gone.
+ * Whose list `entry` is in, of `agents`: a conversation's agent, and a
+ * task's project, which it never leaves. Null: Sawyer's, also a
+ * conversation that makes a new project, and what was in one that's gone.
  */
 export function entryAgent(entry: WorkEntry, agents: AgentSummary[]): string | null {
   const known = (id: string | null | undefined) => (id && agents.some((a) => a.id === id) ? id : null);
   if (!entry.task) return known(entry.chat?.agent);
-  return known(entry.row?.of?.chats.at(-1)?.agent) ?? known(entry.task.steps.find((s) => known(s.agent))?.agent);
+  return known(entry.task.project);
 }
 
 /**

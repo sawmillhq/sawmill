@@ -1,7 +1,7 @@
 // The Inbox's logic, apart from how it looks (InboxView.tsx): the
 // workspace's items in one list, an item's blocks as the window draws them,
 // and when it was made or updated in words (agents-design.md, "Inbox items").
-import type { ChatSummary, InboxItem, OnTask } from "./api.ts";
+import type { ChatSummary, InboxItem } from "./api.ts";
 import { type Answering, chatWhen } from "./chat.ts";
 import { devicePref } from "./devicePref.ts";
 
@@ -143,7 +143,6 @@ export function answerOf(item: InboxItem, decision: Decision, pick: Chosen): Ite
     ...(other ? { other } : {}),
     said: saidOf(decision, pick),
     task: item.task,
-    step: item.step,
   };
 }
 
@@ -152,9 +151,8 @@ export interface ItemAnswer extends ItemRef {
   options: string[];
   other?: string;
   said: string;
-  /** The task the item came from, and its step: the answer carries on there. */
+  /** The task the item came from: the answer carries on there. */
   task?: string | null;
-  step?: string | null;
 }
 
 /**
@@ -350,11 +348,6 @@ export function answersChat(answers: ItemAnswer[], workspace: string, chats: Cha
   );
   const busy = found && writing.some((a) => a.workspace === workspace && a.chat === found.id);
   return found && !busy ? found.id : null;
-}
-
-/** The task and step a new chat about `item` works on: the item's, if it has them. */
-export function itemTask(item: InboxItem): OnTask | null {
-  return item.task && item.step ? { task: item.task, step: item.step } : null;
 }
 
 /**

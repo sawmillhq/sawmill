@@ -1,22 +1,21 @@
 import { expect, test } from "vitest";
 import { activity } from "./activity.ts";
 import { allWork, workTitle } from "./allWork.ts";
-import type { ChatSummary, TaskStep, TaskSummary } from "./api.ts";
+import type { ChatSummary, TaskSummary } from "./api.ts";
 
-const step = (id: string, title: string, done: number | null = null): TaskStep => ({ id, title, agent: "mail", skill: null, done, result: null, pages: [], skipped: null });
-const chat = (id: string, title: string, asked: number, on?: [task: string, step: string]): ChatSummary => ({
+const chat = (id: string, title: string, asked: number, task?: string): ChatSummary => ({
   id,
   title,
   asked,
   agent: "mail",
-  ...(on && { task: on[0], step: on[1] }),
+  ...(task && { task }),
 });
-const episode: TaskSummary = { id: "ep", title: "Ep. 42", made: 1, done: null, steps: [step("s", "Script", 2), step("h", "Hook check"), step("r", "Record")] };
+const episode: TaskSummary = { id: "ep", title: "Ep. 42", made: 1, project: "mail", done: null, checklist: [{ id: "s", title: "Script", done: 2 }, { id: "r", title: "Record", done: null }] };
 // Made on another device: no conversation here. Done at 9 s.
-const elsewhere: TaskSummary = { id: "far", title: "Record the intro", made: 1, done: 9, steps: [step("i", "Record the intro")] };
+const elsewhere: TaskSummary = { id: "far", title: "Record the intro", made: 1, project: "mail", done: 9, checklist: [] };
 const tasks = [episode, elsewhere];
 const rows = activity(
-  [chat("4", "Plan the week", 10_000), chat("3", "Try another hook", 8000, ["ep", "h"]), chat("2", "Write the first draft", 5000, ["ep", "s"]), chat("1", "Record a voice memo", 3000)],
+  [chat("4", "Plan the week", 10_000), chat("3", "Try another hook", 8000, "ep"), chat("2", "Write the first draft", 5000, "ep"), chat("1", "Record a voice memo", 3000)],
   [],
   "/a",
   undefined,
@@ -39,17 +38,15 @@ test("what's done is a task that is, what's found inside it, and a chat someone 
   expect(done(undefined, marked.map((row) => ({ ...row, done: null })))).toEqual(["Record the intro"]);
 });
 
-test("a search finds a task's chat, or a step without one that matches, as the task at that step", () => {
-  expect(found("DRAFT")).toEqual([["Ep. 42 › Script", "2"]]);
-  expect(found("script")).toEqual([["Ep. 42 › Script", undefined]]);
-  // The step's name and its chat's both match: the chat.
-  expect(found("hook")).toEqual([["Ep. 42 › Hook check", "3"]]);
-  // A task of one step named after it is one line.
-  expect(found("record")).toEqual([["Record the intro", undefined], ["Ep. 42 › Record", undefined], ["Record a voice memo", "1"]]);
+test("a search finds a task's chat, under its task's name; what's on a checklist isn't searched", () => {
+  expect(found("DRAFT")).toEqual([["Ep. 42 › Write the first draft", "2"]]);
+  expect(found("hook")).toEqual([["Ep. 42 › Try another hook", "3"]]);
+  expect(found("script")).toEqual([]);
+  expect(found("record")).toEqual([["Record the intro", undefined], ["Record a voice memo", "1"]]);
 });
 
 test("the words may be in the task's title and in what's inside it, but the task's alone find only the task", () => {
-  expect(found("42 draft")).toEqual([["Ep. 42 › Script", "2"]]);
+  expect(found("42 draft")).toEqual([["Ep. 42 › Write the first draft", "2"]]);
   expect(found("ep 42")).toEqual([["Ep. 42", undefined]]);
   expect(found("42 memo")).toEqual([]);
 });

@@ -1,28 +1,34 @@
-//! Tasks: work with an end, in steps (`docs/tasks-design.md`). A task is a
-//! page whose meta.json has a `task` field, as a skill's has `agent` and a
-//! row's has `row`:
+//! Tasks: work with an end (`docs/tasks-design.md`). A task is a page whose
+//! meta.json has a `task` field, as a skill's has `agent` and a row's has
+//! `row`:
 //!
 //! ```text
 //! pages/<task>/meta.json   {"name": "Triage the inbox, Mon 8:00", "task": {
 //!                             "made": <secs>, "by": {"person": "<id>"},
+//!                             "project"?: "<project id>",
 //!                             "done"?: {"at", "by"},
-//!                             "steps": {"<step>": {"title", "position", "agent"?, "skill"?,
-//!                                                  "done"?: {"at", "by", "result", "pages"},
-//!                                                  "skipped"?: {"at", "by"}}}}}
+//!                             "checklist": {"<item>": {"title", "position",
+//!                                                      "done"?: {"at", "by"}}}}}
 //! ```
 //!
-//! Steps are keyed by id, as columns are, so two devices that change
-//! different steps, or different fields of one, merge without a conflict.
-//! Only what someone said is kept: who does a step, that it's done or
-//! skipped, and that the whole task is done (marked done, whatever its
-//! steps say: its open steps are then skipped).
-//! Whether a task is at work or waits for someone is worked out from its
-//! conversations and Inbox items, which name it.
+//! A task is in one project, which it names, and never moves to another;
+//! one without is of no project, as a chat with the assistant is. Its
+//! conversations and Inbox items name it.
 //!
-//! Steps are added, named, given to someone, moved, skipped and removed
-//! one at a time, as a person does in the window, or planned as a whole,
-//! as an agent does ([`Workspace::plan_steps`]): the plan is the steps not
-//! done yet, in their order, and what's done or skipped stays as it is.
+//! The checklist says which parts are completed, and nothing more: its
+//! items have no order that matters (`position` is only where each shows),
+//! anyone ticks one and takes a tick back, and a task is never done
+//! because its items are ticked. It's done when someone says so (`done`).
+//!
+//! Items are keyed by id, as columns are, so two devices that change
+//! different items, or different fields of one, merge without a conflict.
+//! They're added, named, moved, ticked and removed one at a time, as a
+//! person does in the window, or planned as a whole, as an agent does
+//! ([`Workspace::plan_checklist`]).
+//!
+//! Until workspace format 6 a task had steps, each a person's or an
+//! agent's, done or skipped in their order
+//! ([`Workspace::turn_steps_into_checklists`]).
 
 use serde_json::{Map, Value, json};
 
@@ -38,10 +44,11 @@ pub fn is_task(meta: &Value) -> bool {
     meta[PAGE_TASK].is_object()
 }
 
-/// Who made a task or said a step is done.
+/// Who made a task, ticked an item or said a task is done.
 #[derive(Debug, Clone, PartialEq)]
 pub enum By {
     Person(String),
+    /// A project's agent, by the project's id.
     Agent(String),
     /// A skill's schedule, by the skill's id.
     Schedule(String),
@@ -56,7 +63,7 @@ impl By {
         }
     }
 
-    fn from_json(value: &Value) -> Option<By> {
+    pub(crate) fn from_json(value: &Value) -> Option<By> {
         let id = |key: &str| value[key].as_str().map(String::from);
         id("person")
             .map(By::Person)
@@ -65,19 +72,7 @@ impl By {
     }
 }
 
-/// That a step is done, and what came of it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Done {
-    /// Seconds since the Unix epoch.
-    pub at: i64,
-    pub by: Option<By>,
-    /// What came of it, in a line: "14 archived, 5 sent, 1 skipped".
-    pub result: String,
-    /// The pages it made or changed, by id.
-    pub pages: Vec<String>,
-}
-
-/// That someone said so, and when: a task marked done, a step skipped.
+/// That someone said so, and when: a task marked done, an item ticked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Said {
     /// Seconds since the Unix epoch.
@@ -86,7 +81,7 @@ pub struct Said {
 }
 
 impl Said {
-    fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         let mut kept = json!({ "at": self.at });
         if let Some(by) = &self.by {
             kept["by"] = by.to_json();
@@ -102,44 +97,23 @@ impl Said {
     }
 }
 
-/// One part of a task: one job for a person or an agent.
+/// One line of a task's checklist: a part of the work, ticked or not.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Step {
+pub struct Item {
     pub id: String,
     pub title: String,
+    /// Where it shows among the others.
     pub position: f64,
-    /// The agent that does it; a person's step without one.
-    pub agent: Option<String>,
-    /// The agent's skill it does, by page id.
-    pub skill: Option<String>,
-    pub done: Option<Done>,
-    /// Left out: the task was marked done while it was open.
-    pub skipped: Option<Said>,
+    /// Ticked: by whom and when.
+    pub done: Option<Said>,
 }
 
-impl Step {
-    /// Done or skipped: nothing is left of it.
-    pub fn is_closed(&self) -> bool {
-        self.done.is_some() || self.skipped.is_some()
-    }
-}
-
-/// A step to add to a task.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct NewStep {
-    pub title: String,
-    pub agent: Option<String>,
-    pub skill: Option<String>,
-}
-
-/// A step of a plan: one of the task's by `id`, as it should be from now
-/// on, or a new one without.
+/// An item of a planned checklist: one of the task's by `id`, as it should
+/// be from now on, or a new one without.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Planned {
     pub id: Option<String>,
     pub title: String,
-    pub agent: Option<String>,
-    pub skill: Option<String>,
 }
 
 /// A task, from its page.
@@ -151,79 +125,68 @@ pub struct Task {
     /// Seconds since the Unix epoch.
     pub made: i64,
     pub by: Option<By>,
-    /// Marked done by someone, whatever its steps said.
+    /// The project it's in, by id; none: of no project.
+    pub project: Option<String>,
+    /// Said to be done, whatever its checklist says.
     pub done: Option<Said>,
-    /// In their order.
-    pub steps: Vec<Step>,
+    /// As they show.
+    pub checklist: Vec<Item>,
 }
 
 impl Task {
     /// The task a page's meta.json holds, if it's one.
     pub fn from_meta(id: &str, meta: &Value) -> Option<Task> {
         let task = meta.get(PAGE_TASK).filter(|task| task.is_object())?;
-        let mut steps: Vec<Step> = task["steps"]
+        let mut checklist: Vec<Item> = task["checklist"]
             .as_object()
             .into_iter()
             .flatten()
-            .map(|(id, step)| Step {
+            .map(|(id, item)| Item {
                 id: id.clone(),
-                title: step["title"].as_str().unwrap_or_default().to_string(),
-                position: step["position"].as_f64().filter(|p| p.is_finite()).unwrap_or(0.0),
-                agent: step["agent"].as_str().map(String::from),
-                skill: step["skill"].as_str().map(String::from),
-                done: step["done"]["at"].as_i64().map(|at| Done {
-                    at,
-                    by: By::from_json(&step["done"]["by"]),
-                    result: step["done"]["result"].as_str().unwrap_or_default().to_string(),
-                    pages: step["done"]["pages"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|page| page.as_str().map(String::from))
-                        .collect(),
-                }),
-                skipped: Said::from_json(&step["skipped"]),
+                title: item["title"].as_str().unwrap_or_default().to_string(),
+                position: item["position"].as_f64().filter(|p| p.is_finite()).unwrap_or(0.0),
+                done: Said::from_json(&item["done"]),
             })
             .collect();
-        steps.sort_by(|a, b| a.position.total_cmp(&b.position).then_with(|| a.id.cmp(&b.id)));
+        checklist.sort_by(|a, b| a.position.total_cmp(&b.position).then_with(|| a.id.cmp(&b.id)));
         Some(Task {
             id: id.to_string(),
             title: page_name(meta).to_string(),
             made: task["made"].as_i64().unwrap_or_default(),
             by: By::from_json(&task["by"]),
+            project: task["project"].as_str().map(String::from),
             done: Said::from_json(&task["done"]),
-            steps,
+            checklist,
         })
     }
 
-    pub fn step(&self, id: &str) -> Option<&Step> {
-        self.steps.iter().find(|step| step.id == id)
-    }
-
-    /// Every step is done or skipped. A task without steps isn't.
-    pub fn all_done(&self) -> bool {
-        !self.steps.is_empty() && self.steps.iter().all(Step::is_closed)
+    pub fn item(&self, id: &str) -> Option<&Item> {
+        self.checklist.iter().find(|item| item.id == id)
     }
 }
 
 impl Workspace {
-    /// Make a task at the top level, with `steps` in their order.
-    pub fn create_task(&self, title: &str, by: Option<&By>, steps: &[NewStep], now: i64) -> Result<Task> {
+    /// Make a task at the top level, in `project` if one is given, with a
+    /// checklist of `items`, by their titles.
+    pub fn create_task(
+        &self,
+        title: &str,
+        by: Option<&By>,
+        project: Option<&str>,
+        items: &[String],
+        now: i64,
+    ) -> Result<Task> {
         let id = new_id();
         let mut kept = Map::new();
-        for (n, step) in steps.iter().enumerate() {
-            let position = (n + 1) as f64;
-            let fields = step_fields(
-                &step.title,
-                position,
-                step.agent.as_deref(),
-                step.skill.as_deref(),
-            );
-            kept.insert(new_id(), fields);
+        for (n, item) in items.iter().enumerate() {
+            kept.insert(new_id(), item_fields(item, (n + 1) as f64));
         }
-        let mut task = json!({ "made": now, "steps": kept });
+        let mut task = json!({ "made": now, "checklist": kept });
         if let Some(by) = by {
             task["by"] = by.to_json();
+        }
+        if let Some(project) = project {
+            task["project"] = project.into();
         }
         // In no folder: a task is in Work, not among the pages.
         let meta = json!({ "id": id, PAGE_NAME: title, "parent": null, "properties": {}, PAGE_TASK: task });
@@ -251,86 +214,52 @@ impl Workspace {
         Ok(tasks)
     }
 
-    /// Say step `step` of task `task` is done, with what came of it. A
-    /// skipped step done after all isn't skipped any more.
-    pub fn finish_step(&self, task: &str, step: &str, done: &Done) -> Result<()> {
-        let mut kept = json!({ "at": done.at, "result": done.result, "pages": done.pages });
-        if let Some(by) = &done.by {
-            kept["by"] = by.to_json();
-        }
-        self.change_step(task, step, |fields| {
-            fields.insert("done".into(), kept);
-            fields.remove("skipped");
-        })
-    }
-
-    /// Open a step that was done or skipped again.
-    pub fn reopen_step(&self, task: &str, step: &str) -> Result<()> {
-        self.change_step(task, step, |fields| {
-            fields.remove("done");
-            fields.remove("skipped");
-        })
-    }
-
-    /// Leave step `step` out: it isn't needed. One that's done stays done.
-    pub fn skip_step(&self, task: &str, step: &str, said: &Said) -> Result<()> {
-        self.change_step(task, step, |fields| {
+    /// Tick item `item` of task `task`. One that's ticked keeps who did.
+    pub fn tick_item(&self, task: &str, item: &str, said: &Said) -> Result<()> {
+        self.change_item(task, item, |fields| {
             if !fields.contains_key("done") {
-                fields.insert("skipped".into(), said.to_json());
+                fields.insert("done".into(), said.to_json());
             }
         })
     }
 
-    /// Add a step after the others; its id comes back.
-    pub fn add_step(&self, task: &str, step: &NewStep) -> Result<String> {
+    /// Take the tick of item `item` back.
+    pub fn untick_item(&self, task: &str, item: &str) -> Result<()> {
+        self.change_item(task, item, |fields| {
+            fields.remove("done");
+        })
+    }
+
+    /// Add an item after the others; its id comes back.
+    pub fn add_item(&self, task: &str, title: &str) -> Result<String> {
         let last = self
             .read_task(task)?
-            .steps
+            .checklist
             .last()
-            .map_or(0.0, |step| step.position);
+            .map_or(0.0, |item| item.position);
         let id = new_id();
-        let fields = step_fields(
-            &step.title,
-            last + 1.0,
-            step.agent.as_deref(),
-            step.skill.as_deref(),
-        );
         self.change_task(task, |task| {
-            if let Some(steps) = steps_of(task) {
-                steps.insert(id.clone(), fields);
-            }
+            checklist_of(task).insert(id.clone(), item_fields(title, last + 1.0));
         })?;
         Ok(id)
     }
 
-    /// Give step `step` another title.
-    pub fn rename_step(&self, task: &str, step: &str, title: &str) -> Result<()> {
-        self.change_step(task, step, |fields| {
+    /// Give item `item` another title.
+    pub fn rename_item(&self, task: &str, item: &str, title: &str) -> Result<()> {
+        self.change_item(task, item, |fields| {
             fields.insert("title".into(), title.into());
         })
     }
 
-    /// Say who does step `step`: `agent`, with `skill` of its skills if
-    /// it's one, or a person without an agent.
-    pub fn assign_step(
-        &self,
-        task: &str,
-        step: &str,
-        agent: Option<&str>,
-        skill: Option<&str>,
-    ) -> Result<()> {
-        self.change_step(task, step, |fields| set_who(fields, agent, skill))
-    }
-
-    /// Put step `step` at place `to` among the others, counted from 0. One
+    /// Show item `item` at place `to` among the others, counted from 0. One
     /// position changes, halfway between its new neighbours; where they
-    /// leave no room, the steps are numbered again.
-    pub fn move_step(&self, task: &str, step: &str, to: usize) -> Result<()> {
+    /// leave no room, the items are numbered again.
+    pub fn move_item(&self, task: &str, item: &str, to: usize) -> Result<()> {
         let read = self.read_task(task)?;
-        if read.step(step).is_none() {
-            return Err(self.no_step(task, step));
+        if read.item(item).is_none() {
+            return Err(self.no_item(task, item));
         }
-        let others: Vec<&Step> = read.steps.iter().filter(|other| other.id != step).collect();
+        let others: Vec<&Item> = read.checklist.iter().filter(|other| other.id != item).collect();
         let to = to.min(others.len());
         let before = to.checked_sub(1).map(|n| others[n].position);
         let after = others.get(to).map(|other| other.position);
@@ -341,48 +270,38 @@ impl Workspace {
             (None, None) => 1.0,
         };
         if before.is_none_or(|before| before < position) && after.is_none_or(|after| position < after) {
-            return self.change_step(task, step, |fields| {
+            return self.change_item(task, item, |fields| {
                 fields.insert("position".into(), number(position));
             });
         }
         let mut order: Vec<&str> = others.iter().map(|other| other.id.as_str()).collect();
-        order.insert(to, step);
+        order.insert(to, item);
         self.change_task(task, |task| {
             for (n, id) in order.iter().enumerate() {
-                if let Some(fields) = steps_of(task).and_then(|steps| steps.get_mut(*id)) {
+                if let Some(fields) = checklist_of(task).get_mut(*id) {
                     fields["position"] = (n + 1).into();
                 }
             }
         })
     }
 
-    /// Take step `step` out of the task. A task keeps one step at least.
-    pub fn remove_step(&self, task: &str, step: &str) -> Result<()> {
-        let read = self.read_task(task)?;
-        if read.step(step).is_none() {
-            return Err(self.no_step(task, step));
-        }
-        if read.steps.len() < 2 {
-            return Err(Error::InvalidData {
-                path: format!("{PAGES_DIR}/{task}/{PAGE_META}"),
-                message: "a task keeps one step at least".into(),
-            });
+    /// Take item `item` off the checklist.
+    pub fn remove_item(&self, task: &str, item: &str) -> Result<()> {
+        if self.read_task(task)?.item(item).is_none() {
+            return Err(self.no_item(task, item));
         }
         self.change_task(task, |task| {
-            if let Some(steps) = steps_of(task) {
-                steps.remove(step);
-            }
+            checklist_of(task).remove(item);
         })
     }
 
-    /// Plan the steps of task `task` that aren't done yet: `plan` is all of
-    /// them from now on, in their order. One with an id is the task's step
-    /// of that id, changed; one without is new; an open step the plan
-    /// leaves out is removed. What's done or skipped stays as it is, before
-    /// the planned ones. The ids of the planned steps come back, in the
-    /// plan's order. An error when the plan names a step the task hasn't,
-    /// one that's done or skipped, or one twice.
-    pub fn plan_steps(&self, task: &str, plan: &[Planned]) -> Result<Vec<String>> {
+    /// Plan the checklist of task `task`: `plan` is all of it from now on,
+    /// as it shows. An item with an id is the task's item of that id, with
+    /// its tick, under the plan's title; one without is new; an item the
+    /// plan leaves out is removed. The ids of the planned items come back,
+    /// in the plan's order. An error when the plan names an item the task
+    /// hasn't, or one twice.
+    pub fn plan_checklist(&self, task: &str, plan: &[Planned]) -> Result<Vec<String>> {
         let read = self.read_task(task)?;
         let wrong = |message: String| Error::InvalidData {
             path: format!("{PAGES_DIR}/{task}/{PAGE_META}"),
@@ -393,39 +312,28 @@ impl Workspace {
             let id = match &planned.id {
                 None => new_id(),
                 Some(id) if ids.contains(id) => {
-                    return Err(wrong(format!("step {id:?} is in the plan twice")));
+                    return Err(wrong(format!("item {id:?} is in the plan twice")));
                 }
-                Some(id) => match read.step(id) {
-                    None => return Err(wrong(format!("the task has no step {id:?}"))),
-                    Some(step) if step.is_closed() => {
-                        return Err(wrong(format!("step {id:?} is done or skipped already")));
-                    }
-                    Some(_) => id.clone(),
-                },
+                Some(id) if read.item(id).is_none() => {
+                    return Err(wrong(format!("the task has no item {id:?}")));
+                }
+                Some(id) => id.clone(),
             };
             ids.push(id);
         }
-        let closed = read.steps.iter().filter(|step| step.is_closed());
-        let first = closed.map(|step| step.position).fold(0.0, f64::max).floor() + 1.0;
         self.change_task(task, |task| {
-            let Some(steps) = steps_of(task) else { return };
-            for step in read.steps.iter().filter(|step| !step.is_closed()) {
-                if !ids.contains(&step.id) {
-                    steps.remove(&step.id);
-                }
-            }
+            let items = checklist_of(task);
+            items.retain(|id, _| ids.contains(id));
             for (n, (id, planned)) in ids.iter().zip(plan).enumerate() {
-                let (agent, skill) = (planned.agent.as_deref(), planned.skill.as_deref());
-                let position = first + n as f64;
-                // One of the task's keeps what else it holds.
-                match steps.get_mut(id).and_then(Value::as_object_mut) {
+                let position = (n + 1) as f64;
+                // One of the task's keeps what else it holds: its tick.
+                match items.get_mut(id).and_then(Value::as_object_mut) {
                     Some(fields) => {
                         fields.insert("title".into(), planned.title.as_str().into());
                         fields.insert("position".into(), number(position));
-                        set_who(fields, agent, skill);
                     }
                     None => {
-                        steps.insert(id.clone(), step_fields(&planned.title, position, agent, skill));
+                        items.insert(id.clone(), item_fields(&planned.title, position));
                     }
                 }
             }
@@ -433,44 +341,24 @@ impl Workspace {
         Ok(ids)
     }
 
-    /// Mark task `task` done, whatever its steps say: those still open are
-    /// skipped, not done, so what was really done stays clear.
+    /// Say task `task` is done, whatever its checklist says.
     pub fn finish_task(&self, task: &str, said: &Said) -> Result<()> {
         self.change_task(task, |fields| {
             fields.insert("done".into(), said.to_json());
-            let steps = fields.get_mut("steps").and_then(Value::as_object_mut);
-            for step in steps.into_iter().flat_map(|steps| steps.values_mut()) {
-                if let Some(step) = step.as_object_mut()
-                    && !step.contains_key("done")
-                    && !step.contains_key("skipped")
-                {
-                    step.insert("skipped".into(), said.to_json());
-                }
-            }
         })
     }
 
-    /// Open a task that was marked done again: the steps that skipped are
-    /// open again too. One skipped by itself before stays skipped.
+    /// Open a task that was done again.
     pub fn reopen_task(&self, task: &str) -> Result<()> {
         self.change_task(task, |fields| {
-            let Some(done) = fields.remove("done") else { return };
-            for step in steps_of(fields).into_iter().flat_map(|steps| steps.values_mut()) {
-                if let Some(step) = step.as_object_mut()
-                    && step
-                        .get("skipped")
-                        .is_some_and(|skipped| skipped["at"] == done["at"])
-                {
-                    step.remove("skipped");
-                }
-            }
+            fields.remove("done");
         })
     }
 
-    fn no_step(&self, task: &str, step: &str) -> Error {
+    fn no_item(&self, task: &str, item: &str) -> Error {
         Error::InvalidData {
             path: format!("{PAGES_DIR}/{task}/{PAGE_META}"),
-            message: format!("the task has no step {step:?}"),
+            message: format!("the task has no item {item:?}"),
         }
     }
 
@@ -483,47 +371,26 @@ impl Workspace {
         })
     }
 
-    fn change_step(
+    fn change_item(
         &self,
         task: &str,
-        step: &str,
+        item: &str,
         change: impl FnOnce(&mut Map<String, Value>),
     ) -> Result<()> {
-        let path = self.page_dir(task)?.join(PAGE_META);
-        if self.read_task(task)?.step(step).is_none() {
-            return Err(self.no_step(task, step));
+        if self.read_task(task)?.item(item).is_none() {
+            return Err(self.no_item(task, item));
         }
-        self.update_json(&path, |meta| {
-            if let Some(fields) = meta
-                .get_mut(PAGE_TASK)
-                .and_then(|task| task.get_mut("steps"))
-                .and_then(|steps| steps.get_mut(step))
-                .and_then(Value::as_object_mut)
-            {
+        self.change_task(task, |task| {
+            if let Some(fields) = checklist_of(task).get_mut(item).and_then(Value::as_object_mut) {
                 change(fields);
             }
         })
     }
 }
 
-/// A new step's fields.
-fn step_fields(title: &str, position: f64, agent: Option<&str>, skill: Option<&str>) -> Value {
-    let mut fields = Map::new();
-    fields.insert("title".into(), title.into());
-    fields.insert("position".into(), number(position));
-    set_who(&mut fields, agent, skill);
-    fields.into()
-}
-
-/// Who does a step, in its fields: `agent`, with `skill` of its skills if
-/// it's one; a person's step has neither.
-fn set_who(fields: &mut Map<String, Value>, agent: Option<&str>, skill: Option<&str>) {
-    for (key, value) in [("agent", agent), ("skill", skill.filter(|_| agent.is_some()))] {
-        match value {
-            Some(value) => fields.insert(key.into(), value.into()),
-            None => fields.remove(key),
-        };
-    }
+/// A new item's fields.
+pub(crate) fn item_fields(title: &str, position: f64) -> Value {
+    json!({ "title": title, "position": number(position) })
 }
 
 /// A position as it's written: a whole one without a fraction.
@@ -535,25 +402,36 @@ fn number(position: f64) -> Value {
     }
 }
 
-/// The steps in a page's `task` field.
-fn steps_of(task: &mut Map<String, Value>) -> Option<&mut Map<String, Value>> {
-    task.get_mut("steps").and_then(Value::as_object_mut)
+/// The checklist in a page's `task` field, which gets one if it has none.
+fn checklist_of(task: &mut Map<String, Value>) -> &mut Map<String, Value> {
+    let items = task.entry("checklist").or_insert_with(|| json!({}));
+    if !items.is_object() {
+        *items = json!({});
+    }
+    items.as_object_mut().expect("just made an object")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn step(title: &str, agent: &str) -> NewStep {
-        NewStep {
-            title: title.into(),
-            agent: Some(agent.into()),
-            skill: None,
+    fn items(titles: &[&str]) -> Vec<String> {
+        titles.iter().map(|title| title.to_string()).collect()
+    }
+
+    fn titles(task: &Task) -> Vec<&str> {
+        task.checklist.iter().map(|item| item.title.as_str()).collect()
+    }
+
+    fn said(at: i64) -> Said {
+        Said {
+            at,
+            by: Some(By::Agent("email".into())),
         }
     }
 
     #[test]
-    fn a_task_is_a_page_with_its_steps_in_order() {
+    fn a_task_is_a_page_in_a_project_with_a_checklist() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let by = By::Schedule("skill".into());
@@ -561,7 +439,8 @@ mod tests {
             .create_task(
                 "Email, Mon 8:00",
                 Some(&by),
-                &[step("Triage", "email"), step("Report", "email")],
+                Some("email"),
+                &items(&["Triage", "Report"]),
                 100,
             )
             .unwrap();
@@ -571,307 +450,167 @@ mod tests {
         assert_eq!(read, task);
         assert_eq!(read.title, "Email, Mon 8:00");
         assert_eq!(read.by, Some(by));
-        let titles: Vec<&str> = read.steps.iter().map(|s| s.title.as_str()).collect();
-        assert_eq!(titles, ["Triage", "Report"]);
+        assert_eq!(read.project.as_deref(), Some("email"));
+        assert_eq!(titles(&read), ["Triage", "Report"]);
         assert_eq!(ws.list_tasks().unwrap(), [read]);
+
+        // One of no project, with nothing to tick.
+        let loose = ws.create_task("Plan the week", None, None, &[], 200).unwrap();
+        assert_eq!((loose.project, loose.checklist.len()), (None, 0));
 
         // An ordinary page is none.
         let page = ws.create_page("Notes", None).unwrap();
         assert!(ws.read_task(&page).is_err());
-        assert_eq!(ws.list_tasks().unwrap().len(), 1);
+        assert_eq!(ws.list_tasks().unwrap().len(), 2);
     }
 
     #[test]
-    fn a_step_is_done_when_someone_says_so_and_can_be_opened_again() {
+    fn an_item_is_ticked_and_the_tick_taken_back_and_neither_says_the_task_is_done() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let task = ws
-            .create_task("Ep. 42", None, &[step("Edit", "editor")], 100)
+            .create_task("Ep. 42", None, None, &items(&["Edit"]), 100)
             .unwrap();
-        let edit = task.steps[0].id.clone();
-        assert!(!task.all_done());
-        let done = Done {
-            at: 200,
-            by: Some(By::Agent("editor".into())),
-            result: "Rough cut ready".into(),
-            pages: vec!["cut".into()],
-        };
-        ws.finish_step(&task.id, &edit, &done).unwrap();
-        let task = ws.read_task(&task.id).unwrap();
-        assert_eq!(task.steps[0].done, Some(done.clone()));
-        assert!(task.all_done());
+        let edit = task.checklist[0].id.clone();
+        ws.tick_item(&task.id, &edit, &said(200)).unwrap();
+        // Ticked again, it keeps who ticked it first.
+        ws.tick_item(&task.id, &edit, &said(300)).unwrap();
+        let read = ws.read_task(&task.id).unwrap();
+        assert_eq!(read.checklist[0].done, Some(said(200)));
+        // Every item ticked, the task is as open as before.
+        assert_eq!(read.done, None);
 
-        assert!(ws.finish_step(&task.id, "nostep", &done).is_err());
+        assert!(ws.tick_item(&task.id, "noitem", &said(200)).is_err());
         // Nothing outside the pages is a task.
         for id in ["", "..", "../pages/x", "a/b"] {
             assert!(ws.read_task(id).is_err(), "{id}");
-            assert!(ws.finish_step(id, &edit, &done).is_err(), "{id}");
+            assert!(ws.tick_item(id, &edit, &said(200)).is_err(), "{id}");
         }
 
-        ws.reopen_step(&task.id, &edit).unwrap();
-        assert_eq!(ws.read_task(&task.id).unwrap().steps[0].done, None);
+        ws.untick_item(&task.id, &edit).unwrap();
+        assert_eq!(ws.read_task(&task.id).unwrap().checklist[0].done, None);
     }
 
     #[test]
-    fn a_task_marked_done_skips_its_open_steps_and_can_be_opened_again() {
+    fn a_task_is_done_when_someone_says_so_and_can_be_opened_again() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let task = ws
-            .create_task(
-                "Ep. 42",
-                None,
-                &[
-                    step("Script", "coach"),
-                    step("Edit", "editor"),
-                    step("Shorts", "shorts"),
-                ],
-                100,
-            )
+            .create_task("Ep. 42", None, None, &items(&["Edit", "Publish"]), 100)
             .unwrap();
-        let [script, edit, shorts] = [0, 1, 2].map(|n| task.steps[n].id.clone());
-        let done = Done {
-            at: 150,
-            by: None,
-            result: "1,840 words".into(),
-            pages: vec![],
-        };
-        ws.finish_step(&task.id, &script, &done).unwrap();
-
-        let said = Said {
-            at: 200,
-            by: Some(By::Person("me".into())),
-        };
-        ws.finish_task(&task.id, &said).unwrap();
-        let task = ws.read_task(&task.id).unwrap();
-        assert_eq!(task.done, Some(said.clone()));
-        assert!(task.all_done());
-        // What was done stays done; only what was open is skipped.
-        assert_eq!(task.step(&script).unwrap().done, Some(done));
-        assert_eq!(task.step(&script).unwrap().skipped, None);
-        assert_eq!(task.step(&edit).unwrap().skipped, Some(said.clone()));
-        assert_eq!(task.step(&edit).unwrap().done, None);
-
-        // A skipped step done after all is done, not skipped.
-        let shorts_done = Done {
-            at: 300,
-            by: None,
-            result: String::new(),
-            pages: vec![],
-        };
-        ws.finish_step(&task.id, &shorts, &shorts_done).unwrap();
-        assert_eq!(
-            ws.read_task(&task.id).unwrap().step(&shorts).unwrap().skipped,
-            None
-        );
-
-        // A step skipped by itself, before the task was marked done, stays skipped.
-        ws.reopen_task(&task.id).unwrap();
-        let earlier = Said { at: 310, by: None };
-        ws.skip_step(&task.id, &edit, &earlier).unwrap();
-        ws.finish_task(&task.id, &Said { at: 320, by: None }).unwrap();
-        ws.reopen_task(&task.id).unwrap();
-        assert_eq!(
-            ws.read_task(&task.id).unwrap().step(&edit).unwrap().skipped,
-            Some(earlier)
-        );
-        ws.reopen_step(&task.id, &edit).unwrap();
-        ws.finish_task(&task.id, &said).unwrap();
+        ws.tick_item(&task.id, &task.checklist[0].id, &said(150)).unwrap();
+        ws.finish_task(&task.id, &said(200)).unwrap();
+        let read = ws.read_task(&task.id).unwrap();
+        assert_eq!(read.done, Some(said(200)));
+        // What wasn't ticked stays unticked: it says what was completed.
+        let ticked: Vec<bool> = read.checklist.iter().map(|item| item.done.is_some()).collect();
+        assert_eq!(ticked, [true, false]);
 
         ws.reopen_task(&task.id).unwrap();
-        let task = ws.read_task(&task.id).unwrap();
-        assert_eq!(task.done, None);
-        assert_eq!(task.step(&edit).unwrap().skipped, None);
-        assert!(task.step(&script).unwrap().done.is_some());
-        assert!(!task.all_done());
-
-        assert!(ws.finish_task("..", &said).is_err());
-        let page = ws.create_page("Notes", None).unwrap();
-        assert!(ws.finish_task(&page, &said).is_err());
+        let read = ws.read_task(&task.id).unwrap();
+        assert_eq!(read.done, None);
+        assert!(read.checklist[0].done.is_some());
     }
 
     #[test]
-    fn steps_are_added_changed_moved_skipped_and_removed() {
+    fn items_are_added_named_moved_and_removed() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let task = ws
-            .create_task("Ep. 42", None, &[step("Script", "coach")], 100)
-            .unwrap();
-        let script = task.steps[0].id.clone();
-        let titles = |ws: &Workspace| -> Vec<String> {
-            let task = ws.read_task(&task.id).unwrap();
-            task.steps.iter().map(|s| s.title.clone()).collect()
-        };
-
-        // A person's step, then an agent's with its skill.
-        let record = ws
-            .add_step(
-                &task.id,
-                &NewStep {
-                    title: "Record".into(),
-                    ..NewStep::default()
-                },
-            )
-            .unwrap();
-        let edit = ws.add_step(&task.id, &step("Edit", "editor")).unwrap();
-        assert_eq!(titles(&ws), ["Script", "Record", "Edit"]);
-        ws.rename_step(&task.id, &record, "Record it").unwrap();
-        ws.assign_step(&task.id, &edit, Some("cutter"), Some("cut"))
-            .unwrap();
-        let read = ws.read_task(&task.id).unwrap();
-        assert_eq!(read.step(&record).unwrap().agent, None);
-        let cut = read.step(&edit).unwrap();
+        let task = ws.create_task("Ep. 42", None, None, &[], 100).unwrap();
+        let script = ws.add_item(&task.id, "Script").unwrap();
+        let record = ws.add_item(&task.id, "Record").unwrap();
+        let edit = ws.add_item(&task.id, "Edit").unwrap();
+        ws.rename_item(&task.id, &record, "Record it").unwrap();
+        ws.move_item(&task.id, &edit, 0).unwrap();
         assert_eq!(
-            (cut.agent.as_deref(), cut.skill.as_deref()),
-            (Some("cutter"), Some("cut"))
+            titles(&ws.read_task(&task.id).unwrap()),
+            ["Edit", "Script", "Record it"]
         );
-        // A person has no skill to start.
-        ws.assign_step(&task.id, &edit, None, Some("cut")).unwrap();
-        let read = ws.read_task(&task.id).unwrap();
-        assert_eq!(
-            (
-                read.step(&edit).unwrap().agent.as_deref(),
-                read.step(&edit).unwrap().skill.as_deref()
-            ),
-            (None, None)
-        );
-
-        // Moved to the front, between two, and to the end.
-        ws.move_step(&task.id, &edit, 0).unwrap();
-        assert_eq!(titles(&ws), ["Edit", "Script", "Record it"]);
-        ws.move_step(&task.id, &edit, 1).unwrap();
-        assert_eq!(titles(&ws), ["Script", "Edit", "Record it"]);
-        ws.move_step(&task.id, &script, 9).unwrap();
-        assert_eq!(titles(&ws), ["Edit", "Record it", "Script"]);
-        // Only the moved step's position changed.
-        assert_eq!(
-            ws.read_task(&task.id).unwrap().step(&record).unwrap().position,
-            2.0
-        );
-        assert!(ws.move_step(&task.id, "nostep", 0).is_err());
-
-        // Skipped, and opened again; a done step isn't skipped.
-        let said = Said {
-            at: 200,
-            by: Some(By::Person("me".into())),
-        };
-        ws.skip_step(&task.id, &record, &said).unwrap();
-        assert_eq!(
-            ws.read_task(&task.id).unwrap().step(&record).unwrap().skipped,
-            Some(said.clone())
-        );
-        ws.reopen_step(&task.id, &record).unwrap();
-        assert_eq!(
-            ws.read_task(&task.id).unwrap().step(&record).unwrap().skipped,
-            None
-        );
-        let done = Done {
-            at: 300,
-            by: None,
-            result: String::new(),
-            pages: vec![],
-        };
-        ws.finish_step(&task.id, &script, &done).unwrap();
-        ws.skip_step(&task.id, &script, &said).unwrap();
-        assert_eq!(
-            ws.read_task(&task.id).unwrap().step(&script).unwrap().skipped,
-            None
-        );
-
-        // Removed, down to the last one, which stays.
-        ws.remove_step(&task.id, &edit).unwrap();
-        ws.remove_step(&task.id, &record).unwrap();
-        assert_eq!(titles(&ws), ["Script"]);
-        assert!(ws.remove_step(&task.id, &script).is_err());
-        assert!(ws.remove_step(&task.id, &edit).is_err());
-        assert!(ws.add_step("..", &NewStep::default()).is_err());
+        ws.move_item(&task.id, &edit, 9).unwrap();
+        ws.remove_item(&task.id, &script).unwrap();
+        assert_eq!(titles(&ws.read_task(&task.id).unwrap()), ["Record it", "Edit"]);
+        // The last one goes too: a task needs no checklist.
+        ws.remove_item(&task.id, &record).unwrap();
+        ws.remove_item(&task.id, &edit).unwrap();
+        assert!(ws.read_task(&task.id).unwrap().checklist.is_empty());
+        assert!(ws.remove_item(&task.id, &edit).is_err());
+        assert!(ws.rename_item(&task.id, &edit, "x").is_err());
+        assert!(ws.move_item(&task.id, &edit, 0).is_err());
     }
 
     #[test]
-    fn steps_moved_where_no_room_is_left_are_numbered_again() {
+    fn items_moved_where_no_room_is_left_are_numbered_again() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let task = ws
-            .create_task(
-                "Ep. 42",
-                None,
-                &[step("A", "x"), step("B", "x"), step("C", "x")],
-                100,
-            )
+            .create_task("Ep. 42", None, None, &items(&["A", "B", "C"]), 100)
             .unwrap();
-        // Two devices each added a step at the same place.
-        let meta = ws.page_dir(&task.id).unwrap().join(PAGE_META);
-        ws.update_json(&meta, |meta| {
-            for step in meta[PAGE_TASK]["steps"].as_object_mut().unwrap().values_mut() {
-                step["position"] = 1.into();
-            }
-        })
-        .unwrap();
+        let c = task.checklist[2].id.clone();
+        // Always between the same two: the room halves until none is left.
+        for _ in 0..80 {
+            ws.move_item(&task.id, &c, 1).unwrap();
+            let b = ws.read_task(&task.id).unwrap().checklist[2].id.clone();
+            ws.move_item(&task.id, &b, 1).unwrap();
+        }
         let read = ws.read_task(&task.id).unwrap();
-        let last = read.steps[2].id.clone();
-        ws.move_step(&task.id, &last, 1).unwrap();
-        let read = ws.read_task(&task.id).unwrap();
-        assert_eq!(read.steps[1].id, last);
-        let positions: Vec<f64> = read.steps.iter().map(|s| s.position).collect();
-        assert_eq!(positions, [1.0, 2.0, 3.0]);
+        assert_eq!(read.checklist.len(), 3);
+        assert_eq!(read.checklist[0].title, "A");
+        let positions: Vec<f64> = read.checklist.iter().map(|item| item.position).collect();
+        assert!(
+            positions.windows(2).all(|pair| pair[0] < pair[1]),
+            "{positions:?}"
+        );
     }
 
     #[test]
-    fn a_plan_is_the_steps_not_done_yet_and_leaves_what_is_done() {
+    fn a_plan_is_the_whole_checklist_and_keeps_the_ticks_of_what_stays() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let task = ws
-            .create_task(
-                "Ep. 42",
-                None,
-                &[
-                    step("Script", "coach"),
-                    step("Edit", "editor"),
-                    step("Shorts", "shorts"),
-                ],
-                100,
-            )
+            .create_task("Ep. 42", None, None, &items(&["Script", "Record", "Edit"]), 100)
             .unwrap();
-        let [script, edit, shorts] = [0, 1, 2].map(|n| task.steps[n].id.clone());
-        let done = Done {
-            at: 150,
-            by: None,
-            result: "1,840 words".into(),
-            pages: vec![],
-        };
-        ws.finish_step(&task.id, &script, &done).unwrap();
-
-        let planned = |id: Option<&str>, title: &str, agent: Option<&str>| Planned {
-            id: id.map(String::from),
+        let [script, record, edit] = [0, 1, 2].map(|n| task.checklist[n].id.clone());
+        ws.tick_item(&task.id, &script, &said(200)).unwrap();
+        let keep = |id: &str, title: &str| Planned {
+            id: Some(id.into()),
             title: title.into(),
-            agent: agent.map(String::from),
-            skill: None,
         };
-        // A step before Edit, Edit renamed and given to a person, Shorts left out.
+        let new = |title: &str| Planned {
+            id: None,
+            title: title.into(),
+        };
         let ids = ws
-            .plan_steps(
+            .plan_checklist(
                 &task.id,
-                &[
-                    planned(None, "Record", None),
-                    planned(Some(&edit), "Rough cut", None),
-                ],
+                &[keep(&edit, "Edit it"), new("Thumbnail"), keep(&script, "Script")],
             )
             .unwrap();
-        assert_eq!(ids[1], edit);
         let read = ws.read_task(&task.id).unwrap();
-        let titles: Vec<&str> = read.steps.iter().map(|s| s.title.as_str()).collect();
-        assert_eq!(titles, ["Script", "Record", "Rough cut"]);
-        assert_eq!(read.step(&script).unwrap().done, Some(done));
-        assert_eq!(read.step(&edit).unwrap().agent, None);
-        assert!(read.step(&shorts).is_none());
+        assert_eq!(titles(&read), ["Edit it", "Thumbnail", "Script"]);
+        assert_eq!(
+            ids,
+            read.checklist
+                .iter()
+                .map(|item| item.id.clone())
+                .collect::<Vec<_>>()
+        );
+        // What stayed keeps its tick, and what the plan left out is gone.
+        assert_eq!(read.item(&script).unwrap().done, Some(said(200)));
+        assert!(read.item(&record).is_none());
 
-        // Not a step that's done, one the task hasn't, or one twice; nothing changes then.
         for wrong in [
-            vec![planned(Some(&script), "Script again", None)],
-            vec![planned(Some("nostep"), "x", None)],
-            vec![planned(Some(&edit), "x", None), planned(Some(&edit), "y", None)],
+            vec![keep("noitem", "x")],
+            vec![keep(&edit, "x"), keep(&edit, "y")],
+            vec![keep(&record, "Record")],
         ] {
-            assert!(ws.plan_steps(&task.id, &wrong).is_err(), "{wrong:?}");
+            assert!(ws.plan_checklist(&task.id, &wrong).is_err());
         }
-        assert_eq!(ws.read_task(&task.id).unwrap(), read);
+        assert_eq!(
+            titles(&ws.read_task(&task.id).unwrap()),
+            ["Edit it", "Thumbnail", "Script"]
+        );
+        // An empty plan clears it.
+        ws.plan_checklist(&task.id, &[]).unwrap();
+        assert!(ws.read_task(&task.id).unwrap().checklist.is_empty());
     }
 }

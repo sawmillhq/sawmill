@@ -784,14 +784,11 @@ fn started_with_a_folder_and_an_agent() {
         })
     );
     assert_eq!(
-        parse(&["mcp", "/w", "--agent", "abc", "--task", "t", "--step", "s"]),
+        parse(&["mcp", "/w", "--agent", "abc", "--task", "t"]),
         Some(super::Requested {
             workspace: Some("/w".into()),
             who: For::Agent("abc".into()),
-            task: Some(crate::tasks::OnTask {
-                task: "t".into(),
-                step: "s".into()
-            }),
+            task: Some("t".into()),
         })
     );
 }

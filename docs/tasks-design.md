@@ -1,17 +1,22 @@
-# Tasks: work with an end, in steps
+# Tasks: work with an end, in one project
 
-**Status: steps 1 to 3 of the [order](#order) are built** (#380, #448,
-#387): the `task` field, a task for every skill started and every Inbox
-item reported from a conversation without one, `finish`, the sidebar
-listing tasks, steps an agent plans and a person changes, and the Inbox
-by task. So are marking a task done (#386) and work listed by agent, with
-"Done" (#314). The main
-choices were decided on 2026-12-14 ([Decided so far](#decided-so-far));
-the rest is the design proposed to go with them, not confirmed point by
-point. It builds on
+**Status: built** (#380, #448, #387, #386, #314, #535): the `task` field,
+a task for every skill started and every Inbox item reported from a
+conversation without one, a checklist the agent and the person tick,
+`finish` and "Mark as done", the sidebar listing tasks under their
+project, "Done", and the Inbox by task. The main choices were decided on
+2026-12-14 and changed on 2027-01-02
+([Decided so far](#decided-so-far)): a task had steps, each for a person
+or an agent, and is now a set of chats with a checklist, in one project.
+What isn't built says so. It builds on
 [product-design.md](product-design.md) and
 [agents-design.md](agents-design.md), and says at the end what it changes
 in them.
+
+A note on words: the place work is in (its skills, notes, chats and
+tasks) is a **project**, and the AI that does its work is the project's
+**agent** (#534). The files and the code still say `agent` for both until
+#536.
 
 ## The problem
 
@@ -27,9 +32,9 @@ conversation:
 - **Nothing says "this is finished".** The sidebar shows which conversations
   ended, not whether the work did: whether every approved reply was sent,
   or one failed after its conversation was already out of sight.
-- **Work in steps has no place.** A video goes through scripting,
-  recording, editing, thumbnails, uploading and shorts, over weeks, by a
-  person and several agents. Where it stands is in someone's head.
+- **Work in parts has no place.** A video goes through scripting,
+  recording, editing, thumbnails, uploading and shorts, over weeks. Where
+  it stands is in someone's head.
 - **Conversations stay on one device,** so on another device even less of
   the work shows.
 
@@ -37,145 +42,156 @@ conversation:
 
 Decided on 2026-12-14:
 
-- **A task is a page,** with its steps kept in the page's `meta.json`
-  ([The format](#the-format)). Not a file of its own.
+- **A task is a page,** with what the app keeps of it in the page's
+  `meta.json` ([The format](#the-format)). Not a file of its own.
 - **Every skill that is started makes a task,** the scheduled ones too,
   so every piece of work can say it's done
   ([When there is a task](#when-there-is-a-task)).
 - **One list for the work** (2026-12-27, #505). The sidebar has a row
   for each task and each chat that belongs to none, and never one for a
-  task's chat. Since 2027-01-01 (#314) the rows are under their agent,
+  task's chat. Since 2027-01-01 (#314) the rows are under their project,
   and what is done is under "Done"
   ([Work is listed by agent](#work-is-listed-by-agent)).
-- **A task stays in one project, with its chats and a checklist**
-  (2027-01-02, #535; not built yet). A project is what an agent was
-  (#534). The checklist replaces the steps: its items have no order, an
-  item is ticked by the AI, the person or both, and a tick can be taken
-  back. No item is another agent's, so what this note says of steps and
-  of tasks that pass between agents holds only until then
-  ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
-- **A person's step isn't an Inbox item.** "Your turn: Record" shows on
-  the task and on its row in the sidebar. The Inbox stays for what's
-  answered in a click.
-- **A person starts the next step,** with "Start". A step can be set to
-  start by itself when the one before is done.
-- **"Start" and "you check" are what the app holds back.** "Asks first"
-  as an item of its own was dropped the same day: the app can't stop
-  what a running agent does through its scripts, but it decides when a
-  step starts and when it counts as done
-  ([agents-design.md](agents-design.md#asks-first)).
+
+Decided on 2027-01-02 (#535,
+[decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)),
+in place of the steps a task had until then:
+
+- **A task stays in one project.** It is that project's chats on one
+  piece of work, and it never moves to another. No part of it is another
+  project's agent's.
+- **A task has a checklist, not steps.** Its items say what parts are
+  completed, and nothing else: they have no order that matters, nobody
+  owns one, and ticking one starts nothing.
+- **Anyone ticks.** The agent, the person or both tick an item, and
+  either takes a tick back.
+- **A task is never done by its ticks.** It is done when someone says so:
+  its agent, with `finish`, or the person, with "Mark as done".
+
+What went with the steps: a step given to a person or to another agent,
+a skill on a step, "Start", "Your turn", "Next", a step's result and the
+pages it made, skipping a step, and "you check" (#450). A workspace kept
+in the old format is converted when it's opened
+([The format](#the-format)).
 
 ## The idea
 
-A **task** is a piece of work with an end. It has a title, a text that
-says what is wanted, and steps. It gathers everything done for it, and it
-says where it stands.
+A **task** is a piece of work with an end. It has a title, a text, its
+chats, and a checklist. It gathers everything done for it, and it says
+where it stands.
 
-A **step** is one part of a task: one job for a person or for an agent.
-Every task has at least one.
+A **checklist** is the parts of the work, each ticked when it's
+completed. It helps to see how far the work is. A task doesn't need one:
+most tasks that a skill starts have none.
 
-| | Today | With tasks |
+| | Before tasks | With tasks |
 |---|---|---|
-| Conversation | Stands alone, on one device | Can belong to a task, and to one of its steps |
+| Conversation | Stands alone, on one device | Can belong to a task |
 | Inbox item | Belongs to its agent | Also belongs to the task it came from |
-| Run record | Designed, not built | Says which task and step it worked on |
-| Page | Something a conversation is about | What a step made or changed, linked from the step |
+| Run record | Designed, not built | Says which task it worked on |
 
 A chat is talk; a task is work that has to end. Asking Sawyer a question
 stays a chat. Handling this morning's email and producing episode 42 are
 tasks.
 
 **A task is a page.** Its title is the page's title and its text is the
-page's text: the brief, notes along the way, and the result. Its steps
-are kept with the page, as a row's properties are
-([The format](#the-format)). So a task is edited, linked with `[[`,
-found by search, shown beside a conversation and moved to the Trash as
-any page is, and a database's row can be a task
-([Workflows](#workflows)). This follows what was decided for skills on
-2026-12-11: what looks like a page is one.
+page's text: notes along the way, and the result. Its checklist is kept
+with the page, as a row's properties are ([The format](#the-format)). So
+a task is linked with `[[`, found by search and moved to the Trash as any
+page is.
 
 The page also solves something conversations can't: it syncs. What an
 agent writes there (what it did this round, where the rough cut is) shows
-on every device, and it's what the next conversation reads, with another
-agent or on another day. The task is the memory the conversations share.
+on every device, and it's what the next conversation reads, on another
+day or another device. The task is the memory its conversations share.
 
 ## When there is a task
 
 - **A skill is started:** by its button, by "Run", or by a schedule. The
-  task is named after the skill and what it's about: "Triage the inbox,
-  Mon 8:00", "Check the hook: Ep. 42". It has one step, the skill.
-- **A person makes one:** "New task" in Work, with a title and, if they
-  like, steps. Or "Add to a task" on a conversation with an agent that
-  works on none (#428): it joins an open step of one of the tasks, or
-  "New task" makes a task of it, with one step for
-  its agent.
-- **An agent makes one** in a conversation, when what was asked takes
-  several steps or won't end in this conversation. It says so, and the
-  steps show in the conversation.
+  task is named after the skill and when it started ("Triage the inbox,
+  Mon 8:00"), and it is in the skill's project. It has no checklist
+  until its agent or the person gives it one.
+- **A person adds a conversation to one:** "Add to a task" on a
+  conversation with an agent that works on none (#428). It joins an open
+  task of its project, or "New task" makes a task of it.
+- **An agent makes one** in a conversation, with `plan`, when what was
+  asked has several parts or won't end in this conversation. The task is
+  in the agent's project, with the checklist it planned.
 - **The app makes one** when a conversation without a task reports an
   Inbox item: from then on the work outlives the conversation. So every
   Inbox item has a task, and its answer carries on in that task.
-- **A row is added** to a database that is a workflow
-  ([Workflows](#workflows)).
 
-Anything else stays a chat, as today.
+Not built: "New task" in Work (#449), and a database whose rows are
+tasks ([Workflows](#workflows)).
+
+Anything else stays a chat. A conversation with Sawyer is of no project,
+so it joins no task.
 
 ## Where a task stands
 
-Nobody sets a task's state. It follows from its steps and from what is
-open in it, in this order:
+Nobody sets whether a task is at work or waits. It follows from its
+conversations and its Inbox items, as a conversation's own state does,
+and never from its checklist:
 
 | State | When |
 |---|---|
-| **Needs you** | One of its Inbox items is open, one of its conversations asks something, or the next step is a person's ("Your turn: Record") |
-| **Working** | One of its conversations is at work, on this device or another |
-| **Stuck** | Its last conversation failed or was stopped, and steps are left |
-| **Ready** | Nothing moves and the next step is an agent's: "Next: Thumbnail", with "Start" |
-| **Done** | Every step is done or skipped, and nothing of it is open, or someone marked it done |
+| **Needs you** | One of its Inbox items is open, or one of its conversations asks something |
+| **Working** | One of its conversations is at work, on this device |
+| **Stuck** | Its newest conversation failed or was stopped, and the task is open |
+| **Finished** | Its newest answer ended and wasn't seen yet |
+| **Open** | Nothing moves, and nobody said it's done |
+| **Done** | Someone said so, and nothing of it is at work or waits |
 
-A step is done when someone says so:
+- **Done is what someone said.** The agent says it with `finish`, with
+  one line on what came of it, once what was asked is carried out. The
+  person says it with "Mark as done". The app never guesses: an answer
+  that ended leaves the task open, and so does a checklist with every
+  item ticked.
+- **Done can be undone.** "Reopen" opens it again, and so does saying
+  more in one of its conversations, or a new conversation in it
+  (2027-01-01, #314). The task is then back under its project.
+- **Where a task stands is known only with a conversation on this
+  device.** A task without one is listed under its project without a
+  sign. "Working" and "stuck" on every device come with run records
+  ([Order](#order)).
 
-- **An agent finishes its step** with a line on what came of it and the
-  pages it made ("Rough cut ready, 11:42"). Until it does, the step is
-  open, however its conversation ended.
-- **A person ticks a step,** theirs or an agent's, or skips it.
-- **The app never guesses.** A conversation that ends without finishing
-  its step, with nothing open, leaves the task at "Needs you: is this
-  done?", with "Mark done" and "Carry on". "Done" on a task then always
-  means someone said so, and nothing is still waiting or at work.
-- **A step can wait for a look.** A step set to "you check" isn't done by
-  its agent: finishing it leaves an Inbox item, "Edit is ready: look at
-  the rough cut", answered with "Looks good" or in a few words.
-- **Done can be undone.** Unticking a step, or a new conversation in a
-  finished task, opens it again. So does saying more in one of its
-  conversations once the whole task is done (2027-01-01, #314): the task
-  and that conversation's step are open again, and the task is back with
-  its agent. Saying more on a done step of a task that is still open
-  leaves the step done.
+### The checklist
 
-Steps have an order, which is the plan, and no rules about it: a step can
-start while an earlier one is open (the thumbnail while the edit runs).
-An agent sees the whole task, so it can say when it's too early.
+- **An item is a title and a tick.** Who ticked it and when is kept with
+  the tick. It has no owner, no skill and no result.
+- **A tick starts nothing and ends nothing.** It doesn't start a
+  conversation, and the last tick doesn't make the task done.
+- **Anyone ticks, and a tick can be taken back:** the person with the
+  item's box in the task, the agent with `tick`. When two devices tick
+  the same item, the first tick is kept.
+- **The order is only how it shows.** Items can be done in any order. The
+  person moves one up or down, and the agent gives them in the order it
+  likes.
+- **The person changes it in the task:** add, rename, move, remove. The
+  agent changes it with `plan`, which takes the whole list: an item it
+  names by id keeps its tick, one it leaves out is removed.
+- **It can change when the task is done too.** A part ticked afterwards
+  doesn't open the task.
 
 ### Marking a task done
 
-Decided on 2026-12-14 (#386). Work often ends before every step does: the
+Decided on 2026-12-14 (#386). Work often ends before every part does: the
 rest isn't needed any more, or it was done another way. **"Mark as
-done"**, a button by the task's progress line, says so, whatever its
-steps say. Scheduled tasks work the same way.
+done"**, a button at the task's top and in its row's menu, says so,
+whatever its checklist says. Scheduled tasks work the same way.
 
-- **Its open steps become skipped,** not done, so it stays clear what
-  was really done.
+- **The checklist stays as it is.** Done ticks nothing, so it stays
+  clear what was really completed.
 - **What's still open of it is asked about first:** its open Inbox items
-  leave the Inbox, and its conversations at work are stopped.
-- **It's done at once,** and moves from its agent's list to "Done"
+  leave the Inbox, and its conversations at work are stopped. When the
+  agent says it's done, with `finish`, its Inbox items stay: the task is
+  under "Done" once they're answered.
+- **It moves from its project's list to "Done"**
   ([Work is listed by agent](#work-is-listed-by-agent)).
-- **"Reopen" undoes it,** skipped steps and all, and so does a new
-  conversation in it or saying more in one of its conversations, as
-  "Done can be undone" above.
+- **"Reopen" undoes it,** and so does a new conversation in it or saying
+  more in one of its conversations.
 - **It's kept as what someone said:** a `done` field in the task (when,
-  and by whom), as a step keeps `done` and a skipped step `skipped`, so
-  it syncs.
+  and by whom), so it syncs.
 
 ## In the window
 
@@ -207,15 +223,15 @@ a row went away because someone opened it.
 | Trash                  |
 ```
 
-- **A conversation of no task is work without steps.** It has a row like a
-  task's and opens in the same place, without the task's top. Made a task,
-  its row becomes the task's.
+- **A conversation of no task has a row like a task's** and opens in the
+  same place, without the task's top. Made a task, its row becomes the
+  task's.
 - **A task's conversations never have a row of their own.** They are in
-  the task, at their step.
-- **A row is under the agent the work is with.** A conversation's agent;
-  a task's, the agent it started with: who its oldest conversation on
-  this device is with, or else the first of its steps that is an
-  agent's.
+  the task.
+- **A row is under the project the work is in.** A conversation's agent's
+  project, and a task's own project, which it never leaves (2027-01-02,
+  #535). A task of no project, from before tasks stayed in one, is with
+  the conversations with Sawyer.
 - **A conversation with Sawyer is of no agent.** It is at the top level,
   over the agents, with Sawyer's sign where an agent has its icon, and
   so are one that is making a new agent and what was with an agent that
@@ -238,12 +254,12 @@ a row went away because someone opened it.
 Decided on 2027-01-01 (#314). Work is done when someone says so, and then
 it leaves its agent's list for "Done", whoever it was with.
 
-- **A task is done** when every step is, or someone marked it done
+- **A task is done** when its agent or a person said so
   ([Where a task stands](#where-a-task-stands)), and nothing of it is at
   work or waits in the Inbox.
 - **A conversation of no task is done when a person marks it,** with
   "Mark as done" in its title bar or in its row's menu, **or when its
-  agent does,** with `finish`, as it finishes a step
+  agent does,** with `finish`, as it says a task is done
   ([What an agent gets](#what-an-agent-gets)). An answer that only ended
   isn't done: the app never guesses here either.
 - **It's kept with the conversation,** on this device, as the
@@ -256,8 +272,8 @@ it leaves its agent's list for "Done", whoever it was with.
   of what was done since it was last looked at: what an agent finished
   by itself shouldn't be missed. It opens a list of everything done, the
   one done last first, with a search in the titles, which finds a task's
-  conversation as the task at its step ("Ep. 42 › Script") and opens it
-  there. A conversation of no task can be deleted from there, and from
+  conversation under its task's name ("Ep. 42 › Write the script") and
+  opens it there. What's on a checklist isn't searched. A conversation of no task can be deleted from there, and from
   its row's menu.
 - **There is no list of everything any more.** "Show all" and "All
   work" are gone: what isn't done is under its agent, all of it behind
@@ -275,63 +291,65 @@ it leaves its agent's list for "Done", whoever it was with.
 ### The task
 
 A task opens the same way from everywhere (the sidebar, the Inbox,
-"Done", search, a link): in the main pane, on the step it is at now.
-Decided on 2026-12-27 (#505). Before, a task of several steps opened as a
-list of them, with a conversation a click further on and beside it, where
-conversations hardly ever are.
+"Done", search, a link): in the main pane, on one of its conversations,
+with the task at the top. Decided on 2026-12-27 (#505), and without steps
+since 2027-01-02 (#535).
 
 ```text
-| Ep. 42: Git worktrees explained                     [Mark as done]   |
-| ! Needs you · 3 of 7 done · started 2 Dec   Notes                    |
-|                                                                      |
-|  (✓)-----(✓)-----(✓)-----(( )) - - ( ) - - ( ) - - ( )   (+)         |
-| Script   Hook   Record   Edit     Thumb   Upload  Shorts  Add        |
-|                                                                      |
-| Edit   Video editor   Not done yet                [Mark done]  [...] |
-| -------------------------------------------------------------------- |
-|                                             Make the rough cut       |
-| The rough cut is ready: 11:42...                                     |
-| Ask Video editor...                                                  |
+| Ep. 42: Git worktrees explained            [Mark as done]  [...] |
+| Open · 2 of 5 ticked · started 30 Dec   Notes                    |
+|                                                                  |
+| [x] Script                                                       |
+| [x] Record                                                       |
+| [ ] Rough cut                                                    |
+| [ ] Thumbnail                                                    |
+| [ ] Upload and schedule                                          |
+|  +  Add an item                                                  |
+|                                                                  |
+| 2 conversations in this task                                     |
+|   Make the rough cut                                    Showing  |
+|   Write the script                                       31 Dec  |
+| ---------------------------------------------------------------- |
+|                                          Make the rough cut      |
+| The rough cut is ready: 11:42...                                 |
+| Ask Video editor...                                              |
 ```
 
-- **The steps are dots on a line, as in a wizard:** a check on what's
-  done, a dash on what was skipped, a sign on what works or waits. The one
-  that shows has a ring, and the one the task is at an outline. A click
-  shows an earlier or a later step in the same place. A task of one step
-  has no dots.
-- **The step it is at:** one that waits for the person, then one at work,
-  then the open step its newest conversation is on, then the first open
-  one. A done task opens where its newest conversation was.
-- **Under the dots is the step's conversation:** the one that waits, the
-  one at work or the newest. Others on the same step are listed above it,
-  the one showing marked, and take its place when clicked. A long list
-  shows its first three and "Show 9 more" (2026-12-22). Nothing of a task
-  opens beside it, except a page.
-- **A step without a conversation** says who does it, with "Start" for an
-  agent's, and "New chat on this step".
-- **"Mark done" goes on to the next open step,** and a step that's done
-  has "Next: Thumbnail".
-- **Steps are changed in place:** rename, who does it, and from "…" move
-  earlier or later, skip, open again, remove; "Add" is after the last dot.
-- **"Notes"** shows what its agents wrote in the task, when there is
-  something.
+- **The conversation it opens on:** one that waits for the person, then
+  one at work, then its newest.
+- **The top is the same over each of its conversations:** its name, where
+  it stands, how much of its checklist is ticked, "Mark as done" or
+  "Reopen", the checklist, its open Inbox items, and its conversations
+  when there are more than the one showing. A click on another
+  conversation shows it in the same place; each is a place for back and
+  forward. Nothing of a task opens beside it, except a page.
+- **The checklist is ticked and changed in place:** a box for each item,
+  a double click or "…" to rename it, and "…" to move it up or down or
+  remove it. "Add an item" is at its end, and a task without a checklist
+  has "Add a checklist". A long one scrolls.
+- **"…" on the task** starts a new chat in it, with its project's agent,
+  and moves the conversation showing to the Trash.
+- **A long list shows its first three** and "Show 9 more" (2026-12-22),
+  for the Inbox items and the conversations.
+- **"Notes"** shows what its agent wrote in the task, when there is
+  something. A task's title and text are read-only in the window: what's
+  in them is its agent's to write.
+- **A task without a conversation on this device** shows its notes, or
+  "New chat" to start one.
 
 ### In the Inbox
 
-- **A card names its task,** and how far it is: "Email, Mon 8:00 · 2 of
-  6 answered".
+- **A card names its task,** and how much of its checklist is ticked.
 - **Items of one task stand together,** under one line for the task.
   This is the grouping left open for the email agent
   ([agents-design.md](agents-design.md#open-issues)): the task is the
   group, and "Send all" can be per task.
-- **An answer carries on in the task,** in a conversation on the item's
-  step: from 2026-12-17 (#428) the one the items were reported in, when
-  it's on this device and not answering, so the agent has its context
-  and the task one conversation more at most. A chat about an item is
-  on its task too. When the last answer's work is finished, the task is
-  done, and that is where to look for whether every reply went out.
-- **The empty Inbox's overview** lists tasks, not conversations: done
-  today, at work, ready for their next step.
+- **An answer carries on in the task:** from 2026-12-17 (#428) in the
+  conversation the items were reported in, when it's on this device and
+  not answering, so the agent has its context and the task one
+  conversation more at most. A chat about an item is on its task too.
+- **The empty Inbox's overview** lists tasks, not conversations: at
+  work, open, and done today.
 - **Grouping can be turned off** from the Inbox's header ("By task" or
   "One list", per device, by task at first): as one list, a card names
   its task on its line.
@@ -339,75 +357,80 @@ conversations hardly ever are.
 ### In Library
 
 A task made in Work stays out of Library's page tree, as skills do;
-search finds it, and it opens in Work. A row that is a task is in its
-database, and its page shows the same steps under its title.
+search finds it, and it opens in Work.
 
 ## Two examples
 
 **The morning's email.** At 8:00 the schedule starts "Triage the inbox".
 
-1. The app makes the task "Triage the inbox, Mon 8:00" with one step, and
-   starts the conversation on it. Under "Email": one row, working.
+1. The app makes the task "Triage the inbox, Mon 8:00" in the Email
+   project and starts the conversation on it. Under "Email": one row,
+   working.
 2. The agent archives 14 emails and reports six replies to approve. The
-   row says "Needs you", and the Inbox shows the six under the task.
-3. "Send all" answers them. One conversation in the task sends five and
-   skips one, writes what it did in the task's text and finishes the
-   step: "14 archived, 5 sent, 1 skipped". The task moves to "Done",
-   which counts it until it's looked at.
-4. Had one failed to send, the step stays open and the row says "Stuck:
-   1 reply not sent", with the conversation to open and "Try again".
+   row says "6 in the Inbox", and the Inbox shows the six under the task.
+3. "Send all" answers them. The conversation sends five and skips one,
+   writes what it did in the task's text and says it's done: "14
+   archived, 5 sent, 1 skipped". The task moves to "Done", which counts
+   it until it's looked at.
+4. Had one failed to send, the agent doesn't say it's done: the task
+   stays under "Email", with the conversation to open.
 
 At 16:00 the next start makes its own task. An item of the morning that
-still waits keeps the morning's task open until it's answered or
+still waits keeps the morning's task out of "Done" until it's answered or
 withdrawn.
 
-**A video.** "New task", or a new row in Videos, with the seven steps.
+**A video.** In a chat with the Video editor: "Let's make episode 42".
 
-- Scripting takes three conversations with Script coach over a week. All
-  three are under "Script", and the step links the script's page.
-- "Record" is the person's: the task says "Your turn: Record" until they
-  tick it.
-- "Edit" runs on the Mac mini for an hour. The laptop shows "Working, on
-  Arjan's Mac mini", and afterwards the step's line and the page with the
-  editor's notes.
-- "Thumbnail" started meanwhile and left an Inbox item with three to
-  choose from.
-- "Upload" starts when the person presses "Start", and is set to "you
-  check": the video goes up unlisted, and the step is done when they
-  have looked at it.
-- Any day, the task's row and the line of steps say where the video is.
+- The agent makes the task with `plan`: Script, Record, Rough cut,
+  Thumbnail, Upload.
+- Scripting takes three conversations over a week, all in the task. The
+  agent ticks "Script" when the person says it's right.
+- Recording is the person's to do. They tick "Record" themselves.
+- The rough cut runs for an hour; afterwards the agent ticks it and
+  writes where the file is in the task's notes.
+- The thumbnail leaves an Inbox item with three to choose from.
+- Any day, the task's row is under "Video editor", and its checklist
+  says how far the video is. When it's online, the person marks the task
+  as done.
+
+Work by more than one project's agent on one video is several tasks, one
+in each project, or one agent with the skills for all of it.
 
 ## What an agent gets
 
 With each question in a task, as it gets its notes and its open Inbox
-items today:
+items:
 
-- the task's title and text;
-- every step: who does it, whether it's done, what came of it and the
-  pages it links;
-- the step this conversation is on.
+- the task's title;
+- its checklist: each item with its id and whether it's ticked;
+- the text of the task's page, up to 4,000 characters.
 
-It doesn't get the other conversations. What the next step needs has to
-be in the step's result, the task's text or a page, which is also what
-makes it show on other devices.
+It doesn't get the other conversations. What the next conversation needs
+has to be in the task's text or a page, which is also what makes it show
+on other devices.
 
-Two tools, beside `report` and `withdraw`:
+Three tools, beside `report` and `withdraw`:
 
-- **`plan`** sets or changes the steps that aren't done yet: titles,
-  order, who does each. In a conversation without a task it makes one.
-- **`finish`** marks the conversation's own step done, with one line on
-  the result and the pages it made. It refuses another step's, and a step
-  set to "you check" becomes an Inbox item. In a conversation that works
-  on no task it marks the conversation itself done (2027-01-01, #314):
-  the tool answers so, and the app, which runs the conversation, keeps it
-  with the conversation when the answer ends well. Nothing changes in the
-  workspace. The built-in skill says when: once what was asked is carried
-  out, and not while it waits for an answer or after a question it only
-  answered.
+- **`plan`** sets the task's checklist: the whole list, at most 30
+  items. An item with an `id` is one the task has, and keeps its tick;
+  one without is new; one left out is removed. In a conversation without
+  a task it makes one, named `title`, in the agent's project, and the
+  conversation works on it: the app takes the task from the plan's
+  answer, as from a report's.
+- **`tick`** ticks items by id, or with `done: false` takes their ticks
+  back.
+- **`finish`** says the task is done, with one line on what came of it,
+  which shows in the conversation. In a conversation that works on no
+  task it marks the conversation itself done (2027-01-01, #314): the tool
+  answers so, and the app, which runs the conversation, keeps it with the
+  conversation when the answer ends well. The built-in skill says when:
+  once what was asked is carried out, and not while it waits for an
+  answer or after a question it only answered.
 
-`report` stays as it is: the app adds the task and the step. How to work
-in a task goes in the built-in skills, never shown
-([agents-design.md](agents-design.md#built-in-skills)).
+`report` stays as it is: the app adds the task. How to work in a task,
+when to plan and when to tick is the built-in skill `tasks`, never shown
+([agents-design.md](agents-design.md#built-in-skills)). The MCP server is
+told the task it works on (`--task <id>`).
 
 ## The format
 
@@ -421,176 +444,109 @@ A task is a page whose `meta.json` has a `task` field, as a skill's has
   "task": {
     "made": 1765700000,
     "by": {"person": "<person-id>"},
+    "project": "<agent-id>",
     "done": {"at": 1765800000, "by": {"person": "<person-id>"}},
-    "steps": {
-      "<step-id>": {
-        "title": "Edit",
-        "position": 4,
-        "agent": "<agent-id>",
-        "skill": "<skill page id>",
-        "check": false,
-        "done": {
-          "at": 1765790000,
-          "by": {"agent": "<agent-id>"},
-          "result": "Rough cut ready, 11:42",
-          "pages": ["<page-id>"]
-        }
+    "checklist": {
+      "<item-id>": {
+        "title": "Rough cut",
+        "position": 3,
+        "done": {"at": 1765790000, "by": {"agent": "<agent-id>"}}
       }
     }
   }
 }
 ```
 
-- **Steps are keyed by id,** as columns and views are, so two devices
-  that change different steps, or different fields of one, merge without
+- **Items are keyed by id,** as columns and views are, so two devices
+  that change different items, or different fields of one, merge without
   a conflict.
-- **Only what someone said is stored:** who does a step, that it's
-  done or skipped (`skipped`, with `at` and `by`: by itself, or with
-  every open step as the task is marked done), and that the whole
-  task was marked done (`done` on the task). Working, needs you and stuck are worked out from the
-  run records and Inbox items, so a device that dies can't leave a step
+- **Only what someone said is stored:** that an item is ticked, and that
+  the task is done. Working, needs you and stuck are worked out from the
+  conversations and Inbox items, so a device that dies can't leave a task
   "working" for good.
-- **A step without `agent` is a person's.** Which person comes with
-  people ([roadmap step 7](roadmap.md#7-spaces-people-and-the-inbox)).
+- **`project`** is the id of the project the task is in. It is set when
+  the task is made and never changes. Without it, the task is of no
+  project.
 - **`by`** is a person, an agent or a schedule.
 
 What points at the task:
 
 | | Where | Gains |
 |---|---|---|
-| A conversation | `.docsync/chats/<id>.json`, this device | `task`, `step` |
-| A run's record | `agents/<agent>/runs/<run>.json`, synced | `task`, `step` |
-| An Inbox item | `agents/<agent>/inbox/<item>.json`, synced | `task`, `step` |
+| A conversation | `.docsync/chats/<id>.json`, this device | `task` |
+| A run's record | `agents/<agent>/runs/<run>.json`, synced | `task` |
+| An Inbox item | `agents/<agent>/inbox/<item>.json`, synced | `task` |
 
-- **A task lives in one space,** like any page, and its steps are done
-  by that space's agents. Sawyer can work in a task of any space.
 - **No new entity for sync.** A task is a page: it merges, restores and
-  goes to the Trash as one. An older version of the app shows it as a
-  page and leaves `task` as it is.
-- **Tasks a schedule made are cleared** when finished, after their
-  agent's "Keep" time, with its run records
-  ([agents-design.md](agents-design.md#keeping-the-data-small)). Tasks a
-  person made, and rows, are kept.
+  goes to the Trash as one.
+- **Workspace format 6** turned steps into checklists when a workspace
+  from before was opened ([sync-design.md](sync-design.md)): each step
+  became an item with the step's id, ticked if the step was done; who did
+  a step, its skill, its result, its pages and whether it was skipped
+  were dropped; a task of one step got no checklist; a task whose steps
+  were all done or skipped was marked done; and the task's project is
+  that of its first step's agent, or of who made it. A conversation kept
+  on a device that names a step still names its task.
+- **Tasks a schedule made are cleared** once done and past the
+  workspace's Keep time (#382, #437,
+  [agents-design.md](agents-design.md#keeping-the-data-small)). Tasks a
+  person or an agent made are kept.
 
 ## Workflows
 
-The sketch in [agents-design.md](agents-design.md#workflows) made a
-workflow a database whose Status options are the steps. That gives one
-current step and no place for who did what. With tasks:
+Not built. The sketch in
+[agents-design.md](agents-design.md#workflows) made a workflow a database
+whose Status options are the steps, and this note once made its rows
+tasks with steps of their own. With a checklist, which has no current
+item, that needs thinking again:
 
-- **A database can say its rows are tasks,** with the steps a new row
-  starts with: for Videos, the seven above, each with its agent and
-  skill or as a person's.
-- **The board groups by the step a row is at,** the first that isn't
-  done, so a column per step still shows where every video is.
-- **A row's steps are its own from then on.** One video can skip Shorts
-  or get a step added, without changing the others.
-- **No separate builder:** the steps are set in the database's settings,
-  in the same list a task has.
-
-Outside a database, "Duplicate" on a task gives a new one with the same
-steps, none done.
+- **A database can say its rows are tasks,** with the checklist a new
+  row starts with, and the project they are in.
+- **Where a row is stays its Status,** which a person or the agent sets:
+  a board by Status still shows where every video is. A checklist can't
+  say it, since its items have no order.
+- **A row's checklist is its own from then on.** One video can drop
+  Shorts or get an item added, without changing the others.
 
 ## What this changes elsewhere
 
 - **"A task is a thread with an owner and a status"**
   ([product-design.md](product-design.md#the-model)) becomes: a task is
-  a page with steps, and its threads belong to it.
+  a page with a checklist, in one project, and its threads belong to it.
 - **Run records** ([agents-design.md](agents-design.md#runs-and-the-inbox))
-  stay as designed and name their task and step. A run's summary and
-  what it changed move to the step's result.
-- **"Tasks" in step 7** of the roadmap becomes: a step is given to a
-  named person. Whether it then shows in that person's Inbox is open.
-- **Drafts:** a draft stays a run's, and its review shows in the task,
-  on the step it belongs to.
+  stay as designed and name their task.
+- **"Tasks" in step 7** of the roadmap, a step given to a named person,
+  is open again: a checklist item has no owner.
+- **Drafts:** a draft stays a run's, and its review shows in the task.
 
 ## Order
 
-Each step is useful without the next.
+Each part is useful without the next.
 
-1. **Tasks around what exists.** The `task` field, a task for every
-   skill started and every Inbox item reported, conversations and items
-   that name their task, `finish`, and Activity listing tasks with their
-   conversations under them. One step per task. This answers "is the
-   email round done?".
-2. **Steps.** `plan`, steps added and changed by hand, the task's view,
-   the line of steps in a conversation, "Start" on a step, and what an
-   agent is told about its task.
-3. **The Inbox by task.** Items grouped under their task, and the empty
-   Inbox's overview.
+1. **Tasks around what exists** (built). The `task` field, a task for
+   every skill started and every Inbox item reported, conversations and
+   items that name their task, `finish`, and the sidebar listing tasks.
+2. **The checklist** (built, #535, in place of steps: #448). `plan`,
+   `tick`, the checklist ticked and changed by hand, the task's top in
+   its conversations, and what an agent is told about its task.
+3. **The Inbox by task** (built). Items grouped under their task, and the
+   empty Inbox's overview.
 4. **On every device.** Run records written, with their task, so
    "working" and "stuck" show everywhere. Belongs with "Running an
    agent" in the roadmap.
-5. **Workflows.** Rows as tasks, steps for new rows, the board by step.
-6. **People.** Steps given to a person, with step 7.
-
-## As built
-
-Steps 1 and 2, as they differ from the design above or add to it:
-
-- **One step at first.** A started skill's step is the skill; a task made
-  by a report is named after the item, and so is its step. More come from
-  a plan or from the person (below).
-- **The MCP server is told the task** it works on (`--task <id> --step
-  <id>`); a report without one makes the task, and the app takes it from
-  the report's answer into the conversation. A report that updates an
-  item of a task carries on in that task.
-- **What an agent is told,** with each question: the task's title, its
-  steps in their order (each with its id, who does it, whether it's done
-  or skipped, what came of it and the pages it made), the step it's on,
-  and the text of the task's page, up to 4,000 characters. How to work in
-  a task and when to plan is the built-in skill `tasks`.
-- **`plan`** (#448) takes the steps that aren't done yet, in their order:
-  one with an `id` is a step the task has, one without is new, and an open
-  step left out is removed. What's done or skipped stays, before the
-  planned ones. `who` is "me" (the agent, when left out), "person" or
-  another agent's name, and `skill` the title of one of that agent's
-  skills. The conversation's own step has to stay in while it's open. In
-  a conversation without a task it makes one, named `title`, and the
-  conversation works on the first step that's the agent's: the app takes
-  it from the plan's answer, as from a report's.
-- **"Start"** is on an agent's step without a conversation on this device:
-  it asks the agent for the step's skill, or for the step by its title, in
-  a new conversation on that step. Nothing starts by itself, and no step is
-  "you check" yet (#450). A step that's added is a person's at first. A
-  task marked done is left as it is until it's reopened. Reopening a task
-  opens the steps that marking it done skipped, not one that was skipped by
-  itself before.
-- **Where a task of several steps stands:** when its newest
-  conversation's step is done, it waits for the first open step in the
-  order: "Your turn: Record" for a person's, "Next: Thumbnail" for an
-  agent's. Both count as waiting for the person, who starts the agent's
-  too; there is no separate "Ready" state. While that conversation's own
-  step is open, it's "Needs you: is this done?" or stuck, as before.
-- **Where a task stands is known only with a conversation on this
-  device;** a task without one is listed under its agent without a sign
-  (#314), and "working" and "stuck" on every device come with step 4.
-- **The task's top** (TaskTop.tsx) is the same over a step's conversation
-  and over a step without one (TaskView.tsx), so going from step to step
-  changes only what's under it. It has the Inbox items of the step that
-  shows, which open in the Inbox, what came of the step in full, and the
-  pages it made, which open beside. A task's title and text are read-only
-  in the window: what's in them is its agents' to write. Each step that
-  was shown is a place for back and forward. Only a step nothing was done
-  for can be removed, and never the last. No "New task" and no dragging of
-  steps yet: those are #449.
-- **Tasks a schedule made are cleared** once done and past their
-  agent's Keep time (#382, #437): the conversations on a device that were
-  in one stay, listed as conversations of no task.
+5. **Workflows.** Rows as tasks.
 
 ## Open questions
 
 - **The list of pages grows** by a page for every task. Clearing the
   finished ones a schedule made should keep that in hand; whether it
   does shows in use.
-- **A person's step once people join.** Until then it stays out of the
-  Inbox. Whether a step given to a named person then shows in that
-  person's Inbox is decided with
-  [step 7](roadmap.md#7-spaces-people-and-the-inbox).
-- **How a workflow's steps start.** A step starts with "Start" unless
-  it's set to start by itself. Which of the two the steps of a new row
-  begin with is open.
-- **A step that grows.** Editing a video may be a task of its own, with
-  steps. Tasks inside tasks are left out until one is needed.
-- **Who may change the steps.** An agent can change the plan of the task
-  it works in. Whether that should ask first in a shared space is open.
+- **"New task" in Work** (#449): a task made by hand, with a title and
+  text to write, in a project the person picks.
+- **Work across projects.** A task stays in one, so a video that needs
+  the script coach and the editor is two tasks, or one agent with both
+  skills. Moving a chat to another project is on the roadmap, if it's
+  missed.
+- **Who may change the checklist.** An agent changes the checklist of
+  the task it works in. Whether that should ask first in a shared
+  workspace is open.

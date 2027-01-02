@@ -2,7 +2,7 @@
 //! and change a workspace through tools rather than by editing its files:
 //!
 //! ```text
-//! sawmill mcp [workspace folder] [--agent <agent id>|new] [--task <task id> --step <step id>]
+//! sawmill mcp [workspace folder] [--agent <agent id>|new] [--task <task id>]
 //! ```
 //!
 //! Without a folder it serves the first workspace in the app's list. Started
@@ -29,7 +29,6 @@ use docsync::{SyncEngine, SystemClock, Workspace, layout};
 use serde_json::{Value, json};
 
 use crate::commands::text;
-use crate::tasks::OnTask;
 use crate::workspaces::{AppSettings, folder_label};
 use crate::{git, person, session};
 pub use tools::{For, NEW_AGENT};
@@ -46,8 +45,8 @@ const UNNAMED_AGENT: &str = "AI";
 pub struct Requested {
     workspace: Option<PathBuf>,
     who: For,
-    /// The task and step the conversation works on (`--task <id> --step <id>`).
-    task: Option<OnTask>,
+    /// The task the conversation works on (`--task <id>`).
+    task: Option<String>,
 }
 
 /// Whether the program was started as `sawmill mcp [workspace] [--agent
@@ -64,19 +63,18 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<Requested> {
     if args.next()? != "mcp" {
         return None;
     }
-    let (mut workspace, mut agent, mut task, mut step) = (None, None, None, None);
+    let (mut workspace, mut agent, mut task) = (None, None, None);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--agent" => agent = args.next(),
             "--task" => task = args.next(),
-            "--step" => step = args.next(),
             _ => workspace = Some(PathBuf::from(arg)),
         }
     }
     Some(Requested {
         workspace,
         who: For::from_arg(agent.as_deref()),
-        task: task.zip(step).map(|(task, step)| OnTask { task, step }),
+        task,
     })
 }
 
@@ -132,8 +130,8 @@ impl Server {
         Ok(Self { tools })
     }
 
-    /// Work on `task`: reports go to it, and `finish` finishes its step.
-    pub fn work_on(&mut self, task: Option<OnTask>) {
+    /// Work on `task`: reports go to it, and `finish` says it's done.
+    pub fn work_on(&mut self, task: Option<String>) {
         self.tools.work_on(task);
     }
 
