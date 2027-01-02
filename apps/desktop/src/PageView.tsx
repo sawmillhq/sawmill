@@ -60,8 +60,6 @@ interface PageViewProps {
   about?: string;
   /** What a skill shows under that: its schedule. */
   top?: ReactNode;
-  /** Shown, not edited (a task): its title, icon and text. A page locked from its menu is too (`display.locked`). */
-  readOnly?: boolean;
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
@@ -123,10 +121,11 @@ export function PageView(props: PageViewProps) {
   return <LoadedPage {...props} initial={page} />;
 }
 
-function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, top, readOnly: alwaysReadOnly, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
+function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, top, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
   const [title, setTitle] = useState(initial.title);
   const shown = display ?? initial.display;
-  const readOnly = !!alwaysReadOnly || shown.locked === "on";
+  // Shown, not edited: its title, icon and text, once it's locked from its menu.
+  const readOnly = shown.locked === "on";
   // The conflict blocks in the file, and how many the editor shows as blocks right now.
   const [conflicts, setConflicts] = useState<Conflict[]>(initial.conflicts);
   const [conflictsInPage, setConflictsInPage] = useState(0);

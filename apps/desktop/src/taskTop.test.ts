@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// A task's top and its own view: its checklist, which is ticked and
-// changed there and never says the task is done, and what a task without a
-// conversation shows (TaskTop.tsx, TaskView.tsx).
+// A task's top: its checklist, which is ticked and changed there and never
+// says the task is done, "Page", which opens its page beside the
+// conversation, and what a task without a conversation on this device
+// shows over its page (TaskTop.tsx, TaskStart.tsx).
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -9,7 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectSummary, TaskSummary } from "./api.ts";
 import type { ActivityRow } from "./activity.ts";
 import { TaskTop, type TaskTopProps } from "./TaskTop.tsx";
-import { TaskView } from "./TaskView.tsx";
+import { TaskStart } from "./TaskStart.tsx";
 import { WorkspaceContext } from "./workspace.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,12 +33,11 @@ let root: Root;
 let host: HTMLElement;
 /** What was asked of the backend about the task. */
 let calls: unknown[][] = [];
-const on = { onOpenNotes: vi.fn(), onOpenChat: vi.fn(), onNewChat: vi.fn(), onDeleteChat: vi.fn(), onOpenItem: vi.fn(), onChanged: vi.fn(), onError: vi.fn() };
+const on = { onPage: vi.fn(), onOpenChat: vi.fn(), onNewChat: vi.fn(), onDeleteChat: vi.fn(), onOpenItem: vi.fn(), onChanged: vi.fn(), onError: vi.fn() };
 
 beforeEach(() => {
   calls = [];
   mockIPC((cmd, args) => {
-    if (cmd === "read_page") return { body: "" };
     const { workspace: _, ...rest } = args as Record<string, unknown>;
     if (cmd.startsWith("task_")) calls.push([cmd, rest]);
     return null;
@@ -52,20 +52,20 @@ afterEach(() => {
   clearMocks();
 });
 
-/** The task's top and, as without a conversation, its own view under it. */
+/** The task's top and, as without a conversation, how to start one under it. */
 const show = (more: Partial<TaskTopProps> = {}) =>
   act(async () => {
-    const props = { task: TASK, own: true, row: undefined, chats: [], chat: null, items: [], projects, diskVersion: 0, ...on, ...more };
+    const props = { task: TASK, own: true, pageBeside: false, row: undefined, chats: [], chat: null, items: [], ...on, ...more };
     root.render(
       createElement(
         WorkspaceContext.Provider,
         { value: "/w" },
         createElement(TaskTop, props),
-        createElement(TaskView, { ...props, linkable: { pages: [], projects: [], onPageCreated: () => {} }, reader: {} as never, onOpenLink: () => {} }),
+        createElement(TaskStart, { task: props.task, projects, onNewChat: on.onNewChat }),
       ),
     );
   });
-const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text || b.getAttribute("aria-label") === text);
+const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === text || b.getAttribute("aria-label") === text);
 const click = (el: HTMLElement | undefined | null) => act(async () => el!.click());
 const boxes = () => [...host.querySelectorAll<HTMLInputElement>("[aria-label='Checklist'] input[type=checkbox]")];
 /** What the "…" menu of `title` (the task or an item) offers. */
@@ -152,8 +152,8 @@ it("offers a checklist to a task without one, and shows none until then", async 
 
 it("starts a conversation with its project's agent in a task that has none here", async () => {
   await show();
-  expect(host.querySelector(".empty")?.textContent).toContain("Start one with Video");
-  await click(button("New chat"));
+  expect(host.querySelector(".task-start")?.textContent).toContain("no conversation on this device");
+  await click(button("New chat with Video"));
   expect(on.onNewChat).toHaveBeenLastCalledWith({ agent: "video", task: "ep42" });
   await more("Ep. 42", "New chat in this task");
   expect(on.onNewChat).toHaveBeenCalledTimes(2);
@@ -167,4 +167,23 @@ it("moves the conversation showing to the Trash, once it isn't answering", async
   await show({ own: false, chats: [chat("idle")], chat: "c1" });
   await more("Ep. 42", "Move this chat to the Trash");
   expect(on.onDeleteChat).toHaveBeenCalledWith(chat("idle"));
+});
+
+it("opens its page beside the conversation and closes it there, and over its page leads back to the conversation", async () => {
+  const chat: ActivityRow = { id: "c1", title: "Cut it", asked: 1, agent: "video", task: "ep42", state: "idle" };
+  await show({ own: false, chats: [chat], chat: "c1" });
+  expect(host.querySelector("h2")?.textContent).toBe("Ep. 42");
+  expect(button("Page")?.getAttribute("aria-expanded")).toBe("false");
+  await click(button("Page"));
+  expect(on.onPage).toHaveBeenCalledTimes(1);
+  await show({ own: false, chats: [chat], chat: "c1", pageBeside: true });
+  expect(button("Page")).toBeUndefined();
+  expect(button("Close page")?.getAttribute("aria-expanded")).toBe("true");
+
+  // Filling the pane, the page has the name, and the top the way back.
+  await show({ own: true, chats: [chat] });
+  expect(host.querySelector("h2")).toBeNull();
+  expect(button("Page")).toBeUndefined();
+  await click(button("Back to conversation"));
+  expect(on.onOpenChat).toHaveBeenCalledWith(chat);
 });

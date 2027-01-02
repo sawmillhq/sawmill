@@ -8,9 +8,10 @@ project, "Done", and the Inbox by task. The main choices were decided on
 2026-12-14 and changed on 2027-01-02
 ([Decided so far](#decided-so-far)): a task had steps, each for a person
 or an agent, and is now a set of chats with a page, in one project.
-**Not built: the checklist in the page** (#551), decided later on
-2027-01-02. This note describes it as decided; what the app does until
-then is under
+**Partly built: the checklist in the page** (#551), decided later on
+2027-01-02. Its page is written by both and shows beside the
+conversation; the rest is in [Order](#order). This note describes it as
+decided; what the app does until then is under
 [Until the checklist is in the page](#until-the-checklist-is-in-the-page).
 What else isn't built says so. It builds on
 [product-design.md](product-design.md) and
@@ -181,8 +182,9 @@ and never from what is ticked in its page:
 
 ### The page
 
-Decided on 2027-01-02 (#551), not built. A task is a page, and the
-window shows it as one.
+Decided on 2027-01-02 (#551). A task is a page, and the window shows it
+as one. Built so far: the page written by both; not yet its to-do items
+as the checklist, and the count.
 
 - **Both write in it:** the person with the editor every page has, the
   agent with `update_page`, which merges with what the person is typing.
@@ -216,8 +218,6 @@ What the app does today, from #535, and what #551 takes away:
   rename, move up or down, remove.
 - **The agent sets it with `plan`,** which takes the whole list and
   makes a task in a conversation without one, and ticks with `tick`.
-- **The task's text is its agent's to write.** In the window it is
-  read-only, behind "Notes".
 
 Workspace format 8 moves each checklist into its page
 ([The format](#the-format)).
@@ -377,8 +377,9 @@ so the lists show what there is to do now.
 A task opens the same way from everywhere (the sidebar, the Inbox,
 "Done", search, a link): in the main pane, on one of its conversations,
 with the task at the top. Decided on 2026-12-27 (#505), without steps
-since 2027-01-02 (#535). Its page beside it comes with #551 (not
-built).
+since 2027-01-02 (#535), and with its page beside it since #551. The
+checklist still shows at its top, and the count is the checklist's,
+until the rest of #551.
 
 ```text
 | Ep. 42: Git worktrees      [Mark as done] [...] | Ep. 42: Git worktrees   [<>] [x] |
@@ -412,8 +413,9 @@ built).
   conversation of no task leaves the side pane as it is.
 - **"Fill the window" keeps it in Work:** the page takes the
   conversation's place in the main pane, under the task's top, which
-  then leads back to the conversation. A task is not in Library's tree,
-  so its page doesn't cross over as another page would.
+  then leads back to the conversation, with the page beside it again. A
+  task is not in Library's tree, so its page doesn't cross over as
+  another page would.
 - **"…" on the task** starts a new chat in it, with its project's agent,
   and moves the conversation showing to the Trash.
 - **A long list shows its first three** and "Show 9 more" (2026-12-22),
@@ -623,7 +625,7 @@ Each part is useful without the next.
    empty Inbox's overview.
 4. **The checklist in the page** (#551), each part useful without the
    next:
-   1. The page written by both, beside the conversation.
+   1. The page written by both, beside the conversation (built).
    2. Progress counted from the page's to-do items.
    3. Format 8, `make_task`, and the checklist of its own gone with
       `plan` and `tick`.

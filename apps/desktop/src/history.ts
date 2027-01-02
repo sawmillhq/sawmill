@@ -9,7 +9,7 @@ import type { Mode } from "./modes.ts";
 export type Place =
   /**
    * With `project`: the project's skill, or a page under one; with `task`: a
-   * task, which shows its own view without a conversation (`notes`). Both
+   * task, which shows its page in place of a conversation (`notes`). Both
    * are Work's.
    */
   | { kind: "page"; page: string; project?: string; task?: true; notes?: true }
