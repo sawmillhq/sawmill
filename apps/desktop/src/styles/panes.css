@@ -14,7 +14,8 @@
 }
 
 /*
- * Beside the main pane, as high as the window; its left edge resizes it.
+ * Beside the main pane, as high as the window, or from under a task's
+ * header that is over both (window.css); its left edge resizes it.
  * Closing it shrinks its column to nothing, as with the sidebar: its
  * content keeps its width and is cut off, so it slides away instead of
  * squashing.
@@ -22,9 +23,13 @@
 .pane-side {
   position: relative;
   grid-column: 3;
-  grid-row: 1;
+  grid-row: 1 / -1;
   min-width: 0;
   min-height: 0;
+}
+
+.task-spans .pane-side {
+  grid-row: 2;
 }
 
 .pane-side .pane-clip {
@@ -95,6 +100,10 @@
 .side-page .page[data-width="full"] {
   max-width: none;
   padding: 4px 40px 80px 48px;
+}
+
+.side-page .page.page-bare {
+  padding-top: 16px;
 }
 
 /* ---- in a narrow window ---------------------------------------------------- */

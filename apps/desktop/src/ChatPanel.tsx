@@ -86,8 +86,6 @@ interface ChatPanelProps {
   opened: number;
   /** The pane it's in: the main one, where it has the window's width, or the side one. */
   place: "main" | "side";
-  /** In the main pane: its tabs, over the bar, as over a page's (TabBar.tsx). */
-  tabs?: ReactNode;
   /** In the main pane: the window's notices, which show under the bar there. */
   notices?: ReactNode;
   /** From the side pane to the main one. */
@@ -120,10 +118,14 @@ interface ChatPanelProps {
   startWith: { agent: string | null; chat?: string; draft?: string; ask?: string; task?: string } | null;
   /** The chat asked for in `startWith` is showing. */
   onStarted: () => void;
-  /** The chat showing changed; null: a new one, not asked in yet. */
-  onShowing: (chat: string | null) => void;
-  /** At its top, the task it works on (TaskTop.tsx). */
-  taskTop: (task: string) => ReactNode;
+  /** The chat showing changed (null: a new one, not asked in yet), or the task it works on (null: none). */
+  onShowing: (chat: string | null, task: string | null) => void;
+  /**
+   * At its top, the chats and the page of the task it works on
+   * (TaskTabs.tsx). In the main pane they take the bar's place: the
+   * task's header, over them, says whose it is (TaskHead.tsx).
+   */
+  taskTabs: (task: string) => ReactNode;
   /** The workspace's tasks, which a conversation with an agent can be added to (TaskJoin.tsx). */
   tasks: TaskSummary[];
   /** A conversation was added to a task, maybe a new one. */
@@ -298,7 +300,7 @@ export function ChatPanel(props: ChatPanelProps) {
   }, [startWith]);
 
   const { onShowing } = props;
-  useEffect(() => onShowing(chat), [chat, onShowing]);
+  useEffect(() => onShowing(chat, on), [chat, on, onShowing]);
 
   // An answer that ends shows in its chat, if that's the one showing.
   useEffect(
@@ -393,6 +395,8 @@ export function ChatPanel(props: ChatPanelProps) {
     fast: picked.fast ?? chatChoice.fast ?? offer.choice.fast,
   };
 
+  // The tabs of the task it works on, once the window lists that task: a task made a moment ago isn't yet.
+  const taskTabs = on ? props.taskTabs(on) : null;
   return (
     <aside
       className={"chat " + (main ? "chat-main" : "pane-side")}
@@ -404,126 +408,129 @@ export function ChatPanel(props: ChatPanelProps) {
     >
       <div className="pane-clip">
         <div className="pane-content">
-          {main && props.tabs}
-          <PaneTitleBar
-            title={
-              <Popover
-                label="Talk to"
-                trigger={(toggle, expanded) => (
-                  <button
-                    className="chat-picker"
-                    title="Who you're talking to"
-                    aria-haspopup="menu"
-                    aria-expanded={expanded}
-                    onClick={() => {
-                      if (!expanded) void listProjects();
-                      toggle();
-                    }}
-                  >
-                    <span className="chat-picker-icon" aria-hidden>
-                      {whoIcon(16)}
-                    </span>
-                    <span className="chat-picker-name">{who}</span>
-                    <ChevronDown size={14} aria-hidden />
-                  </button>
-                )}
-              >
-                {(close) => (
-                  <>
-                    <PickerItem
-                      name={ASSISTANT}
-                      line="The general assistant, works with any page"
-                      icon={<Sparkles size={14} />}
-                      selected={agent === null}
-                      onPick={() => {
-                        choose(null);
-                        close();
+          {main && taskTabs ? (
+            taskTabs
+          ) : (
+            <PaneTitleBar
+              title={
+                <Popover
+                  label="Talk to"
+                  trigger={(toggle, expanded) => (
+                    <button
+                      className="chat-picker"
+                      title="Who you're talking to"
+                      aria-haspopup="menu"
+                      aria-expanded={expanded}
+                      onClick={() => {
+                        if (!expanded) void listProjects();
+                        toggle();
                       }}
-                    />
-                    {projects.length > 0 && <div className="menu-separator" role="separator" />}
-                    {projects.map((a) => (
+                    >
+                      <span className="chat-picker-icon" aria-hidden>
+                        {whoIcon(16)}
+                      </span>
+                      <span className="chat-picker-name">{who}</span>
+                      <ChevronDown size={14} aria-hidden />
+                    </button>
+                  )}
+                >
+                  {(close) => (
+                    <>
                       <PickerItem
-                        key={a.id}
-                        name={a.name}
-                        line={a.description}
-                        icon={<ProjectIcon icon={a.icon} project={a.id} workspace={workspace} size={14} />}
-                        selected={agent === a.id}
+                        name={ASSISTANT}
+                        line="The general assistant, works with any page"
+                        icon={<Sparkles size={14} />}
+                        selected={agent === null}
                         onPick={() => {
-                          choose(a.id);
+                          choose(null);
                           close();
                         }}
                       />
-                    ))}
-                    <div className="menu-separator" role="separator" />
-                    <PickerItem
-                      name="New project"
-                      line="Say what it should do, and it's made for you"
-                      icon={<Plus size={14} />}
-                      selected={agent === NEW_PROJECT}
-                      onPick={() => {
-                        choose(NEW_PROJECT);
-                        close();
-                      }}
-                    />
-                    {agent !== NEW_PROJECT && (
-                      <>
-                        <div className="menu-separator" role="separator" />
-                        <button
-                          role="menuitem"
-                          className="menu-item"
-                          onClick={() => {
+                      {projects.length > 0 && <div className="menu-separator" role="separator" />}
+                      {projects.map((a) => (
+                        <PickerItem
+                          key={a.id}
+                          name={a.name}
+                          line={a.description}
+                          icon={<ProjectIcon icon={a.icon} project={a.id} workspace={workspace} size={14} />}
+                          selected={agent === a.id}
+                          onPick={() => {
+                            choose(a.id);
                             close();
-                            // Sawyer's are in Settings › AI.
-                            if (agent) props.onOpenProject(agent);
-                            else props.onConnect();
                           }}
-                        >
-                          <span className="menu-check">
-                            <Settings2 size={14} />
-                          </span>
-                          <span className="menu-label">{agent ? "Project settings" : `${ASSISTANT} settings`}</span>
-                        </button>
-                      </>
-                    )}
-                  </>
-                )}
-              </Popover>
-            }
-          >
-            {chat && !on && props.done && (
-              <button
-                className="button chat-task-button"
-                title={props.done.is ? `Open this chat again: it's back with ${who}` : "Say this chat is finished: it moves to Done"}
-                onClick={() => props.done?.set(!props.done.is)}
-              >
-                {props.done.is ? "Reopen" : "Mark as done"}
-              </button>
-            )}
-            {/* Only an agent works on a task, in a chat that has started. */}
-            {chat && !on && agent && agent !== NEW_PROJECT && <TaskJoin tasks={props.tasks} project={agent} onJoin={joinTask} />}
-            {/* Filling the window, a new chat is the sidebar's "New chat". */}
-            {!main && (
-              <>
+                        />
+                      ))}
+                      <div className="menu-separator" role="separator" />
+                      <PickerItem
+                        name="New project"
+                        line="Say what it should do, and it's made for you"
+                        icon={<Plus size={14} />}
+                        selected={agent === NEW_PROJECT}
+                        onPick={() => {
+                          choose(NEW_PROJECT);
+                          close();
+                        }}
+                      />
+                      {agent !== NEW_PROJECT && (
+                        <>
+                          <div className="menu-separator" role="separator" />
+                          <button
+                            role="menuitem"
+                            className="menu-item"
+                            onClick={() => {
+                              close();
+                              // Sawyer's are in Settings › AI.
+                              if (agent) props.onOpenProject(agent);
+                              else props.onConnect();
+                            }}
+                          >
+                            <span className="menu-check">
+                              <Settings2 size={14} />
+                            </span>
+                            <span className="menu-label">{agent ? "Project settings" : `${ASSISTANT} settings`}</span>
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </Popover>
+              }
+            >
+              {chat && !on && props.done && (
                 <button
-                  className="icon-button"
-                  title="New chat"
-                  aria-label="New chat"
-                  disabled={!shown.length}
-                  onClick={() => startNew()}
+                  className="button task-head-button"
+                  title={props.done.is ? `Open this chat again: it's back with ${who}` : "Say this chat is finished: it moves to Done"}
+                  onClick={() => props.done?.set(!props.done.is)}
                 >
-                  <SquarePen size={15} />
+                  {props.done.is ? "Reopen" : "Mark as done"}
                 </button>
-                <SidePaneButtons
-                  what="the chat"
-                  closeTip={tip("Close the chat", "toggleChat")}
-                  onFill={props.onFill}
-                  onClose={props.onClose}
-                />
-              </>
-            )}
-          </PaneTitleBar>
+              )}
+              {/* Only an agent works on a task, in a chat that has started. */}
+              {chat && !on && agent && agent !== NEW_PROJECT && <TaskJoin tasks={props.tasks} project={agent} onJoin={joinTask} />}
+              {/* Filling the window, a new chat is the sidebar's "New chat". */}
+              {!main && (
+                <>
+                  <button
+                    className="icon-button"
+                    title="New chat"
+                    aria-label="New chat"
+                    disabled={!shown.length}
+                    onClick={() => startNew()}
+                  >
+                    <SquarePen size={15} />
+                  </button>
+                  <SidePaneButtons
+                    what="the chat"
+                    closeTip={tip("Close the chat", "toggleChat")}
+                    onFill={props.onFill}
+                    onClose={props.onClose}
+                  />
+                </>
+              )}
+            </PaneTitleBar>
+          )}
           {main && props.notices}
-          {on && props.taskTop(on)}
+          {!main && taskTabs}
           <div
             className="chat-scroll"
             ref={scroller}

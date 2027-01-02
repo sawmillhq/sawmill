@@ -235,7 +235,7 @@ flowchart LR
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
 | Opening, creating, joining, moving a workspace | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
 | A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `projects.rs`, `inbox.rs`, `tasks.rs`, `trash.rs` …); registered in `lib.rs`; `AppState` in `commands/mod.rs` |
-| Tasks and their checklists | `crates/docsync/src/tasks.rs`, `crates/docsync/src/todos.rs` (a page's to-do items, counted), `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs` (`make_task`, `finish`), `src/TaskTop.tsx`, `src/TaskStart.tsx`, `src/taskActions.ts` |
+| Tasks and their checklists | `crates/docsync/src/tasks.rs`, `crates/docsync/src/todos.rs` (a page's to-do items, counted), `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs` (`make_task`, `finish`), `src/TaskHead.tsx` (its header, over both panes), `src/TaskTabs.tsx` (its chats and its page), `src/taskPageBeside.ts` (when its page shows beside), `src/taskActions.ts` |
 | An agent's secrets | `crates/docsync/src/secrets.rs`, `src-tauri/src/projects/secrets.rs`, `src/SecretSettings.tsx` |
 | What an agent can do in a workspace | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device), `ai/models.rs` (model and effort) |

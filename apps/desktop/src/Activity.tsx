@@ -23,6 +23,9 @@ export function WhoIcon({ projects, who, size }: { projects: ProjectSummary[]; w
 /** What a row says of its state, for whoever can't see its sign. */
 const STATE = { waiting: "waits for you", working: "at work", stuck: "stuck", finished: "finished", idle: "" } as const;
 
+/** What a state is called, for a line that says it; nothing for one where nothing moves. */
+export const stateWord = (state: ActivityRow["state"]): string => STATE[state];
+
 /** What a row says of where it stands, in a word or a few. */
 export function stateLabel(row: ActivityRow): string {
   if (row.of && row.of.items > 0) return row.of.items === 1 ? "1 in the Inbox" : `${row.of.items} in the Inbox`;

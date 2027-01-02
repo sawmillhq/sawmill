@@ -78,15 +78,16 @@ const OVER_GAP = 48;
 
 /**
  * Where the side pane holding `kind` (none when it's closed) goes: beside
- * the main pane, or over it in a window too narrow for both; and `columns`,
- * the layout's grid and the side pane's widths.
+ * the main pane, or over it in a window too narrow for both (`pageOver`:
+ * whether a page would); and `columns`, the layout's grid and the side
+ * pane's widths.
  */
 export function useSidePaneLayout(
   sidebarWidth: number,
   kind: "page" | "chat" | null,
   chatWidth: number,
   sidePageWidth: number,
-): { sideOver: boolean; columns: CSSProperties } {
+): { sideOver: boolean; pageOver: boolean; columns: CSSProperties } {
   const lastKind = useRef<"page" | "chat">("chat");
   if (kind) lastKind.current = kind;
   const chatOver = useLiesOver(sidebarWidth, CHAT_WIDTH.min);
@@ -107,7 +108,7 @@ export function useSidePaneLayout(
     "--side-page-width": sideWidth(sidePageWidth, SIDE_PAGE_WIDTH.min),
     gridTemplateColumns: `${sidebarWidth}px 1fr ${sideColumn}`,
   } as CSSProperties;
-  return { sideOver, columns };
+  return { sideOver, pageOver, columns };
 }
 
 /** Whether the window is too narrow for a side pane at least `sideMin` wide beside the main one (panes.ts). */

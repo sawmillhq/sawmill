@@ -16,7 +16,7 @@ import type { useSidePage } from "./sidePane.ts";
 /** What a chat starts with: who it's with, and an existing chat, a draft or a question to ask. */
 export type ChatWith = { agent: string | null; chat?: string; draft?: string; ask?: string; task?: string };
 
-/** What shows the conversation `chat`; its task at once too, so the task's top stays as one of its conversations gives way to another. */
+/** What shows the conversation `chat`; its task at once too, so the task's header stays as one of its conversations gives way to another. */
 export const withChat = ({ id, agent, task }: Pick<ChatSummary, "id" | "agent" | "task">): ChatWith => ({
   agent,
   chat: id,
@@ -139,7 +139,7 @@ export function mainMoves(
       setChatOpened((n) => n + 1);
     });
 
-  // A task's page filling the main pane, under its top, in place of a
+  // A task's page filling the main pane, under its header, in place of a
   // conversation: from "Fill the window" on its page beside one, and for a
   // task without a conversation on this device.
   const showTask = (task: string) =>

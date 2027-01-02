@@ -351,7 +351,9 @@ What keeps them apart:
   Library, "Ask" opens the conversation there.
 - **The side pane stays while the sidebar is walked.** In Work the
   document stays open from one conversation or Inbox item to the next. In
-  Library the conversation stays from one page to the next.
+  Library the conversation stays from one page to the next. A task's own
+  page is the exception: it follows its task, and leaves with it
+  ([tasks-design.md](tasks-design.md#the-task)).
 - **Each mode remembers where it was:** what its two panes held and how
   wide they were. Switching back to Work shows the Inbox with the script
   beside it, as it was left.

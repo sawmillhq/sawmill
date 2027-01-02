@@ -28,11 +28,11 @@ import { useInboxAnswers } from "./inboxAnswers.ts";
 import { InboxView } from "./InboxView.tsx";
 import { useNewTabMenu } from "./NewTabMenu.tsx";
 import { log } from "./devlog.ts";
-import { type ChatWith, mainMoves, useMainPlace, withChat } from "./mainPlace.ts";
+import { mainMoves, useMainPlace, withChat } from "./mainPlace.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { usePageDisplay } from "./pageDisplay.ts";
 import { NoPage, PageView, type PageViewHandle } from "./PageView.tsx";
-import { WORK_HOST, chatKey, pageHost } from "./panes.ts";
+import { chatKey, pageHost } from "./panes.ts";
 import { linkTarget } from "./links.ts";
 import { type Mode, chatOnReturn, modeOf, pageGoes, useLeft, useSidebarMode } from "./modes.ts";
 import { pageBeside, trail } from "./pageTree.ts";
@@ -48,8 +48,9 @@ import { useSidePage } from "./sidePane.ts";
 import { runQuestion, useSchedules } from "./schedules.ts";
 import { useBadge, useSaveOnLeave, useShownPages } from "./windowEffects.ts";
 import { finishTask, reopenTask, startSkill } from "./taskActions.ts";
-import { TaskTop } from "./TaskTop.tsx";
-import { TaskStart } from "./TaskStart.tsx";
+import { TaskHead } from "./TaskHead.tsx";
+import { TABS, TaskTabs } from "./TaskTabs.tsx";
+import { useTaskPageBeside } from "./taskPageBeside.ts";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { WorkspaceContext } from "./workspace.ts";
@@ -109,6 +110,12 @@ export function WorkspaceView({
   const mainPlace = useMainPlace();
   const { main, setMain, selected, selectedPage, openProject, reveal, chatNow, chatMain, chatUsed, chatPane, chatOpened } = mainPlace;
   const { chatWith, setChatWith, clearChatWith, showingChat, setShowingChat } = mainPlace;
+  // The task the conversation showing works on, as the conversation says.
+  const [chatTask, setChatTask] = useState<string | null>(null);
+  const onShowing = useCallback((chat: string | null, task: string | null) => {
+    setShowingChat(chat);
+    setChatTask(task);
+  }, [setShowingChat]);
   // What the selected tab showed when the workspace was left, which it opens on.
   const [start] = useState(() => startPlace(current.path, startMode));
   // The folders whose pages are hidden in Library.
@@ -292,9 +299,10 @@ export function WorkspaceView({
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
   // "Run" on a skill: a task for it, and a new chat with its agent on it,
-  // asked to do the skill, filling the window.
+  // asked to do the skill, filling the window. The task is listed first, so
+  // its header and its page are there with the chat.
   const runSkill = (project: string, skill: PageSummary) =>
-    startSkill(here, project, skill, (task) => void fillChat(false, { agent: project, ask: runQuestion(skill.title), task }), setError);
+    startSkill(here, project, skill, (task) => void reloadHere().then(() => fillChat(false, { agent: project, ask: runQuestion(skill.title), task })), setError);
   const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({
     workspace: current,
     pages: shownPages,
@@ -326,7 +334,7 @@ export function WorkspaceView({
    */
   const openRow = (row: string) => void reloadHere().then(() => select(row));
   // "Fill the window" on the side pane's page. A task's stays in Work: it
-  // takes the conversation's place, under the task's top (tasks-design.md, "The task").
+  // takes the conversation's place, under the task's header (tasks-design.md, "The task").
   const fillSide = (id: string) => (shownTasks.some((t) => t.id === id) ? void showTask(id) : openRow(id));
   // The first page is on screen (or there's none to show): the first syncs
   // wait for that, so they don't hold up reading the page.
@@ -531,35 +539,42 @@ export function WorkspaceView({
   const taskInView = shownTask?.id ?? (chatInView ? activityRows.find((r) => r.of?.chats.some((c) => c.id === chatInView))?.of?.task.id : undefined);
   const finishedInView = activityRows.find((r) => r.state === "finished" && (r.of ? r.of.task.id === taskInView : r.id === chatInView));
   useEffect(() => seenChats.see(finishedInView, here), [finishedInView, here]);
-  // A task's page beside follows the task: another task in view shows its own there (tasks-design.md, "The task").
-  const besideTask = mode === "work" && shownTasks.some((t) => t.id === side.held) ? side.held : null;
-  useEffect(() => {
-    if (besideTask && taskInView && taskInView !== besideTask) side.put("work", { host: WORK_HOST, page: taskInView });
-  }, [besideTask, taskInView]);
   // The conversation showing, when it's one of no task whose answer ended: it's marked done, or opened again, from its title bar.
   const looseShowing = activityRows.find((r) => r.id === showingChat && !r.of && !r.task && (r.state === "idle" || r.state === "finished"));
-  const { sideOver, columns } = useSidePaneLayout(
+  const { sideOver, pageOver, columns } = useSidePaneLayout(
     sidebar.hidden ? 0 : sidebar.width,
     sideKind,
     chatWidth.width,
     sidePageWidth.width,
   );
-
-  // A task's top, over its conversation `chat` (null: a new one), or over its page filling the pane (`own`).
-  const taskTop = (id: string, chat: string | null, own = false) => {
+  // The task in view. The conversation says which it works on: a new one isn't listed yet.
+  // It counts under a page that lies over it in the side pane too.
+  const chatThere = chatMain || chatNow === "side";
+  const listedChat = shownChats.find((c) => c.id === showingChat);
+  const taskAt = shownTask?.id ?? (chatThere ? (chatTask ?? listedChat?.task ?? undefined) : undefined);
+  const chatLoose = !chatTask && (showingChat ? !!listedChat && !listedChat.task : true);
+  // Its page beside its conversations, by itself where the window has room for both.
+  const taskBeside = useTaskPageBeside(side, {
+    work: mode === "work",
+    tasks: shownTasks,
+    task: taskAt,
+    room: chatMain && !pageOver,
+    other: mode === "work" && !taskAt && (!chatThere || chatLoose),
+    fill: (task) => void showTask(task),
+  });
+  // The task whose header is over Work's main pane and the page beside it: the one its conversation works on, or whose page fills the pane.
+  const headTask = mode !== "work" ? undefined : shownTask ? (unsettled ? undefined : shownTask) : chatMain ? shownTasks.find((t) => t.id === chatTask) : undefined;
+  // Over both panes, side by side: the side pane starts under it.
+  const headSpans = !!headTask && !sideOver && !!side.id;
+  // Under a task's header or over its conversation beside a page: its chats (`chat` shows, null: a new one) and its page (`own`: that shows).
+  const taskTabs = (id: string, chat: string | null, own = false) => {
     const task = shownTasks.find((t) => t.id === id);
     return task && (
-      <TaskTop key={id} {...onTask} task={task} own={own} chat={chat} row={activityRows.find((r) => r.of?.task.id === id)}
-        chats={taskChats(id, shownChats, activityRows)} items={shownItems.filter((i) => i.task === id)}
-        pageBeside={side.shown === id} onPage={() => (side.shown === id ? side.close() : side.put("work", { host: WORK_HOST, page: id }))}
-        onDeleteChat={(row) => void deleteChat(row)}
-        onOpenItem={openItem} onChanged={reloadCurrent} />
+      // Under a header that is over both panes, the side pane has "Page" over it, whichever page it holds.
+      <TaskTabs key={id} chats={taskChats(id, shownChats, activityRows)} chat={chat} own={own} pageBeside={headSpans && !!side.shown}
+        max={own || chatMain ? TABS : 2} onOpenChat={openChat}
+        onNewChat={() => void fillChat(false, { agent: task.project, task: id })} onPage={() => taskBeside.page(id)} />
     );
-  };
-  // What a task's top and what's under it share; a conversation on one fills the window.
-  const onTask = {
-    projects: shownProjects, onOpenChat: openChat, onError: setError,
-    onNewChat: (start: ChatWith) => void fillChat(false, start),
   };
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
@@ -591,7 +606,7 @@ export function WorkspaceView({
       <PageRowsContext.Provider value={{ actions: pageActions, projectActions: projectMenus, workspace: current, pages: shownPages, projects: shownProjects, folders: shownFolders, openInNewTab, newPageIn: (agent, page) => void newSkill(agent, page) }}>
       <div
         inert={adding}
-        className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
+        className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "") + (headSpans ? " task-spans" : "")}
         style={columns}
       >
         <Sidebar
@@ -643,31 +658,34 @@ export function WorkspaceView({
           newNotes={newNotes?.version ?? null}
           onShowWhatsNew={showWhatsNew}
         />
+        <div className={"main-top" + (headSpans ? " spans" : "")}>
+          {tabBar}
+          {headTask && (
+            <TaskHead key={headTask.id} task={headTask} projects={shownProjects} row={activityRows.find((r) => r.of?.task.id === headTask.id)}
+              chats={taskChats(headTask.id, shownChats, activityRows)} chat={chatMain ? showingChat : null}
+              items={shownItems.filter((i) => i.task === headTask.id)} onDeleteChat={(row) => void deleteChat(row)}
+              onOpenItem={openItem} onChanged={reloadCurrent} onError={setError} />
+          )}
+        </div>
         {!chatMain && (
           <main className="main">
-            {tabBar}
-            {main?.kind !== "new" && (
+            {shownTask ? !unsettled && taskTabs(shownTask.id, null, true) : main?.kind !== "new" && (
               <PageTitleBar
                 workspace={current}
                 trail={selectedPage ? trail(shownPages, selectedPage) : []}
                 project={openSkill?.project ? shownProjects.find((p) => p.id === openSkill.project) : undefined}
                 onProject={(id) => void selectProject(id)}
                 draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
-                // While the conversation isn't in sight: put away, or under a page in the side pane. A task has its own.
-                ask={sideKind === "chat" || shownTask ? undefined : <AskButton onOpen={showChat} />}
+                // While the conversation isn't in sight: put away, or under a page in the side pane.
+                ask={sideKind === "chat" ? undefined : <AskButton onOpen={showChat} />}
                 onSelect={(id) => id !== selectedPage && void select(id)}
-                display={shownTask ? undefined : openDisplay}
+                display={openDisplay}
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
-                // None for a task yet: what's done to a page (favorites, duplicating, moving) isn't for one.
-                menu={shownTask ? undefined : openPageSummary ? <WorkspacePageMenu page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
+                menu={openPageSummary ? <WorkspacePageMenu page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
                   : openProjectSummary && <WorkspaceProjectMenu project={openProjectSummary} rename={() => projectPage.current?.rename()} />}
               />
             )}
             {notices}
-            {shownTask && !unsettled && taskTop(shownTask.id, null, true)}
-            {shownTask && !unsettled && !!listedChats && !taskChats(shownTask.id, shownChats, activityRows).length && (
-              <TaskStart task={shownTask} projects={shownProjects} onNewChat={onTask.onNewChat} />
-            )}
             <div className="main-scroll">
               {main?.kind === "new" ? (
                 <NewTabSearch key={tabs.strip.at} workspace={searched} onAction={(action) => runSearch(action, true)} />
@@ -748,6 +766,7 @@ export function WorkspaceView({
                   onPeekPage={side.open}
                   reader={reader}
                   linkable={linkable}
+                  bare={!!shownTask}
                 />
               ) : (
                 listed && <NoPage hasPages={shownPages.length > 0} onNew={() => void create(null)} />
@@ -771,7 +790,8 @@ export function WorkspaceView({
             onError={setError}
             onOpenPage={side.open}
             onFill={() => fillSide(side.id!)}
-            onClose={side.close}
+            onClose={taskBeside.close}
+            inTask={headSpans ? { own: side.id === headTask!.id, onOwn: () => taskBeside.page(headTask!.id) } : undefined}
           />
         )}
         {files.project && !side.id && (
@@ -794,7 +814,6 @@ export function WorkspaceView({
             hidden={sideKind !== "chat" && !chatMain}
             opened={chatOpened}
             place={chatPane}
-            tabs={chatMain ? tabBar : undefined}
             notices={chatMain ? notices : undefined}
             onFill={() => void fillChat(true)}
             width={chatWidth.width}
@@ -812,8 +831,8 @@ export function WorkspaceView({
             onClose={() => chatPlace.set("off")}
             startWith={chatWith}
             onStarted={clearChatWith}
-            onShowing={setShowingChat}
-            taskTop={(task) => taskTop(task, showingChat)}
+            onShowing={onShowing}
+            taskTabs={(task) => taskTabs(task, showingChat)}
             tasks={shownTasks}
             done={looseShowing ? { is: looseShowing.done != null, set: (done) => void setChatDone(looseShowing.id, done) } : null}
             onJoined={() => {

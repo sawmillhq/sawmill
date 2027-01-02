@@ -71,6 +71,11 @@
   text-align: center;
 }
 
+/* A task's page: its name is in the task's header (TaskHead.tsx). */
+.page-bare > :is(.page-icon-bar, .page-header) {
+  display: none;
+}
+
 .page-icon-bar {
   position: relative;
   margin-bottom: 8px;

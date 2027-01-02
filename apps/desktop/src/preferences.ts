@@ -28,6 +28,9 @@ export const favoritesOpen = devicePref("favoritesOpen", onOff("on"), () => {});
 /** Whether Work's list of favorites (skills and their pages) is open. */
 export const workFavoritesOpen = devicePref("workFavoritesOpen", onOff("on"), () => {});
 
+/** Whether a task's page shows beside its conversation by itself; "off" once the person put it away (taskPageBeside.ts). */
+export const taskPage = devicePref("taskPage", onOff("on"), () => {});
+
 /** Where the conversation shows: filling the main pane, beside it, or put away (panes.ts). */
 export const chatPlace = devicePref<ChatPlace>("chat", chatPlaceOf, () => {});
 
