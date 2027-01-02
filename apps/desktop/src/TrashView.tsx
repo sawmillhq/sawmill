@@ -12,7 +12,7 @@ import { PageIcon } from "./IconPicker.tsx";
 import { matches, trashLine } from "./trash.ts";
 import { Waiting } from "./Waiting.tsx";
 
-const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, agent: Bot, folder: Folder, chat: MessageSquare };
+const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, project: Bot, folder: Folder, chat: MessageSquare };
 
 export function TrashView({
   workspace,

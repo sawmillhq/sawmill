@@ -17,7 +17,7 @@ export function whereItWas(item: TrashItem): string | null {
   if (item.kind === "chat") return parent === null ? "Chat" : `Chat with ${parent}`;
   if (item.kind === "skill") return parent === null ? "Skill" : `Skill of ${parent}`;
   if (item.kind === "table") return "Database";
-  if (item.kind === "agent") return "Project";
+  if (item.kind === "project") return "Project";
   if (item.kind === "folder") return "Folder";
   return parent === null ? null : `In ${parent}`;
 }

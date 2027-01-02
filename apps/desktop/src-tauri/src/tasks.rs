@@ -67,14 +67,14 @@ impl From<Task> for TaskSummary {
     }
 }
 
-/// The task for skill `skill` of the project `agent`, started now, in that
+/// The task for skill `skill` of `project`, started now, in that
 /// project: its id. The skill says what to do; the task has no checklist
 /// until someone gives it one.
-pub fn start(ws: &Workspace, agent: &str, skill: &str, title: &str, by: &By) -> CmdResult<String> {
-    ws.read_skill(agent, skill)
+pub fn start(ws: &Workspace, project: &str, skill: &str, title: &str, by: &By) -> CmdResult<String> {
+    ws.read_skill(project, skill)
         .map_err(|_| "This skill isn't its project's any more.")?;
     let task = ws
-        .create_task(title, Some(by), Some(agent), &[], now_secs())
+        .create_task(title, Some(by), Some(project), &[], now_secs())
         .map_err(|e| e.to_string())?;
     Ok(task.id)
 }
@@ -84,11 +84,11 @@ pub fn exists(ws: &Workspace, task: &str) -> bool {
     ws.read_task(task).is_ok()
 }
 
-/// Whether `task` is one a conversation of the project `agent` can work
-/// on: a task of that project. A task never moves to another.
-pub fn in_project(ws: &Workspace, task: &str, agent: &str) -> bool {
+/// Whether `task` is one a conversation of `project` can work on: a task
+/// of that project. A task never moves to another.
+pub fn in_project(ws: &Workspace, task: &str, project: &str) -> bool {
     ws.read_task(task)
-        .is_ok_and(|task| task.project.as_deref() == Some(agent))
+        .is_ok_and(|task| task.project.as_deref() == Some(project))
 }
 
 /// A conversation on task `task` starts or goes on: a task that was done
@@ -261,13 +261,13 @@ pub async fn task_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdRes
     .await
 }
 
-/// Start skill `skill` of `agent` as the task `title`: by the person, or by
+/// Start skill `skill` of `project` as the task `title`: by the person, or by
 /// its schedule. Its conversation goes on the task this gives.
 #[tauri::command]
 pub async fn task_start(
     state: State<'_, AppState>,
     workspace: PathBuf,
-    agent: String,
+    project: String,
     skill: String,
     title: String,
     scheduled: bool,
@@ -279,10 +279,10 @@ pub async fn task_start(
                 Some(person) => By::Person(person),
                 None => By::Schedule(skill.clone()),
             };
-            let task = start(&Workspace::new(engine.root()), &agent, &skill, &title, &by)?;
+            let task = start(&Workspace::new(engine.root()), &project, &skill, &title, &by)?;
             devlog::debug(
                 "tasks",
-                format!("Started skill {skill} of agent {agent} as task {task}"),
+                format!("Started skill {skill} of project {project} as task {task}"),
             );
             Ok(task)
         })

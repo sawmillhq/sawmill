@@ -16,7 +16,7 @@ export function childrenOf(pages: PageSummary[]): Children {
 }
 
 /** Whether a page is in Library's tree: not a row, a task, or an agent's skill or a page under one. */
-const inLibrary = (page: PageSummary) => page.kind !== "row" && page.kind !== "task" && !page.agent;
+const inLibrary = (page: PageSummary) => page.kind !== "row" && page.kind !== "task" && !page.project;
 
 /**
  * The page before (-1) or after (1) `selected` in Library's tree, as
@@ -75,7 +75,7 @@ export function ancestry(pages: PageSummary[], id: string, projects: ProjectSumm
     titles.unshift(page.title || "Untitled");
     current = page.parent;
   }
-  const agent = projects.find((a) => a.id === byId.get(id)?.agent);
+  const agent = projects.find((a) => a.id === byId.get(id)?.project);
   if (agent) titles.unshift(agent.name);
   return titles;
 }

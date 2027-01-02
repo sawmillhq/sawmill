@@ -93,7 +93,7 @@ impl Tools {
             .map_err(text)?
             .is_some_and(|(_, skill)| skill == id)
         {
-            return Err("A skill stays under its agent: it can't be moved among the pages.".into());
+            return Err("A skill stays in its project: it can't be moved among the pages.".into());
         }
         // Left out: where it is. Null or "": the top level.
         let parent: Option<Option<&str>> = match args.get("parent") {

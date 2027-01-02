@@ -48,7 +48,7 @@ export function Favorites({ mode, favorites, selected, onSelect, onRun }: Favori
             const key = page.id;
             const icon = <TreeIcon page={page} hasPages={hasPages} />;
             const title = page.title || "Untitled";
-            const skillOf = page.agent;
+            const skillOf = page.project;
             return (
               <li key={key}>
                 <div className={"tree-row" + (on ? " selected" : "")} onContextMenu={rows.onContextMenu(key)}>

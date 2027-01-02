@@ -37,9 +37,9 @@ export function taskApi(call: Call) {
   return {
     /** Every task, the newest first. */
     list: () => call<TaskSummary[]>("task_list"),
-    /** Start skill `skill` of `agent` as the task `title`, in its project, by the person or by its schedule: the task's id, which its conversation works on. */
-    start: (agent: string, skill: string, title: string, scheduled: boolean) =>
-      call<string>("task_start", { agent, skill, title, scheduled }),
+    /** Start skill `skill` of `project` as the task `title`, in that project, by the person or by its schedule: the task's id, which its conversation works on. */
+    start: (project: string, skill: string, title: string, scheduled: boolean) =>
+      call<string>("task_start", { project, skill, title, scheduled }),
     /** The person changes the task's checklist, or ticks an item. */
     edit: (task: string, change: ChecklistEdit) => call<void>("task_edit", { task, change }),
     /** The person says the task is done: its Inbox items leave the Inbox. */

@@ -222,8 +222,8 @@ fn check_parent(ws: &Workspace, parent: &str) -> CmdResult<()> {
 
 fn page_json(page: &PageSummary) -> Value {
     let mut entry = json!({ "id": page.id, "title": page.title, "kind": page.kind });
-    if let Some(agent) = &page.agent {
-        entry["agent"] = agent.as_str().into();
+    if let Some(project) = &page.project {
+        entry["project"] = project.as_str().into();
     }
     if let Some(icon) = &page.icon {
         entry["icon"] = icon.as_str().into();

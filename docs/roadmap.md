@@ -278,8 +278,8 @@ follows in this order, each useful without the next.
       `project`; tabs saved before are read as they were and written the
       new way. The styles' class names say project too.
 - [ ] **The names inside the code.** (#546) What the app sends the window
-      still names a page's project `agent` in a few places, and many local
-      names and comments say agent for a project.
+      says project (PR #548). Still to do: props, local names and comments
+      that say agent for a project, in the window and the app's Rust.
 - [x] **Snooze.** (#544, PR #545) A row's menu puts a task or a chat away for
       3 hours, until tomorrow or until Monday. It's under "Snoozed" after
       the projects and comes back then, or sooner when it needs you or

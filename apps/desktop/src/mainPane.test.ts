@@ -36,7 +36,7 @@ const page = (id: string, title: string, agent?: string): PageSummary => ({
   title,
   parent: null,
   kind: agent ? "skill" : "page",
-  ...(agent && { agent }),
+  ...(agent && { project: agent }),
   database: null,
   position: null,
   icon: null,
@@ -103,7 +103,7 @@ beforeEach(() => {
           // Under a page of an agent's, it is that agent's too.
           const { parent } = args as { parent: string | null };
           const above = lists.pages.find((p) => p.id === parent);
-          lists.pages = [...lists.pages, { ...page("made", "", above?.agent), kind: "page", parent }];
+          lists.pages = [...lists.pages, { ...page("made", "", above?.project), kind: "page", parent }];
           return "made";
         }
         case "project_list":

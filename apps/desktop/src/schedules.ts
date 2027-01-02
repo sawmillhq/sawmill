@@ -113,7 +113,7 @@ export function allSchedules(projects: ProjectSummary[], pages: PageSummary[], n
   const rows: ScheduleRow[] = [];
   for (const agent of projects) {
     for (const schedule of agent.schedules) {
-      const skill = pages.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
+      const skill = pages.find((p) => p.id === schedule.skill && p.kind === "skill" && p.project === agent.id);
       if (skill) rows.push({ agent, skill, schedule, next: nextDue(schedule, now) });
     }
   }
@@ -233,7 +233,7 @@ export function useSchedules(
       for (const workspace of workspaces) {
         for (const agent of projects[workspace.path] ?? []) {
           for (const schedule of agent.schedules) {
-            const skill = pages[workspace.path]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
+            const skill = pages[workspace.path]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.project === agent.id);
             if (!skill || schedule.device !== workspace.deviceId) continue;
             const found = { workspace: workspace.path, agent: agent.id, schedule, title: skill.title };
             mine.push(found);

@@ -28,8 +28,8 @@ pub(super) fn definitions() -> Vec<Value> {
             "description": "Every page in the workspace as a flat list, in sidebar order: its id, \
                             title, icon, parent page (or, at the top level, its folder: see \
                             list_folders) and kind (\"page\", \"database\" for a page that \
-                            shows a database, or \"skill\" for an agent's skill, with that \
-                            agent's id). Rows of databases aren't listed: get them with \
+                            shows a database, or \"skill\" for a project's skill, with that \
+                            project's id). Rows of databases aren't listed: get them with \
                             query_database.",
             "inputSchema": { "type": "object", "properties": {} },
         }),

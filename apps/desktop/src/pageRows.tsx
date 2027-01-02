@@ -110,7 +110,7 @@ export function WorkspacePageMenu({
         remove: () => actions.remove(page.id),
         openInNewTab: inNewTab ? () => shared.openInNewTab({ page: page.id }) : undefined,
         setLocked: lock?.set,
-        newInside: page.agent ? () => shared.newPageIn(page.agent!, page.id) : undefined,
+        newInside: page.project ? () => shared.newPageIn(page.project!, page.id) : undefined,
       }}
       {...rest}
     />

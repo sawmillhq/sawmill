@@ -83,8 +83,8 @@ export interface Database {
   rows: Row[];
   /** The databases its relation columns link to, by id. */
   related: Record<string, Related>;
-  /** The agent whose own table this is: only then do its select columns have finished choices. */
-  agent: string | null;
+  /** The project whose own table this is: only then do its select columns have finished choices. */
+  project: string | null;
   /** The database's folder on disk. */
   path: string;
 }

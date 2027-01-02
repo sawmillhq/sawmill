@@ -109,10 +109,10 @@ export function PageMenu({
   const [choosing, setChoosing] = useState<keyof typeof MOVES | null>(null);
   const title = page.title || "Untitled";
   // A page of a project's goes to Library, or to another project or page of one; a page of Library's (no database, no row) to a project.
-  const toLibrary = !!page.agent;
+  const toLibrary = !!page.project;
   const toProject = toLibrary || page.kind === "page";
   // A page of Library's, in a workspace with more than one folder.
-  const toFolder = !page.agent && (page.kind === "page" || page.kind === "database") && folders.length > 1;
+  const toFolder = !page.project && (page.kind === "page" || page.kind === "database") && folders.length > 1;
   // The first item shown takes the keyboard, whichever it is.
   let shownYet = false;
   const item = (icon: ReactNode, label: string, act: () => void, options: { danger?: boolean } = {}) => {

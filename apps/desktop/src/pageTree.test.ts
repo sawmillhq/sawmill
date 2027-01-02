@@ -19,7 +19,7 @@ test("display order is depth first, like the sidebar", () => {
 });
 
 test("the page before or after goes through that order, leaving out rows and an agent's pages", () => {
-  const more = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null, icon: null }, { ...pages[1], id: "s", agent: "coach" }];
+  const more = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null, icon: null }, { ...pages[1], id: "s", project: "coach" }];
   expect(pageBeside(more, "a1", 1)).toBe("a1x");
   expect(pageBeside(more, "a", -1)).toBe("a");
   expect(pageBeside(more, "b", 1)).toBe("b");

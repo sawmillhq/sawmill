@@ -4,10 +4,10 @@
 import type { ProjectSummary, PageSummary } from "./api.ts";
 
 /**
- * A text of the workspace that links and is linked to: a page (an agent's
- * skill, and a page under one, are pages too), or an agent's notes.
+ * A text of the workspace that links and is linked to: a page (a project's
+ * skill, and a page under one, are pages too), or a project's notes.
  */
-export type LinkedText = { page: string } | { agent: string };
+export type LinkedText = { page: string } | { project: string };
 
 /**
  * The address that the text of `from` links to `to` by: the way from its
@@ -17,8 +17,8 @@ export type LinkedText = { page: string } | { agent: string };
  */
 export function hrefTo(to: LinkedText, from: LinkedText): string {
   if ("page" in to && "page" in from) return `../${to.page}/page.md`;
-  const folder = "page" in from ? ["pages", from.page] : ["projects", from.agent];
-  const file = "page" in to ? ["pages", to.page, "page.md"] : ["projects", to.agent, "notes.md"];
+  const folder = "page" in from ? ["pages", from.page] : ["projects", from.project];
+  const file = "page" in to ? ["pages", to.page, "page.md"] : ["projects", to.project, "notes.md"];
   return "../".repeat(folder.length) + file.join("/");
 }
 
