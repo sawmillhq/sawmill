@@ -1,23 +1,24 @@
-//! Putting a conversation on a task afterwards: one of the workspace's tasks
-//! and its step, or a new task made from the conversation
-//! (`docs/tasks-design.md`, "When there is a task": "Make it a task").
+//! Putting a conversation on a task afterwards: one of its project's tasks,
+//! or a new task made from the conversation (`docs/tasks-design.md`, "When
+//! there is a task": "Make it a task").
 
 use std::path::PathBuf;
 
 use docsync::Workspace;
-use docsync::tasks::{By, NewStep};
+use docsync::tasks::By;
 use tauri::State;
 
 use super::{Chat, check_id};
 use crate::commands::{AppState, CmdResult};
 use crate::mcp::NEW_AGENT;
-use crate::tasks::{self, OnTask};
+use crate::tasks;
 use crate::util::now_secs;
 
-/// Put chat `id` on `on`, or on a new task named after it when `on` is
-/// None; what it's on comes back. Only a chat with an agent works on a
-/// task, as one that's asked does, and a done step it joins is open again.
-pub(crate) fn join(ws: &Workspace, id: &str, on: Option<OnTask>, by: Option<By>) -> CmdResult<OnTask> {
+/// Put chat `id` on task `on`, or on a new task named after it when `on` is
+/// None; the task's id comes back. Only a chat in a project works on a
+/// task, and only on one of that project: a task never moves to another.
+/// A done task it joins is open again.
+pub(crate) fn join(ws: &Workspace, id: &str, on: Option<String>, by: Option<By>) -> CmdResult<String> {
     let root = ws.root();
     let chat = Chat::load(root, id);
     let agent = match chat.agent.as_deref() {
@@ -26,25 +27,17 @@ pub(crate) fn join(ws: &Workspace, id: &str, on: Option<OnTask>, by: Option<By>)
         Some(agent) => agent.to_string(),
     };
     let on = match on {
-        Some(on) if tasks::exists(ws, &on) => on,
+        Some(on) if tasks::in_project(ws, &on, &agent) => on,
+        Some(on) if tasks::exists(ws, &on) => return Err("This task is in another project.".into()),
         Some(_) => return Err("This task isn't in the workspace any more.".into()),
         None => {
             let title = chat.name().unwrap_or_default();
-            let step = NewStep {
-                title: title.clone(),
-                agent: Some(agent),
-                skill: None,
-            };
-            let task = ws
-                .create_task(&title, by.as_ref(), &[step], now_secs())
-                .map_err(|e| e.to_string())?;
-            OnTask {
-                step: task.steps[0].id.clone(),
-                task: task.id,
-            }
+            ws.create_task(&title, by.as_ref(), Some(&agent), &[], now_secs())
+                .map_err(|e| e.to_string())?
+                .id
         }
     };
-    tasks::reopen(ws, &on);
+    tasks::carry_on(ws, &on);
     // Whether it's done is the task's to say from now on.
     Chat::change(root, id, |chat| {
         chat.task = Some(on.clone());
@@ -60,8 +53,8 @@ pub async fn chat_join_task(
     state: State<'_, AppState>,
     workspace: PathBuf,
     chat: String,
-    on: Option<OnTask>,
-) -> CmdResult<OnTask> {
+    on: Option<String>,
+) -> CmdResult<String> {
     check_id(&chat)?;
     state
         .change(&workspace, "chat_join_task", move |engine| {

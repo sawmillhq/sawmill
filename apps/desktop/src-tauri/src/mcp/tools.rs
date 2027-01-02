@@ -4,8 +4,8 @@
 //! files to pages (`files.rs`), changing columns (`columns.rs`) and views
 //! (`views.rs`). A
 //! server started for an agent also has the tools to change that agent
-//! itself (`itself.rs`), for its Inbox items (`inbox.rs`) and to finish its
-//! step of a task (`tasks.rs`). What they share
+//! itself (`itself.rs`), for its Inbox items (`inbox.rs`) and for its task:
+//! its checklist, and saying it's done (`tasks.rs`). What they share
 //! is here: the arguments, and finding a page by its id.
 //!
 //! Each change runs in one `SyncEngine::edit`, so it's committed whole, in
@@ -31,7 +31,6 @@ use serde_json::{Value, json};
 
 use crate::commands::{CmdResult, text};
 use crate::page_properties::{self, Kind};
-use crate::tasks::OnTask;
 use crate::tree::PageSummary;
 
 use cells::{cells_for, column_in, column_list, column_named, schema_of};
@@ -45,9 +44,9 @@ pub struct Tools {
     seen: HashMap<String, String>,
     /// Whom it works for: an agent can change itself.
     who: For,
-    /// The task and step its conversation works on: given when it starts,
-    /// or made by its first report.
-    task: Option<OnTask>,
+    /// The task its conversation works on, by id: given when it starts, or
+    /// made by its first report or its plan.
+    task: Option<String>,
     /// What the client calls itself: who changes are by when they work for
     /// no agent.
     client: String,
@@ -79,7 +78,7 @@ impl Tools {
         }
     }
 
-    pub fn work_on(&mut self, task: Option<OnTask>) {
+    pub fn work_on(&mut self, task: Option<String>) {
         self.task = task;
     }
 

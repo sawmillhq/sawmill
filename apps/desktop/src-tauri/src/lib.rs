@@ -294,7 +294,6 @@ pub fn run() {
             inbox::inbox_answer,
             tasks::task_list,
             tasks::task_start,
-            tasks::task_done,
             tasks::task_edit,
             tasks::task_finish,
             tasks::task_reopen,

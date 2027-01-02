@@ -41,7 +41,7 @@ use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Requ
 use crate::commands::{self, AppState, CmdResult, text};
 use crate::inbox;
 use crate::mcp::NEW_AGENT;
-use crate::tasks::{self, OnTask};
+use crate::tasks;
 use crate::tree;
 use crate::util::now_ms;
 
@@ -77,9 +77,13 @@ struct Chat {
     /// question names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     title: Option<String>,
-    /// The task and step it works on (`tasks.rs`), if any.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    task: Option<OnTask>,
+    /// The task it works on (`tasks.rs`), by id, if any.
+    #[serde(
+        default,
+        deserialize_with = "task_id",
+        skip_serializing_if = "Option::is_none"
+    )]
+    task: Option<String>,
     /// The Inbox item of its agent it was started about, by id, if any:
     /// "Chat" on that item opens it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -219,9 +223,8 @@ pub struct ChatSummary {
     model: Option<String>,
     effort: Option<String>,
     fast: Option<bool>,
-    /// The task and step it works on, by id.
+    /// The task it works on, by id.
     task: Option<String>,
-    step: Option<String>,
     /// The Inbox item it was started about, by id.
     item: Option<String>,
     /// The Inbox items reported in it, by id.
@@ -263,8 +266,7 @@ fn list(root: &Path) -> Vec<ChatSummary> {
                     .turns
                     .last()
                     .is_some_and(|turn| turn.problem.is_some() || turn.stopped),
-                task: chat.task.as_ref().map(|on| on.task.clone()),
-                step: chat.task.map(|on| on.step),
+                task: chat.task,
                 item: chat.item,
                 reported: chat.reported,
                 done: chat.done,
@@ -356,7 +358,7 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 /// workspace isn't asked. `sawyer` is what Sawyer may use on this device,
 /// for a chat with Sawyer or one making an agent; an agent's is beside it
 /// in the workspace.
-/// `task`: the task and step a new chat works on; one that has started
+/// `task`: the task a new chat works on; one that has started
 /// keeps its own, or the one its first report made.
 // Each is something else the question needs.
 #[allow(clippy::too_many_arguments)]
@@ -365,7 +367,7 @@ pub(crate) fn ask(
     root: &Path,
     chat_id: &str,
     agent: Option<&str>,
-    task: Option<OnTask>,
+    task: Option<String>,
     sawyer: Option<OnDevice>,
     question: String,
     with: With,
@@ -388,14 +390,10 @@ pub(crate) fn ask(
     {
         on = None;
     }
-    // A new conversation on a step that was done opens it again, and one
-    // that goes on in a task that was done opens that again.
+    // A conversation that starts or goes on in a task that was done opens
+    // it again.
     if let Some(on) = &on {
-        if chat.turns.is_empty() {
-            tasks::reopen(&ws, on);
-        } else {
-            tasks::carry_on(&ws, on);
-        }
+        tasks::carry_on(&ws, on);
     }
     // Asked in again, a conversation that was done isn't any more.
     if chat.done.is_some()
@@ -639,13 +637,20 @@ fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read
     }
 }
 
-/// The task and step a report went to, or a plan made, from what
-/// `report` or `plan` answered.
-fn reported_in(result: &str) -> Option<OnTask> {
+/// The task a report went to, or a plan made, from what `report` or
+/// `plan` answered.
+fn reported_in(result: &str) -> Option<String> {
     let result: serde_json::Value = serde_json::from_str(result).ok()?;
-    Some(OnTask {
-        task: result["task"].as_str()?.to_string(),
-        step: result["step"].as_str()?.to_string(),
+    Some(result["task"].as_str()?.to_string())
+}
+
+/// A chat's task as it's kept: its id. One kept while tasks had steps named
+/// its step too (`{"task", "step"}`), which is left out.
+fn task_id<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    Ok(match Option::<serde_json::Value>::deserialize(from)? {
+        Some(serde_json::Value::String(task)) => Some(task),
+        Some(kept) => kept["task"].as_str().map(String::from),
+        None => None,
     })
 }
 
@@ -728,7 +733,7 @@ pub async fn chat_ask(
     ai: State<'_, AiState>,
     chat: String,
     agent: Option<String>,
-    task: Option<OnTask>,
+    task: Option<String>,
     item: Option<String>,
     question: String,
     page: Option<String>,

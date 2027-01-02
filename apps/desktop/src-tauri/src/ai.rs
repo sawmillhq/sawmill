@@ -103,9 +103,9 @@ pub struct Request {
     /// whoever looks into a run that went wrong. It holds page text, so it
     /// belongs on this device only.
     pub record: Option<PathBuf>,
-    /// With the tools: the task and step the question works on, which its
-    /// reports go to and `finish` finishes (`crate::tasks`).
-    pub task: Option<crate::tasks::OnTask>,
+    /// With the tools: the task the question works on, by id, which its
+    /// reports go to and `finish` says is done (`crate::tasks`).
+    pub task: Option<String>,
     /// The model to answer with, and its effort, by the names the provider
     /// takes for them ([`models`]).
     pub model: models::Asked,

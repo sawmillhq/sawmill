@@ -18,7 +18,6 @@ use crate::ai::models::{self, Choice};
 use crate::ai::{self, AiState, Provider, Stop, Use};
 use crate::chat::{self, Progress, Turn, With};
 use crate::commands::{self, AppState, CmdResult};
-use crate::tasks::OnTask;
 use crate::util::now_secs;
 use crate::{agents, devlog};
 
@@ -45,9 +44,8 @@ pub struct InboxItem {
     /// Seconds since the Unix epoch.
     pub made: i64,
     pub updated: i64,
-    /// The task it came from, and the step, by id.
+    /// The task it came from, by id.
     pub task: Option<String>,
-    pub step: Option<String>,
 }
 
 /// The workspace's open items, the last updated first.
@@ -70,7 +68,6 @@ pub fn list(ws: &Workspace) -> Vec<InboxItem> {
             made: item.made,
             updated: item.updated,
             task: item.task,
-            step: item.step,
         })
         .collect();
     items.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id)));
@@ -265,16 +262,10 @@ pub fn answer_all(ws: &Workspace, agent: &str, given: &[Given]) -> CmdResult<Str
     ))
 }
 
-/// The task and step every one of the `given` items of `agent` came
-/// from; None when they don't share one.
-fn task_of(ws: &Workspace, agent: &str, given: &[Given]) -> Option<OnTask> {
-    let mut tasks = given.iter().map(|one| {
-        let item = ws.read_item(agent, &one.id).ok()?;
-        Some(OnTask {
-            task: item.task?,
-            step: item.step?,
-        })
-    });
+/// The task every one of the `given` items of `agent` came from; None
+/// when they don't share one.
+fn task_of(ws: &Workspace, agent: &str, given: &[Given]) -> Option<String> {
+    let mut tasks = given.iter().map(|one| ws.read_item(agent, &one.id).ok()?.task);
     let first = tasks.next()??;
     tasks.all(|other| other.as_ref() == Some(&first)).then_some(first)
 }
