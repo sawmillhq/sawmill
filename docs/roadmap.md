@@ -279,9 +279,9 @@ follows in this order, each useful without the next.
       new way. The styles' class names say project too.
 - [x] **The names inside the code.** (#546) What the app sends the window
       says project (PR #548), and so do the names and comments of the
-      window (PR #549) and of the app's Rust and the sync crate, with the
-      few messages the AI reads that meant a project. Agent is left for
-      who acts or answers.
+      window (PR #549) and of the app's Rust and the sync crate (PR #553),
+      with the few messages the AI reads that meant a project. Agent is
+      left for who acts or answers.
 - [x] **Snooze.** (#544, PR #545) A row's menu puts a task or a chat away for
       3 hours, until tomorrow or until Monday. It's under "Snoozed" after
       the projects and comes back then, or sooner when it needs you or
