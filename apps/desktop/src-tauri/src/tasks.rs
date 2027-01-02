@@ -8,12 +8,14 @@
 //! so: a person here, which closes its Inbox items, or its agent with
 //! `finish`. Its checklist only says which parts are completed: the person
 //! changes and ticks it here (`ChecklistEdit`), and its agent through the
-//! MCP server (`mcp/tools/tasks.rs`).
+//! MCP server (`mcp/tools/tasks.rs`). The to-do items in its page say so
+//! too, and are counted whenever the tasks are listed (`docsync::todos`):
+//! the checklist becomes those with #551.
 
 use std::path::PathBuf;
 
-use docsync::Workspace;
 use docsync::tasks::{By, Said, Task};
+use docsync::{Workspace, todos};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -35,6 +37,8 @@ pub struct TaskSummary {
     /// until someone did.
     done: Option<i64>,
     checklist: Vec<ItemSummary>,
+    /// The to-do items in its page's text, counted now.
+    todos: TodoCount,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -46,24 +50,35 @@ pub struct ItemSummary {
     done: Option<i64>,
 }
 
-impl From<Task> for TaskSummary {
-    fn from(task: Task) -> Self {
-        TaskSummary {
-            id: task.id,
-            title: task.title,
-            made: task.made,
-            project: task.project,
-            done: task.done.map(|said| said.at),
-            checklist: task
-                .checklist
-                .into_iter()
-                .map(|item| ItemSummary {
-                    id: item.id,
-                    title: item.title,
-                    done: item.done.map(|said| said.at),
-                })
-                .collect(),
-        }
+/// How many to-do items a page has, and how many of them are ticked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TodoCount {
+    ticked: usize,
+    total: usize,
+}
+
+/// `task` as the window lists it, with the to-do items of its page counted.
+fn summary(ws: &Workspace, task: Task) -> TaskSummary {
+    let todos = todos::count(&ws.read_body(&task.id).unwrap_or_default());
+    TaskSummary {
+        todos: TodoCount {
+            ticked: todos.ticked,
+            total: todos.total,
+        },
+        id: task.id,
+        title: task.title,
+        made: task.made,
+        project: task.project,
+        done: task.done.map(|said| said.at),
+        checklist: task
+            .checklist
+            .into_iter()
+            .map(|item| ItemSummary {
+                id: item.id,
+                title: item.title,
+                done: item.done.map(|said| said.at),
+            })
+            .collect(),
     }
 }
 
@@ -251,12 +266,9 @@ pub fn told(ws: &Workspace, task: &str) -> Option<String> {
 pub async fn task_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<TaskSummary>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("task_list", move || {
-        Ok(Workspace::new(&root)
-            .list_tasks()
-            .unwrap_or_default()
-            .into_iter()
-            .map(TaskSummary::from)
-            .collect())
+        let ws = Workspace::new(&root);
+        let tasks = ws.list_tasks().unwrap_or_default();
+        Ok(tasks.into_iter().map(|task| summary(&ws, task)).collect())
     })
     .await
 }
@@ -368,6 +380,33 @@ mod tests {
             )
         );
         assert_eq!(told(&ws, "nothing"), None);
+    }
+
+    #[test]
+    fn a_task_is_listed_with_the_to_dos_of_its_page_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(dir.path());
+        let task = ws.create_task("Ep. 42", None, None, &[], 1).unwrap();
+        let count = |ws: &Workspace| summary(ws, ws.read_task(&task.id).unwrap()).todos;
+        // No page text yet, and then one without to-dos.
+        assert_eq!(count(&ws), TodoCount { ticked: 0, total: 0 });
+        ws.write_body(&task.id, "The hook comes first.\n").unwrap();
+        assert_eq!(count(&ws), TodoCount { ticked: 0, total: 0 });
+
+        ws.write_body(
+            &task.id,
+            "- [x] Script\n- [ ] Rough cut\n  - [x] Cut the pauses\n\nNotes.\n",
+        )
+        .unwrap();
+        assert_eq!(count(&ws), TodoCount { ticked: 2, total: 3 });
+        // Every one ticked: the task is as open as it was.
+        ws.write_body(&task.id, "- [x] Script\n- [x] Rough cut\n")
+            .unwrap();
+        let listed = summary(&ws, ws.read_task(&task.id).unwrap());
+        assert_eq!(
+            (listed.todos, listed.done),
+            (TodoCount { ticked: 2, total: 2 }, None)
+        );
     }
 
     #[test]

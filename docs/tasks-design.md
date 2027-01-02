@@ -10,7 +10,8 @@ project, "Done", and the Inbox by task. The main choices were decided on
 or an agent, and is now a set of chats with a page, in one project.
 **Partly built: the checklist in the page** (#551), decided later on
 2027-01-02. Its page is written by both and shows beside the
-conversation; the rest is in [Order](#order). This note describes it as
+conversation, and its to-do items are counted; the rest is in
+[Order](#order). This note describes it as
 decided; what the app does until then is under
 [Until the checklist is in the page](#until-the-checklist-is-in-the-page).
 What else isn't built says so. It builds on
@@ -183,8 +184,9 @@ and never from what is ticked in its page:
 ### The page
 
 Decided on 2027-01-02 (#551). A task is a page, and the window shows it
-as one. Built so far: the page written by both; not yet its to-do items
-as the checklist, and the count.
+as one. Built so far: the page written by both, and the count of its
+to-do items. The checklist of its own is still there beside it
+([Until the checklist is in the page](#until-the-checklist-is-in-the-page)).
 
 - **Both write in it:** the person with the editor every page has, the
   agent with `update_page`, which merges with what the person is typing.
@@ -197,7 +199,8 @@ as the checklist, and the count.
 - **Progress is counted from the text:** "3 of 7 ticked", every to-do
   item counted, a nested one too. A page without to-do items says
   nothing. The count is never stored, so it is right on every device
-  once the page has synced.
+  once the page has synced. Every to-do item counts, also one in a
+  quote, a callout or a toggle, and not what a code block shows.
 - **The rest of the page is free.** What the next conversation needs,
   where the rough cut is, what this round did: it goes under the to-do
   list, which stays at the top, so it is always in what the agent is
@@ -218,6 +221,10 @@ What the app does today, from #535, and what #551 takes away:
   rename, move up or down, remove.
 - **The agent sets it with `plan`,** which takes the whole list and
   makes a task in a conversation without one, and ticks with `tick`.
+- **Its items count with the page's to-dos:** a task with three items
+  here, one ticked, and two to-dos in its page, one ticked, says "2 of
+  5 ticked". Format 8 moves the items into the page, so the count stays
+  what it was.
 
 Workspace format 8 moves each checklist into its page
 ([The format](#the-format)).
@@ -378,8 +385,8 @@ A task opens the same way from everywhere (the sidebar, the Inbox,
 "Done", search, a link): in the main pane, on one of its conversations,
 with the task at the top. Decided on 2026-12-27 (#505), without steps
 since 2027-01-02 (#535), and with its page beside it since #551. The
-checklist still shows at its top, and the count is the checklist's,
-until the rest of #551.
+checklist still shows at its top, and its items count with the page's
+to-dos, until the rest of #551.
 
 ```text
 | Ep. 42: Git worktrees      [Mark as done] [...] | Ep. 42: Git worktrees   [<>] [x] |
@@ -626,7 +633,7 @@ Each part is useful without the next.
 4. **The checklist in the page** (#551), each part useful without the
    next:
    1. The page written by both, beside the conversation (built).
-   2. Progress counted from the page's to-do items.
+   2. Progress counted from the page's to-do items (built).
    3. Format 8, `make_task`, and the checklist of its own gone with
       `plan` and `tick`.
    4. The email agent's log in each round's task, in place of its table
@@ -653,8 +660,10 @@ Each part is useful without the next.
 - **Ticks on neighbouring lines.** Two devices that each tick an item
   next to the other's, between two syncs, get a conflict block with both
   versions ([sync-design.md](sync-design.md#conflict-rules)), where a
-  checklist's items merged by id. If that happens in use, to-do lines
-  get a merge rule of their own: a tick on either side is kept.
+  checklist's items merged by id. Until someone picks a version, the
+  count has the items of both, as the page shows both. If that happens
+  in use, to-do lines get a merge rule of their own: a tick on either
+  side is kept.
 - **A long page.** An agent is told the first 4,000 characters. That
   holds a round's log; a task of weeks may need its agent to tidy the
   page, or to be told more.

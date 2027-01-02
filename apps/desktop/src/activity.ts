@@ -129,9 +129,16 @@ export const taskDone = (task: TaskSummary) => task.done !== null;
 export const taskChat = (chats: ActivityRow[]): ActivityRow | undefined =>
   chats.find((c) => c.state === "waiting") ?? chats.find((c) => c.state === "working") ?? chats[0];
 
-/** How much of a task's checklist is ticked, for a line about it: "2 of 5 ticked"; null without one. */
-export const ticked = (task: TaskSummary): string | null =>
-  task.checklist.length ? `${task.checklist.filter((item) => item.done !== null).length} of ${task.checklist.length} ticked` : null;
+/**
+ * How far a task is, for a line about it: "2 of 5 ticked", counted from the
+ * to-do items in its page; null when it has none. The items of the
+ * checklist it has beside its page count too, until they move into it (#551).
+ */
+export function ticked(task: TaskSummary): string | null {
+  const total = task.todos.total + task.checklist.length;
+  const done = task.todos.ticked + task.checklist.filter((item) => item.done !== null).length;
+  return total ? `${done} of ${total} ticked` : null;
+}
 
 /**
  * The tasks a conversation in `project` can be added to (TaskJoin.tsx):

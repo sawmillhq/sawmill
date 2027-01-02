@@ -511,12 +511,12 @@ fn normalize(path: &Path) -> PathBuf {
 
 /// Tracks fenced code blocks while going through a page line by line.
 #[derive(Default)]
-struct Fences(Option<(u8, usize)>);
+pub(crate) struct Fences(Option<(u8, usize)>);
 
 impl Fences {
     /// Whether `line` (the next line of the page) is part of a fenced code
     /// block, its fences included.
-    fn code(&mut self, line: &str) -> bool {
+    pub(crate) fn code(&mut self, line: &str) -> bool {
         let trimmed = line.trim_start_matches(' ');
         let indented = line.len() - trimmed.len() >= 4;
         let marker = trimmed.bytes().next().filter(|b| *b == b'`' || *b == b'~');

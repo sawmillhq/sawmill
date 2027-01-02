@@ -26,6 +26,7 @@ const TASK: TaskSummary = {
     { id: "record", title: "Record", done: null },
     { id: "edit", title: "Edit", done: null },
   ],
+  todos: { ticked: 0, total: 0 },
 };
 const projects = [{ id: "video", name: "Video", icon: null }] as ProjectSummary[];
 

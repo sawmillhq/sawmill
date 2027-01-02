@@ -74,6 +74,7 @@ const TASK: TaskSummary = {
     { id: "i1", title: "Triage", done: null },
     { id: "i2", title: "Report", done: null },
   ],
+  todos: { ticked: 0, total: 0 },
 };
 
 const TOP = {

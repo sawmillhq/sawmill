@@ -108,6 +108,7 @@ const task = (id: string, done: number | null = null, project: string | null = "
   project,
   done,
   checklist: [{ id: "s", title: "Triage", done: null }],
+  todos: { ticked: 0, total: 0 },
 });
 const onTask = (c: ChatSummary, failed = false): ChatSummary => ({ ...c, agent: "mail", task: "t", failed });
 const item = { task: "t" } as InboxItem;
@@ -198,8 +199,13 @@ test("a task opens on its conversation that waits for the person, then the one a
   expect([taskChat(chats)?.id, taskChat(chats.slice(0, 2))?.id, taskChat(chats.slice(0, 1))?.id, taskChat([])]).toEqual(["1", "2", "3", undefined]);
 });
 
-test("a task's line says how much of its checklist is ticked, when it has one", () => {
+test("a task's line says how many of its page's to-dos are ticked, when it has some", () => {
+  const none = { ...task("t"), checklist: [] };
+  expect(ticked({ ...none, todos: { ticked: 3, total: 7 } })).toBe("3 of 7 ticked");
+  expect(ticked({ ...none, todos: { ticked: 2, total: 2 } })).toBe("2 of 2 ticked");
+  expect(ticked(none)).toBeNull();
+  // The checklist it still has beside its page counts with them.
   const items = [{ id: "a", title: "Script", done: 3 }, { id: "b", title: "Edit", done: null }];
-  expect(ticked({ ...task("t"), checklist: items })).toBe("1 of 2 ticked");
-  expect(ticked({ ...task("t"), checklist: [] })).toBeNull();
+  expect(ticked({ ...none, checklist: items })).toBe("1 of 2 ticked");
+  expect(ticked({ ...none, checklist: items, todos: { ticked: 3, total: 7 } })).toBe("4 of 9 ticked");
 });
