@@ -1,4 +1,4 @@
-//! An agent's folder as developer mode shows it, on the Files tab of its
+//! A project's folder as developer mode shows it, on the Files tab of its
 //! page (`docs/product-design.md`, "Developer mode"): what's in it, and a
 //! file's text, read only. Its runtime folders (`docsync::scripts`) are
 //! listed but not looked in, and a symlink is neither listed nor followed.
@@ -13,11 +13,11 @@ use tauri::State;
 
 use crate::commands::{self, AppState, CmdResult};
 
-/// A file or folder in the agent's folder.
+/// A file or folder in the project's folder.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
-    /// From the agent's folder, with `/` between the parts.
+    /// From the project's folder, with `/` between the parts.
     pub path: String,
     pub folder: bool,
     /// A folder of installed packages or build output, not looked in.
@@ -43,7 +43,7 @@ pub enum Content {
 
 const GONE: &str = "This project isn't in the workspace any more.";
 
-/// What's in agent `id`'s folder: folders first, then files, each by name,
+/// What's in project `id`'s folder: folders first, then files, each by name,
 /// a folder's content right after it.
 pub fn list(ws: &Workspace, id: &str) -> CmdResult<Vec<Entry>> {
     super::read(ws, id).ok_or(GONE)?;
@@ -87,7 +87,7 @@ fn walk(dir: &Path, prefix: &str, entries: &mut Vec<Entry>) -> std::io::Result<(
     Ok(())
 }
 
-/// Where the file at `path` in agent `id`'s folder is. The path comes from
+/// Where the file at `path` in project `id`'s folder is. The path comes from
 /// the window: it must stay inside the folder, through no symlink, and name
 /// a file.
 fn locate(ws: &Workspace, id: &str, path: &str) -> CmdResult<PathBuf> {
@@ -110,7 +110,7 @@ fn locate(ws: &Workspace, id: &str, path: &str) -> CmdResult<PathBuf> {
     Ok(file)
 }
 
-/// The file at `path` in agent `id`'s folder.
+/// The file at `path` in project `id`'s folder.
 pub fn read(ws: &Workspace, id: &str, path: &str) -> CmdResult<Content> {
     let file = locate(ws, id, path)?;
     let meta = fs::metadata(&file).map_err(|e| e.to_string())?;
@@ -124,7 +124,7 @@ pub fn read(ws: &Workspace, id: &str, path: &str) -> CmdResult<Content> {
     })
 }
 
-/// Copy the file at `path` in agent `id`'s folder to `dest`, where the
+/// Copy the file at `path` in project `id`'s folder to `dest`, where the
 /// person chose to save it (the window's save dialog).
 pub fn save(ws: &Workspace, id: &str, path: &str, dest: &Path) -> CmdResult<()> {
     let file = locate(ws, id, path)?;
@@ -132,32 +132,32 @@ pub fn save(ws: &Workspace, id: &str, path: &str, dest: &Path) -> CmdResult<()> 
     Ok(())
 }
 
-/// What's in agent `id`'s folder, for its files in the side pane.
+/// What's in project `id`'s folder, for its files in the side pane.
 #[tauri::command]
-pub async fn agent_files(
+pub async fn project_files(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
 ) -> CmdResult<Vec<Entry>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_files", move || list(&Workspace::new(&root), &id)).await
+    commands::blocking("project_files", move || list(&Workspace::new(&root), &id)).await
 }
 
-/// One file of agent `id`'s folder, by its path there.
+/// One file of project `id`'s folder, by its path there.
 #[tauri::command]
-pub async fn agent_file(
+pub async fn project_file(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
     path: String,
 ) -> CmdResult<Content> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_file", move || read(&Workspace::new(&root), &id, &path)).await
+    commands::blocking("project_file", move || read(&Workspace::new(&root), &id, &path)).await
 }
 
-/// Save a copy of one file of agent `id`'s folder at `dest`.
+/// Save a copy of one file of project `id`'s folder at `dest`.
 #[tauri::command]
-pub async fn agent_file_save(
+pub async fn project_file_save(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
@@ -165,22 +165,22 @@ pub async fn agent_file_save(
     dest: PathBuf,
 ) -> CmdResult<()> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_file_save", move || {
+    commands::blocking("project_file_save", move || {
         save(&Workspace::new(&root), &id, &path, &dest)
     })
     .await
 }
 
-/// Show one file of agent `id`'s folder in the system's file manager.
+/// Show one file of project `id`'s folder in the system's file manager.
 #[tauri::command]
-pub async fn agent_file_reveal(
+pub async fn project_file_reveal(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
     path: String,
 ) -> CmdResult<()> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_file_reveal", move || {
+    commands::blocking("project_file_reveal", move || {
         let file = locate(&Workspace::new(&root), &id, &path)?;
         tauri_plugin_opener::reveal_item_in_dir(&file).map_err(|e| e.to_string())
     })
@@ -191,7 +191,7 @@ pub async fn agent_file_reveal(
 mod tests {
     use super::*;
 
-    fn agent_with_files() -> (tempfile::TempDir, Workspace, String) {
+    fn project_with_files() -> (tempfile::TempDir, Workspace, String) {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_project("Coach", "").unwrap();
@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn lists_the_folder_without_looking_in_runtime_folders() {
-        let (_dir, ws, id) = agent_with_files();
+        let (_dir, ws, id) = project_with_files();
         let paths: Vec<(String, bool)> = list(&ws, &id)
             .unwrap()
             .into_iter()
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn reads_text_and_says_what_it_cant_show() {
-        let (_dir, ws, id) = agent_with_files();
+        let (_dir, ws, id) = project_with_files();
         assert_eq!(
             read(&ws, &id, "scripts/fetch/main.py").unwrap(),
             Content::Text {
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn saves_a_copy_of_a_file_only_from_the_folder() {
-        let (dir, ws, id) = agent_with_files();
+        let (dir, ws, id) = project_with_files();
         let dest = dir.path().join("copy.py");
         save(&ws, &id, "scripts/fetch/main.py", &dest).unwrap();
         assert_eq!(fs::read_to_string(&dest).unwrap(), "print('hi')\n");
@@ -260,8 +260,8 @@ mod tests {
     }
 
     #[test]
-    fn reads_nothing_outside_the_agents_folder() {
-        let (dir, ws, id) = agent_with_files();
+    fn reads_nothing_outside_the_projects_folder() {
+        let (dir, ws, id) = project_with_files();
         fs::write(dir.path().join("secret.txt"), "no").unwrap();
         for path in [
             "../../secret.txt",

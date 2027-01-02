@@ -27,7 +27,7 @@ pub const TASKS: Builtin = builtin!("tasks");
 /// How an agent changes itself, and follows what its skills link to.
 pub const SKILLS: Builtin = builtin!("skills");
 /// How Sawyer makes a new agent with the person.
-pub const MAKING_AGENTS: Builtin = builtin!("making-agents");
+pub const MAKING_PROJECTS: Builtin = builtin!("making-projects");
 /// How an agent writes and keeps its code: read when it does.
 pub const SCRIPTS: Builtin = builtin!("scripts");
 /// How an agent looks over its own skills, notes and scripts: read when asked.
@@ -40,7 +40,7 @@ const ALL: [Builtin; 8] = [
     INBOX,
     TASKS,
     SKILLS,
-    MAKING_AGENTS,
+    MAKING_PROJECTS,
     SCRIPTS,
     TIDY,
 ];

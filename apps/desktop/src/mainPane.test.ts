@@ -106,11 +106,11 @@ beforeEach(() => {
           lists.pages = [...lists.pages, { ...page("made", "", above?.agent), kind: "page", parent }];
           return "made";
         }
-        case "agent_list":
+        case "project_list":
           return lists.agents;
-        case "agent_read":
+        case "project_read":
           return { ...mail, notes: "" };
-        case "agent_files":
+        case "project_files":
           return [
             { path: "scripts", folder: true, runtime: false, size: 0 },
             { path: "scripts/node_modules", folder: true, runtime: true, size: 0 },
@@ -118,12 +118,12 @@ beforeEach(() => {
             { path: "agent.json", folder: false, runtime: false, size: 40 },
             { path: "notes.md", folder: false, runtime: false, size: 30 },
           ];
-        case "agent_file":
+        case "project_file":
           return { kind: "text", text: `# ${(args as { path: string }).path}\ndef hi():\n    pass\n` };
         case "plugin:dialog|save":
           return "/Downloads/copy.py";
-        case "agent_file_save":
-        case "agent_file_reveal": {
+        case "project_file_save":
+        case "project_file_reveal": {
           const { path, dest } = args as { path: string; dest?: string };
           fileCalls.push([cmd, path, ...(dest ? [dest] : [])]);
           return null;
@@ -556,8 +556,8 @@ it("opens an agent's files beside its page, and the developer panel, in develope
   await click(document.querySelector<HTMLButtonElement>(".files-pane button[aria-label^='Show in']"));
   await vi.waitFor(() =>
     expect(fileCalls).toEqual([
-      ["agent_file_save", "scripts/fetch.py", "/Downloads/copy.py"],
-      ["agent_file_reveal", "scripts/fetch.py"],
+      ["project_file_save", "scripts/fetch.py", "/Downloads/copy.py"],
+      ["project_file_reveal", "scripts/fetch.py"],
     ]),
   );
   // It fills the window, and goes back beside the page.

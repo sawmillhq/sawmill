@@ -279,12 +279,12 @@ pub fn step(
         "move_row" => about_page("Moved the card", &input["row"], true),
         "query_database" => about_database("Read the database".to_string(), &input["database"], false),
         // The agent itself, which has no page to open (yet).
-        "create_agent" => Step {
+        "create_project" => Step {
             what: input["name"].as_str().map(str::to_string),
             changed: true,
             ..only("Made the project")
         },
-        "update_agent" => Step {
+        "update_project" => Step {
             changed: true,
             ..only(match input["name"].as_str() {
                 Some(_) => "Renamed itself",
@@ -759,13 +759,13 @@ mod tests {
 
     #[test]
     fn an_agent_made_and_changed() {
-        let mut workspace = TestWorkspace::working_for(For::NewAgent);
+        let mut workspace = TestWorkspace::working_for(For::NewProject);
         let changed = |what_it_did: &str, what: Option<&str>| Step {
             changed: true,
             ..did(what_it_did, what)
         };
         let (made, _) = workspace.call(
-            "create_agent",
+            "create_project",
             json!({"name": "Script coach", "description": "Helps with scripts."}),
         );
         assert_eq!(made, changed("Made the project", Some("Script coach")));
@@ -812,12 +812,12 @@ mod tests {
             did("Looked up how to write scripts", None)
         );
         assert_eq!(
-            workspace.call("update_agent", json!({"name": "Coach"})).0,
+            workspace.call("update_project", json!({"name": "Coach"})).0,
             changed("Renamed itself", None)
         );
         assert_eq!(
             workspace
-                .call("update_agent", json!({"description": "Coaches."}))
+                .call("update_project", json!({"description": "Coaches."}))
                 .0,
             changed("Changed what it does", None)
         );

@@ -34,7 +34,7 @@ use crate::page_properties::{self, Kind};
 use crate::tree::PageSummary;
 
 use cells::{cells_for, column_in, column_list, column_named, schema_of};
-pub use itself::{For, NEW_AGENT};
+pub use itself::{For, NEW_PROJECT};
 
 pub struct Tools {
     engine: SyncEngine,

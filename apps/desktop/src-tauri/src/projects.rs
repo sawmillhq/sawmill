@@ -1,4 +1,5 @@
-//! The agents of a workspace, as the agent panel shows them and talks to them
+//! The projects of a workspace, as the window lists them and shows their
+//! pages, and who each one's agent is when the AI answers as it
 //! (`docs/agents-design.md`). Their files are the docsync crate's
 //! (`docsync::project`); this is what the window needs of them.
 
@@ -22,30 +23,30 @@ pub mod schedule;
 pub mod secrets;
 pub mod summary;
 
-/// An agent in the sidebar and the panel's picker.
+/// A project in the sidebar and the panel's picker.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct AgentSummary {
+pub struct ProjectSummary {
     pub id: String,
     pub name: String,
     /// One line on what it does.
     pub description: String,
-    /// An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder.
+    /// An emoji, `fluent:<name>`, or `assets/<file>` in the project's folder.
     pub icon: Option<String>,
     /// When its skills start by themselves.
     pub schedules: Vec<schedule::ScheduleInfo>,
 }
 
-/// An agent as its page shows it: who it is and its notes. Its skills are
+/// A project as its page shows it: what it is and its notes. Its skills are
 /// pages (`docsync::skills`), listed with the others.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct AgentDetails {
+pub struct ProjectDetails {
     #[serde(flatten)]
-    pub summary: AgentSummary,
+    pub summary: ProjectSummary,
     /// What people told it about its work, as Markdown.
     pub notes: String,
 }
 
-/// What a person changes on an agent's page. The line on what it does
+/// What a person changes on a project's page. The line on what it does
 /// isn't one: the AI writes it (`summary.rs`).
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -89,71 +90,71 @@ impl TextWrite {
     }
 }
 
-/// The name an agent goes by, also when its manifest has none.
-fn name(agent: &docsync::project::Project) -> String {
-    if agent.name.is_empty() {
+/// The name a project goes by, also when its manifest has none.
+fn name(project: &docsync::project::Project) -> String {
+    if project.name.is_empty() {
         "Untitled project".into()
     } else {
-        agent.name.clone()
+        project.name.clone()
     }
 }
 
-/// The workspace's agents, by name. One whose manifest can't be read is left
+/// The workspace's projects, by name. One whose manifest can't be read is left
 /// out: there's nothing to say about it.
-pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
-    let mut agents: Vec<AgentSummary> = ws
+pub fn list(ws: &Workspace) -> Vec<ProjectSummary> {
+    let mut projects: Vec<ProjectSummary> = ws
         .list_projects()
         .unwrap_or_default()
         .iter()
         .filter_map(|id| ws.read_project(id).ok())
-        .map(|agent| summary(ws, agent))
+        .map(|project| summary(ws, project))
         .collect();
-    agents.sort_by_key(|agent| agent.name.to_lowercase());
-    agents
+    projects.sort_by_key(|project| project.name.to_lowercase());
+    projects
 }
 
-fn summary(ws: &Workspace, agent: docsync::project::Project) -> AgentSummary {
-    let schedules = ws.schedules(&agent.id).unwrap_or_default();
-    AgentSummary {
+fn summary(ws: &Workspace, project: docsync::project::Project) -> ProjectSummary {
+    let schedules = ws.schedules(&project.id).unwrap_or_default();
+    ProjectSummary {
         schedules: schedules.into_iter().map(Into::into).collect(),
-        name: name(&agent),
-        id: agent.id,
-        description: agent.description,
-        icon: agent.icon,
+        name: name(&project),
+        id: project.id,
+        description: project.description,
+        icon: project.icon,
     }
 }
 
-/// The agent `id`, if the workspace has it. The id comes from the window, so it
+/// The project `id`, if the workspace has it. The id comes from the window, so it
 /// must be one of the workspace's before it names a folder.
 pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::project::Project> {
-    if !ws.list_projects().ok()?.iter().any(|agent| agent == id) {
+    if !ws.list_projects().ok()?.iter().any(|project| project == id) {
         return None;
     }
     ws.read_project(id).ok()
 }
 
-/// The agent `id`, for its page; `None` when the workspace has no such agent.
-pub fn details(ws: &Workspace, id: &str) -> Option<AgentDetails> {
-    let agent = read(ws, id)?;
-    Some(AgentDetails {
-        summary: summary(ws, agent),
+/// The project `id`, for its page; `None` when the workspace has no such project.
+pub fn details(ws: &Workspace, id: &str) -> Option<ProjectDetails> {
+    let project = read(ws, id)?;
+    Some(ProjectDetails {
+        summary: summary(ws, project),
         notes: ws.read_notes(id).unwrap_or_default(),
     })
 }
 
-/// Who Sawyer is in a chat that makes a new agent ("New agent" in the
-/// panel's picker). Once it's made, the chat is with the agent.
+/// Who Sawyer is in a chat that makes a new project ("New project" in the
+/// panel's picker). Once it's made, the chat is with its agent.
 pub static MAKING: LazyLock<String> = LazyLock::new(|| {
     format!(
         "You are Sawyer, the built-in assistant in Sawmill, an app where a team keeps its pages and \
          databases. {}\n\n{}\n\n{}",
-        skills::MAKING_AGENTS.instructions(),
+        skills::MAKING_PROJECTS.instructions(),
         skills::WORKING.instructions(),
         skills::listed(&["sawmill/skills", "sawmill/scripts"])
     )
 });
 
-/// Who the agent `id` is, as the AI gets it: its name and what it does,
+/// Who the agent of project `id` is, as the AI gets it: its name and what it does,
 /// its skills and its notes, with the rules every agent answers by, how it
 /// changes itself and how it reports. `None` when the workspace has no such
 /// agent. It changes only when the agent does, so a conversation's prompt
@@ -215,29 +216,29 @@ pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
     Some(text)
 }
 
-/// The agents of the workspace, for the agent panel's picker.
+/// The projects of the workspace, for the sidebar and the panel's picker.
 #[tauri::command]
-pub async fn agent_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<AgentSummary>> {
+pub async fn project_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdResult<Vec<ProjectSummary>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_list", move || Ok(list(&Workspace::new(&root)))).await
+    commands::blocking("project_list", move || Ok(list(&Workspace::new(&root)))).await
 }
 
-/// The agent `id` of the workspace, for its page.
+/// The project `id` of the workspace, for its page.
 #[tauri::command]
-pub async fn agent_read(
+pub async fn project_read(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
-) -> CmdResult<AgentDetails> {
+) -> CmdResult<ProjectDetails> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_read", move || {
+    commands::blocking("project_read", move || {
         details(&Workspace::new(&root), &id)
             .ok_or_else(|| "This project isn't in the workspace any more.".into())
     })
     .await
 }
 
-/// Change agent `id`'s name or icon by hand. A name can't be
+/// Change project `id`'s name or icon by hand. A name can't be
 /// emptied; an empty icon is removed.
 pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdResult<()> {
     read(ws, id).ok_or("This project isn't in the workspace any more.")?;
@@ -255,9 +256,9 @@ pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdRe
         .map_err(text)
 }
 
-/// Change the agent `id`'s name or icon; null removes the icon.
+/// Change the project `id`'s name or icon; null removes the icon.
 #[tauri::command]
-pub async fn agent_set(
+pub async fn project_set(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
@@ -265,17 +266,17 @@ pub async fn agent_set(
     value: Option<String>,
 ) -> CmdResult<()> {
     state
-        .change(&workspace, "agent_set", move |engine| {
+        .change(&workspace, "project_set", move |engine| {
             set(&Workspace::new(engine.root()), &id, field, value.as_deref())?;
-            devlog::debug("app", format!("Agent {id}: changed its {field:?}"));
+            devlog::debug("app", format!("Project {id}: changed its {field:?}"));
             Ok(())
         })
         .await
 }
 
-/// Save agent `id`'s notes, edited by hand from `base`.
+/// Save project `id`'s notes, edited by hand from `base`.
 #[tauri::command]
-pub async fn agent_write_notes(
+pub async fn project_write_notes(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
@@ -283,51 +284,51 @@ pub async fn agent_write_notes(
     body: String,
 ) -> CmdResult<TextWrite> {
     state
-        .change(&workspace, "agent_write_notes", move |engine| {
+        .change(&workspace, "project_write_notes", move |engine| {
             let write = engine.write_project_notes(&id, &base, &body).map_err(text)?;
             devlog::debug(
                 "save",
-                format!("Agent {id}: wrote its notes ({} chars)", body.len()),
+                format!("Project {id}: wrote its notes ({} chars)", body.len()),
             );
             Ok(TextWrite::from(write, &body))
         })
         .await
 }
 
-/// Make a skill for agent `id`, untitled and with no steps yet, as a new
+/// Make a skill for project `id`, untitled and with no steps yet, as a new
 /// page is; returns its id.
 pub fn new_skill(ws: &Workspace, id: &str) -> CmdResult<String> {
     read(ws, id).ok_or("This project isn't in the workspace any more.")?;
     ws.create_skill(id, "", "").map_err(text)
 }
 
-/// A new skill for agent `id` ("New skill" on its page), to be titled
+/// A new skill for project `id` ("New skill" on its page), to be titled
 /// on its page.
 #[tauri::command]
-pub async fn agent_new_skill(
+pub async fn project_new_skill(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
 ) -> CmdResult<String> {
     state
-        .change(&workspace, "agent_new_skill", move |engine| {
+        .change(&workspace, "project_new_skill", move |engine| {
             let skill = new_skill(&Workspace::new(engine.root()), &id)?;
-            devlog::debug("app", format!("Agent {id}: made skill {skill}"));
+            devlog::debug("app", format!("Project {id}: made skill {skill}"));
             Ok(skill)
         })
         .await
 }
 
-/// Delete agent `id`, to the Trash, with its skills, notes, runs, Inbox
+/// Delete project `id`, to the Trash, with its skills, notes, runs, Inbox
 /// items and its own databases.
 #[tauri::command]
-pub async fn agent_delete(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
+pub async fn project_delete(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<()> {
     state
-        .change(&workspace, "agent_delete", move |engine| {
+        .change(&workspace, "project_delete", move |engine| {
             crate::trash::move_to_trash(engine, "Move a project to the Trash", |ws| {
                 ws.delete_project(&id).map_err(text)
             })?;
-            devlog::info("app", format!("Moved agent {id} to the Trash"));
+            devlog::info("app", format!("Moved project {id} to the Trash"));
             Ok(())
         })
         .await
@@ -338,7 +339,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn agents_are_listed_by_name() {
+    fn projects_are_listed_by_name() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         assert!(list(&ws).is_empty());
@@ -401,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn an_agents_page_has_its_notes() {
+    fn a_projects_page_has_its_notes() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_project("", "Helps write video scripts.").unwrap();
@@ -423,7 +424,7 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_is_changed_by_hand() {
+    fn a_project_is_changed_by_hand() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_project("Email", "Does the email").unwrap();
@@ -443,7 +444,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_skill_is_an_untitled_page_of_its_agent() {
+    fn a_new_skill_is_an_untitled_page_of_its_project() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_project("Coach", "").unwrap();

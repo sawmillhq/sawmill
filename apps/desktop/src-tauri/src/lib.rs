@@ -1,7 +1,6 @@
 //! The desktop app's Rust side: opens a workspace with docsync, decides
 //! when to commit and sync, and answers the window's commands.
 
-mod agents;
 mod ai;
 mod chat;
 mod cloud;
@@ -22,6 +21,7 @@ mod page_properties;
 mod pages;
 mod people;
 mod person;
+mod projects;
 mod search;
 mod session;
 mod show;
@@ -112,7 +112,7 @@ pub fn run() {
                 .flatten()
                 .map(|dir| dir.join("dev-sign-in.json"));
             // Agents' secrets too, beside it.
-            agents::secrets::init(
+            projects::secrets::init(
                 &app.config().identifier,
                 dev_file
                     .as_ref()
@@ -270,25 +270,25 @@ pub fn run() {
             ai::device::sawyer_device,
             ai::device::sawyer_set_device,
             chat::chat_delete,
-            agents::agent_list,
-            agents::agent_read,
-            agents::agent_set,
-            agents::agent_new_skill,
-            agents::agent_delete,
-            agents::agent_write_notes,
-            agents::device::agent_device,
-            agents::files::agent_files,
-            agents::files::agent_file,
-            agents::files::agent_file_save,
-            agents::files::agent_file_reveal,
-            agents::device::agent_set_device,
-            agents::secrets::agent_secrets,
-            agents::secrets::agent_add_secret,
-            agents::secrets::agent_set_secret,
-            agents::secrets::agent_remove_secret,
-            agents::schedule::agent_set_schedule,
-            agents::schedule::agent_take_schedule,
-            agents::summary::agent_summarize,
+            projects::project_list,
+            projects::project_read,
+            projects::project_set,
+            projects::project_new_skill,
+            projects::project_delete,
+            projects::project_write_notes,
+            projects::device::project_device,
+            projects::files::project_files,
+            projects::files::project_file,
+            projects::files::project_file_save,
+            projects::files::project_file_reveal,
+            projects::device::project_set_device,
+            projects::secrets::project_secrets,
+            projects::secrets::project_add_secret,
+            projects::secrets::project_set_secret,
+            projects::secrets::project_remove_secret,
+            projects::schedule::project_set_schedule,
+            projects::schedule::project_take_schedule,
+            projects::summary::project_summarize,
             inbox::inbox_list,
             inbox::inbox_done,
             inbox::inbox_answer,

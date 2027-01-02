@@ -5,7 +5,7 @@
 //! never syncs: the questions, the answers and what the AI did for each
 //! (`steps.rs`). The window shows one at a time and lists the earlier ones.
 //! A chat is with Sawyer or with one of the workspace's agents
-//! (`agents.rs`), and several can be answering at once. A chat with an
+//! (`projects.rs`), and several can be answering at once. A chat with an
 //! agent can also change the agent, and one that starts as "New agent"
 //! makes an agent and is with it from then on.
 //! The provider keeps each conversation itself, so a question continues
@@ -34,13 +34,13 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
-use crate::agents;
 use crate::ai::device::{self, OnDevice};
 use crate::ai::models::{self, Asked, Choice};
 use crate::ai::{self, AiState, Conversation, Ended, Event, Provider, Reply, Request, Stop, Use};
 use crate::commands::{self, AppState, CmdResult, text};
 use crate::inbox;
-use crate::mcp::NEW_AGENT;
+use crate::mcp::NEW_PROJECT;
+use crate::projects;
 use crate::tasks;
 use crate::tree;
 use crate::util::now_ms;
@@ -385,7 +385,7 @@ pub(crate) fn ask(
         (chat.agent, chat.task)
     };
     // Only an agent works on a task, and only on one of the workspace's.
-    if agent.as_deref().is_none_or(|agent| agent == NEW_AGENT)
+    if agent.as_deref().is_none_or(|agent| agent == NEW_PROJECT)
         || on.as_ref().is_some_and(|on| !tasks::exists(&ws, on))
     {
         on = None;
@@ -403,8 +403,8 @@ pub(crate) fn ask(
     }
     // Making an agent is Sawyer's work, with what Sawyer may use.
     let device = match agent.as_deref() {
-        None | Some(NEW_AGENT) => sawyer,
-        Some(agent) => Some(agents::device::on_device(&ws, agent).map_err(text)?),
+        None | Some(NEW_PROJECT) => sawyer,
+        Some(agent) => Some(projects::device::on_device(&ws, agent).map_err(text)?),
     };
     // What the steps show files from.
     let places = device.clone();
@@ -414,8 +414,8 @@ pub(crate) fn ask(
     };
     let instructions = match agent.as_deref() {
         None => with_device(&ai::INSTRUCTIONS).into(),
-        Some(NEW_AGENT) => with_device(&agents::MAKING).into(),
-        Some(agent) => agents::instructions(&ws, agent)
+        Some(NEW_PROJECT) => with_device(&projects::MAKING).into(),
+        Some(agent) => projects::instructions(&ws, agent)
             .ok_or("This project isn't in the workspace any more.")?
             .into(),
     };
@@ -439,7 +439,7 @@ pub(crate) fn ask(
     // An agent's open Inbox items go with the question, not in its
     // instructions, which then stay the same between questions.
     let prompt = match agent.as_deref() {
-        Some(agent) if agent != NEW_AGENT => match inbox::open_items(&ws, agent) {
+        Some(agent) if agent != NEW_PROJECT => match inbox::open_items(&ws, agent) {
             Some(items) => format!("[{items}]\n\n{prompt}"),
             None => prompt,
         },
@@ -531,7 +531,7 @@ pub(crate) fn ask(
             }
             Event::ToolDone { id, failed, result } => {
                 if let Some((name, input)) = calls.remove(&id) {
-                    if name == "create_agent" && !failed {
+                    if name == "create_project" && !failed {
                         made = result_id(&result);
                     }
                     if name == "report" && !failed {
@@ -572,7 +572,7 @@ pub(crate) fn ask(
         Ended::Failed(problem) => turn.problem = Some(problem),
     }
     turn.answered = Some(now_ms());
-    if let (Some(made), Some(NEW_AGENT)) = (&made, agent.as_deref()) {
+    if let (Some(made), Some(NEW_PROJECT)) = (&made, agent.as_deref()) {
         let mut folders = places.map(|device| device.access.folders).unwrap_or_default();
         folders.extend(
             stop.given()
@@ -624,7 +624,7 @@ fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read
         .filter_map(|path| fs::canonicalize(path).ok())
         .collect();
     let ws = Workspace::new(root);
-    let mut access = agents::device::read(&ws, made);
+    let mut access = projects::device::read(&ws, made);
     let mut more = false;
     for folder in folders {
         if read.iter().any(|path| path.starts_with(&folder.path)) {
@@ -632,7 +632,7 @@ fn give_what_it_read(root: &Path, made: &str, folders: Vec<device::Folder>, read
             more = true;
         }
     }
-    if more && let Err(e) = agents::device::set(root, made, access) {
+    if more && let Err(e) = projects::device::set(root, made, access) {
         crate::devlog::warn("agents", format!("Couldn't give the new agent its folders: {e}"));
     }
 }
@@ -654,7 +654,7 @@ fn task_id<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, 
     })
 }
 
-/// The id of what a tool made: the new agent, from what `create_agent`
+/// The id of what a tool made: the new agent, from what `create_project`
 /// answered, or the item `report` made or updated.
 fn result_id(result: &str) -> Option<String> {
     let result: serde_json::Value = serde_json::from_str(result).ok()?;
@@ -885,16 +885,16 @@ pub async fn chat_answer(
 /// good: the answer that allows it, with the folder where it really is.
 fn give_folder(app: &AppHandle, root: &Path, agent: Option<&str>, folder: PathBuf) -> CmdResult<Reply> {
     match agent {
-        None | Some(NEW_AGENT) => device::set_sawyer(
+        None | Some(NEW_PROJECT) => device::set_sawyer(
             app,
             commands::load_settings(app).sawyer.with_folder(folder.clone()),
         )?,
         Some(agent) => {
             let ws = Workspace::new(root);
-            agents::device::set(
+            projects::device::set(
                 root,
                 agent,
-                agents::device::read(&ws, agent).with_folder(folder.clone()),
+                projects::device::read(&ws, agent).with_folder(folder.clone()),
             )?
         }
     };

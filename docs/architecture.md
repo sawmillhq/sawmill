@@ -113,10 +113,10 @@ classDiagram
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
 | Row | a page whose `meta.json` has `row`; like any page, it can hold pages | `page_properties.rs`, `tree.rs`, `RowPages.tsx` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
-| Agent, notes | `projects/<id>/` | `docsync::project`, `agents.rs` |
-| An agent's secrets | their names in `project.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `agents/secrets.rs`, `SecretSettings.tsx` |
+| Agent, notes | `projects/<id>/` | `docsync::project`, `projects.rs` |
+| An agent's secrets | their names in `project.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `projects/secrets.rs`, `SecretSettings.tsx` |
 | Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
-| Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
+| Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `projects.rs` |
 | Task | a page whose `meta.json` has `task`: the project it stays in, its checklist (items keyed by id) and whether someone said it's done; chats and Inbox items name it, and a chat can join one of its project later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskActions.ts`, `activity.ts` |
 | Inbox item, with its conversation | `projects/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `projects/<id>/runs/<run>.json` (format only) | `docsync::project` |
@@ -233,16 +233,16 @@ flowchart LR
 | How git is run | `crates/docsync/src/git/libgit.rs` (and `libgit/`), `apps/desktop/src-tauri/src/git.rs` (the app's, with the sign-in) |
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
 | Opening, creating, joining, moving a workspace | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
-| A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `tasks.rs`, `trash.rs` …); registered in `lib.rs`; `AppState` in `commands/mod.rs` |
+| A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `projects.rs`, `inbox.rs`, `tasks.rs`, `trash.rs` …); registered in `lib.rs`; `AppState` in `commands/mod.rs` |
 | Tasks and their checklists | `crates/docsync/src/tasks.rs`, `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs`, `src/TaskTop.tsx`, `src/TaskView.tsx`, `src/taskActions.ts` |
-| An agent's secrets | `crates/docsync/src/secrets.rs`, `src-tauri/src/agents/secrets.rs`, `src/SecretSettings.tsx` |
+| An agent's secrets | `crates/docsync/src/secrets.rs`, `src-tauri/src/projects/secrets.rs`, `src/SecretSettings.tsx` |
 | What an agent can do in a workspace | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device), `ai/models.rs` (model and effort) |
 | The windows, and where they open | `src-tauri/src/windows.rs`, `new_windows.rs` |
 | Opening a workspace in the terminal or the file manager | `src-tauri/src/terminal.rs`, `commands/workspace.rs` |
-| An agent's files in developer mode | `src-tauri/src/agents/files.rs` |
+| An agent's files in developer mode | `src-tauri/src/projects/files.rs` |
 | Tabs, back and forward, which mode shows | `src/tabs.ts`, `src/history.ts`, `src/mainPlace.ts`, `src/modes.ts` |
-| The chat, agents' instructions, the Inbox | `chat.rs`, `agents.rs`, `inbox.rs` and the matching `.ts`/`.tsx` |
+| The chat, agents' instructions, the Inbox | `chat.rs`, `projects.rs`, `inbox.rs` and the matching `.ts`/`.tsx` |
 | The page editor | `packages/editor/src` |
 | The window's layout and look | `apps/desktop/src/*.tsx`, `src/styles/`, `brand/` |
 | Who a commit is by | `src-tauri/src/person.rs`, `docsync::Person` |
@@ -347,12 +347,12 @@ then asks its agent through the same `chat::ask`.
 | Pages, databases, agents, Inbox items, favorites, `trash.json` | the workspace's files | yes, through git | the window (through commands), the MCP server, other programs |
 | History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
 | Remote, device id for folder remotes | `.docsync/app.json` | no | `session/device.rs`, `session/remote.rs` |
-| Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/projects/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
+| Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/projects/<id>/` | no | `chat.rs`, `ai`, `projects/device.rs` |
 | Workspaces on this device, device name, the person the device belongs to (and the name, colour and picture their new profiles start with), connected AI and its models, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs`, `ai/models.rs` |
 | The windows: which workspace each shows, where it was, its zoom | `windows.json` in the config folder | no | `windows.rs` |
 | Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |
-| Agents' secrets: their values (which ones an agent needs is in its `project.json`) | the keychain (`dev-secrets.json` in debug builds) | no | `agents/secrets.rs` |
+| Agents' secrets: their values (which ones an agent needs is in its `project.json`) | the keychain (`dev-secrets.json` in debug builds) | no | `projects/secrets.rs` |
 | Theme, fonts, panel widths, open tabs | the window's local storage (`devicePref.ts`) | no | the window |
 | Open workspaces, workers, answers in the making | memory (`AppState`, `AiState`) | no | the backend |
 

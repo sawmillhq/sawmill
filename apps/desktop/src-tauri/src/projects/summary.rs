@@ -88,7 +88,7 @@ fn summarize(
 /// Write the line on what agent `id` does again, with the connected AI,
 /// after its skill `skill` was changed by hand.
 #[tauri::command]
-pub async fn agent_summarize(
+pub async fn project_summarize(
     app: AppHandle,
     state: State<'_, AppState>,
     ai: State<'_, AiState>,
@@ -101,7 +101,7 @@ pub async fn agent_summarize(
     let model = models::for_task(&settings, provider, Task::Small);
     let answering = ai.begin(&format!("summary\n{}\n{id}", workspace.display()))?;
     state
-        .change(&workspace, "agent_summarize", move |engine| {
+        .change(&workspace, "project_summarize", move |engine| {
             let ws = Workspace::new(engine.root());
             summarize(provider, model, &ws, &id, &skill, &answering.stop)?;
             devlog::info(

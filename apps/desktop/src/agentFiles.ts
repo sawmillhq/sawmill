@@ -1,7 +1,7 @@
 // The side pane of an agent's files, in developer mode (FilesPane.tsx):
 // which agent's files show, and what the tree shows of them. The folder
 // comes from the backend in order, each folder before what's in it
-// (src-tauri/src/agents/files.rs).
+// (src-tauri/src/projects/files.rs).
 import { useRef, useState } from "react";
 import type { AgentFileEntry } from "./agentApi.ts";
 import { developerMode } from "./preferences.ts";

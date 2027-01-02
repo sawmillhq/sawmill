@@ -238,8 +238,8 @@ fn ending_without_a_result_gives_what_it_printed_last() {
 #[cfg(unix)]
 mod with_a_program {
     use super::*;
-    use crate::agents::secrets::Secret;
     use crate::ai::device::{Access, Folder};
+    use crate::projects::secrets::Secret;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
 

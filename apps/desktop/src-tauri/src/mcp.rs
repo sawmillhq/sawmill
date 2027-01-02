@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use crate::commands::text;
 use crate::workspaces::{AppSettings, folder_label};
 use crate::{git, person, session};
-pub use tools::{For, NEW_AGENT};
+pub use tools::{For, NEW_PROJECT};
 
 /// The protocol versions this speaks, newest first. For a server with only
 /// tools they're all the same.

@@ -50,21 +50,21 @@ pub fn on_device(ws: &Workspace, id: &str) -> docsync::Result<OnDevice> {
 
 /// What agent `id` may use on this device, for its page.
 #[tauri::command]
-pub async fn agent_device(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<Access> {
+pub async fn project_device(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<Access> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_device", move || Ok(read(&Workspace::new(&root), &id))).await
+    commands::blocking("project_device", move || Ok(read(&Workspace::new(&root), &id))).await
 }
 
 /// Set what agent `id` may use on this device. Returns it as kept.
 #[tauri::command]
-pub async fn agent_set_device(
+pub async fn project_set_device(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
     access: Access,
 ) -> CmdResult<Access> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
-    commands::blocking("agent_set_device", move || set(&root, &id, access)).await
+    commands::blocking("project_set_device", move || set(&root, &id, access)).await
 }
 
 pub(crate) fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
