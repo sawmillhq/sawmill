@@ -265,7 +265,7 @@ follows in this order, each useful without the next.
       in place of steps: no order, ticked by the AI, the person or both,
       and a tick can be taken back. No more steps by other agents, and a
       task is done when someone says so, never by its ticks.
-- [x] **Store projects as projects.** (#536) `projects/<id>/project.json`
+- [x] **Store projects as projects.** (#536, PR #540) `projects/<id>/project.json`
       for `agents/<id>/agent.json`, and `project` for the key that named
       one in a skill's page and a table; a workspace made before is
       converted when it's opened (workspace format 7).
