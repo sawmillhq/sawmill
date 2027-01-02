@@ -1,5 +1,5 @@
 // Back and forward, as in a browser: the places shown in the main pane (a
-// page, an agent's skill among them, an agent's page, the Inbox, the
+// page, a project's skill among them, a project's page, the Inbox, the
 // conversation), in the order they were visited. Each tab has its own
 // (tabs.ts).
 
@@ -50,8 +50,8 @@ function samePlace(a: Place | null, b: Place | null): boolean {
 }
 
 /**
- * The same spot: the same page (a task's own view is another than the task), whether or not it was known yet to be an
- * agent's, or the same chat, whoever it was known to be with; and a chat
+ * The same spot: the same page (a task's own view is another than the task), whether or not it was known yet to be a
+ * project's, or the same chat, whoever it was known to be with; and a chat
  * not known yet (`a`) is the one it turns out to be.
  */
 function sameSpot(a: Place | null | undefined, b: Place | null): boolean {
@@ -65,7 +65,7 @@ const leadsOn = (place: Place | undefined) =>
 
 /**
  * `place` is shown now. Something new after going back drops what was
- * ahead, as a browser does. The page shown, learned to be an agent's (or
+ * ahead, as a browser does. The page shown, learned to be a project's (or
  * no longer one), takes the place it had, and so does a chat learned to be
  * one. A chat not known yet leaves the chat before it in its place: it's
  * one of its own once it's known. What's chosen in a new tab takes the new

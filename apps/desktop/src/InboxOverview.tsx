@@ -82,14 +82,14 @@ export function InboxOverview({
           <h2 className="inbox-group">Scheduled next</h2>
           <ul className="chat-list">
             {scheduled.map((row) => (
-              <li key={`${row.agent.id}\n${row.skill.id}`} className="chat-list-item">
+              <li key={`${row.project.id}\n${row.skill.id}`} className="chat-list-item">
                 <button className="chat-list-open" onClick={() => onOpenSkill(row.skill.id)}>
                   <span className="chat-list-icon" aria-hidden>
-                    {workspace && <ProjectIcon icon={row.agent.icon} agent={row.agent.id} workspace={workspace} size={16} />}
+                    {workspace && <ProjectIcon icon={row.project.icon} project={row.project.id} workspace={workspace} size={16} />}
                   </span>
                   <span className="chat-list-text">
                     <span className="chat-list-title">{row.skill.title || "Untitled"}</span>
-                    <span className="chat-list-line muted small">{[row.agent.name, startsNext(row, device, now)].join(" · ")}</span>
+                    <span className="chat-list-line muted small">{[row.project.name, startsNext(row, device, now)].join(" · ")}</span>
                   </span>
                 </button>
               </li>

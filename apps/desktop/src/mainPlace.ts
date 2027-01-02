@@ -25,8 +25,8 @@ export const withChat = ({ id, agent, task }: Pick<ChatSummary, "id" | "agent" |
 
 /** The main pane's place and the conversation's, as state; `mainMoves` changes them. */
 export function useMainPlace() {
-  // What the main pane holds, unless the conversation fills it: a page (an
-  // agent's skill too), an agent's page, the Inbox, a list, a new tab.
+  // What the main pane holds, unless the conversation fills it: a page (a
+  // project's skill too), a project's page, the Inbox, a list, a new tab.
   const [main, setMain] = useState<MainPlace | null>(null);
   const selected = main?.kind === "page" ? main : null;
   // Text to select once the open page loads, when it was opened from a search.
@@ -34,7 +34,7 @@ export function useMainPlace() {
   const chat = useChatPlace(!!main);
   // Bumped to put the keyboard in the conversation.
   const [chatOpened, setChatOpened] = useState(0);
-  // A new chat with an agent (or one making an agent), until the chat has started it.
+  // A new chat with a project's agent (or one making a project), until the chat has started it.
   const [chatWith, setChatWith] = useState<ChatWith | null>(null);
   const clearChatWith = useCallback(() => setChatWith(null), []);
   // The chat the conversation shows; null: a new one.

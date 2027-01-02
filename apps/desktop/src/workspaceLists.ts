@@ -1,4 +1,4 @@
-// What the window lists of every open workspace: its folders, pages, agents, Inbox
+// What the window lists of every open workspace: its folders, pages, projects, Inbox
 // items, tasks, chats and sync status, read as workspaces open and again when asked.
 
 import { useCallback, useEffect, useState } from "react";
@@ -19,7 +19,7 @@ export function useWorkspaceLists(openPaths: string, setError: (message: string 
 
   const reload = useCallback(
     async (workspace: string) => {
-      // Files changed: an agent may have been made, changed or removed too.
+      // Files changed: a project may have been made, changed or removed too.
       workspaceApi(workspace)
         .projects.list()
         .then((list) => setProjects((now) => ({ ...now, [workspace]: list })), () => {});

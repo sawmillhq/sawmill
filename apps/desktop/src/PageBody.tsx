@@ -1,5 +1,5 @@
 // The page editor as the app shows it, wherever text is written as a page
-// is: a page (PageView.tsx), an agent's skill among them, and an agent's
+// is: a page (PageView.tsx), a project's skill among them, and a project's
 // notes (ProjectPage.tsx). What they all get is here, so
 // a change to how a page is edited reaches each of them: the AI's writing
 // commands, "[[" and the links' previews, emoji, callout icons, the toggles

@@ -1,6 +1,6 @@
-// "[[" in the editor: what to link to in the workspace (its pages, its agents'
-// skills and the pages under them among them, and its agents), and a new
-// page with the typed title. Pages and an agent's notes link this way.
+// "[[" in the editor: what to link to in the workspace (its pages, its projects'
+// skills and the pages under them among them, and its projects), and a new
+// page with the typed title. Pages and a project's notes link this way.
 import type { PageChoice, PageLinks } from "@sawmill/editor/react";
 import { useMemo } from "react";
 import { type ProjectSummary, type PageSummary, failed } from "./api.ts";
@@ -23,7 +23,7 @@ const MAX_CHOICES = 20;
 
 /**
  * "[[" in the text of `from`: the workspace's other pages (a skill, or a page
- * under one, with its agent's name) and its agents, best match first; and
+ * under one, with its project's name) and its projects, best match first; and
  * a new page with the typed title (in a page: a subpage of it, so under a
  * skill in a skill; elsewhere, at the top).
  */
@@ -38,22 +38,22 @@ export function usePageLinks(from: LinkedText, linkable: Linkable, onError: (mes
       icon: <PageSummaryIcon page={p} size={15} />,
       detail: linkable.projects.find((a) => a.id === p.project)?.name,
     });
-    const agentChoices = (query: string) =>
+    const projectChoices = (query: string) =>
       linkable.projects
-        .filter((agent) => !self({ project: agent.id }) && (!query || titleRank(agent.name, query) >= 0))
+        .filter((project) => !self({ project: project.id }) && (!query || titleRank(project.name, query) >= 0))
         .map(
-          (agent): PageChoice => ({
-            title: agent.name,
-            href: hrefTo({ project: agent.id }, from),
+          (project): PageChoice => ({
+            title: project.name,
+            href: hrefTo({ project: project.id }, from),
             detail: "Project",
-            icon: <ProjectIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={14} />,
+            icon: <ProjectIcon icon={project.icon} project={project.id} workspace={api.workspace} size={14} />,
           }),
         );
     return {
       find: (typed) => {
         const query = typed.trim();
-        const choices = [...searchTitles(linkable.pages, query).filter((p) => !self({ page: p.id })).map(page), ...agentChoices(query)];
-        // Best match first; on a tie, pages before agents.
+        const choices = [...searchTitles(linkable.pages, query).filter((p) => !self({ page: p.id })).map(page), ...projectChoices(query)];
+        // Best match first; on a tie, pages before projects.
         if (query) choices.sort((a, b) => titleRank(a.title, query) - titleRank(b.title, query));
         return choices.slice(0, MAX_CHOICES);
       },

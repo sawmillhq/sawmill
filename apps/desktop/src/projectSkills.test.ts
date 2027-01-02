@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// An agent's skills are on its page, each with its schedule and "Run", and
+// A project's skills are on its page, each with its schedule and "Run", and
 // not in the sidebar, where its row only says when one starts next (its
 // work under it is in projectWork.test.ts); the
-// empty Inbox says that for every agent.
+// empty Inbox says that for every project.
 import { clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -47,10 +47,10 @@ afterEach(() => {
 const noop = () => {};
 const text = (selector: string) => [...document.querySelectorAll(selector)].map((el) => el.textContent?.trim());
 
-it("lists an agent's skills on its page, each to open, to run and with its schedule", () => {
+it("lists a project's skills on its page, each to open, to run and with its schedule", () => {
   const [onOpen, onNew, onRun] = [vi.fn(), vi.fn(), vi.fn()];
   act(() =>
-    root.render(createElement(ProjectSkills, { workspace, agent: mail([daily]), pages, onOpen, onNew, onRun, onMove: noop, onChanged: noop, onError: noop })),
+    root.render(createElement(ProjectSkills, { workspace, project: mail([daily]), pages, onOpen, onNew, onRun, onMove: noop, onChanged: noop, onError: noop })),
   );
   // The skills, not the page under one: that's on the skill's own page.
   expect(text(".project-skill-open")).toEqual(["Triage", "Reply"]);
@@ -63,11 +63,11 @@ it("lists an agent's skills on its page, each to open, to run and with its sched
   expect(onNew).toHaveBeenCalled();
 });
 
-it("shows an agent in the sidebar without its skills, with a clock when one starts by itself", () => {
+it("shows a project in the sidebar without its skills, with a clock when one starts by itself", () => {
   const actions = { open: noop, openInNewTab: noop, markDone: noop, remove: noop };
-  const list = (agent: ProjectSummary) =>
+  const list = (project: ProjectSummary) =>
     act(() =>
-      root.render(createElement(ProjectWork, { workspace, projects: [agent], pages, work: [], openProject: null, openWork: null, onSelect: noop, onNew: noop, onChat: noop, actions })),
+      root.render(createElement(ProjectWork, { workspace, projects: [project], pages, work: [], openProject: null, openWork: null, onSelect: noop, onNew: noop, onChat: noop, actions })),
     );
   list(mail());
   expect(text(".tree-title")).toEqual(["Mail"]);

@@ -1,5 +1,5 @@
-// "…" for an agent: on its row in Work's sidebar (also on a right-click)
-// and in the title bar of its page. Headed "Agent", as a page's menu is by
+// "…" for a project: on its row in Work's sidebar (also on a right-click)
+// and in the title bar of its page. Headed "Project", as a page's menu is by
 // what kind of page it is (PageMenu.tsx): rename, a new chat with it, a new
 // skill, and the Trash, which asks first.
 import { useState } from "react";
@@ -8,7 +8,7 @@ import type { ProjectSummary } from "./api.ts";
 import { MenuItem } from "./PageMenu.tsx";
 import { type Point, Popover } from "./Popover.tsx";
 
-/** What the menu does to its agent. */
+/** What the menu does to its project. */
 export interface ProjectMenuActions {
   /** Its name, edited in place: on its page, or in its row. */
   rename: () => void;
@@ -20,14 +20,14 @@ export interface ProjectMenuActions {
 }
 
 export function ProjectMenu({
-  agent,
+  project,
   actions,
   open: controlled,
   onOpenChange,
   at,
   triggerClass = "icon-button",
 }: {
-  agent: ProjectSummary;
+  project: ProjectSummary;
   actions: ProjectMenuActions;
   /** Set by a row, which also opens it on a right-click, `at` the pointer. */
   open?: boolean;
@@ -38,7 +38,7 @@ export function ProjectMenu({
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
-  const name = agent.name || "Untitled project";
+  const name = project.name || "Untitled project";
   const act = (action: () => void) => () => {
     setOpen(false);
     action();

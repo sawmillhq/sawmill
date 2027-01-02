@@ -16,7 +16,7 @@ export const spellcheck = devicePref("spellcheck", onOff("on"), (value) => {
 });
 
 /**
- * Developer mode, for whoever builds the agents: each agent's files on its
+ * Developer mode, for whoever builds the projects: each project's files on its
  * page, and the developer panel (⌘J) in any build, not only debug ones.
  * Kept under its first name, from when it only offered the panel.
  */

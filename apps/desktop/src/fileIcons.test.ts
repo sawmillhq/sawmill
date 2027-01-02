@@ -22,7 +22,7 @@ test("a file's picture comes from its name, or else its extension", () => {
   expect(["LICENSE", "notes", ".hidden", "weird.xyz"].map(fileIcon)).toEqual(["file-type-license", "default-file", "default-file", "default-file"]);
 });
 
-test("a folder's picture shows whether it's open, and what it holds for the folders an agent has", () => {
+test("a folder's picture shows whether it's open, and what it holds for the folders a project has", () => {
   expect(folderIcon("scripts", false)).toBe("folder-type-script");
   expect(folderIcon("Scripts", true)).toBe("folder-type-script-opened");
   expect(folderIcon("runs", true)).toBe("default-folder-opened");

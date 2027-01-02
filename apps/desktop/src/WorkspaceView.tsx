@@ -16,7 +16,7 @@ import { ProjectPage, type ProjectPageHandle } from "./ProjectPage.tsx";
 import { useFilesPane } from "./projectFiles.ts";
 import { FilesPane } from "./FilesPane.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
-import { NEW_AGENT } from "./chat.ts";
+import { NEW_PROJECT } from "./chat.ts";
 import { chatDone } from "./chatDone.ts";
 import { chatRemoval } from "./chatRemoval.ts";
 import { DoneView } from "./DoneView.tsx";
@@ -166,7 +166,7 @@ export function WorkspaceView({
   // row beside its database page in Library, a document beside anything
   // in Work. It lies over a conversation that's in the side pane.
   const side = useSidePage(mode, selectedPage);
-  // An agent's files beside its page, in developer mode; a page in the side pane lies over them.
+  // A project's files beside its page, in developer mode; a page in the side pane lies over them.
   const files = useFilesPane(chatMain ? null : openProject, !!side.shown);
   const { doneItem, held, heldAnswers } = useInboxAnswers(here, shownChats, setShownItems, reloadHere, setError);
   const dev = useDevPanel();
@@ -265,8 +265,8 @@ export function WorkspaceView({
   };
   const reopenWork = ({ task, chat }: WorkEntry) => (task ? reopenTask(here, task.id, reloadHere, setError) : void setChatDone(chat!.id, false));
 
-  // The chat that makes an agent, filling the window as a new chat does.
-  const newProject = () => void fillChat(false, { agent: NEW_AGENT });
+  // The chat that makes a project, filling the window as a new chat does.
+  const newProject = () => void fillChat(false, { agent: NEW_PROJECT });
 
   const { create, movePage, importPages, changeWorkspaces, pageActions } = workspaceActions(here, {
     flush: async () => page.current?.flush(),
@@ -286,15 +286,15 @@ export function WorkspaceView({
     [selectedPage],
   );
   const reloadCurrent = useCallback(() => void reloadHere(), [reloadHere]);
-  // An agent changed from its page: the sidebar, and the open view, read it again.
+  // A project changed from its page: the sidebar, and the open view, read it again.
   const projectChanged = useCallback(() => {
     reloadCurrent();
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
   // "Run" on a skill: a task for it, and a new chat with its agent on it,
   // asked to do the skill, filling the window.
-  const runSkill = (agent: string, skill: PageSummary) =>
-    startSkill(here, agent, skill, (task) => void fillChat(false, { agent, ask: runQuestion(skill.title), task }), setError);
+  const runSkill = (project: string, skill: PageSummary) =>
+    startSkill(here, project, skill, (task) => void fillChat(false, { agent: project, ask: runQuestion(skill.title), task }), setError);
   const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({
     workspace: current,
     pages: shownPages,
@@ -306,12 +306,12 @@ export function WorkspaceView({
     setError,
     run: runSkill,
   });
-  // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or agent.
+  // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or project.
   const projectDeps = { workspace: here, projects: shownProjects, selectProject, openInbox, reload: reloadHere, setError };
   const removeShown = selectedPage ? () => void page.current?.remove() : projectRemoval(openProject, projectDeps);
-  const projectMenus = projectActions({ ...projectDeps, open: openProject, chat: (agent) => newChat({ agent }), newSkill, projectChanged });
+  const projectMenus = projectActions({ ...projectDeps, open: openProject, chat: (project) => newChat({ agent: project }), newSkill, projectChanged });
   // A page that is asked for: beside what Work holds, or in Library's main
-  // pane (modes.ts); an agent's skill, a page under one, or a task, in
+  // pane (modes.ts); a project's skill, a page under one, or a task, in
   // Work's main pane. `list`: the workspace's pages, newer than what this render has.
   const openPage = (id: string, find: string | null = null, list = shownPages) =>
     !workOf(id, list) && pageGoes(mode) === "beside" ? side.open(id, find) : void select(id, find);
@@ -401,16 +401,16 @@ export function WorkspaceView({
   // A tab whose page is gone from the workspace's list (to the Trash, here
   // or elsewhere, with a page above it too) closes, once the selected tab has
   // what the window shows: a skill moved to the Trash from its page leaves
-  // its agent's page in its tab.
+  // its project's page in its tab.
   const settled = !shownPlace || JSON.stringify(placeOf(tabs.strip.tabs[tabs.strip.at])) === JSON.stringify(shownPlace);
   useEffect(() => {
     if (!settled) return;
     tabs.closeShowing((place) => place.kind === "page" && !!listedPages?.length && !listedPages.some((p) => p.id === place.page));
   }, [listedPages, settled]);
   const newTab = useNewTabMenu((id) => void select(id));
-  // "Open in new tab" in a row's page or agent menu (pageRows.tsx).
-  const openInNewTab = (at: { page: string } | { agent: string }) =>
-    newTab.inNewTab(() => void ("page" in at ? select(at.page) : selectProject(at.agent)));
+  // "Open in new tab" in a row's page or project menu (pageRows.tsx).
+  const openInNewTab = (at: { page: string } | { project: string }) =>
+    newTab.inNewTab(() => void ("page" in at ? select(at.page) : selectProject(at.project)));
   // The sidebar's switch selects the tab of the other mode selected last,
   // with the conversation beside again if it was, showing the one it
   // showed. With no such tab only the sidebar changes: the tabs stay.
@@ -456,7 +456,7 @@ export function WorkspaceView({
   );
 
   // A link to a page goes there in the pane it's in (`beside`: it's in the
-  // side pane), and from Work beside what's there. An agent's page, and
+  // side pane), and from Work beside what's there. A project's page, and
   // its skills, and tasks are always in the main pane.
   const openLink = async (href: string, beside = false) => {
     let list = shownPages;
@@ -638,7 +638,7 @@ export function WorkspaceView({
               <PageTitleBar
                 workspace={current}
                 trail={selectedPage ? trail(shownPages, selectedPage) : []}
-                agent={openSkill?.project ? shownProjects.find((a) => a.id === openSkill.project) : undefined}
+                project={openSkill?.project ? shownProjects.find((p) => p.id === openSkill.project) : undefined}
                 onProject={(id) => void selectProject(id)}
                 draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
                 // While the conversation isn't in sight: put away, or under a page in the side pane. A task has its own.
@@ -648,7 +648,7 @@ export function WorkspaceView({
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
                 // None for a task yet: what's done to a page (favorites, duplicating, moving) isn't for one.
                 menu={shownTask ? undefined : openPageSummary ? <WorkspacePageMenu page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
-                  : openProjectSummary && <WorkspaceProjectMenu agent={openProjectSummary} rename={() => projectPage.current?.rename()} />}
+                  : openProjectSummary && <WorkspaceProjectMenu project={openProjectSummary} rename={() => projectPage.current?.rename()} />}
               />
             )}
             {notices}
@@ -728,7 +728,7 @@ export function WorkspaceView({
                   onLeftChanged={skillLeft}
                   {...skillHeading}
                   onDeleted={async () => {
-                    // An agent's page: its agent's page shows in its place.
+                    // A project's page: its project's page shows in its place.
                     if (openSkill?.project) void selectProject(openSkill.project);
                     else setMain(null);
                     await reloadHere();
@@ -764,11 +764,11 @@ export function WorkspaceView({
             onClose={side.close}
           />
         )}
-        {files.agent && !side.id && (
+        {files.project && !side.id && (
           <FilesPane
-            key={files.agent}
-            agent={files.agent}
-            name={shownProjects.find((a) => a.id === files.agent)?.name ?? "Project"}
+            key={files.project}
+            project={files.project}
+            name={shownProjects.find((p) => p.id === files.project)?.name ?? "Project"}
             slide={files.slide}
             width={sidePageWidth.width}
             onResize={sidePageWidth.setWidth}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A select column's menu in an agent's own table says which choices finish a
+// A select column's menu in a project's own table says which choices finish a
 // row (cleared after the workspace's Keep time), and a person can change them.
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -55,7 +55,7 @@ const finishedRows = () =>
   ]);
 const click = (el: Element) => act(() => (el as HTMLElement).click());
 
-it("shows which choices finish a row in an agent's table, and sets them in the choices' order", () => {
+it("shows which choices finish a row in a project's table, and sets them in the choices' order", () => {
   menu(true);
   expect(finishedRows()).toEqual([
     ["Draft", "false"],
@@ -68,7 +68,7 @@ it("shows which choices finish a row in an agent's table, and sets them in the c
   expect(changes).toEqual([{ finished: ["Sent", "Skipped"] }, { finished: [] }]);
 });
 
-it("has no finished choices outside an agent's table, or for a column that isn't a select", () => {
+it("has no finished choices outside a project's table, or for a column that isn't a select", () => {
   menu(false);
   expect(finishedRows()).toEqual([]);
   menu(true, { ...status, type: "multi_select" });

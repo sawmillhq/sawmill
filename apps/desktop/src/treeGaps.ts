@@ -12,7 +12,7 @@
 export interface GapRow {
   id: string;
   depth: number;
-  /** The page it's under; null for the top level (or an agent's skills). */
+  /** The page it's under; null for the top level (or a project's skills). */
   parent: string | null;
 }
 

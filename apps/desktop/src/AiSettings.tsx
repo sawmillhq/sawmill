@@ -3,7 +3,7 @@
 // provider shows up here without changes; what each state offers is in ai.ts.
 // Under a connected one, its models (AiModelSettings.tsx).
 // Below them, what Sawyer may use on this device besides the pages
-// (DeviceSettings.tsx), as an agent's page has it for that agent.
+// (DeviceSettings.tsx), as a project's page has it for its agent.
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Sparkles } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";

@@ -2,12 +2,12 @@
 // conversations of none, a row each, those that wait for the person first,
 // then those at work, then the rest; which of them are done; the
 // conversation a task opens on; and who was talked to last (product-design.md, "The
-// sidebar"; tasks-design.md, "Work is listed by agent"). Work's sidebar
-// lists what isn't done under its agent (projectWork.ts), and "Done" the
+// sidebar"; tasks-design.md, "Work is listed by project"). Work's sidebar
+// lists what isn't done under its project (projectWork.ts), and "Done" the
 // rest (allWork.ts). Looking at a row never moves it: that it was seen
 // only takes its sign away.
 import type { ProjectSummary, ChatSummary, InboxItem, TaskSummary } from "./api.ts";
-import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
+import { ASSISTANT, type Answering, NEW_PROJECT, chatsWithAnswers } from "./chat.ts";
 
 /**
  * A conversation, or a task, which is the row of its newest
@@ -23,8 +23,8 @@ export interface ActivityRow extends ChatSummary {
    */
   state: "waiting" | "working" | "stuck" | "finished" | "idle";
   /**
-   * When it was done, in milliseconds: it's listed under "Done", not with
-   * its agent. A conversation someone said is done, or a task that is
+   * When it was done, in milliseconds: it's listed under "Done", not under
+   * its project. A conversation someone said is done, or a task that is
    * (`taskDone`); null while it's at work or waits for the person.
    */
   done?: number | null;
@@ -195,7 +195,7 @@ export interface Who {
   agent: string | null;
 }
 
-/** The agent `who` is, if it's still there. */
+/** The project of the agent `who` is, if it's still there. */
 export function agentOf(projects: ProjectSummary[], who: Who): ProjectSummary | undefined {
   return who.agent ? projects.find((a) => a.id === who.agent) : undefined;
 }
@@ -203,7 +203,7 @@ export function agentOf(projects: ProjectSummary[], who: Who): ProjectSummary | 
 /** "Sawyer", an agent's name, or "New project" for a chat still making one. */
 export function whoName(projects: ProjectSummary[], who: Who): string {
   if (!who.agent) return ASSISTANT;
-  if (who.agent === NEW_AGENT) return "New project";
+  if (who.agent === NEW_PROJECT) return "New project";
   return agentOf(projects, who)?.name ?? "An agent";
 }
 
@@ -214,7 +214,7 @@ export function whoName(projects: ProjectSummary[], who: Who): string {
 export function talkedToLast(rows: ActivityRow[], exists: (who: Who) => boolean): Who | null {
   const last = [...rows]
     .sort((a, b) => b.asked - a.asked)
-    .find((row) => row.agent !== NEW_AGENT && exists(row));
+    .find((row) => row.agent !== NEW_PROJECT && exists(row));
   return last ? { agent: last.agent } : null;
 }
 

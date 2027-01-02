@@ -262,7 +262,7 @@ export function TreeIcon({ page, hasPages }: { page: PageSummary; hasPages: bool
 
 /**
  * A page's icon wherever pages are listed: its own (`size`), or a slightly
- * smaller one for its kind: a database, an agent's skill, a page with pages
+ * smaller one for its kind: a database, a project's skill, a page with pages
  * under it (`hasPages`), or a page.
  */
 export function PageSummaryIcon({ page, size, hasPages = false }: { page: PageSummary; size: number; hasPages?: boolean }) {

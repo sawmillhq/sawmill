@@ -9,7 +9,7 @@ import { taskApi } from "./taskApi.ts";
 import { type AiChoice, type AiChoosable, askApi } from "./aiApi.ts";
 import { type CellValue, type Column, type ColumnChange, type ColumnType, type Related, databaseApi } from "./databaseApi.ts";
 
-// The workspace's databases, agents, Inbox and AI have files of their own; their types come from here too.
+// The workspace's databases, projects, Inbox and AI have files of their own; their types come from here too.
 export type * from "./projectApi.ts";
 export type * from "./taskApi.ts";
 export type * from "./aiApi.ts";
@@ -279,7 +279,7 @@ export type WriteResult =
   | { status: "merged"; page: Page }
   | { status: "gone" };
 
-/** What saving a text did: a page's body or an agent's notes. Merged, only the text comes back. */
+/** What saving a text did: a page's body or a project's notes. Merged, only the text comes back. */
 export type TextWrite =
   | { status: "written"; conflicts: Conflict[] }
   | { status: "merged"; page: Pick<Page, "body" | "conflicts"> }
@@ -530,7 +530,7 @@ function makeWorkspaceApi(workspace: string) {
     listPages: () => call<PageSummary[]>("list_pages"),
     readPage: (id: string) => call<Page>("read_page", { id }),
     searchText: (query: string) => call<TextMatch[]>("search_text", { query }),
-    /** The pages (skills too) and agents' notes that link to `to`. */
+    /** The pages (skills too) and projects' notes that link to `to`. */
     backlinks: (to: LinkedText) => call<Backlink[]>("backlinks", { to }),
     writePage: (id: string, base: string, body: string) => call<WriteResult>("write_page", { id, base, body }),
     /** Save a pasted or dropped file in the page's `assets/`; returns the link to it for the page's text. */

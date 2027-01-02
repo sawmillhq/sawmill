@@ -1,7 +1,7 @@
 // A skill's schedule (docs/agents-design.md, "Schedules"): when it starts
 // by itself, on which device and with what prompt, set in a menu under
 // what it says, where another device can take it over. It's at the top of
-// the skill's page, as a property, and with the skill on its agent's page
+// the skill's page, as a property, and with the skill on its project's page
 // (ProjectSkills.tsx). A change is saved once it has a day and a time: a time
 // or the prompt when its field or the menu is left; the window on that
 // device starts it (schedules.ts).
@@ -16,9 +16,9 @@ interface ScheduleProps {
   workspace: string;
   /** This device's id (`WorkspaceInfo.deviceId`). */
   here: string;
-  agent: ProjectSummary;
+  project: ProjectSummary;
   skill: string;
-  /** The agent's schedules changed: read them again. */
+  /** The project's schedules changed: read them again. */
   onChanged: () => void;
   onError: (message: string) => void;
 }
@@ -38,8 +38,8 @@ export function SkillSchedule(props: ScheduleProps) {
 }
 
 /** What the schedule says, or "Not scheduled", as a button that opens the menu to set it. */
-export function ScheduleMenu({ workspace, here, agent, skill, onChanged, onError }: ScheduleProps) {
-  const schedule = agent.schedules.find((s) => s.skill === skill);
+export function ScheduleMenu({ workspace, here, project, skill, onChanged, onError }: ScheduleProps) {
+  const schedule = project.schedules.find((s) => s.skill === skill);
   const [days, setDays] = useState<string[]>(schedule?.days ?? []);
   // Not scheduled yet, it offers 9:00 for when a day is picked.
   const shown = (t: string[] | undefined) => (t?.length ? t : ["09:00"]);
@@ -69,7 +69,7 @@ export function ScheduleMenu({ workspace, here, agent, skill, onChanged, onError
     const now = JSON.stringify([d, clean, p.trim()]);
     if (d.length && clean.length && now !== saved && now !== sent.current) {
       sent.current = now;
-      void act("save the schedule", () => api.setSchedule(agent.id, skill, d, clean, p));
+      void act("save the schedule", () => api.setSchedule(project.id, skill, d, clean, p));
     }
   };
 
@@ -113,7 +113,7 @@ export function ScheduleMenu({ workspace, here, agent, skill, onChanged, onError
               className="menu-item"
               onClick={() => {
                 setOpen(false);
-                void act("move the schedule to this device", () => api.takeSchedule(agent.id, skill));
+                void act("move the schedule to this device", () => api.takeSchedule(project.id, skill));
               }}
             >
               <span className="menu-check">
@@ -128,7 +128,7 @@ export function ScheduleMenu({ workspace, here, agent, skill, onChanged, onError
               className="menu-item danger"
               onClick={() => {
                 setOpen(false);
-                void act("remove the schedule", () => api.setSchedule(agent.id, skill, [], []));
+                void act("remove the schedule", () => api.setSchedule(project.id, skill, [], []));
               }}
             >
               <span className="menu-check">

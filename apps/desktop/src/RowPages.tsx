@@ -1,6 +1,6 @@
 // "Pages inside" at the bottom of a page no tree lists, above "Linked
-// from" and in its look: a database's row, shown in its database, and an
-// agent's skill or a page under one, reached from its agent's page. This
+// from" and in its look: a database's row, shown in its database, and a
+// project's skill or a page under one, reached from its project's page. This
 // is where the pages under one are found. At the bottom, so the text
 // starts right below the properties. Clicking one opens it.
 import type { PageSummary } from "./api.ts";

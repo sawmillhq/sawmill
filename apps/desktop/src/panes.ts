@@ -1,5 +1,5 @@
 // The window's panes: one thing, or two side by side (product-design.md,
-// "Panes"). The main pane holds a page, the Inbox, an agent or the
+// "Panes"). The main pane holds a page, the Inbox, a project or the
 // conversation. The side pane holds a page opened beside what's in the
 // main one (a database's row in Library, a document in Work) or the
 // conversation. This is the logic, apart from how it's drawn (WorkspaceView.tsx);

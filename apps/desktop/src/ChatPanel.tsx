@@ -5,9 +5,9 @@
 // change how it works in the same way. It shows in either pane (panes.ts):
 // beside what's open, from "Ask" in the main pane's bar (AskButton), or
 // filling the window. Chats are kept on this device by the Rust
-// side (src-tauri/src/chat.rs); the earlier ones are under their agent in the sidebar (ProjectWork.tsx), in "Done"
+// side (src-tauri/src/chat.rs); the earlier ones are under their project in the sidebar (ProjectWork.tsx), in "Done"
 // (DoneView.tsx) or in their task, and several can be answering at once (`answers`). One of no task is marked
-// done from its title bar, and is back with its agent when more is said in it. Sawyer and each agent have
+// done from its title bar, and is back under its project when more is said in it. Sawyer and each agent have
 // tools on this device (DeviceSettings.tsx) and ask before some of what they do there:
 // the answer being written shows that, with Allow and Don't allow. The logic
 // is in chat.ts.
@@ -17,7 +17,7 @@ import { type ProjectSummary, type AiChoice, type AiChoosable, type ChatSummary,
 import { useEmojiInput } from "./EmojiInput.tsx";
 import { ProjectIcon } from "./IconPicker.tsx";
 import { WorkspaceContext, useWorkspace } from "./workspace.ts";
-import { ASSISTANT, Answers, NEW_AGENT, newChatId } from "./chat.ts";
+import { ASSISTANT, Answers, NEW_PROJECT, newChatId } from "./chat.ts";
 import { Turn } from "./ChatTurn.tsx";
 import { ModelMenu } from "./ModelMenu.tsx";
 import { Popover } from "./Popover.tsx";
@@ -98,7 +98,7 @@ interface ChatPanelProps {
   pages: PageSummary[];
   /** The page in the other pane, which goes along with each question. */
   page: string | null;
-  /** The workspace's name, for where a new agent is set up. */
+  /** The workspace's name, for where a new project is set up. */
   workspaceName: string;
   /** Changes when another AI may have been connected (Settings closed). */
   aiVersion: number;
@@ -106,14 +106,14 @@ interface ChatPanelProps {
   onBeforeAsk: () => Promise<void>;
   onOpenLink: (href: string) => void;
   onOpenPage: (id: string) => void;
-  /** Open an agent's page: who it is and its notes, changed by hand. */
+  /** Open a project's page: what it is and its notes, changed by hand. */
   onOpenProject: (id: string) => void;
   /** Opens Settings › AI. */
   onConnect: () => void;
   onClose: () => void;
   /**
    * A chat to show: with `chat`, that one (from the sidebar, or a task's); otherwise a new
-   * one with this agent (null: Sawyer), or making one (`NEW_AGENT`), with
+   * one with this agent (null: Sawyer), or making one (`NEW_PROJECT`), with
    * what the question starts with if it's about something, or with `ask`
    * asked at once (a skill's "Run"). Null: none asked for.
    */
@@ -154,7 +154,7 @@ export function ChatPanel(props: ChatPanelProps) {
   // What the chat showing was last asked with, and what was picked for its next question.
   const [chatChoice, setChatChoice] = useState<Partial<AiChoice>>({});
   const [picked, setPicked] = useState<Partial<AiChoice>>({});
-  // The workspace's agents, to talk to besides Sawyer.
+  // The workspace's projects: their agents are who to talk to besides Sawyer.
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   // The chat that's showing; null for a new one, which starts with its first question.
   const [chat, setChat] = useState<string | null>(null);
@@ -236,8 +236,8 @@ export function ChatPanel(props: ChatPanelProps) {
   };
 
   const listProjects = () => projectApi.list().then(setProjects, () => {});
-  // Who the chat showing is with: a "New agent" chat is with the agent it
-  // made once it has. `opened`: the one just opened, which may not be in
+  // Who the chat showing is with: a "New project" chat is with the agent of
+  // the project it made once it has. `opened`: the one just opened, which may not be in
   // `showing` yet when the list comes.
   const relist = (opened?: string) =>
     chatApi.list().then((found) => {
@@ -292,7 +292,7 @@ export function ChatPanel(props: ChatPanelProps) {
     // other than the draft put in before.
     if (startWith.draft) setDraft((now) => (now && now !== putDraft.current ? now : startWith.draft!));
     putDraft.current = startWith.draft ?? null;
-    // It may be new since the agents were listed.
+    // It may be new since the projects were listed.
     void listProjects();
     onStarted();
   }, [startWith]);
@@ -305,7 +305,7 @@ export function ChatPanel(props: ChatPanelProps) {
     () =>
       answers.onEnded((answered) => {
         if (answered.workspace !== workspace) return;
-        // An agent may have been made or changed itself.
+        // A project may have been made, or an agent changed its own.
         void listProjects();
         void relist();
         if (answered.chat !== showing.current) return;
@@ -376,14 +376,14 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const shown = [...(turns ?? []), ...(writing ? [writing] : [])];
   const agentName = (id: string) =>
-    id === NEW_AGENT ? "New project" : (projects.find((a) => a.id === id)?.name ?? "An agent");
+    id === NEW_PROJECT ? "New project" : (projects.find((a) => a.id === id)?.name ?? "An agent");
   const who = agent ? agentName(agent) : ASSISTANT;
   /** The picture of who the conversation is with: Sawyer's, the agent's own, or "New project"'s. */
   const whoIcon = (size: number) =>
-    agent === NEW_AGENT ? (
+    agent === NEW_PROJECT ? (
       <Plus size={size} />
     ) : agent ? (
-      <ProjectIcon icon={projects.find((a) => a.id === agent)?.icon ?? null} agent={agent} workspace={workspace} size={size} />
+      <ProjectIcon icon={projects.find((p) => p.id === agent)?.icon ?? null} project={agent} workspace={workspace} size={size} />
     ) : (
       <Sparkles size={size} />
     );
@@ -446,7 +446,7 @@ export function ChatPanel(props: ChatPanelProps) {
                         key={a.id}
                         name={a.name}
                         line={a.description}
-                        icon={<ProjectIcon icon={a.icon} agent={a.id} workspace={workspace} size={14} />}
+                        icon={<ProjectIcon icon={a.icon} project={a.id} workspace={workspace} size={14} />}
                         selected={agent === a.id}
                         onPick={() => {
                           choose(a.id);
@@ -459,13 +459,13 @@ export function ChatPanel(props: ChatPanelProps) {
                       name="New project"
                       line="Say what it should do, and it's made for you"
                       icon={<Plus size={14} />}
-                      selected={agent === NEW_AGENT}
+                      selected={agent === NEW_PROJECT}
                       onPick={() => {
-                        choose(NEW_AGENT);
+                        choose(NEW_PROJECT);
                         close();
                       }}
                     />
-                    {agent !== NEW_AGENT && (
+                    {agent !== NEW_PROJECT && (
                       <>
                         <div className="menu-separator" role="separator" />
                         <button
@@ -500,7 +500,7 @@ export function ChatPanel(props: ChatPanelProps) {
               </button>
             )}
             {/* Only an agent works on a task, in a chat that has started. */}
-            {chat && !on && agent && agent !== NEW_AGENT && <TaskJoin tasks={props.tasks} project={agent} onJoin={joinTask} />}
+            {chat && !on && agent && agent !== NEW_PROJECT && <TaskJoin tasks={props.tasks} project={agent} onJoin={joinTask} />}
             {/* Filling the window, a new chat is the sidebar's "New chat". */}
             {!main && (
               <>
@@ -537,7 +537,7 @@ export function ChatPanel(props: ChatPanelProps) {
                 <span className="choice-icon tint-accent" aria-hidden>
                   {whoIcon(20)}
                 </span>
-                {ai && agent === NEW_AGENT ? (
+                {ai && agent === NEW_PROJECT ? (
                   <>
                     <h2>Make a new project</h2>
                     <p>
@@ -622,7 +622,7 @@ export function ChatPanel(props: ChatPanelProps) {
                   ? "Connect an AI to ask"
                   : writing
                     ? "Steer it while it works…"
-                    : agent === NEW_AGENT
+                    : agent === NEW_PROJECT
                       ? "What should it do?"
                       : `Ask ${who}…`
               }

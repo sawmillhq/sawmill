@@ -447,7 +447,7 @@ span.page-icon-button {
   align-self: flex-start;
 }
 
-/* Resting the pointer on a link to a page, an agent or a skill: what it
+/* Resting the pointer on a link to a page, a project or a skill: what it
    goes to, in place of its address (LinkPreview.tsx). */
 .link-preview { display: flex; flex-direction: column; gap: 4px; }
 .link-preview-head { display: flex; align-items: center; gap: 8px; }

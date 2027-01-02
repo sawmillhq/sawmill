@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The whole window, walked through the places its main pane shows: a page,
-// an agent's page, the Inbox, the conversation filling it, a new tab; back
+// a project's page, the Inbox, the conversation filling it, a new tab; back
 // and forward between them, and the switch between the two modes.
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
@@ -31,19 +31,19 @@ const info = (path: string, name: string): WorkspaceInfo => ({
   insideCloud: null,
   movedTo: null,
 });
-const page = (id: string, title: string, agent?: string): PageSummary => ({
+const page = (id: string, title: string, project?: string): PageSummary => ({
   id,
   title,
   parent: null,
-  kind: agent ? "skill" : "page",
-  ...(agent && { project: agent }),
+  kind: project ? "skill" : "page",
+  ...(project && { project }),
   database: null,
   position: null,
   icon: null,
 });
 const mail: ProjectSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
 const chat = (id: string, title: string, asked: number): Partial<ChatSummary> => ({ id, title, asked, agent: null });
-// Each workspace's pages, agents, chats and tasks: a page is only there in its own.
+// Each workspace's pages, projects, chats and tasks: a page is only there in its own.
 const WORKSPACES: Record<string, { name: string; pages: PageSummary[]; projects: ProjectSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
   [WORKSPACE]: { name: "Team", pages: [], projects: [mail], chats: [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)] },
   [HOME]: { name: "Home", pages: [], projects: [], chats: [chat("h1", "Seeds to buy", 1)] },
@@ -100,7 +100,7 @@ beforeEach(() => {
           lists.pages = lists.pages.filter((p) => p.id !== id);
           return null;
         case "create_page": {
-          // Under a page of an agent's, it is that agent's too.
+          // Under a page of a project's, it is that project's too.
           const { parent } = args as { parent: string | null };
           const above = lists.pages.find((p) => p.id === parent);
           lists.pages = [...lists.pages, { ...page("made", "", above?.project), kind: "page", parent }];
@@ -115,7 +115,7 @@ beforeEach(() => {
             { path: "scripts", folder: true, runtime: false, size: 0 },
             { path: "scripts/node_modules", folder: true, runtime: true, size: 0 },
             { path: "scripts/fetch.py", folder: false, runtime: false, size: 12 },
-            { path: "agent.json", folder: false, runtime: false, size: 40 },
+            { path: "project.json", folder: false, runtime: false, size: 40 },
             { path: "notes.md", folder: false, runtime: false, size: 30 },
           ];
         case "project_file":
@@ -206,7 +206,7 @@ const start = async () => {
   await act(async () => root.render(createElement("div", null, createElement(App), createElement(Dialogs))));
   await showing("page", "Library");
 };
-/** The agent's page, from its row in Work's sidebar: the switch only changes the sidebar while no tab shows Work. */
+/** The project's page, from its row in Work's sidebar: the switch only changes the sidebar while no tab shows Work. */
 const projectRow = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>(".projects .tree-row:not(.work-row) > button.row-button")].find((b) => b.textContent === name) ?? null;
 const openProject = async () => {
@@ -214,7 +214,7 @@ const openProject = async () => {
   await vi.waitFor(() => expect(projectRow("Mail")).not.toBeNull());
   await click(projectRow("Mail"));
 };
-/** The rows of work that isn't done, in Work's sidebar: the chats with Sawyer, then each agent's. */
+/** The rows of work that isn't done, in Work's sidebar: the chats with Sawyer, then each project's. */
 const ongoing = () => [...document.querySelectorAll<HTMLButtonElement>(".projects .work-row > button.row-button")];
 const workRow = (title: string) => ongoing().find((b) => b.textContent === title) ?? null;
 const openChat = async (title: string) => {
@@ -259,7 +259,7 @@ it("goes back and forward between the places the main pane showed, each in its m
   await showing("project", "Work");
 });
 
-it("names no workspace on an agent's page or by the question: the window shows one", async () => {
+it("names no workspace on a project's page or by the question: the window shows one", async () => {
   await start();
   await openProject();
   await showing("project", "Work");
@@ -454,7 +454,7 @@ describe("moving the page to the Trash", () => {
     expect(tabCount()).toBe(0);
   });
 
-  it("leaves a skill's agent in its tab", async () => {
+  it("leaves a skill's project in its tab", async () => {
     localStorage.setItem(`sawmill.lastPage.${WORKSPACE}`, "triage");
     await act(async () => root.render(createElement("div", null, createElement(App), createElement(Dialogs))));
     await showing("page", "Work");
@@ -464,12 +464,12 @@ describe("moving the page to the Trash", () => {
   });
 });
 
-it("opens a skill from its agent's page, not the sidebar, and lists and makes the pages inside it there", async () => {
+it("opens a skill from its project's page, not the sidebar, and lists and makes the pages inside it there", async () => {
   WORKSPACES[WORKSPACE].pages = [...WORKSPACES[WORKSPACE].pages, { ...page("policy", "Policy", "mail"), kind: "page", parent: "triage" }];
   await start();
   await openProject();
   await showing("project", "Work");
-  // The sidebar has the agent, without its skills.
+  // The sidebar has the project, without its skills.
   expect(document.querySelector(".sidebar .projects")?.textContent).not.toContain("Triage");
   const skills = () => [...document.querySelectorAll<HTMLButtonElement>(".project-skill-open")];
   expect(skills().map((s) => s.textContent)).toEqual(["Triage"]);
@@ -488,7 +488,7 @@ it("opens a skill from its agent's page, not the sidebar, and lists and makes th
   await vi.waitFor(() => expect(trail()).toEqual(["Mail", "Triage", "Untitled"]));
 });
 
-it("shows an agent's page in two tabs: its skills and notes first, its settings in the other", async () => {
+it("shows a project's page in two tabs: its skills and notes first, its settings in the other", async () => {
   await start();
   await openProject();
   await showing("project", "Work");
@@ -510,7 +510,7 @@ it("shows an agent's page in two tabs: its skills and notes first, its settings 
   expect(document.activeElement).toBe(tab("Skills and notes"));
 });
 
-it("opens an agent's files beside its page, and the developer panel, in developer mode only", async () => {
+it("opens a project's files beside its page, and the developer panel, in developer mode only", async () => {
   const byText = (selector: string, text: string) =>
     [...document.querySelectorAll<HTMLButtonElement>(selector)].find((b) => b.textContent === text) ?? null;
   const rowNamed = (name: string) =>
@@ -713,7 +713,7 @@ it("finds a done task's chat in Done under its task's name, and opens that chat 
   WORKSPACES[WORKSPACE].chats[0].done = 7000;
   await start();
   await click(button("Work"));
-  // What's done isn't under its agent.
+  // What's done isn't under its project.
   await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Sort the mail", "Ep. 43"]));
   await showDone();
   const titles = () => [...document.querySelectorAll(".chat-list-title")].map((t) => t.textContent);

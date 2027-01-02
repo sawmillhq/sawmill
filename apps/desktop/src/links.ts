@@ -1,6 +1,6 @@
-// Links between the texts of a workspace (pages, its agents' skills among
-// them, and an agent's notes), and what clicking a link in one does: open
-// a page or an agent here, or the address in the browser (or mail app).
+// Links between the texts of a workspace (pages, its projects' skills among
+// them, and a project's notes), and what clicking a link in one does: open
+// a page or a project here, or the address in the browser (or mail app).
 import type { ProjectSummary, PageSummary } from "./api.ts";
 
 /**
@@ -12,8 +12,8 @@ export type LinkedText = { page: string } | { project: string };
 /**
  * The address that the text of `from` links to `to` by: the way from its
  * file to the other's, so the link also works on GitHub, in other editors
- * and for agents. From a page to a page, `../<id>/page.md`; otherwise up to
- * the workspace's top and down, so the address always names the agent.
+ * and for projects. From a page to a page, `../<id>/page.md`; otherwise up to
+ * the workspace's top and down, so the address always names the project.
  */
 export function hrefTo(to: LinkedText, from: LinkedText): string {
   if ("page" in to && "page" in from) return `../${to.page}/page.md`;

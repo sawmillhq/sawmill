@@ -14,11 +14,11 @@ vi.mock("./Dialogs.tsx", () => ({ ask: async () => (calls.push("ask"), true) }))
 
 const { projectActions } = await import("./projectRemoval.ts");
 
-const agent = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
+const project = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
 const actions = () =>
   projectActions({
     workspace: "/s",
-    projects: [agent("open"), agent("other")],
+    projects: [project("open"), project("other")],
     selectProject: async (id) => void calls.push(`select ${id}`),
     openInbox: async () => void calls.push("inbox"),
     reload: async () => void calls.push("reload"),
@@ -33,17 +33,17 @@ beforeEach(() => {
   calls.length = 0;
 });
 
-test("an agent that isn't open goes to the Trash after asking, and what's shown stays", async () => {
+test("a project that isn't open goes to the Trash after asking, and what's shown stays", async () => {
   actions().remove("other");
   await vi.waitFor(() => expect(calls).toEqual(["ask", "remove other", "reload"]));
 });
 
-test("the open agent's page gives way to another agent first", async () => {
+test("the open project's page gives way to another project first", async () => {
   actions().remove("open");
   await vi.waitFor(() => expect(calls).toEqual(["ask", "select other", "remove open", "reload"]));
 });
 
-test("renaming the open agent shows the name on its page too", async () => {
+test("renaming the open project shows the name on its page too", async () => {
   actions().rename("open", "Postman");
   await vi.waitFor(() => expect(calls).toEqual(["set open name Postman", "changed"]));
 });
