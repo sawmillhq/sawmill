@@ -25,12 +25,12 @@ export function favoritePages(workspace: WorkspaceInfo, pages: PageSummary[], pr
     // A task is Work's, under its agent: not one of Library's favorites, even one made so before.
     if (!page || page.kind === "task") return [];
     const hasPages = pages.some((p) => p.parent === id && p.kind !== "row");
-    const agent = page.agent ? projects.find((a) => a.id === page.agent)?.name : undefined;
+    const agent = page.project ? projects.find((a) => a.id === page.project)?.name : undefined;
     return [{ page, hasPages, agent }];
   });
 }
 
 /** The favorites `mode` lists: an agent's skills and the pages under them in Work, every other page in Library. */
 export function favoritesOf(favorites: Favorite[], mode: Mode): Favorite[] {
-  return favorites.filter((f) => (mode === "work") === Boolean(f.page.agent));
+  return favorites.filter((f) => (mode === "work") === Boolean(f.page.project));
 }

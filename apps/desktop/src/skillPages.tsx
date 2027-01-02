@@ -35,7 +35,7 @@ export function useSkillPages({ workspace, pages, projects, selected, reload, se
   // The skill the open page is or is under, which has its agent.
   const openSkill = selected ? skillOf(pages, selected) : undefined;
   const path = workspace.path;
-  const [skill, agent] = [openSkill?.id, openSkill?.agent];
+  const [skill, agent] = [openSkill?.id, openSkill?.project];
   // On the skill's own page: its agent's line, and its schedule.
   const skillProject = skill === selected ? projects.find((a) => a.id === agent) : undefined;
   /** For the open page: after it's left changed, the agent's line is written again. */

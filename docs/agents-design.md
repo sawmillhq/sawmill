@@ -384,9 +384,9 @@ pages/<page-id>/meta.json    {"name": "Check the hook", "project": "<project-id>
 pages/<other-id>/            a page under it: "parent": "<page-id>"
 ```
 
-- **A page that names its agent.** `agent` in a page's `meta.json` makes
-  it that agent's skill, the way `agent` in a database's `schema.json`
-  makes it the agent's table ([The format](#the-format)). The pages under
+- **A page that names its project.** `project` in a page's `meta.json`
+  makes it that project's skill (`agent` before format 7), the way
+  `project` in a database's `schema.json` makes it the project's table ([The format](#the-format)). The pages under
   a skill are its subpages and belong to the agent through it. Nothing of
   a skill is left in the agent's folder.
 - **An id and a title.** The id is the page's, random and never changed,
@@ -419,7 +419,7 @@ pages/<other-id>/            a page under it: "parent": "<page-id>"
   skills and the pages under them: onto an agent it becomes a skill,
   under a skill or a page of one a page under it. On a skill or a page
   under one, "Move to Library…" lists Library's tree. Both search. Each
-  sets or clears `agent` as needed (`move_page` with `agent` or
+  sets or clears `project` as needed (`move_page` with `project` or
   `library`), and the window follows the page to the other mode. The
   pages under it go along. A handbook page that turned
   into a procedure needs no copy.
@@ -521,7 +521,7 @@ agents will have one skill, and that's fine.
 Built on 2026-12-11 (#292), format 4: a skill is stored as a page, and the
 window opens it as one.
 
-- **A page that names its agent** (`docsync::skills`). `agent` in its
+- **A page that names its project** (`docsync::skills`). `project` in its
   `meta.json`, the agent's prompt holding it whole with the pages under it
   listed, `make_skill` for a new one and the page tools for the rest. The
   page tools refuse another agent's skill and the pages under it, and a
@@ -531,8 +531,8 @@ window opens it as one.
   Trash brings an old folder back. A page already made is kept as it is,
   so an edit an older version made to the old `SKILL.md` after that is
   dropped.
-- **Opened as pages.** The page list names the agent of a skill and of
-  every page under one (`agent`, `tree::list_pages`). Library's page tree
+- **Opened as pages.** The page list names the project of a skill and of
+  every page under one (`project`, `tree::list_pages`). Library's page tree
   leaves those out; Work's sidebar lists each agent's skills under it,
   with the pages under them at any depth, and they open in the page view
   in Work's main pane, with the agent before them in the title bar. "+"

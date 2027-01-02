@@ -134,12 +134,12 @@ describe("when a schedule runs next", () => {
 });
 
 describe("every schedule", () => {
-  const skill = (id: string, title: string, agent: string): PageSummary => ({
+  const skill = (id: string, title: string, project: string): PageSummary => ({
     id,
     title,
     parent: null,
     kind: "skill",
-    agent,
+    project,
     database: null,
     position: null,
     icon: null,

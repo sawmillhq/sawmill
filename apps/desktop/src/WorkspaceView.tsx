@@ -152,7 +152,7 @@ export function WorkspaceView({
   // it belongs to, as its skill or under one, or that it's a task. `list`: a newer page list.
   const workOf = (id: string, list = shownPages) => {
     const found = list.find((p) => p.id === id);
-    return found?.agent ? { project: found.agent } : found?.kind === "task" ? { task: true as const } : null;
+    return found?.project ? { project: found.project } : found?.kind === "task" ? { task: true as const } : null;
   };
   // The place shown in the middle, for back and forward; a page says whose skill it is, or that it's a task.
   const shownPlace: Place | null = chatMain
@@ -638,7 +638,7 @@ export function WorkspaceView({
               <PageTitleBar
                 workspace={current}
                 trail={selectedPage ? trail(shownPages, selectedPage) : []}
-                agent={openSkill?.agent ? shownProjects.find((a) => a.id === openSkill.agent) : undefined}
+                agent={openSkill?.project ? shownProjects.find((a) => a.id === openSkill.project) : undefined}
                 onProject={(id) => void selectProject(id)}
                 draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
                 // While the conversation isn't in sight: put away, or under a page in the side pane. A task has its own.
@@ -729,7 +729,7 @@ export function WorkspaceView({
                   {...skillHeading}
                   onDeleted={async () => {
                     // An agent's page: its agent's page shows in its place.
-                    if (openSkill?.agent) void selectProject(openSkill.agent);
+                    if (openSkill?.project) void selectProject(openSkill.project);
                     else setMain(null);
                     await reloadHere();
                   }}

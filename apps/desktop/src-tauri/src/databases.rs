@@ -80,9 +80,9 @@ pub struct Database {
     rows: Vec<RowInfo>,
     /// The databases its relation columns link to, by id.
     related: BTreeMap<String, Related>,
-    /// The agent whose own table this is, if any: only such a table's
+    /// The project whose own table this is, if any: only such a table's
     /// select columns have finished choices.
-    agent: Option<String>,
+    project: Option<String>,
     /// Where it is on disk, for the developer panel.
     path: String,
 }
@@ -204,7 +204,7 @@ fn read(ws: &Workspace, id: &str) -> CmdResult<Database> {
         id: id.to_string(),
         name: schema.name.clone(),
         related: related(ws, &columns),
-        agent: schema.project.clone(),
+        project: schema.project.clone(),
         columns,
         rows: rows
             .into_iter()
@@ -759,7 +759,7 @@ mod tests {
         assert!(set(&finish(&["Gone"])).is_err(), "not one of its choices");
         set(&finish(&["Sent"])).unwrap();
         let db = read(&ws, &id).unwrap();
-        assert_eq!(db.agent.as_deref(), Some("agent1"));
+        assert_eq!(db.project.as_deref(), Some("agent1"));
         let column = db.columns.iter().find(|c| c.id == status).unwrap();
         assert_eq!(column.finished, vec!["Sent".to_string()]);
 

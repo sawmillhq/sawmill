@@ -22,7 +22,7 @@ const page = (id: string, title: string, kind: PageSummary["kind"], parent: stri
   title,
   parent,
   kind,
-  agent: "mail",
+  project: "mail",
   database: null,
   position: null,
   icon: null,

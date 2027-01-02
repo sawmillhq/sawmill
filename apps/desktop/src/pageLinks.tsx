@@ -36,15 +36,15 @@ export function usePageLinks(from: LinkedText, linkable: Linkable, onError: (mes
       title: p.title,
       href: hrefTo({ page: p.id }, from),
       icon: <PageSummaryIcon page={p} size={15} />,
-      detail: linkable.projects.find((a) => a.id === p.agent)?.name,
+      detail: linkable.projects.find((a) => a.id === p.project)?.name,
     });
     const agentChoices = (query: string) =>
       linkable.projects
-        .filter((agent) => !self({ agent: agent.id }) && (!query || titleRank(agent.name, query) >= 0))
+        .filter((agent) => !self({ project: agent.id }) && (!query || titleRank(agent.name, query) >= 0))
         .map(
           (agent): PageChoice => ({
             title: agent.name,
-            href: hrefTo({ agent: agent.id }, from),
+            href: hrefTo({ project: agent.id }, from),
             detail: "Project",
             icon: <ProjectIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={14} />,
           }),

@@ -112,7 +112,7 @@ export function TableView({
                 column={column}
                 index={index}
                 columns={database.columns}
-                finishing={!!database.agent}
+                finishing={!!database.project}
                 sort={sort?.column === column.id ? sort.direction : null}
                 open={menu === column.id}
                 onOpen={(open) => setMenu(open ? column.id : null)}

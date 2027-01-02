@@ -141,7 +141,7 @@ export function projectApi(call: Call, addAsset: AddAsset) {
     /** It no longer needs `env`: out of its manifest, and out of this device's keychain. */
     removeSecret: (id: string, env: string) => call<void>("project_remove_secret", { id, env }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
-    addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
+    addAsset: (id: string, file: File) => addAsset(file, { project: id }),
     /** When its skill `skill` starts by itself, and what it's told then; no days: never. A new schedule runs on this device. */
     setSchedule: (id: string, skill: string, days: string[], times: string[], prompt = "") =>
       call<void>("project_set_schedule", { id, skill, days, times, prompt }),

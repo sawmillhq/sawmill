@@ -187,7 +187,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
           onError={onError}
           linkable={linkable}
         />
-        <Backlinks to={{ agent: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
+        <Backlinks to={{ project: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
       </div>
 
       <div className="project-tab-panel" id="project-panel-settings" role="tabpanel" aria-labelledby="project-tab-settings" hidden={tab !== "settings"}>
@@ -255,7 +255,7 @@ function NotesEditor({
   useEffect(() => () => void saver.flush().then(() => changed.current && onChanged()), [saver]);
   return (
     <PageBody
-      place={{ agent }}
+      place={{ project: agent }}
       linkable={linkable}
       onError={onError}
       markdown={initial}

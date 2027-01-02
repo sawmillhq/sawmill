@@ -1,5 +1,5 @@
 //! Search in page text, for the search palette (⌘K), and the texts that
-//! link to a page, an agent or a skill, shown at its bottom. A plain scan:
+//! link to a page, a project or a skill, shown at its bottom. A plain scan:
 //! fast enough for thousands of pages, until the full-text index on the
 //! roadmap replaces it.
 
@@ -48,19 +48,19 @@ pub fn search_text(ws: &Workspace, query: &str, limit: usize) -> docsync::Result
 }
 
 /// A text of the workspace as the window names it (`Place` in links.ts): a
-/// page (an agent's skill is one too), or an agent's notes.
+/// page (a project's skill is one too), or a project's notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Place {
     Page { page: String },
-    Agent { agent: String },
+    Project { project: String },
 }
 
 impl Place {
     fn target(&self) -> links::Target<'_> {
         match self {
             Place::Page { page } => links::Target::Page(page),
-            Place::Agent { agent } => links::Target::Project(agent),
+            Place::Project { project } => links::Target::Project(project),
         }
     }
 }
@@ -69,7 +69,7 @@ impl From<links::Place> for Place {
     fn from(place: links::Place) -> Self {
         match place {
             links::Place::Page(page) => Place::Page { page },
-            links::Place::Project(agent) => Place::Agent { agent },
+            links::Place::Project(project) => Place::Project { project },
         }
     }
 }
@@ -85,7 +85,7 @@ pub struct Backlink {
 }
 
 /// The texts that link to `to`: pages (skills too) in page-id order, then
-/// agents' notes.
+/// projects' notes.
 pub fn backlinks(ws: &Workspace, to: &Place) -> docsync::Result<Vec<Backlink>> {
     Ok(links::backlinks(ws, to.target())?
         .into_iter()
@@ -517,7 +517,12 @@ mod tests {
     fn places_read_and_write_as_the_window_names_them() {
         for (json, place) in [
             (r#"{"page":"p1"}"#, Place::Page { page: "p1".into() }),
-            (r#"{"agent":"mail"}"#, Place::Agent { agent: "mail".into() }),
+            (
+                r#"{"project":"mail"}"#,
+                Place::Project {
+                    project: "mail".into(),
+                },
+            ),
         ] {
             assert_eq!(serde_json::from_str::<Place>(json).unwrap(), place);
             assert_eq!(serde_json::to_string(&place).unwrap(), json);

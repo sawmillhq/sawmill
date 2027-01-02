@@ -45,7 +45,7 @@ function PagePreview({ page, linkable }: { page: PageSummary; linkable: Linkable
     };
   }, [api, page.id, database]);
   // A skill says whose it is; a page under one starts at its agent.
-  const agent = page.kind === "skill" && linkable.projects.find((a) => a.id === page.agent);
+  const agent = page.kind === "skill" && linkable.projects.find((a) => a.id === page.project);
   const where = agent ? `Skill of ${agent.name}` : ancestry(linkable.pages, page.id, linkable.projects).join(" / ");
   return (
     <Card icon={<PageSummaryIcon page={page} size={18} />} title={page.title || "Untitled"} where={where || undefined}>

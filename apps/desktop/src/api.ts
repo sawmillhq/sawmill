@@ -129,10 +129,10 @@ export interface PageSummary {
    */
   kind: "page" | "database" | "row" | "skill" | "task";
   /**
-   * The agent a skill (a page that names it), or a page under one, belongs
-   * to: such pages are in Work, under their agent, not in Library's tree.
+   * The project a skill (a page that names it), or a page under one, belongs
+   * to: such pages are in Work, under their project, not in Library's tree.
    */
-  agent?: string;
+  project?: string;
   /** The folder a page of Library's tree is in: its own at the top level, else that of the page it's under. */
   folder?: string;
   /** The database a database page shows, once chosen. */
@@ -155,13 +155,13 @@ export interface FolderInfo {
 export interface TrashItem {
   /** What names it, to restore it or delete it forever. */
   key: string;
-  /** "database": a page that showed one; "table": a database deleted on its own, with its rows; "agent": with its skills and own databases; "chat": kept on this device only. */
-  kind: "page" | "database" | "row" | "table" | "skill" | "agent" | "folder" | "chat";
+  /** "database": a page that showed one; "table": a database deleted on its own, with its rows; "project": with its skills and own databases; "chat": kept on this device only. */
+  kind: "page" | "database" | "row" | "table" | "skill" | "project" | "folder" | "chat";
   id: string;
   title: string;
   /** An emoji or `fluent:<name>`. */
   icon: string | null;
-  /** What it was in, when that's still there: a page's parent, a row's database, a skill's agent, a chat's agent (or Sawyer). */
+  /** What it was in, when that's still there: a page's parent, a row's database, a skill's project, a chat's agent (or Sawyer). */
   parent: string | null;
   parentTitle: string | null;
   /** When it was deleted, in seconds since the epoch. */
@@ -478,8 +478,8 @@ export type WorkspaceApi = ReturnType<typeof workspaceApi>;
 
 /** A command of one workspace: its folder goes with the arguments. */
 export type Call = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-/** Save a file in a page's or an agent's `assets/`, or the workspace's own; returns the link to it. */
-export type AddAsset = (file: File, to: { page?: string; agent?: string }) => Promise<string>;
+/** Save a file in a page's or a project's `assets/`, or the workspace's own; returns the link to it. */
+export type AddAsset = (file: File, to: { page?: string; project?: string }) => Promise<string>;
 
 function makeWorkspaceApi(workspace: string) {
   const call: Call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { workspace, ...args });
@@ -546,7 +546,7 @@ function makeWorkspaceApi(workspace: string) {
       call<string>("create_page", { title, parent, folder }),
     /**
      * Put a page under `parent` (null: the top level) with these positions;
-     * null removes one. With `agent`, it goes to the top level as that agent's skill;
+     * null removes one. With `project`, it goes to the top level as that project's skill;
      * with `library`, out of Work into Library's tree, no longer a skill. At
      * Library's top level, `folder` is the folder it goes in; without one it stays in its own.
      */
@@ -554,10 +554,10 @@ function makeWorkspaceApi(workspace: string) {
       id: string,
       parent: string | null,
       positions: Record<string, number | null>,
-      agent?: string,
+      project?: string,
       library = false,
       folder?: string,
-    ) => call<void>("move_page", { id, to: { parent, agent: agent ?? null, library, folder: folder ?? null }, positions }),
+    ) => call<void>("move_page", { id, to: { parent, project: project ?? null, library, folder: folder ?? null }, positions }),
     importMarkdown: (sources: string[], parent: string | null) =>
       call<ImportResult>("import_markdown", { sources, parent }),
     /** A page that shows `database`, or a new database named after the page without one. */

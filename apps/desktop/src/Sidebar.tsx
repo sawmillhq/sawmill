@@ -153,7 +153,7 @@ export function Sidebar(props: SidebarProps) {
   const { workspaces, current, pages, selected, mode } = props;
   const path = current.path;
   // Library's trees leave out the agents' skills, which are on their agent's page, and the tasks, under their agent in Work.
-  const library = useMemo(() => pages.filter((p) => !p.agent && p.kind !== "task"), [pages]);
+  const library = useMemo(() => pages.filter((p) => !p.project && p.kind !== "task"), [pages]);
   // A new folder's name is being typed.
   const [naming, setNaming] = useState(false);
   const newFolder = (name: string | null) => {

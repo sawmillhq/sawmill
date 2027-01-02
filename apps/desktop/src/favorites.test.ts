@@ -34,13 +34,13 @@ test("a favorite knows whether pages are inside it; a database's rows don't coun
 });
 
 test("an agent's skill, or a page under one, names its agent", () => {
-  const pages = [{ ...page("skill", null, "skill"), agent: "ag" }, { ...page("under", "skill"), agent: "ag" }, page("plain")];
+  const pages = [{ ...page("skill", null, "skill"), project: "ag" }, { ...page("under", "skill"), project: "ag" }, page("plain")];
   const projects = [{ id: "ag", name: "Mail", description: "", icon: null, schedules: [] }];
   expect(favoritePages(workspace("/a", ["skill", "under", "plain"]), pages, projects).map((f) => f.agent)).toEqual(["Mail", "Mail", undefined]);
 });
 
 test("an agent's skills and the pages under them are Work's favorites; the rest are Library's", () => {
-  const pages = [{ ...page("skill", null, "skill"), agent: "ag" }, { ...page("under", "skill"), agent: "ag" }, page("plain")];
+  const pages = [{ ...page("skill", null, "skill"), project: "ag" }, { ...page("under", "skill"), project: "ag" }, page("plain")];
   const all = favoritePages(workspace("/a", ["skill", "plain", "under"]), pages);
   expect(favoritesOf(all, "work").map((f) => f.page.id)).toEqual(["skill", "under"]);
   expect(favoritesOf(all, "library").map((f) => f.page.id)).toEqual(["plain"]);

@@ -15,8 +15,8 @@ in them.
 
 A note on words: the place work is in (its skills, notes, chats and
 tasks) is a **project**, and the AI that does its work is the project's
-**agent** (#534). The files and the code still say `agent` for both until
-#536.
+**agent** (#534). The files and the code say `project` for the place
+since #536 and #546, and `agent` for who acts or answers.
 
 ## The problem
 
@@ -469,7 +469,7 @@ told the task it works on (`--task <id>`).
 ## The format
 
 A task is a page whose `meta.json` has a `task` field, as a skill's has
-`agent` and a row's has `row`:
+`project` and a row's has `row`:
 
 ```json
 {
