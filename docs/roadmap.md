@@ -261,7 +261,7 @@ follows in this order, each useful without the next.
 - [x] **Call the top level "projects".** (#534, PR #537) A project is what an
       agent was, and its agent is the AI with its skills. The words
       people see change here; a workspace's files follow in #536.
-- [x] **A task stays in one project.** (#535) Its chats and a checklist
+- [x] **A task stays in one project.** (#535, PR #539) Its chats and a checklist
       in place of steps: no order, ticked by the AI, the person or both,
       and a tick can be taken back. No more steps by other agents, and a
       task is done when someone says so, never by its ticks.
