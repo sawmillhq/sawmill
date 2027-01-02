@@ -139,7 +139,9 @@ export function mainMoves(
       setChatOpened((n) => n + 1);
     });
 
-  // A task's own view, without a conversation: its top and its notes, with nothing beside it.
+  // A task's page filling the main pane, under its top, in place of a
+  // conversation: from "Fill the window" on its page beside one, and for a
+  // task without a conversation on this device.
   const showTask = (task: string) =>
     afterSave(() => {
       side.put("library", null);
@@ -149,7 +151,7 @@ export function mainMoves(
     });
 
   // A task: its conversation that waits or works, or its newest
-  // (activity.ts), filling the window, or without one its own view. It
+  // (activity.ts), filling the window, or without one its page. It
   // opens the same way from everywhere.
   const openTask = (task: TaskSummary) => {
     const own = taskChat(taskChats(task.id, chats, rows));

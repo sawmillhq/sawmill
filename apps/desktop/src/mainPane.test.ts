@@ -622,6 +622,8 @@ const marked = () => taskTop()?.querySelector("[aria-label='Its conversations'] 
 /** Which of the task's checklist are ticked. */
 const ticks = () => [...taskTop()!.querySelectorAll<HTMLInputElement>(".task-item-box")].map((box) => box.checked);
 const beside = () => document.querySelector("aside.chat:not([aria-hidden]):not(.chat-main)");
+/** The page in the side pane, while it isn't sliding out. */
+const sidePage = () => document.querySelector(".side-page:not(.closing)");
 const inTop = (text: string) => [...taskTop()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text) ?? null;
 
 it("lists a task under its project as one row, and the chats with Sawyer over the projects, and opens the task on its newest conversation in the main pane, with its checklist and its other conversations at the top", async () => {
@@ -650,23 +652,64 @@ it("lists a task under its project as one row, and the chats with Sawyer over th
   await click(button("Back"));
   await showing("page", "Library");
 
-  // What its agent wrote in it, shown and not edited.
-  await click(button("Forward"));
-  await vi.waitFor(() => expect(inTop("Notes")).not.toBeNull());
-  await click(inTop("Notes"));
-  await vi.waitFor(() => expect(main()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("false"));
-  expect(ticks()).toEqual([true, false, false]);
-  await click(inTop("Close notes"));
-  await showing("chat", "Work");
-  await vi.waitFor(() => expect(marked()).toContain("Write the script"));
-
-  // One without a conversation here opens in its own view, with nothing beside it.
+  // One without a conversation here opens on its page, to write in, with how to start one.
   await click(workRow("Ep. 43"));
   await vi.waitFor(() => expect(taskTop("Ep. 43")).not.toBeNull());
-  await vi.waitFor(() => expect(main()?.querySelector(".task-notes")).not.toBeNull());
+  await vi.waitFor(() => expect(main()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("true"));
+  expect(main()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 43");
+  expect(document.querySelector(".task-start")?.textContent).toContain("New chat with Mail");
   expect(workRow("Ep. 43")!.getAttribute("aria-current")).toBe("page");
   expect(beside()).toBeNull();
+  expect(sidePage()).toBeNull();
   expect(button("Ask AI")).toBeNull();
+});
+
+it("opens a task's page beside its conversation, to write in, fills the window with it under the task's top, and shows another task's page when that task is opened", async () => {
+  addEpisode();
+  WORKSPACES[WORKSPACE].pages.push({ ...page("ep44", "Ep. 44"), kind: "task" });
+  WORKSPACES[WORKSPACE].chats.push({ ...chat("c4", "Pick a title", 1), agent: "mail", task: "ep44" });
+  WORKSPACES[WORKSPACE].tasks!.push({ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, checklist: [] });
+  await start();
+  await click(button("Work"));
+  await vi.waitFor(() => expect(workRow("Ep. 42")).not.toBeNull());
+  await click(workRow("Ep. 42"));
+  await vi.waitFor(() => expect(marked()).toContain("Write the script"));
+
+  // Beside the conversation, which stays, with the page's own title and text to change.
+  expect(sidePage()).toBeNull();
+  await click(inTop("Page"));
+  await vi.waitFor(() => expect(sidePage()?.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe("true"));
+  expect(sidePage()?.querySelector<HTMLInputElement>(".page-title")?.readOnly).toBe(false);
+  expect(sidePage()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 42");
+  await showing("chat", "Work");
+  expect(marked()).toContain("Write the script");
+  expect(inTop("Close page")).not.toBeNull();
+
+  // Another task: its own page is beside its conversation.
+  await click(workRow("Ep. 44"));
+  await vi.waitFor(() => expect(taskTop("Ep. 44")).not.toBeNull());
+  await vi.waitFor(() => expect(sidePage()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 44"));
+  // A conversation of no task leaves it there.
+  await click(workRow("Sort the mail"));
+  await vi.waitFor(() => expect(tabTitle()).toBe("Sort the mail"));
+  expect(sidePage()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 44");
+
+  // "Fill the window" keeps a task's page in Work: it takes the conversation's place, under the task's top.
+  await click(workRow("Ep. 42"));
+  await vi.waitFor(() => expect(sidePage()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 42"));
+  await click(sidePage()!.querySelector<HTMLButtonElement>("button[aria-label='Fill the window']"));
+  await vi.waitFor(() => expect(main()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 42"));
+  await vi.waitFor(() => expect(sidePage()).toBeNull());
+  expect(ticks()).toEqual([true, false, false]);
+  expect(inTop("Page")).toBeNull();
+  expect(document.querySelector(".task-start")).toBeNull();
+  // Back to the conversation, and the page is beside it again.
+  await click(inTop("Back to conversation"));
+  await showing("chat", "Work");
+  await vi.waitFor(() => expect(sidePage()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 42"));
+  await click(inTop("Close page"));
+  await vi.waitFor(() => expect(sidePage()).toBeNull());
+  expect(inTop("Page")).not.toBeNull();
 });
 
 it("opens a chat of no task from under who it's with, in the main pane, with its row marked, and looking at it leaves it there", async () => {

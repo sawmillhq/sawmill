@@ -1,12 +1,13 @@
 // The task at the top of the main pane, the same over each of its
-// conversations (tasks-design.md, "The task") and over its own view
-// without one (TaskView.tsx): its name with where it stands and "Mark as
-// done" or "Reopen"; its checklist, which anyone ticks and the person
-// changes here; what it has in the Inbox; and, when there are more, its
-// conversations, the one showing marked. A click on a conversation shows
-// it in the same place, never beside. The checklist says what parts are
-// completed and nothing else: a tick starts nothing, and the task is done
-// when someone says so.
+// conversations (tasks-design.md, "The task") and over its page when that
+// fills the pane: its name with where it stands and "Mark as done" or
+// "Reopen"; "Page", which opens its page beside the conversation; its
+// checklist, which anyone ticks and the person changes here; what it has
+// in the Inbox; and, when there are more, its conversations, the one
+// showing marked. A click on a conversation shows it in the same place,
+// never beside. The checklist says what parts are completed and nothing
+// else: a tick starts nothing, and the task is done when someone says so.
+// The checklist moves into the page with #551.
 import { type FormEvent, type ReactNode, useContext, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Ellipsis, MessageSquarePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ActivityRow, taskChat, taskDone, ticked } from "./activity.ts";
@@ -16,7 +17,6 @@ import { chatWhen } from "./chat.ts";
 import { Popover } from "./Popover.tsx";
 import { WorkspaceContext } from "./workspace.ts";
 import { editChecklist, finishTask, reopenTask } from "./taskActions.ts";
-import { useTaskNotes } from "./taskNotes.ts";
 
 /** Where `task` stands, in a few words: from its row (activity.ts) while it has a conversation on this device. */
 function taskStanding(task: TaskSummary, row: ActivityRow | undefined): string {
@@ -27,7 +27,7 @@ function taskStanding(task: TaskSummary, row: ActivityRow | undefined): string {
 
 export interface TaskTopProps {
   task: TaskSummary;
-  /** Its own view shows under it, not a conversation. */
+  /** Its page shows under it, filling the pane, not a conversation. */
   own: boolean;
   /** The task's row, while it has one. */
   row: ActivityRow | undefined;
@@ -37,9 +37,10 @@ export interface TaskTopProps {
   chat: string | null;
   /** The task's open Inbox items. */
   items: InboxItem[];
-  /** Goes up when files changed on disk. */
-  diskVersion: number;
-  onOpenNotes: () => void;
+  /** Its page shows beside its conversation. */
+  pageBeside: boolean;
+  /** Open its page beside the conversation, or close it there. */
+  onPage: () => void;
   onOpenChat: (chat: ActivityRow) => void;
   /** A new conversation in the task, with its project's agent (Sawyer for a task of no project). */
   onNewChat: (start: { agent: string | null; task: string }) => void;
@@ -54,13 +55,12 @@ export interface TaskTopProps {
 export function TaskTop(props: TaskTopProps) {
   const { task, own, row, chats, chat, items, onChanged, onError } = props;
   const workspace = useContext(WorkspaceContext)!;
-  const notes = useTaskNotes(task.id, props.diskVersion);
   const [adding, setAdding] = useState(false);
   const done = taskDone(task);
   const title = task.title || "Untitled";
   const edit = (change: ChecklistEdit) => editChecklist(workspace, task.id, change, onChanged, onError);
   const showing = chats.find((c) => c.id === chat);
-  // From its own view, back to the conversation it opens on.
+  // From its page, back to the conversation it opens on.
   const back = own ? taskChat(chats) : undefined;
 
   const about = [taskStanding(task, row), ticked(task), `started ${chatWhen(task.made * 1000)}`].filter(Boolean);
@@ -68,18 +68,24 @@ export function TaskTop(props: TaskTopProps) {
     <section className="chat-task" aria-label={`Task “${title}”`}>
       <div className="chat-task-head">
         <div className="chat-task-heading">
-          <h2 className="chat-task-name">{title}</h2>
+          {/* Over its page, that has the name, to change there. */}
+          {!own && <h2 className="chat-task-name">{title}</h2>}
           <p className="chat-task-standing muted small" role="status">
             {row && !done && <StateSign state={row.state} />}
             <span>{about.join(" · ")}</span>
-            {!own && !!notes?.trim() && (
-              <button className="link" title="What its agent wrote in it" onClick={props.onOpenNotes}>
-                Notes
+            {!own && (
+              <button
+                className="link"
+                title={props.pageBeside ? "Close its page" : "Its page, beside the conversation: what there is to do, and what was done"}
+                aria-expanded={props.pageBeside}
+                onClick={props.onPage}
+              >
+                {props.pageBeside ? "Close page" : "Page"}
               </button>
             )}
             {back && (
-              <button className="link" title="Back to its conversation" onClick={() => props.onOpenChat(back)}>
-                Close notes
+              <button className="link" title="Show its conversation here, in place of its page" onClick={() => props.onOpenChat(back)}>
+                Back to conversation
               </button>
             )}
             {!task.checklist.length && !adding && (

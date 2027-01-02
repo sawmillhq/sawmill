@@ -32,7 +32,7 @@ import { type ChatWith, mainMoves, useMainPlace, withChat } from "./mainPlace.ts
 import type { Linkable } from "./pageLinks.tsx";
 import { usePageDisplay } from "./pageDisplay.ts";
 import { NoPage, PageView, type PageViewHandle } from "./PageView.tsx";
-import { chatKey, pageHost } from "./panes.ts";
+import { WORK_HOST, chatKey, pageHost } from "./panes.ts";
 import { linkTarget } from "./links.ts";
 import { type Mode, chatOnReturn, modeOf, pageGoes, useLeft, useSidebarMode } from "./modes.ts";
 import { pageBeside, trail } from "./pageTree.ts";
@@ -49,7 +49,7 @@ import { runQuestion, useSchedules } from "./schedules.ts";
 import { useBadge, useSaveOnLeave, useShownPages } from "./windowEffects.ts";
 import { finishTask, reopenTask, startSkill } from "./taskActions.ts";
 import { TaskTop } from "./TaskTop.tsx";
-import { TaskView } from "./TaskView.tsx";
+import { TaskStart } from "./TaskStart.tsx";
 import { useSkillPages } from "./skillPages.tsx";
 import { useSlide } from "./slide.ts";
 import { WorkspaceContext } from "./workspace.ts";
@@ -308,7 +308,10 @@ export function WorkspaceView({
   });
   // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or project.
   const projectDeps = { workspace: here, projects: shownProjects, selectProject, openInbox, reload: reloadHere, setError };
-  const removeShown = selectedPage ? () => void page.current?.remove() : projectRemoval(openProject, projectDeps);
+  // Not a task: its page has no "…" to do it from either.
+  const removeShown = selectedPage
+    ? shownTasks.some((t) => t.id === selectedPage) ? undefined : () => void page.current?.remove()
+    : projectRemoval(openProject, projectDeps);
   const projectMenus = projectActions({ ...projectDeps, open: openProject, chat: (project) => newChat({ agent: project }), newSkill, projectChanged });
   // A page that is asked for: beside what Work holds, or in Library's main
   // pane (modes.ts); a project's skill, a page under one, or a task, in
@@ -322,6 +325,9 @@ export function WorkspaceView({
    * conversation that filled the window is put away, not moved beside it.
    */
   const openRow = (row: string) => void reloadHere().then(() => select(row));
+  // "Fill the window" on the side pane's page. A task's stays in Work: it
+  // takes the conversation's place, under the task's top (tasks-design.md, "The task").
+  const fillSide = (id: string) => (shownTasks.some((t) => t.id === id) ? void showTask(id) : openRow(id));
   // The first page is on screen (or there's none to show): the first syncs
   // wait for that, so they don't hold up reading the page.
   const shown = useRef(false);
@@ -343,7 +349,7 @@ export function WorkspaceView({
   );
   useBadge(Object.values(inboxCounts).reduce((sum, n) => sum + n, 0));
 
-  // The task in the main pane, in its own view, without a conversation.
+  // The task whose page fills the main pane, in place of a conversation.
   const shownTask = selectedPage ? shownTasks.find((t) => t.id === selectedPage) : undefined;
   // Shown before it was known which conversation it opens on (as the app starts): on to that one.
   const unsettled = shownTask && !selected?.notes;
@@ -361,7 +367,7 @@ export function WorkspaceView({
   };
   // The open page, for the title bar's "…"; the row on show as a page, if it is one.
   const openPageSummary = shownPages.find((p) => p.id === selectedPage);
-  // Locking it from there, except a database (a task has no "…": it's never edited, TaskView.tsx).
+  // Locking it from there, except a database (a task has no "…").
   const pageLock = openDisplay && openPageSummary && openPageSummary.kind !== "database"
     ? { locked: openDisplay.locked === "on", set: (on: boolean) => void changeDisplay("locked", on ? "on" : null) } : undefined;
   const openProjectSummary = shownProjects.find((a) => a.id === openProject);
@@ -506,7 +512,7 @@ export function WorkspaceView({
     // The side pane's page fills the window; a row that does goes back
     // beside its database; or the conversation beside fills the window.
     togglePeek: side.shown
-      ? () => openRow(side.shown!)
+      ? () => fillSide(side.shown!)
       : shownRow
         ? () =>
             void select(shownRow.parent!).then(() => side.put("library", { host: pageHost(shownRow.parent!), page: shownRow.id }))
@@ -525,6 +531,11 @@ export function WorkspaceView({
   const taskInView = shownTask?.id ?? (chatInView ? activityRows.find((r) => r.of?.chats.some((c) => c.id === chatInView))?.of?.task.id : undefined);
   const finishedInView = activityRows.find((r) => r.state === "finished" && (r.of ? r.of.task.id === taskInView : r.id === chatInView));
   useEffect(() => seenChats.see(finishedInView, here), [finishedInView, here]);
+  // A task's page beside follows the task: another task in view shows its own there (tasks-design.md, "The task").
+  const besideTask = mode === "work" && shownTasks.some((t) => t.id === side.held) ? side.held : null;
+  useEffect(() => {
+    if (besideTask && taskInView && taskInView !== besideTask) side.put("work", { host: WORK_HOST, page: taskInView });
+  }, [besideTask, taskInView]);
   // The conversation showing, when it's one of no task whose answer ended: it's marked done, or opened again, from its title bar.
   const looseShowing = activityRows.find((r) => r.id === showingChat && !r.of && !r.task && (r.state === "idle" || r.state === "finished"));
   const { sideOver, columns } = useSidePaneLayout(
@@ -534,19 +545,20 @@ export function WorkspaceView({
     sidePageWidth.width,
   );
 
-  // A task's top, over its conversation `chat` (null: a new one), or over its own view (`own`).
+  // A task's top, over its conversation `chat` (null: a new one), or over its page filling the pane (`own`).
   const taskTop = (id: string, chat: string | null, own = false) => {
     const task = shownTasks.find((t) => t.id === id);
     return task && (
       <TaskTop key={id} {...onTask} task={task} own={own} chat={chat} row={activityRows.find((r) => r.of?.task.id === id)}
         chats={taskChats(id, shownChats, activityRows)} items={shownItems.filter((i) => i.task === id)}
-        onOpenNotes={() => void showTask(id)} onDeleteChat={(row) => void deleteChat(row)}
+        pageBeside={side.shown === id} onPage={() => (side.shown === id ? side.close() : side.put("work", { host: WORK_HOST, page: id }))}
+        onDeleteChat={(row) => void deleteChat(row)}
         onOpenItem={openItem} onChanged={reloadCurrent} />
     );
   };
   // What a task's top and what's under it share; a conversation on one fills the window.
   const onTask = {
-    projects: shownProjects, diskVersion, onOpenChat: openChat, onError: setError,
+    projects: shownProjects, onOpenChat: openChat, onError: setError,
     onNewChat: (start: ChatWith) => void fillChat(false, start),
   };
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
@@ -653,6 +665,9 @@ export function WorkspaceView({
             )}
             {notices}
             {shownTask && !unsettled && taskTop(shownTask.id, null, true)}
+            {shownTask && !unsettled && !!listedChats && !taskChats(shownTask.id, shownChats, activityRows).length && (
+              <TaskStart task={shownTask} projects={shownProjects} onNewChat={onTask.onNewChat} />
+            )}
             <div className="main-scroll">
               {main?.kind === "new" ? (
                 <NewTabSearch key={tabs.strip.at} workspace={searched} onAction={(action) => runSearch(action, true)} />
@@ -707,12 +722,7 @@ export function WorkspaceView({
                   onError={setError}
                   linkable={linkable}
                 />
-              ) : shownTask ? (
-                !unsettled && (
-                  <TaskView key={shownTask.id} {...onTask} task={shownTask}
-                    chats={taskChats(shownTask.id, shownChats, activityRows)} linkable={linkable} reader={reader} onOpenLink={openLink} onLoaded={onShown} />
-                )
-              ) : selectedPage ? (
+              ) : unsettled ? null : selectedPage ? (
                 <PageView
                   key={selectedPage}
                   ref={page}
@@ -760,7 +770,7 @@ export function WorkspaceView({
             onRenamed={reloadCurrent}
             onError={setError}
             onOpenPage={side.open}
-            onFill={() => openRow(side.id!)}
+            onFill={() => fillSide(side.id!)}
             onClose={side.close}
           />
         )}

@@ -158,7 +158,7 @@
   padding-inline: max(16px, calc(50% - var(--chat-column) / 2));
 }
 
-.main > .chat-task,
+.main > :is(.chat-task, .task-start),
 .chat-main :is(.chat-problem, .chat-model, .chat-task) {
   width: min(var(--chat-column), calc(100% - 32px));
   margin-inline: auto;
@@ -725,6 +725,16 @@
   align-items: center;
   gap: 2px 8px;
   margin: 2px 0 0;
+}
+
+/* Under the top of a task without a conversation on this device, over its page (TaskStart.tsx). */
+.task-start {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 8px 16px 0;
 }
 
 /* The checklist (TaskTop.tsx): a box, a title and, on the row in hand, its "…". A long one scrolls, the half row saying there's more. */

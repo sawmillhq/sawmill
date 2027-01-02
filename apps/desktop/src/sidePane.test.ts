@@ -48,6 +48,19 @@ it("keeps a page beside for each mode, Work's whatever its main pane holds", () 
   unmount();
 });
 
+it("never shows beside the page the main pane holds: a task's page that fills the window is kept for when its conversation is back", () => {
+  const { got, show, unmount } = mount(({ page }: { page: string | null }) => useSidePage("work", page));
+  show({ page: null });
+  act(() => got.now.put("work", { host: "work", page: "ep42" }));
+  expect(got.now.shown).toBe("ep42");
+  show({ page: "ep42" });
+  expect(got.now.shown).toBeNull();
+  expect(got.now.held).toBe("ep42");
+  show({ page: null });
+  expect(got.now.shown).toBe("ep42");
+  unmount();
+});
+
 it("opens nothing beside an empty main pane in Library", () => {
   const { got, show, unmount } = mount(({ mode }: { mode: Mode }) => useSidePage(mode, null));
   show({ mode: "library" });

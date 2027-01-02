@@ -456,9 +456,8 @@ For the `architecture` skill:
   level. A workspace always has a folder: the last can't be deleted, and
   the upgrade that runs after every sync makes one if a merge left none.
 - A page can be read-only once it's locked from its "…" menu (`locked`
-  among its display options in `meta.json`, so it syncs), and a task's
-  notes always are (TaskView.tsx). That's `readOnly` on `PageView`,
-  `PageBody` and the editor's `PageEditorView`, which then leaves out its
+  among its display options in `meta.json`, so it syncs). That's
+  `readOnly` on `PageBody` and the editor's `PageEditorView`, which then leaves out its
   menus, handles and drops. Blocks that draw their own controls (an
   image's crop and caption, an embed's resize bar) and the writing hint
   work whatever the view says: hide them under `.page-editor.read-only`

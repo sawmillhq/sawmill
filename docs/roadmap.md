@@ -299,7 +299,8 @@ checklist moves into the task's page with #551.
 
 - [x] **Tasks around what exists** (#380, #384); clearing scheduled tasks is #382.
 - [x] **Steps** (#383, #448, #452): an agent plans them, a person adds and changes them. A checklist since #535.
-- [ ] **The checklist in the page.** (#551) A task's page is written by
+- [ ] **The checklist in the page.** (#551) Built: the page written by
+      both, beside the conversation. A task's page is written by
       the person and the agent and opens beside its conversation; its
       checklist is the page's to-do items, and progress is counted from
       them. The checklist of its own goes, with `plan` and `tick`, and
