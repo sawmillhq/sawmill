@@ -160,7 +160,7 @@ reuse that.
 
 ## The format
 
-Built on 2026-11-30 in the `docsync` crate (`crates/docsync/src/agent.rs`):
+Built on 2026-11-30 in the `docsync` crate (`crates/docsync/src/project.rs`):
 reading and writing agents, notes and run records. Nothing writes
 run records yet. Its skills are pages that name it (`crates/docsync/src/skills.rs`,
 [Skills](#skills)).

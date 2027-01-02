@@ -1,19 +1,19 @@
-//! An agent's skills: ordinary pages that name it (`docs/agents-design.md`,
+//! A project's skills: ordinary pages that name it (`docs/agents-design.md`,
 //! "Skills"), as its tables are databases that do.
 //!
 //! ```text
-//! pages/<skill>/meta.json   {"name": "Check the hook", "agent": "<agent>", "parent": null, ...}
+//! pages/<skill>/meta.json   {"name": "Check the hook", "project": "<project>", "parent": null, ...}
 //! pages/<skill>/page.md     the steps
 //! pages/<other>/meta.json   a page under it: {"parent": "<skill>", ...}
 //! ```
 //!
-//! Only the page that names the agent is a skill; the pages under it hold
-//! what its steps point to and belong to the agent through it. A page that
-//! names an agent the space doesn't have is an ordinary page: an agent
+//! Only the page that names the project is a skill; the pages under it hold
+//! what its steps point to and belong to the project through it. A page that
+//! names a project the space doesn't have is an ordinary page: a project
 //! deleted on one device while its skill changed on another leaves it so,
 //! and nothing is lost.
 //!
-//! Before workspace format 4 a skill was a `SKILL.md` in the agent's
+//! Before workspace format 4 a skill was a `SKILL.md` in the project's
 //! folder; [`Workspace::move_skills_into_pages`] moves those.
 
 use std::collections::{HashMap, HashSet};
@@ -31,8 +31,8 @@ pub const PAGE_PROJECT: &str = "project";
 /// [`Workspace::move_agents_to_projects`].
 pub const LEGACY_PAGE_AGENT: &str = "agent";
 
-/// The agent a page names in its meta.json, if any.
-pub fn page_agent(meta: &Value) -> Option<&str> {
+/// The project a page names in its meta.json, if any.
+pub fn page_project(meta: &Value) -> Option<&str> {
     project_of(meta)
 }
 
@@ -47,7 +47,7 @@ pub(crate) fn project_of(fields: &Value) -> Option<&str> {
         .filter(|project| !project.is_empty())
 }
 
-/// One job an agent can do: a page that names it.
+/// One job a project's agent can do: a page that names the project.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Skill {
     /// The page's id, which never changes, so a schedule that names the
@@ -67,7 +67,7 @@ pub struct SkillPage {
     pub title: String,
 }
 
-/// Every page's parent and agent, read once, to walk the tree.
+/// Every page's parent and project, read once, to walk the tree.
 struct Tree {
     pages: HashMap<String, Node>,
     /// The pages under each page, in the order the sidebar shows them.
@@ -76,7 +76,7 @@ struct Tree {
 
 struct Node {
     parent: Option<String>,
-    agent: Option<String>,
+    project: Option<String>,
     title: String,
     position: Option<f64>,
 }
@@ -90,7 +90,7 @@ impl Tree {
                 id,
                 Node {
                     parent: meta["parent"].as_str().map(str::to_string),
-                    agent: page_agent(&meta).map(str::to_string),
+                    project: page_project(&meta).map(str::to_string),
                     title: page_name(&meta).to_string(),
                     position: meta["position"].as_f64().filter(|p| p.is_finite()),
                 },
@@ -133,14 +133,14 @@ impl Tree {
 }
 
 impl Workspace {
-    /// The agent's skills, by title.
-    pub fn list_skills(&self, agent: &str) -> Result<Vec<Skill>> {
+    /// The project's skills, by title.
+    pub fn list_skills(&self, project: &str) -> Result<Vec<Skill>> {
         let mut skills = Vec::new();
         for id in self.list_pages()? {
             let Ok(meta) = self.read_page_meta(&id) else {
                 continue;
             };
-            if page_agent(&meta) == Some(agent) {
+            if page_project(&meta) == Some(project) {
                 skills.push(Skill {
                     title: page_name(&meta).to_string(),
                     instructions: self.read_body(&id).unwrap_or_default(),
@@ -152,17 +152,17 @@ impl Workspace {
         Ok(skills)
     }
 
-    /// The skill `id` of `agent`; an error when there's no such page, or it
-    /// isn't that agent's skill.
-    pub fn read_skill(&self, agent: &str, id: &str) -> Result<Skill> {
+    /// The skill `id` of `project`; an error when there's no such page, or it
+    /// isn't that project's skill.
+    pub fn read_skill(&self, project: &str, id: &str) -> Result<Skill> {
         let meta = self
             .read_page_meta(id)
             .ok()
-            .filter(|meta| page_agent(meta) == Some(agent));
+            .filter(|meta| page_project(meta) == Some(project));
         let Some(meta) = meta else {
             return Err(Error::InvalidData {
                 path: format!("pages/{id}"),
-                message: format!("agent {agent:?} has no skill {id:?}"),
+                message: format!("project {project:?} has no skill {id:?}"),
             });
         };
         Ok(Skill {
@@ -172,16 +172,16 @@ impl Workspace {
         })
     }
 
-    /// Make a skill for `agent`: a page that names it. Returns its id.
-    pub fn create_skill(&self, agent: &str, title: &str, instructions: &str) -> Result<String> {
-        if !self.agent_exists(agent) {
+    /// Make a skill for `project`: a page that names it. Returns its id.
+    pub fn create_skill(&self, project: &str, title: &str, instructions: &str) -> Result<String> {
+        if !self.project_exists(project) {
             return Err(Error::InvalidData {
-                path: format!("{PROJECTS_DIR}/{agent}"),
-                message: format!("there's no agent {agent:?}"),
+                path: format!("{PROJECTS_DIR}/{project}"),
+                message: format!("there's no project {project:?}"),
             });
         }
         let id = new_id();
-        let meta = json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_PROJECT: agent });
+        let meta = json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_PROJECT: project });
         self.write_json(&self.page_dir(&id)?.join(PAGE_META), &meta)?;
         self.write_body(&id, instructions)?;
         Ok(id)
@@ -200,9 +200,9 @@ impl Workspace {
             .collect())
     }
 
-    /// The skill page `page` is or is under, as `(agent, skill)`; `None`
-    /// for a page that isn't an agent's.
-    /// The nearest page up from it that names an agent the space has.
+    /// The skill page `page` is or is under, as `(project, skill)`; `None`
+    /// for a page that isn't a project's.
+    /// The nearest page up from it that names a project the space has.
     pub fn skill_of(&self, page: &str) -> Result<Option<(String, String)>> {
         // Only the pages `list_pages` gives: a parent that names anything
         // else ends the walk.
@@ -218,8 +218,8 @@ impl Workspace {
             let Ok(meta) = self.read_page_meta(&at) else {
                 break;
             };
-            if let Some(agent) = page_agent(&meta).filter(|agent| self.agent_exists(agent)) {
-                return Ok(Some((agent.to_string(), at)));
+            if let Some(project) = page_project(&meta).filter(|project| self.project_exists(project)) {
+                return Ok(Some((project.to_string(), at)));
             }
             match meta["parent"].as_str() {
                 Some(parent) => at = parent.to_string(),
@@ -229,15 +229,15 @@ impl Workspace {
         Ok(None)
     }
 
-    /// The agent's skills with the pages under them: what goes to the
+    /// The project's skills with the pages under them: what goes to the
     /// Trash with it.
-    pub(crate) fn agent_pages(&self, agent: &str) -> Result<Vec<String>> {
+    pub(crate) fn project_pages(&self, project: &str) -> Result<Vec<String>> {
         let tree = Tree::read(self)?;
         let mut pages = Vec::new();
         let mut skills: Vec<&String> = tree
             .pages
             .iter()
-            .filter(|(_, node)| node.agent.as_deref() == Some(agent))
+            .filter(|(_, node)| node.project.as_deref() == Some(project))
             .map(|(id, _)| id)
             .collect();
         skills.sort();
@@ -248,14 +248,14 @@ impl Workspace {
         Ok(pages)
     }
 
-    /// Make page `id` the skill of `agent`, or an ordinary page with
+    /// Make page `id` the skill of `project`, or an ordinary page with
     /// `None`.
-    pub fn set_page_agent(&self, id: &str, agent: Option<&str>) -> Result<()> {
+    pub fn set_page_project(&self, id: &str, project: Option<&str>) -> Result<()> {
         self.update_json(
             &self.page_dir(id)?.join(PAGE_META),
             |meta: &mut Map<String, Value>| {
-                match agent {
-                    Some(agent) => meta.insert(PAGE_PROJECT.into(), agent.into()),
+                match project {
+                    Some(project) => meta.insert(PAGE_PROJECT.into(), project.into()),
                     None => meta.remove(PAGE_PROJECT),
                 };
             },
@@ -267,35 +267,35 @@ impl Workspace {
 mod tests {
     use super::*;
 
-    fn with_agent() -> (tempfile::TempDir, Workspace, String) {
+    fn with_project() -> (tempfile::TempDir, Workspace, String) {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "").unwrap();
-        (dir, ws, agent)
+        let project = ws.create_project("Email", "").unwrap();
+        (dir, ws, project)
     }
 
     #[test]
-    fn a_skill_is_a_page_that_names_its_agent() {
-        let (_dir, ws, agent) = with_agent();
-        let other = ws.create_agent("Video", "").unwrap();
-        let sort = ws.create_skill(&agent, "Sort", "File it.\n").unwrap();
-        let reply = ws.create_skill(&agent, "Reply", "Write back.\n").unwrap();
+    fn a_skill_is_a_page_that_names_its_project() {
+        let (_dir, ws, project) = with_project();
+        let other = ws.create_project("Video", "").unwrap();
+        let sort = ws.create_skill(&project, "Sort", "File it.\n").unwrap();
+        let reply = ws.create_skill(&project, "Reply", "Write back.\n").unwrap();
         ws.create_skill(&other, "Cut", "").unwrap();
         ws.create_page("Plans", None).unwrap();
 
-        let skills = ws.list_skills(&agent).unwrap();
+        let skills = ws.list_skills(&project).unwrap();
         let titles: Vec<&str> = skills.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(titles, ["Reply", "Sort"]);
         assert_eq!(skills[0].id, reply);
-        assert_eq!(ws.read_skill(&agent, &sort).unwrap().instructions, "File it.\n");
+        assert_eq!(ws.read_skill(&project, &sort).unwrap().instructions, "File it.\n");
         assert!(ws.read_skill(&other, &sort).is_err());
         assert!(ws.create_skill("gone", "Lost", "").is_err());
     }
 
     #[test]
-    fn the_pages_under_a_skill_belong_to_its_agent() {
-        let (_dir, ws, agent) = with_agent();
-        let skill = ws.create_skill(&agent, "Reply", "").unwrap();
+    fn the_pages_under_a_skill_belong_to_its_project() {
+        let (_dir, ws, project) = with_project();
+        let skill = ws.create_skill(&project, "Reply", "").unwrap();
         let tone = ws.create_page("Tone", Some(&skill)).unwrap();
         let examples = ws.create_page("Examples", Some(&skill)).unwrap();
         let deeper = ws.create_page("Openings", Some(&tone)).unwrap();
@@ -316,10 +316,10 @@ mod tests {
             ]
         );
         for page in [&skill, &tone, &deeper] {
-            assert_eq!(ws.skill_of(page).unwrap(), Some((agent.clone(), skill.clone())));
+            assert_eq!(ws.skill_of(page).unwrap(), Some((project.clone(), skill.clone())));
         }
         assert_eq!(ws.skill_of(&plans).unwrap(), None);
-        let mut all = ws.agent_pages(&agent).unwrap();
+        let mut all = ws.project_pages(&project).unwrap();
         all.sort();
         let mut expected = vec![skill, tone, examples, deeper];
         expected.sort();
@@ -327,23 +327,23 @@ mod tests {
     }
 
     #[test]
-    fn a_skill_whose_agent_is_gone_is_an_ordinary_page() {
-        let (_dir, ws, agent) = with_agent();
-        let skill = ws.create_skill(&agent, "Reply", "").unwrap();
-        ws.delete_agent(&agent).unwrap();
-        // delete_agent takes its skills along; one that came back alone stays a page.
+    fn a_skill_whose_project_is_gone_is_an_ordinary_page() {
+        let (_dir, ws, project) = with_project();
+        let skill = ws.create_skill(&project, "Reply", "").unwrap();
+        ws.delete_project(&project).unwrap();
+        // delete_project takes its skills along; one that came back alone stays a page.
         assert!(!ws.page_exists(&skill));
         let page = ws.create_page("Reply", None).unwrap();
-        ws.set_page_agent(&page, Some(&agent)).unwrap();
+        ws.set_page_project(&page, Some(&project)).unwrap();
         assert_eq!(ws.skill_of(&page).unwrap(), None);
-        ws.set_page_agent(&page, None).unwrap();
-        assert_eq!(page_agent(&ws.read_page_meta(&page).unwrap()), None);
+        ws.set_page_project(&page, None).unwrap();
+        assert_eq!(page_project(&ws.read_page_meta(&page).unwrap()), None);
     }
 
     #[test]
     fn only_pages_are_followed_up_to_a_skill() {
-        let (_dir, ws, agent) = with_agent();
-        let skill = ws.create_skill(&agent, "Reply", "").unwrap();
+        let (_dir, ws, project) = with_project();
+        let skill = ws.create_skill(&project, "Reply", "").unwrap();
         let set_parent = |page: &str, parent: &str| {
             ws.update_json(
                 &ws.page_dir(page).unwrap().join(PAGE_META),

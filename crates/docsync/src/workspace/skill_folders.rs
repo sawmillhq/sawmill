@@ -1,4 +1,4 @@
-//! Moving skills out of their agents' folders into pages (workspace format
+//! Moving skills out of their projects' folders into pages (workspace format
 //! 4, `docs/agents-design.md`, "Moving what exists"). The folders are the
 //! projects' by then ([`Workspace::move_agents_to_projects`] comes first):
 //!
@@ -8,7 +8,7 @@
 //! projects/<id>/skills/<skill>/template.txt      → pages/<skill's id>/assets/template.txt
 //! ```
 //!
-//! The new pages' ids are worked out from the agent's id, the skill's and
+//! The new pages' ids are worked out from the project's id, the skill's and
 //! the file's path, so two devices that move the same space make the same
 //! pages, and their work merges. Links to the old files, from anywhere in
 //! the space, become links to the pages, and a `schedule` that names a
@@ -23,11 +23,11 @@ use serde_json::{Map, Value, json};
 
 use super::{PAGE_NAME, Workspace, list_ids};
 use crate::Result;
-use crate::agent::{AGENT_NOTES, AGENT_SKILLS, PROJECT_MANIFEST, SKILL_FILE};
 use crate::error::IoContext;
 use crate::front_matter;
 use crate::layout::{self, LEGACY_AGENTS_DIR, PAGE_BODY, PAGE_META, PAGES_DIR, PROJECTS_DIR};
 use crate::links::rewrite_addresses;
+use crate::project::{PROJECT_MANIFEST, PROJECT_NOTES, PROJECT_SKILLS, SKILL_FILE};
 use crate::skills::PAGE_PROJECT;
 
 /// What an old skill's file becomes.
@@ -77,13 +77,13 @@ fn readable(id: &str) -> String {
     }
 }
 
-/// The id of the page made from `path` in skill `skill` of `agent`: the
+/// The id of the page made from `path` in skill `skill` of `project`: the
 /// same on every device. Twelve letters and digits, as [`super::new_id`]
 /// makes them.
-fn derived_id(agent: &str, skill: &str, path: &str) -> String {
+fn derived_id(project: &str, skill: &str, path: &str) -> String {
     // FNV-1a: small, and the same everywhere and in every version.
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in format!("skill\0{agent}\0{skill}\0{path}").bytes() {
+    for byte in format!("skill\0{project}\0{skill}\0{path}").bytes() {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
@@ -162,7 +162,7 @@ fn folder_of(path: &str) -> &str {
 }
 
 impl Workspace {
-    /// Move every skill still in its agent's folder into pages (workspace
+    /// Move every skill still in its project's folder into pages (workspace
     /// format 4): see the module's documentation. Returns how many skills
     /// were moved. Safe to run again, and after a crash halfway: a skill's
     /// `SKILL.md` goes last, and a page already there is kept as it is.
@@ -173,24 +173,24 @@ impl Workspace {
         let mut done: Vec<(PathBuf, Vec<String>)> = Vec::new();
         let mut schedules: HashMap<String, HashMap<String, String>> = HashMap::new();
 
-        for agent in self.list_agents()? {
-            let skills_dir = self.agent_dir(&agent)?.join(AGENT_SKILLS);
+        for project in self.list_projects()? {
+            let skills_dir = self.project_dir(&project)?.join(PROJECT_SKILLS);
             for skill in list_ids(&skills_dir, Some(SKILL_FILE))? {
                 let dir = skills_dir.join(&skill);
-                let base = format!("{PROJECTS_DIR}/{agent}/{AGENT_SKILLS}/{skill}");
+                let base = format!("{PROJECTS_DIR}/{project}/{PROJECT_SKILLS}/{skill}");
                 let path = dir.join(SKILL_FILE);
                 let markdown = fs::read_to_string(&path).at(&path)?;
                 let (title, steps) = legacy_skill(&skill, &markdown);
-                let id = derived_id(&agent, &skill, SKILL_FILE);
+                let id = derived_id(&project, &skill, SKILL_FILE);
                 moved.insert(format!("{base}/{SKILL_FILE}"), Moved::Page(id.clone()));
                 schedules
-                    .entry(agent.clone())
+                    .entry(project.clone())
                     .or_default()
                     .insert(skill.clone(), id.clone());
                 pages.push(NewPage {
                     id: id.clone(),
                     from: format!("{base}/{SKILL_FILE}"),
-                    meta: json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_PROJECT: agent }),
+                    meta: json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_PROJECT: project }),
                     body: steps,
                 });
 
@@ -201,7 +201,7 @@ impl Workspace {
                 for file in &files {
                     let old = format!("{base}/{file}");
                     if let Some(stem) = file.strip_suffix(".md") {
-                        let page = derived_id(&agent, &skill, file);
+                        let page = derived_id(&project, &skill, file);
                         let name = stem.rsplit('/').next().unwrap_or(stem);
                         let source = dir.join(file);
                         pages.push(NewPage {
@@ -265,16 +265,16 @@ impl Workspace {
                 self.write_body(&page, &body)?;
             }
         }
-        for agent in self.list_agents()? {
-            let notes = self.read_notes(&agent)?;
-            let folder = format!("{PROJECTS_DIR}/{agent}");
+        for project in self.list_projects()? {
+            let notes = self.read_notes(&project)?;
+            let folder = format!("{PROJECTS_DIR}/{project}");
             let rewritten =
                 rewrite_addresses(&notes, |link| Some(relative(&folder, &target(&folder, link)?)));
             if let Some(notes) = rewritten {
-                self.write_file(&self.agent_dir(&agent)?.join(AGENT_NOTES), notes.as_bytes())?;
+                self.write_file(&self.project_dir(&project)?.join(PROJECT_NOTES), notes.as_bytes())?;
             }
-            if let Some(ids) = schedules.get(&agent) {
-                self.rename_scheduled_skills(&agent, ids)?;
+            if let Some(ids) = schedules.get(&project) {
+                self.rename_scheduled_skills(&project, ids)?;
             }
         }
         for page in &pages {
@@ -321,10 +321,10 @@ impl Workspace {
         Ok(done.len())
     }
 
-    /// In `agent`'s manifest, a `schedule` entry's `skill` that names an
+    /// In `project`'s manifest, a `schedule` entry's `skill` that names an
     /// old skill by its folder names its page.
-    fn rename_scheduled_skills(&self, agent: &str, ids: &HashMap<String, String>) -> Result<()> {
-        let path = self.agent_dir(agent)?.join(PROJECT_MANIFEST);
+    fn rename_scheduled_skills(&self, project: &str, ids: &HashMap<String, String>) -> Result<()> {
+        let path = self.project_dir(project)?.join(PROJECT_MANIFEST);
         let Ok(manifest) = self.read_json(&path) else {
             return Ok(());
         };
@@ -369,7 +369,7 @@ fn remove_empty_folders(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::skills::page_agent;
+    use crate::skills::page_project;
 
     #[test]
     fn ids_are_worked_out_the_same_everywhere() {
@@ -396,13 +396,17 @@ mod tests {
         assert_eq!(resolve("pages", "../../x"), None);
     }
 
-    /// A space as an older version left it: an agent with a skill in its
+    /// A space as an older version left it: a project with a skill in its
     /// folder, a page beside it, a file, and links to them from all over.
     fn old_space() -> (tempfile::TempDir, Workspace, String) {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "").unwrap();
-        let skill = ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS).join("reply");
+        let project = ws.create_project("Email", "").unwrap();
+        let skill = ws
+            .project_dir(&project)
+            .unwrap()
+            .join(PROJECT_SKILLS)
+            .join("reply");
         ws.write_file(
             &skill.join(SKILL_FILE),
             b"---\nname: reply\ndescription: \"Answers mail\"\nmetadata:\n  title: \"Reply\"\n---\n\n\
@@ -418,45 +422,45 @@ mod tests {
         ws.write_file(&skill.join("template.txt"), b"Dear ...").unwrap();
         ws.write_file(&skill.join(".env"), b"SECRET=1").unwrap();
         ws.write_file(
-            &ws.agent_dir(&agent)
+            &ws.project_dir(&project)
                 .unwrap()
-                .join(AGENT_SKILLS)
+                .join(PROJECT_SKILLS)
                 .join("sort")
                 .join(SKILL_FILE),
             b"---\nname: sort\ndescription: Sorts\n---\n\nSort it.\n",
         )
         .unwrap();
-        ws.write_notes(&agent, "Always [reply](skills/reply/SKILL.md) kindly.")
+        ws.write_notes(&project, "Always [reply](skills/reply/SKILL.md) kindly.")
             .unwrap();
-        ws.set_agent_field(
-            &agent,
+        ws.set_project_field(
+            &project,
             "schedule",
             Some(json!([{"skill": "reply", "times": ["08:00"]}, {"skill": "other"}])),
         )
         .unwrap();
-        (dir, ws, agent)
+        (dir, ws, project)
     }
 
     #[test]
     fn a_skills_folder_becomes_pages() {
-        let (_dir, ws, agent) = old_space();
+        let (_dir, ws, project) = old_space();
         let handbook = ws.create_page("Handbook", None).unwrap();
         ws.write_body(
             &handbook,
             &format!(
-                "[Reply](../../agents/{agent}/skills/reply/SKILL.md) and \
-                 [tone](../../agents/{agent}/skills/reply/reference/tone.md#kind)\n"
+                "[Reply](../../agents/{project}/skills/reply/SKILL.md) and \
+                 [tone](../../agents/{project}/skills/reply/reference/tone.md#kind)\n"
             ),
         )
         .unwrap();
 
         assert_eq!(ws.move_skills_into_pages().unwrap(), 2);
 
-        let skills = ws.list_skills(&agent).unwrap();
+        let skills = ws.list_skills(&project).unwrap();
         let titles: Vec<&str> = skills.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(titles, ["Reply", "Sort"]);
         let (reply, sort) = (&skills[0].id, &skills[1].id);
-        let tone = derived_id(&agent, "reply", "reference/tone.md");
+        let tone = derived_id(&project, "reply", "reference/tone.md");
         assert_eq!(
             skills[0].instructions,
             format!(
@@ -480,8 +484,8 @@ mod tests {
             b"Dear ..."
         );
         assert_eq!(
-            page_agent(&ws.read_page_meta(reply).unwrap()),
-            Some(agent.as_str())
+            page_project(&ws.read_page_meta(reply).unwrap()),
+            Some(project.as_str())
         );
 
         assert_eq!(
@@ -489,15 +493,15 @@ mod tests {
             format!("[Reply](../{reply}/page.md) and [tone](../{tone}/page.md#kind)\n")
         );
         assert_eq!(
-            ws.read_notes(&agent).unwrap(),
+            ws.read_notes(&project).unwrap(),
             format!("Always [reply](../../pages/{reply}/page.md) kindly.\n")
         );
-        let manifest = ws.read_agent_json(&agent).unwrap();
+        let manifest = ws.read_project_json(&project).unwrap();
         assert_eq!(manifest["schedule"][0]["skill"], reply.as_str());
         assert_eq!(manifest["schedule"][1]["skill"], "other");
 
         // The folder is gone but for what stays on this device.
-        let skills_dir = ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS);
+        let skills_dir = ws.project_dir(&project).unwrap().join(PROJECT_SKILLS);
         assert!(skills_dir.join("reply/.env").is_file());
         assert!(!skills_dir.join("reply/reference").exists());
         assert!(!skills_dir.join("sort").exists());
@@ -508,12 +512,12 @@ mod tests {
 
     #[test]
     fn two_devices_make_the_same_pages() {
-        let (_a, a, agent) = old_space();
+        let (_a, a, project) = old_space();
         let (_b, b, _) = old_space();
-        // The same space on another device: the same agent id.
+        // The same space on another device: the same project id.
         fs::rename(
-            b.agent_dir(&b.list_agents().unwrap()[0]).unwrap(),
-            b.agent_dir(&agent).unwrap(),
+            b.project_dir(&b.list_projects().unwrap()[0]).unwrap(),
+            b.project_dir(&project).unwrap(),
         )
         .unwrap();
         a.move_skills_into_pages().unwrap();
@@ -536,15 +540,15 @@ mod tests {
 
     #[test]
     fn a_page_already_made_is_kept() {
-        let (_dir, ws, agent) = old_space();
+        let (_dir, ws, project) = old_space();
         ws.move_skills_into_pages().unwrap();
-        let reply = derived_id(&agent, "reply", SKILL_FILE);
+        let reply = derived_id(&project, "reply", SKILL_FILE);
         ws.write_body(&reply, "Changed since.\n").unwrap();
         // An older version wrote the folder again.
         ws.write_file(
-            &ws.agent_dir(&agent)
+            &ws.project_dir(&project)
                 .unwrap()
-                .join(AGENT_SKILLS)
+                .join(PROJECT_SKILLS)
                 .join("reply")
                 .join(SKILL_FILE),
             b"Old steps.\n",
@@ -553,9 +557,9 @@ mod tests {
         assert_eq!(ws.move_skills_into_pages().unwrap(), 1);
         assert_eq!(ws.read_body(&reply).unwrap(), "Changed since.\n");
         assert!(
-            !ws.agent_dir(&agent)
+            !ws.project_dir(&project)
                 .unwrap()
-                .join(AGENT_SKILLS)
+                .join(PROJECT_SKILLS)
                 .join("reply")
                 .join(SKILL_FILE)
                 .exists()

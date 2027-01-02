@@ -606,7 +606,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let engine = engine(dir.path(), "laptop", None);
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "").unwrap();
+        let agent = ws.create_project("Email", "").unwrap();
         let report = docsync::inbox::Report {
             name: "old".into(),
             title: "Old".into(),

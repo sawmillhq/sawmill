@@ -1,12 +1,12 @@
 //! The agents of a workspace, as the agent panel shows them and talks to them
 //! (`docs/agents-design.md`). Their files are the docsync crate's
-//! (`docsync::agent`); this is what the window needs of them.
+//! (`docsync::project`); this is what the window needs of them.
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use docsync::Workspace;
-use docsync::agent::AGENT_ICON;
+use docsync::project::PROJECT_ICON;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
@@ -90,7 +90,7 @@ impl TextWrite {
 }
 
 /// The name an agent goes by, also when its manifest has none.
-fn name(agent: &docsync::agent::Agent) -> String {
+fn name(agent: &docsync::project::Project) -> String {
     if agent.name.is_empty() {
         "Untitled project".into()
     } else {
@@ -102,17 +102,17 @@ fn name(agent: &docsync::agent::Agent) -> String {
 /// out: there's nothing to say about it.
 pub fn list(ws: &Workspace) -> Vec<AgentSummary> {
     let mut agents: Vec<AgentSummary> = ws
-        .list_agents()
+        .list_projects()
         .unwrap_or_default()
         .iter()
-        .filter_map(|id| ws.read_agent(id).ok())
+        .filter_map(|id| ws.read_project(id).ok())
         .map(|agent| summary(ws, agent))
         .collect();
     agents.sort_by_key(|agent| agent.name.to_lowercase());
     agents
 }
 
-fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
+fn summary(ws: &Workspace, agent: docsync::project::Project) -> AgentSummary {
     let schedules = ws.schedules(&agent.id).unwrap_or_default();
     AgentSummary {
         schedules: schedules.into_iter().map(Into::into).collect(),
@@ -125,11 +125,11 @@ fn summary(ws: &Workspace, agent: docsync::agent::Agent) -> AgentSummary {
 
 /// The agent `id`, if the workspace has it. The id comes from the window, so it
 /// must be one of the workspace's before it names a folder.
-pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::agent::Agent> {
-    if !ws.list_agents().ok()?.iter().any(|agent| agent == id) {
+pub(crate) fn read(ws: &Workspace, id: &str) -> Option<docsync::project::Project> {
+    if !ws.list_projects().ok()?.iter().any(|agent| agent == id) {
         return None;
     }
-    ws.read_agent(id).ok()
+    ws.read_project(id).ok()
 }
 
 /// The agent `id`, for its page; `None` when the workspace has no such agent.
@@ -248,10 +248,11 @@ pub fn set(ws: &Workspace, id: &str, field: Field, value: Option<&str>) -> CmdRe
             if let Some(icon) = value {
                 pages::check_icon(icon)?;
             }
-            (AGENT_ICON, value)
+            (PROJECT_ICON, value)
         }
     };
-    ws.set_agent_field(id, key, value.map(Value::from)).map_err(text)
+    ws.set_project_field(id, key, value.map(Value::from))
+        .map_err(text)
 }
 
 /// Change the agent `id`'s name or icon; null removes the icon.
@@ -283,7 +284,7 @@ pub async fn agent_write_notes(
 ) -> CmdResult<TextWrite> {
     state
         .change(&workspace, "agent_write_notes", move |engine| {
-            let write = engine.write_agent_notes(&id, &base, &body).map_err(text)?;
+            let write = engine.write_project_notes(&id, &base, &body).map_err(text)?;
             devlog::debug(
                 "save",
                 format!("Agent {id}: wrote its notes ({} chars)", body.len()),
@@ -324,7 +325,7 @@ pub async fn agent_delete(state: State<'_, AppState>, workspace: PathBuf, id: St
     state
         .change(&workspace, "agent_delete", move |engine| {
             crate::trash::move_to_trash(engine, "Move a project to the Trash", |ws| {
-                ws.delete_agent(&id).map_err(text)
+                ws.delete_project(&id).map_err(text)
             })?;
             devlog::info("app", format!("Moved agent {id} to the Trash"));
             Ok(())
@@ -341,9 +342,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         assert!(list(&ws).is_empty());
-        let email = ws.create_agent("email", "Does the email").unwrap();
-        let coach = ws.create_agent("Script coach", "").unwrap();
-        let nameless = ws.create_agent("", "").unwrap();
+        let email = ws.create_project("email", "Does the email").unwrap();
+        let coach = ws.create_project("Script coach", "").unwrap();
+        let nameless = ws.create_project("", "").unwrap();
         let agents = list(&ws);
         let found: Vec<(&str, &str)> = agents.iter().map(|a| (a.id.as_str(), a.name.as_str())).collect();
         assert_eq!(
@@ -362,7 +363,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws
-            .create_agent("Script coach", "Helps write video scripts.")
+            .create_project("Script coach", "Helps write video scripts.")
             .unwrap();
         let plain = instructions(&ws, &id).unwrap();
         assert!(
@@ -403,7 +404,7 @@ mod tests {
     fn an_agents_page_has_its_notes() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("", "Helps write video scripts.").unwrap();
+        let id = ws.create_project("", "Helps write video scripts.").unwrap();
         ws.add_note(&id, "Keep it short.").unwrap();
         let agent = details(&ws, &id).unwrap();
         assert_eq!(agent.summary.name, "Untitled project");
@@ -425,7 +426,7 @@ mod tests {
     fn an_agent_is_changed_by_hand() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Email", "Does the email").unwrap();
+        let id = ws.create_project("Email", "Does the email").unwrap();
         set(&ws, &id, Field::Name, Some(" Inbox ")).unwrap();
         set(&ws, &id, Field::Icon, Some("fluent:mail")).unwrap();
         let agent = &list(&ws)[0];
@@ -445,7 +446,7 @@ mod tests {
     fn a_new_skill_is_an_untitled_page_of_its_agent() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Coach", "").unwrap();
+        let id = ws.create_project("Coach", "").unwrap();
         let made = new_skill(&ws, &id).unwrap();
         let skill = ws.read_skill(&id, &made).unwrap();
         assert_eq!((skill.title.as_str(), skill.instructions.as_str()), ("", ""));

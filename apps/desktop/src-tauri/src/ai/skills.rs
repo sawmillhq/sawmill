@@ -1,7 +1,7 @@
 //! The built-in skills: how every agent works in Sawmill, Sawyer included
 //! (`docs/agents-design.md`, "Built-in skills"). They are Agent Skills
 //! files in `skills/`, built into the app, always on and never shown to
-//! people. An agent's own skills are in its folder (`docsync::agent`).
+//! people. An agent's own skills are in its folder (`docsync::project`).
 
 /// A built-in skill: its `SKILL.md`, as written.
 pub struct Builtin {

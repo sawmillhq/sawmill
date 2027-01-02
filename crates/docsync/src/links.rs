@@ -1,7 +1,7 @@
-//! Links between the texts of a space: its pages (an agent's skills among
-//! them) and its agents' notes. A link is a relative address to the other's
+//! Links between the texts of a space: its pages (a project's skills among
+//! them) and its projects' notes. A link is a relative address to the other's
 //! file: `[Title](../<id>/page.md)` between pages, `…/projects/<id>/notes.md`
-//! to an agent; what `links.ts` opens in the window.
+//! to a project; what `links.ts` opens in the window.
 //!
 //! A plain scan of every text, like the search, until the local index on
 //! the roadmap replaces it.
@@ -9,34 +9,34 @@
 use std::ops::Range;
 
 use crate::Result;
-use crate::agent::AGENT_NOTES;
 use crate::layout::PROJECTS_DIR;
+use crate::project::PROJECT_NOTES;
 use crate::workspace::Workspace;
 
 /// What a link goes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target<'a> {
     Page(&'a str),
-    /// An agent, by its notes.
-    Agent(&'a str),
+    /// A project, by its notes.
+    Project(&'a str),
 }
 
 impl Target<'_> {
     /// Whether `path`, a link address without its `?query` or `#part`, goes
-    /// here: a page's has the page's id as one of its parts; an agent's
+    /// here: a page's has the page's id as one of its parts; a project's
     /// ends in its notes' file.
     fn is(&self, path: &str) -> bool {
         let parts: Vec<&str> = path.split('/').collect();
         match *self {
             Target::Page(id) => parts.contains(&id),
-            Target::Agent(agent) => parts.ends_with(&[PROJECTS_DIR, agent, AGENT_NOTES]),
+            Target::Project(project) => parts.ends_with(&[PROJECTS_DIR, project, PROJECT_NOTES]),
         }
     }
 
     /// What a link to it reads when it has no name: as the window shows it.
     fn unnamed(&self) -> &'static str {
         match self {
-            Target::Agent(_) => "Untitled project",
+            Target::Project(_) => "Untitled project",
             _ => "Untitled",
         }
     }
@@ -46,14 +46,14 @@ impl Target<'_> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
     Page(String),
-    /// An agent's notes.
-    Agent(String),
+    /// A project's notes.
+    Project(String),
 }
 
 impl Place {
     fn is(&self, target: Target) -> bool {
         match (self, target) {
-            (Place::Page(a), Target::Page(b)) | (Place::Agent(a), Target::Agent(b)) => a == b,
+            (Place::Page(a), Target::Page(b)) | (Place::Project(a), Target::Project(b)) => a == b,
             _ => false,
         }
     }
@@ -69,7 +69,7 @@ pub struct Backlink {
 }
 
 /// The texts that link to `target`: pages (skills among them) in page-id
-/// order, then each agent's notes.
+/// order, then each project's notes.
 pub fn backlinks(ws: &Workspace, target: Target) -> Result<Vec<Backlink>> {
     let mut texts = Vec::new();
     for page in ws.list_pages()? {
@@ -77,8 +77,8 @@ pub fn backlinks(ws: &Workspace, target: Target) -> Result<Vec<Backlink>> {
             texts.push((Place::Page(page), body));
         }
     }
-    for agent in ws.list_agents()? {
-        texts.push((Place::Agent(agent.clone()), ws.read_notes(&agent)?));
+    for project in ws.list_projects()? {
+        texts.push((Place::Project(project.clone()), ws.read_notes(&project)?));
     }
     Ok(texts
         .into_iter()
@@ -120,7 +120,7 @@ fn address_is(rest: &str, target: Target) -> bool {
 
 /// After `target` was renamed from `old` to `new`: the links to it that
 /// still read its old name (or what one reads with none) read the new one,
-/// in every page (skills among them) and agent's notes but its own. A link whose text
+/// in every page (skills among them) and project's notes but its own. A link whose text
 /// was changed by hand keeps it, and so do they all when the name is
 /// emptied. Returns how many texts changed.
 pub(crate) fn retitle_links(ws: &Workspace, target: Target, old: &str, new: &str) -> Result<usize> {
@@ -139,11 +139,11 @@ pub(crate) fn retitle_links(ws: &Workspace, target: Target, old: &str, new: &str
             changed += 1;
         }
     }
-    for agent in ws.list_agents()? {
-        if target != Target::Agent(&agent)
-            && let Some(notes) = retitle(&ws.read_notes(&agent)?, target, old, new)
+    for project in ws.list_projects()? {
+        if target != Target::Project(&project)
+            && let Some(notes) = retitle(&ws.read_notes(&project)?, target, old, new)
         {
-            ws.write_notes_as_is(&agent, &notes)?;
+            ws.write_notes_as_is(&project, &notes)?;
             changed += 1;
         }
     }
@@ -335,12 +335,15 @@ mod tests {
     }
 
     #[test]
-    fn links_to_agents_end_in_their_notes() {
+    fn links_to_projects_end_in_their_notes() {
         let line = "[Mail](../../projects/mail/notes.md) and more";
-        assert_eq!(link_in(line, Target::Agent("mail")), Some(0..36));
-        assert_eq!(link_in(line, Target::Agent("reply")), None);
+        assert_eq!(link_in(line, Target::Project("mail")), Some(0..36));
+        assert_eq!(link_in(line, Target::Project("reply")), None);
         assert_eq!(
-            link_in("[Mail](../../projects/mail/assets/a.png)", Target::Agent("mail")),
+            link_in(
+                "[Mail](../../projects/mail/assets/a.png)",
+                Target::Project("mail")
+            ),
             None
         );
     }
@@ -370,13 +373,20 @@ mod tests {
         let ws = Workspace::new(dir.path());
         let new = ws.create_page("", None).unwrap();
         let parent = ws.create_page("Parent", None).unwrap();
-        let agent = ws.create_agent("Mail", "").unwrap();
+        let project = ws.create_project("Mail", "").unwrap();
         ws.write_body(&parent, &format!("[Untitled](../{new}/page.md)\n"))
             .unwrap();
-        ws.write_notes(&agent, &format!("Follow [Untitled](../../pages/{new}/page.md)."))
-            .unwrap();
+        ws.write_notes(
+            &project,
+            &format!("Follow [Untitled](../../pages/{new}/page.md)."),
+        )
+        .unwrap();
         let skill = ws
-            .create_skill(&agent, "Reply", &format!("Read [Untitled](../{new}/page.md).\n"))
+            .create_skill(
+                &project,
+                "Reply",
+                &format!("Read [Untitled](../{new}/page.md).\n"),
+            )
             .unwrap();
 
         ws.set_title(&new, "Ideas").unwrap();
@@ -385,11 +395,11 @@ mod tests {
             format!("[Ideas](../{new}/page.md)\n")
         );
         assert_eq!(
-            ws.read_notes(&agent).unwrap(),
+            ws.read_notes(&project).unwrap(),
             format!("Follow [Ideas](../../pages/{new}/page.md).\n")
         );
         assert_eq!(
-            ws.read_skill(&agent, &skill).unwrap().instructions,
+            ws.read_skill(&project, &skill).unwrap().instructions,
             format!("Read [Ideas](../{new}/page.md).\n")
         );
 
@@ -399,28 +409,29 @@ mod tests {
     }
 
     #[test]
-    fn renaming_an_agent_or_a_skill_renames_the_links_to_it() {
+    fn renaming_a_project_or_a_skill_renames_the_links_to_it() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let page = ws.create_page("Handbook", None).unwrap();
-        let agent = ws.create_agent("Mail", "").unwrap();
-        let skill = ws.create_skill(&agent, "Reply", "Write back.\n").unwrap();
+        let project = ws.create_project("Mail", "").unwrap();
+        let skill = ws.create_skill(&project, "Reply", "Write back.\n").unwrap();
         ws.write_body(
             &page,
-            &format!("[Mail](../../projects/{agent}/notes.md) does [Reply](../{skill}/page.md).\n"),
+            &format!("[Mail](../../projects/{project}/notes.md) does [Reply](../{skill}/page.md).\n"),
         )
         .unwrap();
 
-        ws.set_agent_field(&agent, "name", Some("Inbox".into())).unwrap();
+        ws.set_project_field(&project, "name", Some("Inbox".into()))
+            .unwrap();
         ws.set_title(&skill, "Answer").unwrap();
         assert_eq!(
             ws.read_body(&page).unwrap(),
-            format!("[Inbox](../../projects/{agent}/notes.md) does [Answer](../{skill}/page.md).\n")
+            format!("[Inbox](../../projects/{project}/notes.md) does [Answer](../{skill}/page.md).\n")
         );
     }
 
     #[test]
-    fn lists_the_texts_that_link_to_a_page_or_an_agent() {
+    fn lists_the_texts_that_link_to_a_page_or_a_project() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let plan = ws.create_page("Plan", None).unwrap();
@@ -434,8 +445,8 @@ mod tests {
         )
         .unwrap();
 
-        let agent = ws.create_agent("Mail", "").unwrap();
-        ws.write_notes(&agent, &format!("Follow [Plan](../../pages/{plan}/page.md)."))
+        let project = ws.create_project("Mail", "").unwrap();
+        ws.write_notes(&project, &format!("Follow [Plan](../../pages/{plan}/page.md)."))
             .unwrap();
 
         let found = backlinks(&ws, Target::Page(&plan)).unwrap();
@@ -449,17 +460,17 @@ mod tests {
                 line,
             }
         );
-        assert_eq!(found[1].from, Place::Agent(agent.clone()));
+        assert_eq!(found[1].from, Place::Project(project.clone()));
 
-        // An agent's own skill linking to its notes is a backlink of the agent.
+        // A project's own skill linking to its notes is a backlink of the project.
         let skill = ws
             .create_skill(
-                &agent,
+                &project,
                 "Reply",
-                &format!("Ask [Mail](../../projects/{agent}/notes.md).\n"),
+                &format!("Ask [Mail](../../projects/{project}/notes.md).\n"),
             )
             .unwrap();
-        let found = backlinks(&ws, Target::Agent(&agent)).unwrap();
+        let found = backlinks(&ws, Target::Project(&project)).unwrap();
         assert_eq!(
             found.iter().map(|b| &b.from).collect::<Vec<_>>(),
             [&Place::Page(skill)]

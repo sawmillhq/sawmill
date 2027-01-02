@@ -86,7 +86,7 @@ fn a_new_agent_is_made_then_changed() {
     );
     let id = made["id"].as_str().unwrap().to_string();
     let ws = agent.ws();
-    let coach = ws.read_agent(&id).unwrap();
+    let coach = ws.read_project(&id).unwrap();
     assert_eq!(
         (coach.name.as_str(), coach.description.as_str()),
         ("Script coach", "Helps write video scripts.")
@@ -98,7 +98,7 @@ fn a_new_agent_is_made_then_changed() {
             .is_err()
     );
     assert!(!tool_names(&mut agent).contains(&"create_agent".to_string()));
-    assert_eq!(ws.list_agents().unwrap(), std::slice::from_ref(&id));
+    assert_eq!(ws.list_projects().unwrap(), std::slice::from_ref(&id));
 
     let made = agent.ask("make_skill", skill)["id"].as_str().unwrap().to_string();
     let written = ws.read_skill(&id, &made).unwrap();
@@ -142,10 +142,10 @@ fn a_new_agent_is_made_then_changed() {
     );
 
     agent.ask("update_agent", json!({ "description": "Coaches scripts." }));
-    assert_eq!(ws.read_agent(&id).unwrap().description, "Coaches scripts.");
+    assert_eq!(ws.read_project(&id).unwrap().description, "Coaches scripts.");
     assert!(agent.call("update_agent", json!({ "name": " " })).is_err());
     assert!(agent.call("update_agent", json!({})).is_err());
-    assert_eq!(ws.read_agent(&id).unwrap().name, "Script coach");
+    assert_eq!(ws.read_project(&id).unwrap().name, "Script coach");
 
     agent.ask("update_notes", json!({ "add": "Keep it short." }));
     agent.ask("update_notes", json!({ "add": "No emoji." }));
@@ -179,8 +179,8 @@ fn a_new_agent_is_made_then_changed() {
 fn an_agent_changes_only_itself() {
     let mut other = None;
     let mut agent = Agent::working_for(|ws| {
-        other = Some(ws.create_agent("Email", "").unwrap());
-        For::Agent(ws.create_agent("Script coach", "").unwrap())
+        other = Some(ws.create_project("Email", "").unwrap());
+        For::Agent(ws.create_project("Script coach", "").unwrap())
     });
     assert!(!tool_names(&mut agent).contains(&"create_agent".to_string()));
     assert!(
@@ -192,22 +192,22 @@ fn an_agent_changes_only_itself() {
     agent.ask("update_notes", json!({ "add": "Be kind." }));
     let ws = agent.ws();
     let other = other.unwrap();
-    assert_eq!(ws.read_agent(&other).unwrap().name, "Email");
+    assert_eq!(ws.read_project(&other).unwrap().name, "Email");
     assert_eq!(ws.read_notes(&other).unwrap(), "");
-    assert_eq!(ws.list_agents().unwrap().len(), 2);
+    assert_eq!(ws.list_projects().unwrap().len(), 2);
 }
 
 #[test]
 fn an_agent_asks_for_a_secret_by_its_name_only() {
-    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Books", "").unwrap()));
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Books", "").unwrap()));
     let ws = agent.ws();
-    let id = ws.list_agents().unwrap().remove(0);
+    let id = ws.list_projects().unwrap().remove(0);
     let added = agent.ask(
         "add_secret",
         json!({ "env": "MONEYBIRD_TOKEN", "name": "Moneybird API token" }),
     );
     assert!(added["next"].as_str().unwrap().contains("your page"));
-    let secrets = ws.agent_secrets(&id).unwrap();
+    let secrets = ws.project_secrets(&id).unwrap();
     assert_eq!(secrets.len(), 1);
     assert_eq!(secrets[0].name, "Moneybird API token");
     for bad in [
@@ -217,7 +217,7 @@ fn an_agent_asks_for_a_secret_by_its_name_only() {
     ] {
         assert!(agent.call("add_secret", bad).is_err());
     }
-    assert_eq!(ws.agent_secrets(&id).unwrap().len(), 1);
+    assert_eq!(ws.project_secrets(&id).unwrap().len(), 1);
     assert!(agent.history()[0].ends_with("| Add secret MONEYBIRD_TOKEN"));
 }
 
@@ -225,8 +225,8 @@ fn an_agent_asks_for_a_secret_by_its_name_only() {
 fn an_agent_deletes_and_restores_only_its_own_skills() {
     let mut other = None;
     let mut agent = Agent::working_for(|ws| {
-        other = Some(ws.create_agent("Email", "").unwrap());
-        For::Agent(ws.create_agent("Script coach", "").unwrap())
+        other = Some(ws.create_project("Email", "").unwrap());
+        For::Agent(ws.create_project("Script coach", "").unwrap())
     });
     let other = other.unwrap();
     let mine = agent.ask("make_skill", json!({ "title": "check-hook", "text": "Do it." }))["id"]

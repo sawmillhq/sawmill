@@ -60,11 +60,11 @@ fn write_format_6(device: &Device) {
 fn opening_a_format_6_workspace_makes_its_agents_projects() {
     let net = Net::new();
     let a = net.device("a");
-    let mail = a.ws.create_agent("Mail", "Answers mail").unwrap();
-    let other = a.ws.create_agent("Other", "").unwrap();
+    let mail = a.ws.create_project("Mail", "Answers mail").unwrap();
+    let other = a.ws.create_project("Other", "").unwrap();
     let reply = a.ws.create_skill(&mail, "Reply", "").unwrap();
     let db = a.ws.create_database("Drafts", &[]).unwrap();
-    a.ws.set_database_agent(&db, Some(&mail)).unwrap();
+    a.ws.set_database_project(&db, Some(&mail)).unwrap();
     let plans = a.ws.create_page("Plans", None).unwrap();
     a.commit();
 
@@ -108,25 +108,25 @@ fn opening_a_format_6_workspace_makes_its_agents_projects() {
     fs::rename(root.join(".docsync/projects"), root.join(".docsync/agents")).unwrap();
     write_format_6(&a);
     a.commit();
-    assert!(a.ws.list_agents().unwrap().is_empty());
+    assert!(a.ws.list_projects().unwrap().is_empty());
 
     let a = net.reopen(a);
     assert!(!root.join("agents").exists() && !root.join(".docsync/agents").exists());
-    let mut projects = a.ws.list_agents().unwrap();
+    let mut projects = a.ws.list_projects().unwrap();
     projects.sort();
     let mut made = vec![mail.clone(), other.clone()];
     made.sort();
     assert_eq!(projects, made);
-    let project = a.ws.read_agent(&mail).unwrap();
+    let project = a.ws.read_project(&mail).unwrap();
     assert_eq!(
         (project.name.as_str(), project.description.as_str()),
         ("Mail", "Answers mail")
     );
-    let dir = a.ws.agent_dir(&mail).unwrap();
+    let dir = a.ws.project_dir(&mail).unwrap();
     assert!(dir.join("project.json").is_file() && !dir.join("agent.json").exists());
     assert!(dir.join("runs/r1.json").is_file());
     assert!(
-        a.ws.agent_device_dir(&mail)
+        a.ws.project_device_dir(&mail)
             .unwrap()
             .join("device.json")
             .is_file()
@@ -140,7 +140,7 @@ fn opening_a_format_6_workspace_makes_its_agents_projects() {
     let schema = read(&root.join(format!("databases/{db}/schema.json")));
     assert_eq!(schema["project"], mail.as_str());
     assert!(schema.get("agent").is_none());
-    assert_eq!(a.ws.agent_databases(&mail).unwrap(), std::slice::from_ref(&db));
+    assert_eq!(a.ws.project_databases(&mail).unwrap(), std::slice::from_ref(&db));
 
     // What named its folder follows, for the projects that are there.
     assert_eq!(
@@ -187,7 +187,7 @@ fn opening_a_format_6_workspace_makes_its_agents_projects() {
 fn two_devices_that_open_a_format_6_workspace_agree() {
     let net = Net::new();
     let a = net.device("a");
-    let mail = a.ws.create_agent("Mail", "").unwrap();
+    let mail = a.ws.create_project("Mail", "").unwrap();
     let reply = a.ws.create_skill(&mail, "Reply", "Write back.\n").unwrap();
     a.ws.add_note(&mail, "Be brief").unwrap();
     write_format_6(&a);
@@ -202,7 +202,7 @@ fn two_devices_that_open_a_format_6_workspace_agree() {
     common::settle(&[&a, &b]);
     common::assert_converged(&[&a, &b]);
     for device in [&a, &b] {
-        assert_eq!(device.ws.list_agents().unwrap(), std::slice::from_ref(&mail));
+        assert_eq!(device.ws.list_projects().unwrap(), std::slice::from_ref(&mail));
         assert!(!device.root().join("agents").exists());
         assert_eq!(
             device.ws.read_page_meta(&reply).unwrap()["project"],
@@ -217,11 +217,11 @@ fn two_devices_that_open_a_format_6_workspace_agree() {
 fn an_agent_deleted_in_format_6_comes_back_as_a_project() {
     let net = Net::new();
     let a = net.device("a");
-    let mail = a.ws.create_agent("Mail", "").unwrap();
-    let kept = a.ws.create_agent("Kept", "").unwrap();
+    let mail = a.ws.create_project("Mail", "").unwrap();
+    let kept = a.ws.create_project("Kept", "").unwrap();
     let reply = a.ws.create_skill(&mail, "Reply", "Write back.\n").unwrap();
     let db = a.ws.create_database("Drafts", &[]).unwrap();
-    a.ws.set_database_agent(&db, Some(&mail)).unwrap();
+    a.ws.set_database_project(&db, Some(&mail)).unwrap();
     a.ws.add_note(&mail, "Be brief").unwrap();
     write_format_6(&a);
     a.commit();
@@ -233,13 +233,13 @@ fn an_agent_deleted_in_format_6_comes_back_as_a_project() {
     a.commit();
 
     let a = net.reopen(a);
-    assert_eq!(a.ws.list_agents().unwrap(), std::slice::from_ref(&kept));
+    assert_eq!(a.ws.list_projects().unwrap(), std::slice::from_ref(&kept));
     // Only what was deleted: the project that was moved isn't.
     let trash = a.engine.trash().unwrap();
     assert_eq!(trash.len(), 1, "{trash:#?}");
     assert_eq!(
         (trash[0].kind, trash[0].title.as_str()),
-        (DeletedKind::Agent, "Mail")
+        (DeletedKind::Project, "Mail")
     );
     assert_eq!(
         trash[0].folders,
@@ -253,15 +253,15 @@ fn an_agent_deleted_in_format_6_comes_back_as_a_project() {
     a.engine.restore_deleted(&trash[0].key).unwrap();
     a.commit();
     assert!(!root.join("agents").exists());
-    assert!(a.ws.agent_dir(&mail).unwrap().join("project.json").is_file());
+    assert!(a.ws.project_dir(&mail).unwrap().join("project.json").is_file());
     assert_eq!(a.ws.read_notes(&mail).unwrap(), "- Be brief\n");
     assert_eq!(a.ws.read_page_meta(&reply).unwrap()["project"], mail.as_str());
     assert_eq!(a.ws.list_skills(&mail).unwrap().len(), 1);
-    assert_eq!(a.ws.agent_databases(&mail).unwrap(), std::slice::from_ref(&db));
+    assert_eq!(a.ws.project_databases(&mail).unwrap(), std::slice::from_ref(&db));
     assert!(a.engine.trash().unwrap().is_empty());
 
     // Deleted again, as a project: one item, and the old one stays gone.
-    a.ws.delete_agent(&mail).unwrap();
+    a.ws.delete_project(&mail).unwrap();
     a.commit();
     let trash = a.engine.trash().unwrap();
     assert_eq!(trash.len(), 1, "{trash:#?}");

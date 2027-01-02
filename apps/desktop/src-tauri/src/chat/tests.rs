@@ -253,7 +253,7 @@ fn an_agents_open_items_go_with_the_question_not_its_instructions() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    let coach = ws.create_agent("Script coach", "").unwrap();
+    let coach = ws.create_project("Script coach", "").unwrap();
     let provider = Scripted::default();
     let ask_coach = |question: &str| {
         ask(
@@ -296,7 +296,7 @@ fn a_chat_started_about_an_item_keeps_it_and_its_agent_is_told_which() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    let coach = ws.create_agent("Script coach", "").unwrap();
+    let coach = ws.create_project("Script coach", "").unwrap();
     let report = docsync::inbox::Report {
         name: "hook".into(),
         title: "Which hook?".into(),
@@ -348,7 +348,7 @@ fn a_chat_with_an_agent_stays_with_it() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    let coach = ws.create_agent("Script coach", "Helps write scripts.").unwrap();
+    let coach = ws.create_project("Script coach", "Helps write scripts.").unwrap();
     let provider = Scripted::default();
     let ask_in = |chat: &str, agent: Option<&str>| {
         ask(
@@ -396,7 +396,7 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
     let root = dir.path();
     let ws = Workspace::new(root);
     // What create_agent would have made.
-    let coach = ws.create_agent("Script coach", "").unwrap();
+    let coach = ws.create_project("Script coach", "").unwrap();
     let made = |failed: bool| Scripted {
         events: vec![
             Event::Tool {
@@ -621,7 +621,7 @@ fn a_made_agent_gets_the_folders_it_was_made_from() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    let coach = ws.create_agent("Email", "").unwrap();
+    let coach = ws.create_project("Email", "").unwrap();
     let outside = tempfile::tempdir().unwrap();
     let folder = |name: &str| {
         let path = fs::canonicalize(outside.path()).unwrap().join(name);
@@ -739,7 +739,7 @@ fn a_chat_keeps_the_task_it_works_on_and_its_agent_is_told_of_it() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    let email = ws.create_agent("Email", "").unwrap();
+    let email = ws.create_project("Email", "").unwrap();
     let skill = ws.create_skill(&email, "Triage the inbox", "").unwrap();
     let on = tasks::start(
         &ws,
@@ -799,7 +799,7 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    let email = ws.create_agent("Email", "").unwrap();
+    let email = ws.create_project("Email", "").unwrap();
     let made = ws
         .create_task("Reply to Anna", None, Some(&email), &[], 1)
         .unwrap();
@@ -862,7 +862,7 @@ fn a_chat_with_an_agent_joins_a_task_or_makes_one() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    let email = ws.create_agent("Email", "").unwrap();
+    let email = ws.create_project("Email", "").unwrap();
     let provider = Scripted::default();
     let go = |agent: Option<&str>, chat: &str| {
         ask(

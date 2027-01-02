@@ -1,5 +1,5 @@
-//! Keeping the agents' data small (`docs/agents-design.md`, "Keeping the
-//! data small"): what the agents have finished is cleared after the
+//! Keeping the projects' data small (`docs/agents-design.md`, "Keeping the
+//! data small"): what their agents have finished is cleared after the
 //! workspace's Keep time, `keep_finished` in its workspace.json:
 //!
 //! - their run records that ended;
@@ -16,8 +16,8 @@
 //! conflict, and a row edited on one device while another cleared it comes
 //! back whole.
 //!
-//! The time was each agent's own at first, in its agent.json. A workspace
-//! that has none of its own yet takes the longest its agents had, so
+//! The time was each project's own at first, in its manifest. A workspace
+//! that has none of its own yet takes the longest its projects had, so
 //! nothing is cleared sooner than someone chose.
 //!
 //! Clearing is one commit of its own ([`CLEARED`]), which the Trash leaves
@@ -31,16 +31,16 @@ use std::fs;
 
 use serde_json::Value;
 
-use crate::agent::RunStatus;
 use crate::database::{ColumnType, row_times};
 use crate::error::IoContext;
 use crate::layout::WORKSPACE_FILE;
+use crate::project::RunStatus;
 use crate::tasks::{By, Task};
 use crate::workspace::row_database;
 use crate::{Result, SyncEngine, Workspace};
 
-/// The field of workspace.json that holds the Keep time, and of an
-/// agent.json from when each agent had its own.
+/// The field of workspace.json that holds the Keep time, and of a
+/// project's manifest from when each project had its own.
 pub const KEEP_FIELD: &str = "keep_finished";
 
 /// The message of the commit that clears; the Trash leaves its deletions
@@ -126,16 +126,16 @@ struct Page {
 
 impl Workspace {
     /// The workspace's Keep time. Without one of its own (or with one this
-    /// version can't read), the longest its agents had while each had its
-    /// own, an agent without one counting as [`Keep::DEFAULT`]; that too
-    /// with no agents.
+    /// version can't read), the longest its projects had while each had its
+    /// own, a project without one counting as [`Keep::DEFAULT`]; that too
+    /// with no projects.
     pub fn keep(&self) -> Keep {
         let chosen = |json: Result<Value>| json.ok()?.get(KEEP_FIELD)?.as_str().and_then(Keep::parse);
         chosen(self.read_json(&self.root().join(WORKSPACE_FILE))).unwrap_or_else(|| {
-            let agents = self.list_agents().unwrap_or_default();
-            let theirs = agents
+            let projects = self.list_projects().unwrap_or_default();
+            let theirs = projects
                 .iter()
-                .map(|agent| chosen(self.read_agent_json(agent)).unwrap_or(Keep::DEFAULT));
+                .map(|project| chosen(self.read_project_json(project)).unwrap_or(Keep::DEFAULT));
             theirs.max().unwrap_or(Keep::DEFAULT)
         })
     }
@@ -157,7 +157,7 @@ impl Workspace {
     pub fn clear_finished(&self, now: i64) -> Result<Cleared> {
         let mut cleared = Cleared::default();
         let keep = self.keep();
-        let agents: HashSet<String> = self.list_agents()?.into_iter().collect();
+        let projects: HashSet<String> = self.list_projects()?.into_iter().collect();
         let pages: Vec<Page> = self
             .list_pages()?
             .into_iter()
@@ -174,15 +174,15 @@ impl Workspace {
             .collect();
         let mut open_tasks: HashSet<String> = HashSet::new();
 
-        for agent in &agents {
-            for run in self.list_runs(agent)? {
+        for project in &projects {
+            for run in self.list_runs(project)? {
                 let ended = !matches!(run.status, RunStatus::Working | RunStatus::NeedsYou);
                 if ended && keep.expired(run.ended.unwrap_or(run.started), now) {
-                    self.remove_file(&self.run_path(agent, &run.id)?)?;
+                    self.remove_file(&self.run_path(project, &run.id)?)?;
                     cleared.runs += 1;
                 }
             }
-            for item in self.list_items(agent)? {
+            for item in self.list_items(project)? {
                 if item.is_open() {
                     open_tasks.extend(item.task);
                     continue;
@@ -192,19 +192,23 @@ impl Workspace {
                     .as_ref()
                     .is_some_and(|closed| keep.expired(closed.at, now))
                 {
-                    self.remove_file(&self.item_path(agent, &item.id)?)?;
+                    self.remove_file(&self.item_path(project, &item.id)?)?;
                     cleared.items += 1;
                 }
             }
         }
 
-        // The agents' tables, with the columns that say a row is finished.
+        // The projects' tables, with the columns that say a row is finished.
         let mut finished_in: HashMap<String, Vec<FinishedChoices>> = HashMap::new();
         for db in self.list_databases()? {
             let Ok(schema) = self.read_schema(&db) else {
                 continue;
             };
-            if !schema.agent.as_ref().is_some_and(|agent| agents.contains(agent)) {
+            if !schema
+                .project
+                .as_ref()
+                .is_some_and(|project| projects.contains(project))
+            {
                 continue;
             }
             let columns: Vec<FinishedChoices> = schema
@@ -272,9 +276,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::agent::Run;
     use crate::database::ColumnChange;
     use crate::inbox::Report;
+    use crate::project::Run;
     use crate::tasks::Said;
 
     const NOW: i64 = 1_000 * DAY;
@@ -282,8 +286,8 @@ mod tests {
     fn workspace() -> (tempfile::TempDir, Workspace, String) {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "").unwrap();
-        (dir, ws, agent)
+        let project = ws.create_project("Email", "").unwrap();
+        (dir, ws, project)
     }
 
     #[test]
@@ -314,14 +318,17 @@ mod tests {
     }
 
     #[test]
-    fn a_workspace_without_a_keep_time_takes_the_longest_its_agents_had() {
+    fn a_workspace_without_a_keep_time_takes_the_longest_its_projects_had() {
         let (_dir, ws, email) = workspace();
-        let had = |agent: &str, keep: &str| ws.set_agent_field(agent, KEEP_FIELD, Some(keep.into())).unwrap();
-        // The only agent's own time, even one shorter than 90 days.
+        let had = |project: &str, keep: &str| {
+            ws.set_project_field(project, KEEP_FIELD, Some(keep.into()))
+                .unwrap()
+        };
+        // The only project's own time, even one shorter than 90 days.
         had(&email, "7d");
         assert_eq!(ws.keep(), Keep::Days(7));
-        // An agent that never had one kept things for 90 days.
-        let video = ws.create_agent("Video", "").unwrap();
+        // A project that never had one kept things for 90 days.
+        let video = ws.create_project("Video", "").unwrap();
         assert_eq!(ws.keep(), Keep::Days(90));
         had(&video, "30d");
         assert_eq!(ws.keep(), Keep::Days(30));
@@ -334,12 +341,12 @@ mod tests {
 
     #[test]
     fn runs_that_ended_are_cleared_after_the_keep_time() {
-        let (_dir, ws, agent) = workspace();
+        let (_dir, ws, project) = workspace();
         let run = |status, ended: Option<i64>| {
             let mut run = Run::start("mac", ended.unwrap_or(NOW) - 10);
             run.status = status;
             run.ended = ended;
-            ws.write_run(&agent, &run).unwrap();
+            ws.write_run(&project, &run).unwrap();
             run.id
         };
         let old = run(RunStatus::Done, Some(NOW - 91 * DAY));
@@ -348,10 +355,15 @@ mod tests {
         run(RunStatus::Working, None);
         let mut waits = Run::start("mac", NOW - 200 * DAY);
         waits.status = RunStatus::NeedsYou;
-        ws.write_run(&agent, &waits).unwrap();
+        ws.write_run(&project, &waits).unwrap();
 
         assert_eq!(ws.clear_finished(NOW).unwrap().runs, 1);
-        let left: Vec<String> = ws.list_runs(&agent).unwrap().into_iter().map(|r| r.id).collect();
+        let left: Vec<String> = ws
+            .list_runs(&project)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
         assert_eq!(left.len(), 3);
         assert!(!left.contains(&old));
 
@@ -363,21 +375,27 @@ mod tests {
 
     #[test]
     fn closed_inbox_items_are_cleared_and_open_ones_kept() {
-        let (_dir, ws, agent) = workspace();
+        let (_dir, ws, project) = workspace();
         let report = |name: &str| Report {
             name: name.into(),
             title: name.into(),
             ..Report::default()
         };
-        let closed = ws.report(&agent, &report("closed"), NOW - 100 * DAY).unwrap().id;
-        ws.close_item(&agent, &closed, NOW - 95 * DAY).unwrap();
-        let recent = ws.report(&agent, &report("recent"), NOW - 100 * DAY).unwrap().id;
-        ws.close_item(&agent, &recent, NOW - DAY).unwrap();
-        ws.report(&agent, &report("open"), NOW - 200 * DAY).unwrap();
+        let closed = ws
+            .report(&project, &report("closed"), NOW - 100 * DAY)
+            .unwrap()
+            .id;
+        ws.close_item(&project, &closed, NOW - 95 * DAY).unwrap();
+        let recent = ws
+            .report(&project, &report("recent"), NOW - 100 * DAY)
+            .unwrap()
+            .id;
+        ws.close_item(&project, &recent, NOW - DAY).unwrap();
+        ws.report(&project, &report("open"), NOW - 200 * DAY).unwrap();
 
         assert_eq!(ws.clear_finished(NOW).unwrap().items, 1);
         let names: Vec<String> = ws
-            .list_items(&agent)
+            .list_items(&project)
             .unwrap()
             .into_iter()
             .map(|i| i.name)
@@ -412,8 +430,8 @@ mod tests {
     }
 
     #[test]
-    fn finished_rows_of_an_agents_tables_are_cleared() {
-        let (_dir, ws, agent) = workspace();
+    fn finished_rows_of_a_projects_tables_are_cleared() {
+        let (_dir, ws, project) = workspace();
         let table = drafts(&ws, &["sent", "skipped"]);
         let drafts = table.0.clone();
         let sent = row(&ws, &table, "sent", 100);
@@ -425,7 +443,7 @@ mod tests {
         // Nobody's table: kept.
         assert!(ws.clear_finished(NOW).unwrap().is_empty());
 
-        ws.set_database_agent(&drafts, Some(&agent)).unwrap();
+        ws.set_database_project(&drafts, Some(&project)).unwrap();
         assert_eq!(ws.clear_finished(NOW).unwrap().rows, 1);
         let mut left = ws.list_rows(&drafts).unwrap();
         left.sort();
@@ -456,10 +474,10 @@ mod tests {
 
     #[test]
     fn done_tasks_a_schedule_made_are_cleared() {
-        let (_dir, ws, agent) = workspace();
-        let skill = ws.create_skill(&agent, "Triage", "").unwrap();
+        let (_dir, ws, project) = workspace();
+        let skill = ws.create_skill(&project, "Triage", "").unwrap();
         let made = |by: By| {
-            ws.create_task("Email, Mon 8:00", Some(&by), Some(&agent), &[], NOW - 200 * DAY)
+            ws.create_task("Email, Mon 8:00", Some(&by), Some(&project), &[], NOW - 200 * DAY)
                 .unwrap()
                 .id
         };
@@ -482,7 +500,7 @@ mod tests {
             task: Some(waits.clone()),
             ..Report::default()
         };
-        ws.report(&agent, &report, NOW - 100 * DAY).unwrap();
+        ws.report(&project, &report, NOW - 100 * DAY).unwrap();
 
         assert_eq!(ws.clear_finished(NOW).unwrap().tasks, 1);
         assert!(!ws.page_exists(&scheduled));

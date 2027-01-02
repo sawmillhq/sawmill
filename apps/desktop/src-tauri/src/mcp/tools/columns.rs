@@ -196,7 +196,7 @@ impl Tools {
         let For::Agent(agent) = &self.who else {
             return Err("Only an agent's own tables have finished choices.".into());
         };
-        if schema.agent.as_ref().is_some_and(|owner| owner != agent) {
+        if schema.project.as_ref().is_some_and(|owner| owner != agent) {
             return Err(format!("“{}” is another agent's table.", schema.name));
         }
         databases::check_finished(column)?;
@@ -223,7 +223,7 @@ pub(super) fn new_column(name: &str, kind: ColumnType, change: &ColumnChange) ->
 /// Make database `db` the own table of `agent`, if there is one.
 pub(super) fn take_table(ws: &Workspace, db: &str, agent: Option<&str>) -> CmdResult<()> {
     match agent {
-        Some(agent) => ws.set_database_agent(db, Some(agent)).map_err(text),
+        Some(agent) => ws.set_database_project(db, Some(agent)).map_err(text),
         None => Ok(()),
     }
 }

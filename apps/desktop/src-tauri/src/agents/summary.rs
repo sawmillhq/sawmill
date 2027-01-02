@@ -81,7 +81,7 @@ fn summarize(
         Ended::Failed(problem) => return Err(problem),
     };
     let line = parse(&answer).ok_or("The AI's answer wasn't the description asked for.")?;
-    ws.set_agent_field(agent, "description", Some(line.into()))
+    ws.set_project_field(agent, "description", Some(line.into()))
         .map_err(text)
 }
 
@@ -157,7 +157,7 @@ mod tests {
     fn a_changed_skill_gets_the_agents_line_written_again() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "Old line").unwrap();
+        let agent = ws.create_project("Email", "Old line").unwrap();
         let reply = ws.create_skill(&agent, "Reply", "Write back kindly.").unwrap();
         ws.create_skill(&agent, "Sort", "Sort it.").unwrap();
         let provider = Scripted {
@@ -176,7 +176,7 @@ mod tests {
             "Write back kindly."
         );
         assert_eq!(
-            ws.read_agent(&agent).unwrap().description,
+            ws.read_project(&agent).unwrap().description,
             "Sorts and answers email."
         );
     }
@@ -185,7 +185,7 @@ mod tests {
     fn an_answer_without_the_line_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "Old line").unwrap();
+        let agent = ws.create_project("Email", "Old line").unwrap();
         let reply = ws.create_skill(&agent, "Reply", "Write back.").unwrap();
         for answer in ["Sure!", "{\"skill\": \"Answers.\"}", "{\"agent\": \" \"}"] {
             let provider = Scripted {
@@ -197,6 +197,6 @@ mod tests {
                 "{answer}"
             );
         }
-        assert_eq!(ws.read_agent(&agent).unwrap().description, "Old line");
+        assert_eq!(ws.read_project(&agent).unwrap().description, "Old line");
     }
 }

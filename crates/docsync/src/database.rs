@@ -31,8 +31,8 @@
 //! is edited or added on another comes back with all its rows
 //! ([`crate::merge`]).
 //!
-//! A database with an `agent` field is that agent's own table, such as the
-//! email agent's drafts ([`crate::agent`]): an ordinary database in every
+//! A database with a `project` field is that project's own table, such as the
+//! email project's drafts ([`crate::project`]): an ordinary database in every
 //! other way.
 //!
 //! Columns are an object keyed by column id, not a list, so two devices that
@@ -215,7 +215,7 @@ pub struct Column {
     /// The database a relation column links to.
     pub database: Option<String>,
     /// The choices of a select column that mean a row is finished with
-    /// (sent, skipped): in an agent's table, such rows are cleared after
+    /// (sent, skipped): in a project's table, such rows are cleared after
     /// its Keep time ([`crate::keep`]).
     pub finished: Vec<String>,
 }
@@ -251,9 +251,9 @@ pub struct Schema {
     pub name: String,
     /// In display order.
     pub columns: Vec<Column>,
-    /// The agent whose own table this is (`"project"` in schema.json), if
+    /// The project whose own table this is (`"project"` in schema.json), if
     /// any: its data, shown on its page rather than in the page tree.
-    pub agent: Option<String>,
+    pub project: Option<String>,
 }
 
 impl Schema {
@@ -273,7 +273,7 @@ impl Schema {
             id: id.to_string(),
             name: value["name"].as_str().unwrap_or_default().to_string(),
             columns,
-            agent: crate::skills::project_of(value).map(String::from),
+            project: crate::skills::project_of(value).map(String::from),
         }
     }
 

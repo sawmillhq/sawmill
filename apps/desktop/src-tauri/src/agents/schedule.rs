@@ -166,7 +166,7 @@ mod tests {
     fn a_schedule_is_made_on_one_device_and_taken_over_on_another() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Email", "").unwrap();
+        let id = ws.create_project("Email", "").unwrap();
         let skill = ws.create_skill(&id, "Triage", "").unwrap();
         let mac = Device {
             id: "mac".into(),
@@ -214,7 +214,7 @@ mod tests {
     fn only_the_agents_own_skills_get_a_schedule() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Email", "").unwrap();
+        let id = ws.create_project("Email", "").unwrap();
         let page = ws.create_page("Notes", None).unwrap();
         let here = Device {
             id: "mac".into(),

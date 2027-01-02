@@ -113,13 +113,13 @@ classDiagram
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
 | Row | a page whose `meta.json` has `row`; like any page, it can hold pages | `page_properties.rs`, `tree.rs`, `RowPages.tsx` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
-| Agent, notes | `projects/<id>/` | `docsync::agent`, `agents.rs` |
+| Agent, notes | `projects/<id>/` | `docsync::project`, `agents.rs` |
 | An agent's secrets | their names in `project.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `agents/secrets.rs`, `SecretSettings.tsx` |
 | Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
 | Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
 | Task | a page whose `meta.json` has `task`: the project it stays in, its checklist (items keyed by id) and whether someone said it's done; chats and Inbox items name it, and a chat can join one of its project later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskActions.ts`, `activity.ts` |
 | Inbox item, with its conversation | `projects/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
-| Run record | `projects/<id>/runs/<run>.json` (format only) | `docsync::agent` |
+| Run record | `projects/<id>/runs/<run>.json` (format only) | `docsync::project` |
 | Person | `people/<id>/` (profile, picture, favorites), and the author and `Person-Id` of each commit; the device's person in `settings.json` | `docsync::people`, `docsync::Person`, `person.rs`, `people.rs`, `People.tsx` |
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |

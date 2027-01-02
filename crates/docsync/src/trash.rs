@@ -20,10 +20,10 @@
 //! A row goes with the pages under it, wherever it goes.
 //! A folder of pages is an item with the top-level pages that named it and
 //! everything that goes with them.
-//! An agent is an item with its folder (notes, runs, Inbox items), its
+//! A project is an item with its folder (notes, runs, Inbox items), its
 //! skills with the pages under them, and its own databases. A database
 //! deleted on its own is an item with its rows, a row deleted from its
-//! database an item with the pages under it, and so is each skill of an agent that's still there,
+//! database an item with the pages under it, and so is each skill of a project that's still there,
 //! with the pages under it.
 //!
 //! "Delete forever" can't take anything out of the history, so it only takes
@@ -35,14 +35,14 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::agent::{AGENT_SKILLS, Agent, LEGACY_AGENT_MANIFEST, PROJECT_MANIFEST, SKILL_FILE};
 use crate::folders::page_folder;
 use crate::git::{GitBackend, Oid};
 use crate::layout::{
     self, DATABASE_SCHEMA, DATABASES_DIR, FOLDER_FILE, FOLDERS_DIR, LEGACY_AGENTS_DIR, PAGE_META, PAGES_DIR,
     PROJECTS_DIR,
 };
-use crate::skills::{page_agent, project_of};
+use crate::project::{LEGACY_AGENT_MANIFEST, PROJECT_MANIFEST, PROJECT_SKILLS, Project, SKILL_FILE};
+use crate::skills::{page_project, project_of};
 use crate::workspace::{legacy_skill, page_icon, page_name, row_database};
 use crate::{Error, Result, Workspace};
 
@@ -60,8 +60,8 @@ pub enum DeletedKind {
     /// A database deleted on its own, with its rows.
     Database,
     Skill,
-    /// An agent, with its own databases.
-    Agent,
+    /// A project, with its own databases.
+    Project,
     /// A folder of pages, with the pages that were in it.
     Folder,
 }
@@ -73,10 +73,10 @@ pub struct Deleted {
     /// `<commit>:<folder>`.
     pub key: String,
     pub kind: DeletedKind,
-    /// A page's, database's, skill's or agent's id.
+    /// A page's, database's, skill's or project's id.
     pub id: String,
     /// What it was in: a page's parent page, a row's database, a skill's
-    /// agent.
+    /// project.
     pub parent: Option<String>,
     pub title: String,
     /// An emoji or a named icon; an image of its own isn't kept.
@@ -86,7 +86,7 @@ pub struct Deleted {
     /// Who deleted it: a person, an agent, or a device.
     pub by: String,
     /// The folders it brings back, its own first: the pages inside it, the
-    /// databases they (or an agent) had, their rows.
+    /// databases they (or a project) had, their rows.
     pub folders: Vec<String>,
 }
 
@@ -107,7 +107,7 @@ pub(crate) fn list(git: &dyn GitBackend, root: &Path, head: &Oid) -> Result<Vec<
         // As the history has them from before workspace format 7, when
         // skills weren't pages yet either.
         format!(":(glob){LEGACY_AGENTS_DIR}/*/{LEGACY_AGENT_MANIFEST}"),
-        format!(":(glob){LEGACY_AGENTS_DIR}/*/{AGENT_SKILLS}/*/{SKILL_FILE}"),
+        format!(":(glob){LEGACY_AGENTS_DIR}/*/{PROJECT_SKILLS}/*/{SKILL_FILE}"),
     ];
     let pathspecs: Vec<&str> = pathspecs.iter().map(String::as_str).collect();
     let deletions = git.deletions(root, head, &pathspecs)?;
@@ -188,7 +188,7 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     let mut databases: Vec<(String, Value)> = Vec::new();
     let mut skills: Vec<(String, String, String)> = Vec::new();
     // Each with its folder as the history has it.
-    let mut agents: Vec<(String, String, Value)> = Vec::new();
+    let mut projects: Vec<(String, String, Value)> = Vec::new();
     let mut folders_gone: Vec<(String, Value)> = Vec::new();
     for Gone { folder, content } in gone {
         let mut parts = folder.split('/');
@@ -214,15 +214,15 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
                 ));
             }
             (Some(PROJECTS_DIR | LEGACY_AGENTS_DIR), Some(id), None, None) => {
-                agents.push((
+                projects.push((
                     folder.clone(),
                     id.to_string(),
                     serde_json::from_slice(&content).unwrap_or_default(),
                 ));
             }
-            (Some(LEGACY_AGENTS_DIR), Some(agent), Some(AGENT_SKILLS), Some(id)) => {
+            (Some(LEGACY_AGENTS_DIR), Some(project), Some(PROJECT_SKILLS), Some(id)) => {
                 skills.push((
-                    agent.to_string(),
+                    project.to_string(),
                     id.to_string(),
                     String::from_utf8_lossy(&content).into(),
                 ));
@@ -293,10 +293,10 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
     let under_deleted_row = |i: &usize| under_rows.contains(i);
 
     let mut items = Vec::new();
-    for (folder, id, manifest) in &agents {
+    for (folder, id, manifest) in &projects {
         let mut folders = vec![folder.clone()];
         for (i, (_, meta)) in pages.iter().enumerate() {
-            if page_agent(meta) == Some(id.as_str()) {
+            if page_project(meta) == Some(id.as_str()) {
                 with_pages(i, &mut folders, &mut placed);
             }
         }
@@ -305,10 +305,17 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
                 with_rows(db, &mut folders, &mut claimed_rows, &mut placed);
             }
         }
-        let agent = Agent::from_json(id, manifest);
+        let project = Project::from_json(id, manifest);
         items.push(Deleted {
-            icon: agent.icon.filter(|icon| !icon.starts_with(layout::PAGE_ASSETS)),
-            ..item(DeletedKind::Agent, id, None, &agent.name, &Value::Null, folders)
+            icon: project.icon.filter(|icon| !icon.starts_with(layout::PAGE_ASSETS)),
+            ..item(
+                DeletedKind::Project,
+                id,
+                None,
+                &project.name,
+                &Value::Null,
+                folders,
+            )
         });
     }
     // A folder with the top-level pages that named it, and what goes with
@@ -351,10 +358,10 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         }
         let (id, meta) = &pages[head];
         let is_database = meta.get("database").is_some_and(Value::is_object);
-        let (kind, parent) = match page_agent(meta) {
-            // Its agent is gone, so it comes back with its agent, if at all.
-            Some(agent) if !ws.agent_exists(agent) => continue,
-            Some(agent) => (DeletedKind::Skill, Some(agent.to_string())),
+        let (kind, parent) = match page_project(meta) {
+            // Its project is gone, so it comes back with its project, if at all.
+            Some(project) if !ws.project_exists(project) => continue,
+            Some(project) => (DeletedKind::Skill, Some(project.to_string())),
             None if is_database => (DeletedKind::DatabasePage, parent_of(meta)),
             None => (DeletedKind::Page, parent_of(meta)),
         };
@@ -378,17 +385,17 @@ fn group(ws: &Workspace, gone: Vec<Gone>) -> Vec<Deleted> {
         with_row(id, &mut folders, &mut placed);
         items.push(item(DeletedKind::Row, id, db, page_name(meta), meta, folders));
     }
-    for (agent, id, markdown) in &skills {
-        // Its agent is gone, so it comes back with its agent, if at all.
-        if !ws.agent_exists(agent) {
+    for (project, id, markdown) in &skills {
+        // Its project is gone, so it comes back with its project, if at all.
+        if !ws.project_exists(project) {
             continue;
         }
         let (title, _) = legacy_skill(id, markdown);
-        let folder = format!("{LEGACY_AGENTS_DIR}/{agent}/{AGENT_SKILLS}/{id}");
+        let folder = format!("{LEGACY_AGENTS_DIR}/{project}/{PROJECT_SKILLS}/{id}");
         items.push(item(
             DeletedKind::Skill,
             id,
-            Some(agent.clone()),
+            Some(project.clone()),
             &title,
             &Value::Null,
             vec![folder],

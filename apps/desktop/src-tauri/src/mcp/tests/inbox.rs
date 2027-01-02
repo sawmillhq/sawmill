@@ -9,8 +9,8 @@ use crate::mcp::For;
 fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
     let mut other = None;
     let mut agent = Agent::working_for(|ws| {
-        other = Some(ws.create_agent("Script coach", "").unwrap());
-        For::Agent(ws.create_agent("Email", "").unwrap())
+        other = Some(ws.create_project("Script coach", "").unwrap());
+        For::Agent(ws.create_project("Email", "").unwrap())
     });
     let ws = agent.ws();
     let For::Agent(email) = agent.server.tools.who().clone() else {
@@ -212,7 +212,7 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
 
 #[test]
 fn an_agent_lists_its_items_open_and_closed() {
-    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Email", "").unwrap()));
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Email", "").unwrap()));
     let For::Agent(email) = agent.server.tools.who().clone() else {
         unreachable!()
     };

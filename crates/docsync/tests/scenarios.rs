@@ -8,9 +8,9 @@ use std::fs;
 use std::time::{Duration, SystemTime};
 
 use common::{Crash, Net, Op, assert_converged, assert_valid, settle};
-use docsync::agent::{Run, RunStatus};
 use docsync::conflicts::find_conflicts;
 use docsync::inbox::Report;
+use docsync::project::{Run, RunStatus};
 use docsync::text_merge::{BLOCK_END, BLOCK_START};
 use docsync::{Person, Resolution, Workspace};
 use serde_json::json;
@@ -459,17 +459,17 @@ fn deleting_a_page_nobody_else_touched_deletes_it_everywhere() {
 }
 
 #[test]
-fn deleting_an_agent_whose_notes_were_edited_elsewhere_restores_it() {
+fn deleting_a_project_whose_notes_were_edited_elsewhere_restores_it() {
     for deleter_syncs_first in [true, false] {
         let net = Net::new();
         let a = net.device("a");
-        let agent = a.ws.create_agent("Email", "Triages the inbox").unwrap();
-        a.ws.add_note(&agent, "Archive newsletters").unwrap();
+        let project = a.ws.create_project("Email", "Triages the inbox").unwrap();
+        a.ws.add_note(&project, "Archive newsletters").unwrap();
         a.sync();
         let b = net.device("b");
 
-        fs::remove_dir_all(a.root().join("projects").join(&agent)).unwrap();
-        b.ws.add_note(&agent, "Keep receipts").unwrap();
+        fs::remove_dir_all(a.root().join("projects").join(&project)).unwrap();
+        b.ws.add_note(&project, "Keep receipts").unwrap();
         let reports = if deleter_syncs_first {
             [a.sync(), b.sync()]
         } else {
@@ -484,33 +484,33 @@ fn deleting_an_agent_whose_notes_were_edited_elsewhere_restores_it() {
         );
         settle(&[&a, &b]);
         assert_eq!(
-            a.ws.read_agent(&agent).unwrap().name,
+            a.ws.read_project(&project).unwrap().name,
             "Email",
             "the manifest comes back too"
         );
         assert_eq!(
-            a.ws.read_notes(&agent).unwrap(),
+            a.ws.read_notes(&project).unwrap(),
             "- Archive newsletters\n- Keep receipts\n"
         );
     }
 }
 
 #[test]
-fn a_skill_edited_while_its_agent_was_deleted_elsewhere_stays_as_a_page() {
+fn a_skill_edited_while_its_project_was_deleted_elsewhere_stays_as_a_page() {
     let net = Net::new();
     let a = net.device("a");
-    let agent = a.ws.create_agent("Email", "").unwrap();
-    let skill = a.ws.create_skill(&agent, "Triage", "v1\n").unwrap();
+    let project = a.ws.create_project("Email", "").unwrap();
+    let skill = a.ws.create_skill(&project, "Triage", "v1\n").unwrap();
     a.sync();
     let b = net.device("b");
 
-    a.ws.delete_agent(&agent).unwrap();
+    a.ws.delete_project(&project).unwrap();
     b.ws.write_body(&skill, "v2\n").unwrap();
     a.sync();
     b.sync();
     settle(&[&a, &b]);
     assert_eq!(a.ws.read_body(&skill).unwrap(), "v2\n");
-    assert!(!a.ws.agent_exists(&agent));
+    assert!(!a.ws.project_exists(&project));
     assert_eq!(a.ws.skill_of(&skill).unwrap(), None, "an ordinary page now");
 }
 
@@ -518,13 +518,13 @@ fn a_skill_edited_while_its_agent_was_deleted_elsewhere_stays_as_a_page() {
 fn two_devices_that_move_the_same_skills_into_pages_agree() {
     let net = Net::new();
     let a = net.device("a");
-    let agent = a.ws.create_agent("Email", "").unwrap();
+    let project = a.ws.create_project("Email", "").unwrap();
     a.sync();
     let b = net.device("b");
     // The same skill, as an older version wrote it, on both: each moves it
     // into pages on its own when it syncs.
     for device in [&a, &b] {
-        let folder = device.root().join(format!("agents/{agent}/skills/reply"));
+        let folder = device.root().join(format!("agents/{project}/skills/reply"));
         fs::create_dir_all(&folder).unwrap();
         fs::write(
             folder.join("SKILL.md"),
@@ -535,14 +535,14 @@ fn two_devices_that_move_the_same_skills_into_pages_agree() {
     }
     a.sync();
     b.sync();
-    a.ws.write_body(&a.ws.list_skills(&agent).unwrap()[0].id, "Write back soon.\n")
+    a.ws.write_body(&a.ws.list_skills(&project).unwrap()[0].id, "Write back soon.\n")
         .unwrap();
     // One changed it before the other's arrived: the change merges in.
     assert!(a.sync().conflicts.is_empty());
     b.sync();
     settle(&[&a, &b]);
     assert_converged(&[&a, &b]);
-    let skills = b.ws.list_skills(&agent).unwrap();
+    let skills = b.ws.list_skills(&project).unwrap();
     assert_eq!(skills.len(), 1);
     assert_eq!(
         (skills[0].title.as_str(), skills[0].instructions.as_str()),
@@ -555,14 +555,14 @@ fn two_devices_that_move_the_same_skills_into_pages_agree() {
 fn a_run_record_reaches_the_other_device() {
     let net = Net::new();
     let a = net.device("a");
-    let agent = a.ws.create_agent("Email", "").unwrap();
+    let project = a.ws.create_project("Email", "").unwrap();
     let mut run = Run::start("a", 100);
     run.status = RunStatus::Done;
     run.ended = Some(200);
-    a.ws.write_run(&agent, &run).unwrap();
+    a.ws.write_run(&project, &run).unwrap();
     a.sync();
     let b = net.device("b");
-    assert_eq!(b.ws.read_run(&agent, &run.id).unwrap(), run);
+    assert_eq!(b.ws.read_run(&project, &run.id).unwrap(), run);
 }
 
 /// An item with `title`, under the name "replies".
@@ -578,19 +578,19 @@ fn replies(title: &str) -> Report {
 fn an_item_marked_done_on_one_device_leaves_the_inbox_on_the_other() {
     let net = Net::new();
     let a = net.device("a");
-    let agent = a.ws.create_agent("Email", "").unwrap();
-    let item = a.ws.report(&agent, &replies("6 replies"), 100).unwrap().id;
+    let project = a.ws.create_project("Email", "").unwrap();
+    let item = a.ws.report(&project, &replies("6 replies"), 100).unwrap().id;
     a.sync();
     let b = net.device("b");
-    assert!(b.ws.read_item(&agent, &item).unwrap().is_open());
+    assert!(b.ws.read_item(&project, &item).unwrap().is_open());
 
-    b.ws.close_item(&agent, &item, 150).unwrap();
+    b.ws.close_item(&project, &item, 150).unwrap();
     b.sync();
     a.sync();
     settle(&[&a, &b]);
-    assert!(!a.ws.read_item(&agent, &item).unwrap().is_open());
+    assert!(!a.ws.read_item(&project, &item).unwrap().is_open());
     // Done stays done: news under its name is another item.
-    assert!(a.ws.report(&agent, &replies("2 replies"), 200).unwrap().new);
+    assert!(a.ws.report(&project, &replies("2 replies"), 200).unwrap().new);
     a.sync();
     settle(&[&a, &b]);
     assert_converged(&[&a, &b]);
@@ -600,20 +600,20 @@ fn an_item_marked_done_on_one_device_leaves_the_inbox_on_the_other() {
 fn an_update_that_crosses_a_done_brings_the_item_back() {
     let net = Net::new();
     let a = net.device("a");
-    let agent = a.ws.create_agent("Email", "").unwrap();
-    let item = a.ws.report(&agent, &replies("6 replies"), 100).unwrap().id;
+    let project = a.ws.create_project("Email", "").unwrap();
+    let item = a.ws.report(&project, &replies("6 replies"), 100).unwrap().id;
     a.sync();
     let b = net.device("b");
 
     // The agent finds more on one device while a person, who hasn't seen
     // that, marks the item done on the other.
-    a.ws.report(&agent, &replies("9 replies"), 200).unwrap();
-    b.ws.close_item(&agent, &item, 210).unwrap();
+    a.ws.report(&project, &replies("9 replies"), 200).unwrap();
+    b.ws.close_item(&project, &item, 210).unwrap();
     a.sync();
     b.sync();
     settle(&[&a, &b]);
     for device in [&a, &b] {
-        let merged = device.ws.read_item(&agent, &item).unwrap();
+        let merged = device.ws.read_item(&project, &item).unwrap();
         assert_eq!(merged.title, "9 replies");
         assert!(merged.is_open(), "the person never saw the update");
     }

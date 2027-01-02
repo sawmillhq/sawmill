@@ -204,7 +204,7 @@ fn read(ws: &Workspace, id: &str) -> CmdResult<Database> {
         id: id.to_string(),
         name: schema.name.clone(),
         related: related(ws, &columns),
-        agent: schema.agent.clone(),
+        agent: schema.project.clone(),
         columns,
         rows: rows
             .into_iter()
@@ -300,7 +300,7 @@ fn check_window_finished(ws: &Workspace, db: &str, column: &str, change: &Column
         return Ok(());
     }
     let schema = ws.read_schema(db).map_err(text)?;
-    if schema.agent.is_none() {
+    if schema.project.is_none() {
         return Err("Only an agent's own tables have finished choices.".into());
     }
     let mut changed = schema
@@ -755,7 +755,7 @@ mod tests {
         assert!(set(&finish(&["Sent"])).is_err(), "not an agent's table");
         assert!(set(&finish(&[])).is_ok(), "none is always fine");
 
-        ws.set_database_agent(&id, Some("agent1")).unwrap();
+        ws.set_database_project(&id, Some("agent1")).unwrap();
         assert!(set(&finish(&["Gone"])).is_err(), "not one of its choices");
         set(&finish(&["Sent"])).unwrap();
         let db = read(&ws, &id).unwrap();

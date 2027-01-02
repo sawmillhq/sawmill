@@ -396,7 +396,7 @@ fn opening_a_format_5_workspace_turns_its_tasks_steps_into_checklists() {
     let net = Net::new();
     let a = net.device("a");
     let root = a.root();
-    let email = a.ws.create_agent("Email", "").unwrap();
+    let email = a.ws.create_project("Email", "").unwrap();
     let triage = a.ws.create_skill(&email, "Triage", "").unwrap();
     write_format(root, 5);
     let task = |id: &str, by: serde_json::Value, steps: serde_json::Value| {

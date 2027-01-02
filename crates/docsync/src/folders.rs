@@ -12,7 +12,7 @@
 //! go where it goes, and have no such field. So moving a tree to another
 //! folder changes one field, and renaming a folder never touches a page.
 //!
-//! Agents, their skills and tasks are in no folder. A top-level page that
+//! Projects, their skills and tasks are in no folder. A top-level page that
 //! names no folder, or one that's gone, shows in the first one, so every
 //! page is always somewhere: whoever lists the pages has to place them so
 //! (the app's `tree::list_pages`).
@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 
 use crate::error::IoContext;
 use crate::layout::{FOLDER_FILE, FOLDERS_DIR, PAGE_META};
-use crate::skills::page_agent;
+use crate::skills::page_project;
 use crate::tasks::is_task;
 use crate::workspace::{PAGE_ICON, id_path, list_ids, next_ms, page_icon, row_database};
 use crate::{Error, Result, Workspace};
@@ -222,7 +222,7 @@ impl Workspace {
             };
             let in_a_folder = meta["parent"].is_null()
                 && row_database(&meta).is_none()
-                && page_agent(&meta).is_none()
+                && page_project(&meta).is_none()
                 && !is_task(&meta);
             if in_a_folder && page_folder(&meta).is_none() {
                 self.set_page_folder(&page, Some(&id))?;
@@ -253,8 +253,8 @@ mod tests {
         let trip = ws.create_page("Trip", Some(&plans)).unwrap();
         let db = ws.create_database("Tasks", &[]).unwrap();
         let row = ws.add_row(&db, Default::default()).unwrap();
-        let agent = ws.create_agent("Mail", "").unwrap();
-        let skill = ws.create_skill(&agent, "Reply", "").unwrap();
+        let project = ws.create_project("Mail", "").unwrap();
+        let skill = ws.create_skill(&project, "Reply", "").unwrap();
         let task = ws.create_task("Send it", None, None, &[], 0).unwrap().id;
 
         assert_eq!(ws.give_pages_a_folder().unwrap(), 2);

@@ -24,10 +24,10 @@ fn what_isnt_an_id_names_no_path() {
     // Each folder a bad id would be joined to exists, so `..` resolves.
     ws.create_page("Plans", None).unwrap();
     let db = ws.create_database("Tasks", &["Name"]).unwrap();
-    let agent = ws.create_agent("Email", "").unwrap();
+    let project = ws.create_project("Email", "").unwrap();
     let folder = ws.create_folder("Work").unwrap();
     for sub in ["runs", "inbox", "scripts"] {
-        fs::create_dir_all(ws.agent_dir(&agent).unwrap().join(sub)).unwrap();
+        fs::create_dir_all(ws.project_dir(&project).unwrap().join(sub)).unwrap();
     }
     // What `../../outside` reaches from `pages/` or `databases/`.
     let outside = dir.path().join("outside");
@@ -45,15 +45,15 @@ fn what_isnt_an_id_names_no_path() {
         assert!(!ws.database_exists(id), "{id:?}");
         assert!(ws.read_schema(id).is_err(), "{id:?}");
         assert!(ws.delete_database(id).is_err(), "{id:?}");
-        assert!(!ws.agent_exists(id), "{id:?}");
-        assert!(ws.agent_dir(id).is_err(), "{id:?}");
-        assert!(ws.agent_device_dir(id).is_err(), "{id:?}");
-        assert!(ws.agent_scripts_dir(id).is_err(), "{id:?}");
-        assert!(ws.delete_agent(id).is_err(), "{id:?}");
-        assert!(ws.read_run(&agent, id).is_err(), "{id:?}");
+        assert!(!ws.project_exists(id), "{id:?}");
+        assert!(ws.project_dir(id).is_err(), "{id:?}");
+        assert!(ws.project_device_dir(id).is_err(), "{id:?}");
+        assert!(ws.project_scripts_dir(id).is_err(), "{id:?}");
+        assert!(ws.delete_project(id).is_err(), "{id:?}");
+        assert!(ws.read_run(&project, id).is_err(), "{id:?}");
         assert!(ws.read_run(id, "run1").is_err(), "{id:?}");
-        assert!(ws.read_item(&agent, id).is_err(), "{id:?}");
-        assert!(ws.close_item(&agent, id, 0).is_err(), "{id:?}");
+        assert!(ws.read_item(&project, id).is_err(), "{id:?}");
+        assert!(ws.close_item(&project, id, 0).is_err(), "{id:?}");
         assert!(!ws.folder_exists(id), "{id:?}");
         assert!(ws.delete_folder(id).is_err(), "{id:?}");
         assert!(ws.favorites(id).is_empty(), "{id:?}");
@@ -63,6 +63,6 @@ fn what_isnt_an_id_names_no_path() {
         assert!(outside.join(file).is_file(), "{file}");
     }
     assert!(ws.database_exists(&db));
-    assert!(ws.agent_exists(&agent));
+    assert!(ws.project_exists(&project));
     assert!(ws.folder_exists(&folder));
 }
