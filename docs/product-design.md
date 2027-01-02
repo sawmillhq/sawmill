@@ -502,7 +502,7 @@ In Work:
   skill that starts by itself has a small clock at its row's end, which
   says which skill starts next, when and on which device. There is no
   list of all schedules: each is on its skill, on the agent's page, and
-  the empty Inbox says what starts next. Agents' files stay out of the page tree: the `agents/`
+  the empty Inbox says what starts next. Agents' files stay out of the page tree: the `projects/`
   folders never show in it, and neither do an agent's own tables, which
   show as views in the agent's page.
 

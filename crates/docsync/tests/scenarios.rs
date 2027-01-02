@@ -468,7 +468,7 @@ fn deleting_an_agent_whose_notes_were_edited_elsewhere_restores_it() {
         a.sync();
         let b = net.device("b");
 
-        fs::remove_dir_all(a.root().join("agents").join(&agent)).unwrap();
+        fs::remove_dir_all(a.root().join("projects").join(&agent)).unwrap();
         b.ws.add_note(&agent, "Keep receipts").unwrap();
         let reports = if deleter_syncs_first {
             [a.sync(), b.sync()]

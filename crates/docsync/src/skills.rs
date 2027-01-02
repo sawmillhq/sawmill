@@ -20,16 +20,31 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
-use crate::layout::{CONFLICT_COPY_MARKER, PAGE_META};
+use crate::layout::{CONFLICT_COPY_MARKER, PAGE_META, PROJECTS_DIR};
 use crate::workspace::{PAGE_NAME, Workspace, new_id, page_name};
 use crate::{Error, Result};
 
-/// The field of a page's meta.json that makes it an agent's skill.
-pub const PAGE_AGENT: &str = "agent";
+/// The field of a page's meta.json that makes it a project's skill, and
+/// of a database's schema.json that makes it a project's own table.
+pub const PAGE_PROJECT: &str = "project";
+/// What that field was called before workspace format 7. See
+/// [`Workspace::move_agents_to_projects`].
+pub const LEGACY_PAGE_AGENT: &str = "agent";
 
 /// The agent a page names in its meta.json, if any.
 pub fn page_agent(meta: &Value) -> Option<&str> {
-    meta[PAGE_AGENT].as_str().filter(|agent| !agent.is_empty())
+    project_of(meta)
+}
+
+/// The project a page's meta.json or a database's schema.json names, if
+/// any: also as one from before workspace format 7 names it, which is how
+/// the history has them, and a file that arrives from a device still on
+/// that format.
+pub(crate) fn project_of(fields: &Value) -> Option<&str> {
+    fields[PAGE_PROJECT]
+        .as_str()
+        .or_else(|| fields[LEGACY_PAGE_AGENT].as_str())
+        .filter(|project| !project.is_empty())
 }
 
 /// One job an agent can do: a page that names it.
@@ -161,12 +176,12 @@ impl Workspace {
     pub fn create_skill(&self, agent: &str, title: &str, instructions: &str) -> Result<String> {
         if !self.agent_exists(agent) {
             return Err(Error::InvalidData {
-                path: format!("agents/{agent}"),
+                path: format!("{PROJECTS_DIR}/{agent}"),
                 message: format!("there's no agent {agent:?}"),
             });
         }
         let id = new_id();
-        let meta = json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_AGENT: agent });
+        let meta = json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_PROJECT: agent });
         self.write_json(&self.page_dir(&id)?.join(PAGE_META), &meta)?;
         self.write_body(&id, instructions)?;
         Ok(id)
@@ -240,8 +255,8 @@ impl Workspace {
             &self.page_dir(id)?.join(PAGE_META),
             |meta: &mut Map<String, Value>| {
                 match agent {
-                    Some(agent) => meta.insert(PAGE_AGENT.into(), agent.into()),
-                    None => meta.remove(PAGE_AGENT),
+                    Some(agent) => meta.insert(PAGE_PROJECT.into(), agent.into()),
+                    None => meta.remove(PAGE_PROJECT),
                 };
             },
         )

@@ -1,6 +1,6 @@
 //! What an agent may use on this device besides the workspace's tools
 //! (`ai::device`), kept beside it on this device only:
-//! `.docsync/agents/<id>/device.json`, which never syncs. The agent works
+//! `.docsync/projects/<id>/device.json`, which never syncs. The agent works
 //! in a folder of its own there (`work/`), and writes its code in the
 //! workspace, in its `scripts/` (`docsync::scripts`): pages and databases it
 //! still changes only through the workspace's tools, which commit as they go.

@@ -21,7 +21,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::layout::AGENTS_DIR;
+use crate::layout::PROJECTS_DIR;
 use crate::workspace::Workspace;
 use crate::{Error, Result};
 
@@ -165,11 +165,11 @@ impl Workspace {
     pub fn set_schedule(&self, agent: &str, skill: &str, schedule: Option<&Schedule>) -> Result<()> {
         if !self.agent_exists(agent) {
             return Err(Error::InvalidData {
-                path: format!("{AGENTS_DIR}/{agent}"),
+                path: format!("{PROJECTS_DIR}/{agent}"),
                 message: format!("there's no agent {agent:?}"),
             });
         }
-        let path = self.agent_dir(agent)?.join(crate::agent::AGENT_MANIFEST);
+        let path = self.agent_dir(agent)?.join(crate::agent::PROJECT_MANIFEST);
         self.update_json(&path, |manifest: &mut Map<String, Value>| {
             let mut entries: Vec<Value> = manifest
                 .get(AGENT_SCHEDULE)

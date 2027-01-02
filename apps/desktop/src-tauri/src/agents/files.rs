@@ -223,7 +223,7 @@ mod tests {
             ("scripts/fetch/main.py", false),
             ("scripts/big.csv", false),
             ("scripts/logo.png", false),
-            ("agent.json", false),
+            ("project.json", false),
         ];
         let expected: Vec<(String, bool)> = expected.iter().map(|(p, r)| (p.to_string(), *r)).collect();
         assert_eq!(paths, expected);
@@ -246,7 +246,7 @@ mod tests {
             }
         );
         assert!(read(&ws, &id, "scripts").is_err());
-        assert!(read(&ws, "nobody", "agent.json").is_err());
+        assert!(read(&ws, "nobody", "project.json").is_err());
     }
 
     #[test]

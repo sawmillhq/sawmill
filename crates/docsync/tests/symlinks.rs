@@ -34,8 +34,8 @@ fn a_symlink_from_the_remote_arrives_as_a_plain_file() {
     let outside = tempfile::tempdir().unwrap();
     let clone = tempfile::tempdir().unwrap();
     git(clone.path(), &["clone", "-q", &net.url(), "."]);
-    std::fs::create_dir_all(clone.path().join("agents/x")).unwrap();
-    std::os::unix::fs::symlink(outside.path(), clone.path().join("agents/x/skills")).unwrap();
+    std::fs::create_dir_all(clone.path().join("projects/x")).unwrap();
+    std::os::unix::fs::symlink(outside.path(), clone.path().join("projects/x/skills")).unwrap();
     git(clone.path(), &["add", "-A"]);
     git(clone.path(), &["commit", "-q", "-m", "link"]);
     git(clone.path(), &["push", "-q", "origin", "HEAD:refs/heads/main"]);
@@ -43,7 +43,7 @@ fn a_symlink_from_the_remote_arrives_as_a_plain_file() {
     a.sync();
     let b = net.device("b");
     for device in [&a, &b] {
-        let link = device.root().join("agents/x/skills");
+        let link = device.root().join("projects/x/skills");
         let kind = std::fs::symlink_metadata(&link).unwrap().file_type();
         assert!(kind.is_file(), "{} is {kind:?}", link.display());
     }

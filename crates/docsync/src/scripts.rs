@@ -1,5 +1,5 @@
 //! An agent's code in the space (`docs/agents-design.md`, "Built-in
-//! skills"): `agents/<agent>/scripts/<name>/`, which syncs like any file
+//! skills"): `projects/<id>/scripts/<name>/`, which syncs like any file
 //! so every device and everyone in the space has it. Two kinds of file in
 //! there stay on the device that made them:
 //!
@@ -18,7 +18,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::Result;
 use crate::error::IoContext;
-use crate::layout::AGENTS_DIR;
+use crate::layout::PROJECTS_DIR;
 use crate::workspace::Workspace;
 
 /// The folder of an agent's code, beside its skills.
@@ -71,7 +71,7 @@ pub fn is_runtime(path: &Path) -> bool {
         })
         .collect();
     parts.windows(3).enumerate().any(|(at, w)| {
-        w[0] == AGENTS_DIR
+        w[0] == PROJECTS_DIR
             && w[2] == AGENT_SCRIPTS
             && parts[at + 3..].iter().any(|dir| RUNTIME_DIRS.contains(dir))
     })
@@ -82,9 +82,9 @@ pub fn is_runtime(path: &Path) -> bool {
 pub(crate) fn exclude_rules(held: &[HeldBack]) -> String {
     let mut rules = String::new();
     for dir in RUNTIME_DIRS {
-        rules.push_str(&format!("/{AGENTS_DIR}/*/{AGENT_SCRIPTS}/**/{dir}/\n"));
+        rules.push_str(&format!("/{PROJECTS_DIR}/*/{AGENT_SCRIPTS}/**/{dir}/\n"));
     }
-    rules.push_str(&format!("/{AGENTS_DIR}/*/{AGENT_SCRIPTS}/**/*.pyc\n"));
+    rules.push_str(&format!("/{PROJECTS_DIR}/*/{AGENT_SCRIPTS}/**/*.pyc\n"));
     for file in held {
         rules.push('/');
         for c in file.path.chars() {
@@ -110,7 +110,7 @@ impl Workspace {
         let mut held = Vec::new();
         for agent in self.list_agents()? {
             let dir = self.agent_scripts_dir(&agent)?;
-            let top = format!("{AGENTS_DIR}/{agent}/{AGENT_SCRIPTS}");
+            let top = format!("{PROJECTS_DIR}/{agent}/{AGENT_SCRIPTS}");
             check_folder(&dir, &top, &mut held)?;
         }
         held.sort_by(|a, b| a.path.cmp(&b.path));
@@ -222,24 +222,24 @@ mod tests {
     #[test]
     fn runtime_folders_are_known_by_their_place() {
         for path in [
-            "agents/a1/scripts/node_modules/x/index.js",
-            "agents/a1/scripts/report/.venv/bin/python",
-            "agents/a1/scripts/report/__pycache__/main.cpython-313.pyc",
+            "projects/a1/scripts/node_modules/x/index.js",
+            "projects/a1/scripts/report/.venv/bin/python",
+            "projects/a1/scripts/report/__pycache__/main.cpython-313.pyc",
         ] {
             assert!(is_runtime(Path::new(path)), "{path}");
         }
         for path in [
-            "agents/a1/scripts/report/main.py",
-            "agents/a1/scripts/build.py",
-            "agents/a1/skills/build/SKILL.md",
+            "projects/a1/scripts/report/main.py",
+            "projects/a1/scripts/build.py",
+            "projects/a1/skills/build/SKILL.md",
             "pages/node_modules/page.md",
-            "agents/a1/scripts",
+            "projects/a1/scripts",
         ] {
             assert!(!is_runtime(Path::new(path)), "{path}");
         }
         // As the watcher has them: from the top of the disk.
         assert!(is_runtime(Path::new(
-            "/Users/me/Space/agents/a1/scripts/x/node_modules/y"
+            "/Users/me/Space/projects/a1/scripts/x/node_modules/y"
         )));
     }
 
@@ -287,12 +287,12 @@ mod tests {
     #[test]
     fn held_back_files_are_escaped_in_the_rules() {
         let held = [HeldBack {
-            path: "agents/a1/scripts/x/[draft] #1.env".into(),
+            path: "projects/a1/scripts/x/[draft] #1.env".into(),
             reason: Reason::Secret,
         }];
         let rules = exclude_rules(&held);
-        assert!(rules.contains("/agents/*/scripts/**/node_modules/\n"));
-        assert!(rules.ends_with("/agents/a1/scripts/x/\\[draft\\] \\#1.env\n"));
+        assert!(rules.contains("/projects/*/scripts/**/node_modules/\n"));
+        assert!(rules.ends_with("/projects/a1/scripts/x/\\[draft\\] \\#1.env\n"));
     }
 
     #[test]
@@ -318,7 +318,7 @@ mod tests {
         fs::create_dir_all(ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS)).unwrap();
         fs::write(ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS).join(".env"), "x").unwrap();
 
-        let top = format!("agents/{agent}/scripts/stats");
+        let top = format!("projects/{agent}/scripts/stats");
         assert_eq!(
             ws.held_back_scripts().unwrap(),
             [

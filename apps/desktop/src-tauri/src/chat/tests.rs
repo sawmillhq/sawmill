@@ -381,7 +381,7 @@ fn a_chat_with_an_agent_stays_with_it() {
     drop(asked);
 
     // An agent that's gone answers no more, and nothing is asked.
-    fs::remove_dir_all(root.join("agents").join(&coach)).unwrap();
+    fs::remove_dir_all(root.join("projects").join(&coach)).unwrap();
     assert_eq!(
         ask_in("100", None).unwrap_err(),
         "This project isn't in the workspace any more."

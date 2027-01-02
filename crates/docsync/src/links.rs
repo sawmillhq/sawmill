@@ -1,6 +1,6 @@
 //! Links between the texts of a space: its pages (an agent's skills among
 //! them) and its agents' notes. A link is a relative address to the other's
-//! file: `[Title](../<id>/page.md)` between pages, `…/agents/<id>/notes.md`
+//! file: `[Title](../<id>/page.md)` between pages, `…/projects/<id>/notes.md`
 //! to an agent; what `links.ts` opens in the window.
 //!
 //! A plain scan of every text, like the search, until the local index on
@@ -9,6 +9,8 @@
 use std::ops::Range;
 
 use crate::Result;
+use crate::agent::AGENT_NOTES;
+use crate::layout::PROJECTS_DIR;
 use crate::workspace::Workspace;
 
 /// What a link goes to.
@@ -27,7 +29,7 @@ impl Target<'_> {
         let parts: Vec<&str> = path.split('/').collect();
         match *self {
             Target::Page(id) => parts.contains(&id),
-            Target::Agent(agent) => parts.ends_with(&["agents", agent, "notes.md"]),
+            Target::Agent(agent) => parts.ends_with(&[PROJECTS_DIR, agent, AGENT_NOTES]),
         }
     }
 
@@ -334,11 +336,11 @@ mod tests {
 
     #[test]
     fn links_to_agents_end_in_their_notes() {
-        let line = "[Mail](../../agents/mail/notes.md) and more";
-        assert_eq!(link_in(line, Target::Agent("mail")), Some(0..34));
+        let line = "[Mail](../../projects/mail/notes.md) and more";
+        assert_eq!(link_in(line, Target::Agent("mail")), Some(0..36));
         assert_eq!(link_in(line, Target::Agent("reply")), None);
         assert_eq!(
-            link_in("[Mail](../../agents/mail/assets/a.png)", Target::Agent("mail")),
+            link_in("[Mail](../../projects/mail/assets/a.png)", Target::Agent("mail")),
             None
         );
     }
@@ -405,7 +407,7 @@ mod tests {
         let skill = ws.create_skill(&agent, "Reply", "Write back.\n").unwrap();
         ws.write_body(
             &page,
-            &format!("[Mail](../../agents/{agent}/notes.md) does [Reply](../{skill}/page.md).\n"),
+            &format!("[Mail](../../projects/{agent}/notes.md) does [Reply](../{skill}/page.md).\n"),
         )
         .unwrap();
 
@@ -413,7 +415,7 @@ mod tests {
         ws.set_title(&skill, "Answer").unwrap();
         assert_eq!(
             ws.read_body(&page).unwrap(),
-            format!("[Inbox](../../agents/{agent}/notes.md) does [Answer](../{skill}/page.md).\n")
+            format!("[Inbox](../../projects/{agent}/notes.md) does [Answer](../{skill}/page.md).\n")
         );
     }
 
@@ -454,7 +456,7 @@ mod tests {
             .create_skill(
                 &agent,
                 "Reply",
-                &format!("Ask [Mail](../../agents/{agent}/notes.md).\n"),
+                &format!("Ask [Mail](../../projects/{agent}/notes.md).\n"),
             )
             .unwrap();
         let found = backlinks(&ws, Target::Agent(&agent)).unwrap();

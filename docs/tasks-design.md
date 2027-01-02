@@ -474,8 +474,8 @@ What points at the task:
 | | Where | Gains |
 |---|---|---|
 | A conversation | `.docsync/chats/<id>.json`, this device | `task` |
-| A run's record | `agents/<agent>/runs/<run>.json`, synced | `task` |
-| An Inbox item | `agents/<agent>/inbox/<item>.json`, synced | `task` |
+| A run's record | `projects/<id>/runs/<run>.json`, synced | `task` |
+| An Inbox item | `projects/<id>/inbox/<item>.json`, synced | `task` |
 
 - **No new entity for sync.** A task is a page: it merges, restores and
   goes to the Trash as one.

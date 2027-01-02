@@ -508,7 +508,7 @@ mod tests {
         assert_eq!(secrets[0].1.expose(), "s3cret");
         assert_eq!(format!("{:?}", secrets[0].1), "Secret(…)");
         // Nothing of it in the workspace.
-        for entry in walk(&dir.path().join("agents")) {
+        for entry in walk(&dir.path().join("projects")) {
             assert!(
                 !std::fs::read_to_string(entry)
                     .unwrap_or_default()
@@ -600,7 +600,7 @@ mod tests {
         // deleted, and one manifest that can't be read just now.
         ws.remove_agent_secret(&id, "BANK_KEY").unwrap();
         ws.delete_agent(&gone).unwrap();
-        std::fs::write(ws.agent_dir(&unread).unwrap().join("agent.json"), "<<<<<<<").unwrap();
+        std::fs::write(ws.agent_dir(&unread).unwrap().join("project.json"), "<<<<<<<").unwrap();
         let listed = listed(&ws, Some(&store), &id).unwrap();
         assert_eq!(listed.len(), 1);
         assert!(listed[0].set);

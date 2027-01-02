@@ -32,7 +32,7 @@ fn what_isnt_an_id_names_no_path() {
     // What `../../outside` reaches from `pages/` or `databases/`.
     let outside = dir.path().join("outside");
     fs::create_dir_all(&outside).unwrap();
-    for file in ["meta.json", "schema.json", "agent.json", "folder.json"] {
+    for file in ["meta.json", "schema.json", "project.json", "folder.json"] {
         fs::write(outside.join(file), "{}").unwrap();
     }
 
@@ -59,7 +59,7 @@ fn what_isnt_an_id_names_no_path() {
         assert!(ws.favorites(id).is_empty(), "{id:?}");
     }
 
-    for file in ["meta.json", "schema.json", "agent.json", "folder.json"] {
+    for file in ["meta.json", "schema.json", "project.json", "folder.json"] {
         assert!(outside.join(file).is_file(), "{file}");
     }
     assert!(ws.database_exists(&db));

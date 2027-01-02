@@ -14,12 +14,12 @@ may have several; the engine syncs each one on its own.
 ```text
 workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon"?, "keep_finished"?}
 assets/...                          the workspace's own files (an uploaded icon)
-pages/<page-id>/meta.json           {"id", "name", "parent", "folder"?, "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "agent"?, "task"?: {...}}
+pages/<page-id>/meta.json           {"id", "name", "parent", "folder"?, "position"?, "icon"?, "properties": {...}, "display": {...}, "row"?: {...}, "project"?, "task"?: {...}}
 pages/<page-id>/page.md             page body (Markdown)
 pages/<page-id>/assets/...          attachments
-databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"?, "database"?}}, "agent"?}
+databases/<db-id>/schema.json       {"id", "name", "columns": {"<col-id>": {"name", "type", "position", "options"?, "database"?}}, "project"?}
 folders/<folder-id>/folder.json     a folder of pages: {"id", "name", "icon"?, "position"}
-agents/<agent-id>/agent.json        an agent's manifest, with notes.md, runs/ and inbox/ beside it
+projects/<project-id>/project.json  a project's manifest, with notes.md, runs/ and inbox/ beside it
 people/<person-id>/profile.json     a person's profile: {"name", "color"?, "email"?}
 people/<person-id>/picture.jpg      their picture, a small JPEG
 people/<person-id>/favorites.json   a person's favorite pages: {"pages": {"<page-id>": <added, ms>}}
@@ -43,12 +43,12 @@ The format is designed so most concurrent edits never conflict:
 Everything stays readable and editable without the app.
 
 **The format has a version:** the `"format"` field of `workspace.json`
-(`docsync::WORKSPACE_FORMAT`, now 6; a workspace without the field is
+(`docsync::WORKSPACE_FORMAT`, now 7; a workspace without the field is
 format 1). Format 2 made database rows pages of their own; format 1 kept
 them in `databases/<db-id>/rows/`. Format 3 renamed a page's `title` field
 to `name` and gave every database a title column, whose cell is the row
 page's `name`. Format 4 made an agent's skills pages that name it
-(`"agent"` in `meta.json`); format 3 kept each in
+(`"agent"` in `meta.json` then, `"project"` now); format 3 kept each in
 `agents/<agent-id>/skills/<skill-id>/SKILL.md`, with Markdown files and
 other files beside it. Their pages get ids worked out from the old paths,
 so two devices that move the same skills make the same pages, and links
@@ -58,14 +58,25 @@ and name, and its top-level pages name it, so two devices that do this
 make the same folder. Format 6 gave a task a checklist in place of its
 steps, and the project it stays in
 ([tasks-design.md](tasks-design.md#the-format)): an item keeps its step's
-id, so two devices that do this make the same items. The engine moves a
+id, so two devices that do this make the same items. Format 7 stores a
+project as one, where it was an agent: `projects/<id>/project.json` for
+`agents/<id>/agent.json`, `.docsync/projects/` for this device's own, and
+`"project"` for `"agent"` in a skill's `meta.json` and a table's
+`schema.json`. What named a project's folder follows: the links to it and
+the paths written out in the pages, in the projects' notes and in their
+scripts, for the projects that are there. Who did something stays
+`{"agent": "<id>"}`: that is the project's agent. A file that comes back
+under `agents/` (a device still on format 6 changed it, and the merge
+kept that) takes the place of its copy under `projects/`. The engine moves a
 workspace's files to the current format when it opens, joins or syncs it,
 and moves rows in the old layout that arrive from a device not yet updated
 (`Workspace::move_rows_into_pages`, `Workspace::rename_title_fields`,
 `Workspace::give_databases_titles`, `Workspace::move_skills_into_pages`,
 `Workspace::give_pages_a_folder`,
-`Workspace::turn_steps_into_checklists`). A page that still says `title` (a
-hand edit, an agent) reads as its name until then. A change that older versions of the app would misread raises it
+`Workspace::turn_steps_into_checklists`, and before them all
+`Workspace::move_agents_to_projects`). A page that still says `title` (a
+hand edit, an agent) reads as its name until then, and one that still says
+`agent` as its project. A change that older versions of the app would misread raises it
 and comes with a migration. A version that finds a newer format than it
 knows changes nothing: it won't open the workspace, join it, or take in
 changes from a device that has moved it on (`Error::NewerFormat`), and the
@@ -160,7 +171,7 @@ with "General", and one that has none after a sync gets its first one
 again. A folder is not a list of who may see it: everyone who has the
 workspace has all its folders.
 
-An agent is a folder in `agents/`
+A project is a folder in `projects/`
 ([agents-design.md](agents-design.md#the-format)), an entity like a page:
 deleted on one device while a file in it changed on another, it comes back
 whole. Its own tables are databases whose `schema.json` names it.
@@ -192,7 +203,7 @@ the picture. Changing the profile in Settings changes it in every
 workspace on the device. A person without any name has no profile, and
 their commits are by the device, as before.
 
-An agent's profile is its `agent.json`: `Workspace::people` lists the
+An agent's profile is its project's `project.json`: `Workspace::people` lists the
 agents after the people, by their ids, which their commits carry too (see
 [Edits by an AI agent](#edits-by-an-ai-agent)). Older versions of the app
 leave `people/` alone. Planned addition: threads
@@ -200,8 +211,8 @@ leave `people/` alone. Planned addition: threads
 pages whose `meta.json` has a `task` field (`docsync::tasks`,
 [tasks-design.md](tasks-design.md)).
 
-A page, database or agent exists only if its `meta.json`, `schema.json`
-or `agent.json` exists.
+A page, database or project exists only if its `meta.json`, `schema.json`
+or `project.json` exists.
 Git doesn't track folders, so an emptied folder can stay on disk after its
 files were synced away. Readers must ignore such folders.
 
@@ -370,8 +381,10 @@ out when the app next opens the workspace.
 Deleting a page, a database, a folder of pages or an agent removes its folder, and nothing more:
 the history keeps the files. The Trash is read from the history
 (`docsync::trash`, `SyncEngine::trash`): the commits that deleted a page's
-`meta.json`, a database's `schema.json`, a folder's `folder.json`, an
-agent's `agent.json` or, from
+`meta.json`, a database's `schema.json`, a folder's `folder.json`, a
+project's `project.json` (`agents/<id>/agent.json` from before format 7:
+one deleted then comes back as a project, and the move to `projects/`
+isn't a deletion) or, from
 before format 4, a skill's `SKILL.md`, newest first, one `git log` with the deleted files' last versions, read in one
 `git cat-file --batch`. A folder counts once, at its last deletion, and
 only while it's still gone, so what was restored, or kept by a merge with an

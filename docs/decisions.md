@@ -64,7 +64,11 @@ Settled later that day:
   keys that say `agent` for a project. The app has one user, so a
   workspace is converted when it's opened and the old format isn't kept
   alive beside the new. The code's own names follow too, as consistently
-  as they can: types, files and the AI's tools.
+  as they can: types, files and the AI's tools. Who did something stays
+  `{"agent": "<id>"}` in the files: that is the project's agent, not the
+  project. The device's own folder moves too (`.docsync/projects/`), so
+  Claude Code, which keeps a conversation by the folder it ran in, starts
+  each open conversation with a project's agent afresh once.
 
 The order now: the words (#534), then the task (#535) and the stored
 format (#536), each designed in the notes first; then snooze.

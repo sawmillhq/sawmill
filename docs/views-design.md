@@ -217,11 +217,11 @@ A view belongs to an agent, in its folder (this replaces the earlier
 `ui/`):
 
 ```text
-agents/<agent-id>/views/<view-id>/
+projects/<project-id>/views/<view-id>/
   view.json      title, sizes, what it matches, what it reads and writes,
                  the tools and actions it may call
   index.html     with its scripts and styles, for a custom view
-agents/<agent-id>/scripts/<name>/
+projects/<project-id>/scripts/<name>/
                  a backend of its own, run as a local MCP server
 ```
 
