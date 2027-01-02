@@ -1,11 +1,11 @@
-// An agent's secrets on its page (AgentPage.tsx): the keys, tokens and
+// An agent's secrets on its page (ProjectPage.tsx): the keys, tokens and
 // passwords its scripts need, which the agent asks for itself (its
 // add_secret tool) or the person adds here, and whether each is set on this
 // device. The value is typed here in plain sight, as it's pasted, and goes
 // to this device's keychain (src-tauri/src/projects/secrets.rs); it never
 // comes back to the window, and never syncs: each device has its own.
 import { useCallback, useEffect, useState } from "react";
-import { type AgentSecret, failed } from "./api.ts";
+import { type ProjectSecret, failed } from "./api.ts";
 import { ask } from "./Dialogs.tsx";
 import { Row } from "./SettingsRow.tsx";
 import { useWorkspace } from "./workspace.ts";
@@ -23,11 +23,11 @@ export function SecretSettings({
   diskVersion: number;
   onError: (message: string) => void;
 }) {
-  const agents = useWorkspace().agents;
-  const [secrets, setSecrets] = useState<AgentSecret[] | null>(null);
+  const projects = useWorkspace().projects;
+  const [secrets, setSecrets] = useState<ProjectSecret[] | null>(null);
   const reread = useCallback(
-    () => agents.secrets(agent).then(setSecrets, (e) => onError(failed(`read ${name}'s secrets`, e))),
-    [agents, agent, name, onError],
+    () => projects.secrets(agent).then(setSecrets, (e) => onError(failed(`read ${name}'s secrets`, e))),
+    [projects, agent, name, onError],
   );
   useEffect(() => void reread(), [reread, diskVersion]);
   if (!secrets) return null;
@@ -46,16 +46,16 @@ export function SecretSettings({
   };
   const add = (env: string, what: string, value: string) =>
     run("add the secret", async () => {
-      await agents.addSecret(agent, env, what);
-      if (value.trim()) await agents.setSecret(agent, env, value);
+      await projects.addSecret(agent, env, what);
+      if (value.trim()) await projects.setSecret(agent, env, value);
     });
-  const remove = async (secret: AgentSecret) => {
+  const remove = async (secret: ProjectSecret) => {
     const sure = await ask(`${name}'s scripts won't get it any more, on any device. It's taken out of this device's keychain too.`, {
       title: `Delete “${secret.name || secret.env}”?`,
       okLabel: "Delete",
       danger: true,
     });
-    if (sure) await run("delete the secret", () => agents.removeSecret(agent, secret.env));
+    if (sure) await run("delete the secret", () => projects.removeSecret(agent, secret.env));
   };
 
   return (
@@ -68,7 +68,7 @@ export function SecretSettings({
             <SecretRow
               key={secret.env}
               secret={secret}
-              onSet={(value) => run("save it", () => agents.setSecret(agent, secret.env, value))}
+              onSet={(value) => run("save it", () => projects.setSecret(agent, secret.env, value))}
               onRemove={() => void remove(secret)}
             />
           ))}
@@ -102,7 +102,7 @@ function SecretRow({
   onSet,
   onRemove,
 }: {
-  secret: AgentSecret;
+  secret: ProjectSecret;
   onSet: (value: string) => Promise<boolean>;
   onRemove: () => void;
 }) {

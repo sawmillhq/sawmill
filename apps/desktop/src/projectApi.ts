@@ -20,7 +20,7 @@ export interface DeviceAccess {
 }
 
 /** A secret an agent needs, named in its manifest; its value is only in each device's keychain (src-tauri/src/projects/secrets.rs). */
-export interface AgentSecret {
+export interface ProjectSecret {
   /** The environment variable its scripts read it from, such as MONEYBIRD_TOKEN. */
   env: string;
   /** What it is, in plain words. */
@@ -30,7 +30,7 @@ export interface AgentSecret {
 }
 
 /** An agent of a workspace, as the sidebar and the agent panel's picker show it. */
-export interface AgentSummary {
+export interface ProjectSummary {
   id: string;
   name: string;
   /** One line on what it does. */
@@ -84,13 +84,13 @@ export interface InboxItem {
 
 
 /** An agent as its page shows it. Its skills are pages (`PageSummary.agent`). */
-export interface AgentDetails extends AgentSummary {
+export interface ProjectDetails extends ProjectSummary {
   /** What people told it about its work, as Markdown. */
   notes: string;
 }
 
 /** A file or folder in an agent's folder, for developer mode's Files tab (src-tauri/src/projects/files.rs). */
-export interface AgentFileEntry {
+export interface ProjectFileEntry {
   /** From the agent's folder, with `/` between the parts. Folders come before what's in them. */
   path: string;
   folder: boolean;
@@ -101,15 +101,15 @@ export interface AgentFileEntry {
 }
 
 /** A file of an agent's folder, as the Files tab shows it. */
-export type AgentFileContent = { kind: "text"; text: string } | { kind: "binary" } | { kind: "tooLarge"; size: number };
+export type ProjectFileContent = { kind: "text"; text: string } | { kind: "binary" } | { kind: "tooLarge"; size: number };
 
 /** The workspace's agents (src-tauri/src/projects.rs). */
-export function agentApi(call: Call, addAsset: AddAsset) {
+export function projectApi(call: Call, addAsset: AddAsset) {
   return {
     /** Every agent, by name, for the sidebar and the chat's picker. */
-    list: () => call<AgentSummary[]>("project_list"),
+    list: () => call<ProjectSummary[]>("project_list"),
     /** One agent, for its page. */
-    read: (id: string) => call<AgentDetails>("project_read", { id }),
+    read: (id: string) => call<ProjectDetails>("project_read", { id }),
     /** Change its name or its icon (null removes it) by hand. The line on what it does is the AI's. */
     set: (id: string, field: "name" | "icon", value: string | null) => call<void>("project_set", { id, field, value }),
     /** Make a skill: an untitled page that names it, to be titled on its page; returns its id. */
@@ -121,9 +121,9 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     /** Have the AI write the line on what the agent does again, after its skill `skill` (or a page under it) was changed by hand. */
     summarize: (id: string, skill: string) => call<void>("project_summarize", { id, skill }),
     /** What's in its folder, for developer mode. */
-    files: (id: string) => call<AgentFileEntry[]>("project_files", { id }),
+    files: (id: string) => call<ProjectFileEntry[]>("project_files", { id }),
     /** One file of its folder, by its path there. */
-    file: (id: string, path: string) => call<AgentFileContent>("project_file", { id, path }),
+    file: (id: string, path: string) => call<ProjectFileContent>("project_file", { id, path }),
     /** Save a copy of one file of its folder at `dest`, chosen in the save dialog. */
     saveFile: (id: string, path: string, dest: string) => call<void>("project_file_save", { id, path, dest }),
     /** Show one file of its folder in Finder (or the system's file manager). */
@@ -133,7 +133,7 @@ export function agentApi(call: Call, addAsset: AddAsset) {
     /** Set what it may use on this device; returns it as kept. */
     setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("project_set_device", { id, access }),
     /** The secrets it needs, and whether each is set on this device. */
-    secrets: (id: string) => call<AgentSecret[]>("project_secrets", { id }),
+    secrets: (id: string) => call<ProjectSecret[]>("project_secrets", { id }),
     /** It needs the secret `env` from now on, called `name`; as its own add_secret tool. */
     addSecret: (id: string, env: string, name: string) => call<void>("project_add_secret", { id, env, name }),
     /** Keep `secret` as its `env` in this device's keychain, in place of what was there; it never comes back to the window. */

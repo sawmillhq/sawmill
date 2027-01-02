@@ -30,8 +30,8 @@ import {
   Send,
 } from "lucide-react";
 import { type ActivityRow, ticked } from "./activity.ts";
-import type { AgentSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
-import { AgentIcon } from "./IconPicker.tsx";
+import type { ProjectSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { BlockView, Card, DecisionView, type From } from "./InboxCard.tsx";
 import {
@@ -68,7 +68,7 @@ import { WorkspaceContext } from "./workspace.ts";
 interface InboxViewProps {
   /** The workspace's items, the last updated first. */
   items: InboxItem[];
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   pages: PageSummary[];
   /** This device's id (`WorkspaceInfo.deviceId`): the empty Inbox says where a skill starts next. */
   device: string;
@@ -202,7 +202,7 @@ export function InboxView(props: InboxViewProps) {
 
   // Who an item is from: its agent.
   const from = (item: InboxItem): From => {
-    const agent = props.agents.find((agent) => agent.id === item.agent);
+    const agent = props.projects.find((agent) => agent.id === item.agent);
     return { agent, name: agent?.name ?? "An agent" };
   };
 
@@ -227,7 +227,7 @@ export function InboxView(props: InboxViewProps) {
     return (
       <InboxOverview
         overview={overview(props.tasks, props.rows)}
-        scheduled={upcoming(allSchedules(props.agents, props.pages, Date.now()))}
+        scheduled={upcoming(allSchedules(props.projects, props.pages, Date.now()))}
         device={props.device}
         onOpenTask={props.onOpenTask}
         onOpenSkill={props.onOpenPage}
@@ -440,7 +440,7 @@ function ItemView({
         {one && <LayoutSwitch layout="one" onPick={onLayout} />}
       </div>
       <p className="inbox-item-from">
-        <AgentIcon icon={from.agent?.icon ?? null} agent={item.agent} workspace={workspace} size={16} />
+        <ProjectIcon icon={from.agent?.icon ?? null} agent={item.agent} workspace={workspace} size={16} />
         <span>{from.name}</span>
       </p>
       <header className="page-header">

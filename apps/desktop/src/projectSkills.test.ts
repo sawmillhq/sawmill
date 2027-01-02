@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 // An agent's skills are on its page, each with its schedule and "Run", and
 // not in the sidebar, where its row only says when one starts next (its
-// work under it is in agentWork.test.ts); the
+// work under it is in projectWork.test.ts); the
 // empty Inbox says that for every agent.
 import { clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AgentSkills } from "./AgentSkills.tsx";
-import { AgentWork } from "./AgentWork.tsx";
-import type { AgentSummary, PageSummary, Schedule, WorkspaceInfo } from "./api.ts";
+import { ProjectSkills } from "./ProjectSkills.tsx";
+import { ProjectWork } from "./ProjectWork.tsx";
+import type { ProjectSummary, PageSummary, Schedule, WorkspaceInfo } from "./api.ts";
 import { InboxOverview } from "./InboxOverview.tsx";
 import { allSchedules, upcoming } from "./schedules.ts";
 import { WorkspaceContext } from "./workspace.ts";
@@ -18,7 +18,7 @@ import { WorkspaceContext } from "./workspace.ts";
 
 const workspace = { path: "/workspaces/team", name: "Team", deviceId: "mac" } as WorkspaceInfo;
 const daily: Schedule = { skill: "triage", days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], times: ["08:00"], device: "mac", deviceName: "Mac", prompt: "" };
-const mail = (schedules: Schedule[] = []): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
+const mail = (schedules: Schedule[] = []): ProjectSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
 const page = (id: string, title: string, kind: PageSummary["kind"], parent: string | null = null): PageSummary => ({
   id,
   title,
@@ -50,7 +50,7 @@ const text = (selector: string) => [...document.querySelectorAll(selector)].map(
 it("lists an agent's skills on its page, each to open, to run and with its schedule", () => {
   const [onOpen, onNew, onRun] = [vi.fn(), vi.fn(), vi.fn()];
   act(() =>
-    root.render(createElement(AgentSkills, { workspace, agent: mail([daily]), pages, onOpen, onNew, onRun, onMove: noop, onChanged: noop, onError: noop })),
+    root.render(createElement(ProjectSkills, { workspace, agent: mail([daily]), pages, onOpen, onNew, onRun, onMove: noop, onChanged: noop, onError: noop })),
   );
   // The skills, not the page under one: that's on the skill's own page.
   expect(text(".agent-skill-open")).toEqual(["Triage", "Reply"]);
@@ -65,9 +65,9 @@ it("lists an agent's skills on its page, each to open, to run and with its sched
 
 it("shows an agent in the sidebar without its skills, with a clock when one starts by itself", () => {
   const actions = { open: noop, openInNewTab: noop, markDone: noop, remove: noop };
-  const list = (agent: AgentSummary) =>
+  const list = (agent: ProjectSummary) =>
     act(() =>
-      root.render(createElement(AgentWork, { workspace, agents: [agent], pages, work: [], openAgent: null, openWork: null, onSelect: noop, onNew: noop, onChat: noop, actions })),
+      root.render(createElement(ProjectWork, { workspace, projects: [agent], pages, work: [], openProject: null, openWork: null, onSelect: noop, onNew: noop, onChat: noop, actions })),
     );
   list(mail());
   expect(text(".tree-title")).toEqual(["Mail"]);

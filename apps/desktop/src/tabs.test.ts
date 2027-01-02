@@ -80,7 +80,7 @@ describe("lastTabIn", () => {
 });
 
 describe("placeExists", () => {
-  const open = { pages: [{ id: "a" }], agents: [], chats: undefined, inbox: [] } as unknown as Parameters<typeof placeExists>[1];
+  const open = { pages: [{ id: "a" }], projects: [], chats: undefined, inbox: [] } as unknown as Parameters<typeof placeExists>[1];
 
   it("knows a place is gone by the workspace's lists", () => {
     expect(placeExists(page("a"), open)).toBe(true);

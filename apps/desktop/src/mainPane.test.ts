@@ -7,7 +7,7 @@ import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
-import type { AgentSummary, ChatSummary, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
+import type { ProjectSummary, ChatSummary, PageSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { Dialogs } from "./Dialogs.tsx";
 import { chatPlace, developerMode } from "./preferences.ts";
 import { isMac } from "./shortcuts.ts";
@@ -41,12 +41,12 @@ const page = (id: string, title: string, agent?: string): PageSummary => ({
   position: null,
   icon: null,
 });
-const mail: AgentSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
+const mail: ProjectSummary = { id: "mail", name: "Mail", description: "Answers the mail", icon: null, schedules: [] };
 const chat = (id: string, title: string, asked: number): Partial<ChatSummary> => ({ id, title, asked, agent: null });
 // Each workspace's pages, agents, chats and tasks: a page is only there in its own.
-const WORKSPACES: Record<string, { name: string; pages: PageSummary[]; agents: AgentSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
-  [WORKSPACE]: { name: "Team", pages: [], agents: [mail], chats: [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)] },
-  [HOME]: { name: "Home", pages: [], agents: [], chats: [chat("h1", "Seeds to buy", 1)] },
+const WORKSPACES: Record<string, { name: string; pages: PageSummary[]; projects: ProjectSummary[]; chats: Partial<ChatSummary>[]; tasks?: TaskSummary[] }> = {
+  [WORKSPACE]: { name: "Team", pages: [], projects: [mail], chats: [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)] },
+  [HOME]: { name: "Home", pages: [], projects: [], chats: [chat("h1", "Seeds to buy", 1)] },
 };
 /** Asked for a page in a workspace that doesn't have it, as when the window reads one in the wrong workspace. */
 let missing: string[] = [];
@@ -107,7 +107,7 @@ beforeEach(() => {
           return "made";
         }
         case "project_list":
-          return lists.agents;
+          return lists.projects;
         case "project_read":
           return { ...mail, notes: "" };
         case "project_files":
@@ -207,12 +207,12 @@ const start = async () => {
   await showing("page", "Library");
 };
 /** The agent's page, from its row in Work's sidebar: the switch only changes the sidebar while no tab shows Work. */
-const agentRow = (name: string) =>
+const projectRow = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>(".agents .tree-row:not(.work-row) > button.row-button")].find((b) => b.textContent === name) ?? null;
-const openAgent = async () => {
+const openProject = async () => {
   await click(button("Work"));
-  await vi.waitFor(() => expect(agentRow("Mail")).not.toBeNull());
-  await click(agentRow("Mail"));
+  await vi.waitFor(() => expect(projectRow("Mail")).not.toBeNull());
+  await click(projectRow("Mail"));
 };
 /** The rows of work that isn't done, in Work's sidebar: the chats with Sawyer, then each agent's. */
 const ongoing = () => [...document.querySelectorAll<HTMLButtonElement>(".agents .work-row > button.row-button")];
@@ -242,7 +242,7 @@ it("keeps the other mode's list out of reach while it's slid out of view", async
 
 it("goes back and forward between the places the main pane showed, each in its mode", async () => {
   await start();
-  await openAgent();
+  await openProject();
   await showing("agent", "Work");
   await click(document.querySelector<HTMLButtonElement>("button[title='What your agents have for you']"));
   await showing("inbox", "Work");
@@ -261,7 +261,7 @@ it("goes back and forward between the places the main pane showed, each in its m
 
 it("names no workspace on an agent's page or by the question: the window shows one", async () => {
   await start();
-  await openAgent();
+  await openProject();
   await showing("agent", "Work");
   expect(main()?.textContent).not.toContain("Lives in");
   await click(button("New chat with Mail"));
@@ -273,7 +273,7 @@ it("names no workspace on an agent's page or by the question: the window shows o
 
 it("shows who the conversation is with at its top, with their icon", async () => {
   await start();
-  await openAgent();
+  await openProject();
   await showing("agent", "Work");
   await click(button("New chat with Mail"));
   await showing("chat", "Work");
@@ -286,7 +286,7 @@ it("switches to where the other mode was left, in its tab", async () => {
   await start();
   await click(button("New tab"));
   await showing("new tab", "Library");
-  await openAgent();
+  await openProject();
   await showing("agent", "Work");
 
   await click(button("Library"));
@@ -436,7 +436,7 @@ describe("moving the page to the Trash", () => {
   it("closes its tab, and shows the tab beside it", async () => {
     await start();
     await click(button("New tab"));
-    await openAgent();
+    await openProject();
     await showing("agent", "Work");
     await click(document.querySelectorAll<HTMLElement>(".tab-strip [role='tab']")[0]);
     await showing("page", "Library");
@@ -467,7 +467,7 @@ describe("moving the page to the Trash", () => {
 it("opens a skill from its agent's page, not the sidebar, and lists and makes the pages inside it there", async () => {
   WORKSPACES[WORKSPACE].pages = [...WORKSPACES[WORKSPACE].pages, { ...page("policy", "Policy", "mail"), kind: "page", parent: "triage" }];
   await start();
-  await openAgent();
+  await openProject();
   await showing("agent", "Work");
   // The sidebar has the agent, without its skills.
   expect(document.querySelector(".sidebar .agents")?.textContent).not.toContain("Triage");
@@ -490,7 +490,7 @@ it("opens a skill from its agent's page, not the sidebar, and lists and makes th
 
 it("shows an agent's page in two tabs: its skills and notes first, its settings in the other", async () => {
   await start();
-  await openAgent();
+  await openProject();
   await showing("agent", "Work");
   const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>(".agent-tabs [role='tab']")].find((t) => t.textContent === name) ?? null;
   /** The headings of the tab that shows. */
@@ -517,7 +517,7 @@ it("opens an agent's files beside its page, and the developer panel, in develope
     [...document.querySelectorAll<HTMLButtonElement>(".file-row")].find((r) => r.querySelector(".file-row-name")?.textContent === name) ?? null;
   const pane = () => document.querySelector("aside.files-pane:not(.closing)");
   await start();
-  await openAgent();
+  await openProject();
   await showing("agent", "Work");
   expect(byText(".agent-page .button", " Files")).toBeNull();
   expect(button("Developer panel")).toBeNull();

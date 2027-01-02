@@ -4,16 +4,16 @@
 // blocks and the decision are drawn the same in the item opened.
 import { type MouseEvent, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
-import type { AgentSummary, InboxItem } from "./api.ts";
+import type { ProjectSummary, InboxItem } from "./api.ts";
 import { answerHtml } from "./chat.ts";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { type Decision, type Chosen, answerNow, blockOf, decisionOf, isAnswer, isChoice, itemWhen, wasUpdated } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
 import { WorkspaceContext } from "./workspace.ts";
 
 /** Who an item is from: its agent. */
 export interface From {
-  agent?: AgentSummary;
+  agent?: ProjectSummary;
   name: string;
 }
 
@@ -56,7 +56,7 @@ export function Card({
       <div className="inbox-card-top">
         <button className="inbox-row" title="Open it, with all of its context (O)" onClick={onOpen}>
           <span className="inbox-row-icon" aria-hidden>
-            <AgentIcon icon={agent?.icon ?? null} agent={item.agent} workspace={workspace} size={20} />
+            <ProjectIcon icon={agent?.icon ?? null} agent={item.agent} workspace={workspace} size={20} />
           </span>
           <span className="inbox-row-text">
             <span className="inbox-row-top">

@@ -2,7 +2,7 @@
 // and the web, each blocked, asking first or allowed, and folders outside
 // the workspaces to work in, each asking before it changes a file or not. The
 // words are the chat's own: "Allow" here is the yes given beforehand. Files
-// in a folder of its own it always has. On an agent's page (AgentPage.tsx)
+// in a folder of its own it always has. On an agent's page (ProjectPage.tsx)
 // and, for Sawyer, in Settings › AI. Kept on this device only
 // (src-tauri/src/ai/device.rs): another device has its own folders, and its
 // own trust. What asks first is asked in the chat (ChatPanel.tsx).

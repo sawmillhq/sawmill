@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
-import type { AgentSummary } from "./api.ts";
-import { agentInstead } from "./navigation.ts";
+import type { ProjectSummary } from "./api.ts";
+import { projectInstead } from "./navigation.ts";
 
-const agent = (id: string): AgentSummary => ({ id, name: id, description: "", icon: null, schedules: [] });
+const agent = (id: string): ProjectSummary => ({ id, name: id, description: "", icon: null, schedules: [] });
 
 test("after an agent is deleted, its neighbour shows, else nothing", () => {
-  const agents = [agent("x"), agent("y"), agent("z")];
-  expect(agentInstead(agents, "y")).toBe("z");
-  expect(agentInstead(agents, "z")).toBe("y");
-  expect(agentInstead(agents, "gone")).toBe(null);
-  expect(agentInstead([agent("x")], "x")).toBe(null);
+  const projects = [agent("x"), agent("y"), agent("z")];
+  expect(projectInstead(projects, "y")).toBe("z");
+  expect(projectInstead(projects, "z")).toBe("y");
+  expect(projectInstead(projects, "gone")).toBe(null);
+  expect(projectInstead([agent("x")], "x")).toBe(null);
 });

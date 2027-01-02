@@ -4,25 +4,25 @@
 // the workspace's agents, by name, each with its work that isn't done
 // under it, one row for a task or a chat of none, and "New agent" after
 // the last. An agent's row opens its page, where its skills and their
-// schedules are (AgentSkills.tsx); its button starts a chat with it, and a
+// schedules are (ProjectSkills.tsx); its button starts a chat with it, and a
 // clock says when a skill of its starts by itself next. Its work folds
 // away, and then its row has the signs of it. "…" or a right-click opens
 // an agent's menu (pageRows.tsx) or a row of work's, which marks it done.
-// What's done is under "Done" (DoneView.tsx). The logic is in agentWork.ts.
+// What's done is under "Done" (DoneView.tsx). The logic is in projectWork.ts.
 import { useState } from "react";
 import { AppWindow, ChevronDown, ChevronRight, CircleCheck, Clock, Ellipsis, Plus, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { StateSign, StateSigns, stateLabel } from "./Activity.tsx";
 import type { ActivityRow } from "./activity.ts";
-import { entryState, listedWork, workByAgent } from "./agentWork.ts";
+import { entryState, listedWork, workByProject } from "./projectWork.ts";
 import { type WorkEntry, workTitle } from "./allWork.ts";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { ProjectSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { ASSISTANT, chatWhen } from "./chat.ts";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { MenuItem } from "./PageMenu.tsx";
-import { type RowMenus, RowAgentMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
+import { type RowMenus, RowProjectMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { Popover } from "./Popover.tsx";
 import { allSchedules, startsNext } from "./schedules.ts";
-import { useFoldedAgents } from "./windowPlace.ts";
+import { useFoldedProjects } from "./windowPlace.ts";
 
 /** What a row of work does, from a click or its menu. */
 export interface WorkActions {
@@ -34,17 +34,17 @@ export interface WorkActions {
   remove: (chat: ActivityRow) => void;
 }
 
-interface AgentWorkProps {
+interface ProjectWorkProps {
   /** The workspace the window shows, whose agent icons are files in it. */
   workspace: WorkspaceInfo;
   /** Its agents. */
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   /** Its pages: the skills that start by themselves are among them. */
   pages: PageSummary[];
   /** All of its work (allWork.ts): what isn't done is listed here. */
   work: WorkEntry[];
   /** The agent whose page is open. */
-  openAgent: string | null;
+  openProject: string | null;
   /** The work in the main pane: a task's id, or a chat's. */
   openWork: string | null;
   /** Open an agent's page. */
@@ -107,17 +107,17 @@ function WorkMenu({ rows, rowKey, entry, actions }: { rows: RowMenus; rowKey: st
   );
 }
 
-export function AgentWork({ workspace, agents, pages, work, openAgent, openWork, onSelect, onNew, onChat, actions }: AgentWorkProps) {
+export function ProjectWork({ workspace, projects, pages, work, openProject, openWork, onSelect, onNew, onChat, actions }: ProjectWorkProps) {
   const rows = useRowMenus();
-  const folded = useFoldedAgents();
+  const folded = useFoldedProjects();
   // Whose list shows all of its work, until the window closes.
   const [whole, setWhole] = useState<Set<string>>(new Set());
-  const byAgent = workByAgent(work, agents);
-  const named = [...agents].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const byAgent = workByProject(work, projects);
+  const named = [...projects].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const now = Date.now();
 
   /** The rows of work with Sawyer (`agent` null) or under an agent, and whether they show. */
-  const under = (agent: AgentSummary | null) => {
+  const under = (agent: ProjectSummary | null) => {
     const id = agent?.id ?? "";
     const entries = byAgent.get(agent?.id ?? null) ?? [];
     const { listed, more } = listedWork(entries);
@@ -195,14 +195,14 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
       <ul className="tree-level">
         {named.map((agent) => {
           const its = under(agent);
-          const shown = openAgent === agent.id;
+          const shown = openProject === agent.id;
           const rowKey = `agent\n${agent.id}`;
           // The skill of its that starts by itself next.
           const next = allSchedules([agent], pages, now).find((row) => row.next !== null);
           const starts = next && `“${next.skill.title || "Untitled"}” starts next: ${startsNext(next, workspace.deviceId, now)}`;
           const icon = (
             <span className="tree-icon" aria-hidden>
-              <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
+              <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
             </span>
           );
           return (
@@ -221,7 +221,7 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
                   </button>
                 )}
                 {!its.open && <StateSigns states={its.entries.map(entryState)} />}
-                <RowAgentMenu rows={rows} rowKey={rowKey} agent={agent} />
+                <RowProjectMenu rows={rows} rowKey={rowKey} agent={agent} />
                 <button className="icon-button row-action" title={`New chat with ${agent.name}`} aria-label={`New chat with ${agent.name}`} onClick={() => onChat(agent.id)}>
                   <SquarePen size={14} />
                 </button>

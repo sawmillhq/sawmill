@@ -8,9 +8,9 @@
 // right of those, whether the sidebar is open or not.
 import { Fragment, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, Inbox, Lock, Maximize2, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
-import type { AgentSummary, PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
+import type { ProjectSummary, PageDisplay, PageDisplayKey, PageSummary } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
-import { AgentIcon, PageIcon } from "./IconPicker.tsx";
+import { ProjectIcon, PageIcon } from "./IconPicker.tsx";
 import { PageStyleMenu } from "./PageStyleMenu.tsx";
 import { tip } from "./shortcuts.ts";
 import { WINDOW_DRAG } from "./windowChrome.ts";
@@ -124,13 +124,13 @@ export function SidePaneButtons({
  * Over the main pane, under its tabs, when it holds a page, the Inbox or an
  * agent: where the page is (its workspace, or for a skill its agent, then
  * the page tree), and what can be done with it: how it's shown, and its
- * "…" menu (PageMenu.tsx, AgentMenu.tsx).
+ * "…" menu (PageMenu.tsx, ProjectMenu.tsx).
  */
 export function PageTitleBar({
   workspace,
   trail,
   agent,
-  onAgent,
+  onProject,
   draftTitle,
   ask,
   onSelect,
@@ -142,9 +142,9 @@ export function PageTitleBar({
   workspace: { path: string; name: string; icon: string | null };
   /** The open page and its ancestors, outermost first; empty with no page open. */
   trail: PageSummary[];
-  /** The agent whose skill the open page is, or is under: before the trail, and opened by `onAgent`. */
-  agent?: AgentSummary;
-  onAgent?: (id: string) => void;
+  /** The agent whose skill the open page is, or is under: before the trail, and opened by `onProject`. */
+  agent?: ProjectSummary;
+  onProject?: (id: string) => void;
   /** The open page's title as it's being typed, before it's saved. */
   draftTitle: string | null;
   /** The button that opens the conversation beside what's shown, while it isn't showing. */
@@ -167,8 +167,8 @@ export function PageTitleBar({
           </span>
         )}
         {agent && (
-          <button className="breadcrumb-item" title={agent.name} onClick={() => onAgent?.(agent.id)}>
-            <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
+          <button className="breadcrumb-item" title={agent.name} onClick={() => onProject?.(agent.id)}>
+            <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
             <span className="breadcrumb-title">{agent.name}</span>
           </button>
         )}

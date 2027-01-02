@@ -1,20 +1,20 @@
 // The pictures and signs that say who a task or a conversation is with and
-// where it stands: in Work's sidebar (AgentWork.tsx), under "Done"
+// where it stands: in Work's sidebar (ProjectWork.tsx), under "Done"
 // (DoneView.tsx) and on a task. The logic is in activity.ts.
 import { useContext } from "react";
 import { CircleAlert, CircleCheck, Sparkles } from "lucide-react";
 import { type ActivityRow, type Who, agentOf } from "./activity.ts";
-import type { AgentSummary } from "./api.ts";
+import type { ProjectSummary } from "./api.ts";
 import { SawSpinner } from "./Graphics.tsx";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { WorkspaceContext } from "./workspace.ts";
 
 /** Sawyer's picture, or an agent's of the workspace below `WorkspaceContext`. */
-export function WhoIcon({ agents, who, size }: { agents: AgentSummary[]; who: Who; size: number }) {
+export function WhoIcon({ projects, who, size }: { projects: ProjectSummary[]; who: Who; size: number }) {
   const workspace = useContext(WorkspaceContext);
-  const agent = agentOf(agents, who);
+  const agent = agentOf(projects, who);
   return agent && workspace ? (
-    <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={size} />
+    <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={size} />
   ) : (
     <Sparkles className="who-sawyer" size={size} />
   );

@@ -2,12 +2,12 @@
 // by itself, on which device and with what prompt, set in a menu under
 // what it says, where another device can take it over. It's at the top of
 // the skill's page, as a property, and with the skill on its agent's page
-// (AgentSkills.tsx). A change is saved once it has a day and a time: a time
+// (ProjectSkills.tsx). A change is saved once it has a day and a time: a time
 // or the prompt when its field or the menu is left; the window on that
 // device starts it (schedules.ts).
 import { useEffect, useRef, useState } from "react";
 import { Clock, Laptop, Trash2 } from "lucide-react";
-import { type AgentSummary, failed, workspaceApi } from "./api.ts";
+import { type ProjectSummary, failed, workspaceApi } from "./api.ts";
 import { Popover } from "./Popover.tsx";
 import { ScheduleFields, SchedulePrompt } from "./ScheduleFields.tsx";
 import { cleanTimes, scheduleLabel } from "./schedules.ts";
@@ -16,7 +16,7 @@ interface ScheduleProps {
   workspace: string;
   /** This device's id (`WorkspaceInfo.deviceId`). */
   here: string;
-  agent: AgentSummary;
+  agent: ProjectSummary;
   skill: string;
   /** The agent's schedules changed: read them again. */
   onChanged: () => void;
@@ -59,7 +59,7 @@ export function ScheduleMenu({ workspace, here, agent, skill, onChanged, onError
     sent.current = saved;
   }, [saved]);
 
-  const api = workspaceApi(workspace).agents;
+  const api = workspaceApi(workspace).projects;
   const act = (what: string, call: () => Promise<void>) =>
     call().then(onChanged, (e) => onError(failed(what, e)));
   const save = (d: string[], t: string[], p = prompt) => {

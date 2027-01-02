@@ -1,5 +1,5 @@
 // Saying a conversation of no task is done, or that it isn't any more: from
-// its title bar (ChatPanel.tsx), its row in Work's sidebar (AgentWork.tsx)
+// its title bar (ChatPanel.tsx), its row in Work's sidebar (ProjectWork.tsx)
 // and "Done" (DoneView.tsx). The Rust side keeps it with the chat
 // (`chat_done`); its agent says the same with `finish`.
 import { failed, workspaceApi } from "./api.ts";

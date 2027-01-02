@@ -4,7 +4,7 @@
 // workspace: it never syncs.
 
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
-import type { AgentSummary, PageSummary } from "./api.ts";
+import type { ProjectSummary, PageSummary } from "./api.ts";
 import type { MainPlace, Place } from "./history.ts";
 import { chatPlace } from "./preferences.ts";
 
@@ -27,22 +27,22 @@ export function keepLastPage(workspace: string, page: string) {
   }
 }
 
-const AGENT_KEY = (workspace: string) => `sawmill.lastAgent.${workspace}`;
+const PROJECT_KEY = (workspace: string) => `sawmill.lastProject.${workspace}`;
 
 /** The agent whose page was open last in the workspace at this path, in place of a page. */
-export function readLastAgent(workspace: string): string | null {
+export function readLastProject(workspace: string): string | null {
   try {
-    return localStorage.getItem(AGENT_KEY(workspace));
+    return localStorage.getItem(PROJECT_KEY(workspace));
   } catch {
     return null;
   }
 }
 
 /** null: a page was open last, not an agent's. */
-export function keepLastAgent(workspace: string, agent: string | null) {
+export function keepLastProject(workspace: string, agent: string | null) {
   try {
-    if (agent) localStorage.setItem(AGENT_KEY(workspace), agent);
-    else localStorage.removeItem(AGENT_KEY(workspace));
+    if (agent) localStorage.setItem(PROJECT_KEY(workspace), agent);
+    else localStorage.removeItem(PROJECT_KEY(workspace));
   } catch {
     // Not kept: the app starts on the last page next time.
   }
@@ -72,7 +72,7 @@ function keepLastWorkspace(workspace: string) {
 const COLLAPSED_KEY = "sawmill.collapsedSpaces";
 
 /** Where it's kept whose work is folded away in Work's sidebar: agents by id. */
-const FOLDED_AGENTS_KEY = "sawmill.foldedAgents";
+const FOLDED_PROJECTS_KEY = "sawmill.foldedProjects";
 
 /** What's folded away in the sidebar, by id, as kept under `key`. */
 function readCollapsed(key: string): Set<string> {
@@ -109,7 +109,7 @@ function useCollapsed(key: string) {
 export const useCollapsedFolders = () => useCollapsed(COLLAPSED_KEY);
 
 /** Whose work is folded away in Work's sidebar: agents by id. */
-export const useFoldedAgents = () => useCollapsed(FOLDED_AGENTS_KEY);
+export const useFoldedProjects = () => useCollapsed(FOLDED_PROJECTS_KEY);
 
 /**
  * Start where the app was left (`start`: what its selected tab showed,
@@ -124,39 +124,39 @@ export const useFoldedAgents = () => useCollapsed(FOLDED_AGENTS_KEY);
 export function useStartPlace(
   workspace: string,
   pages: PageSummary[] | undefined,
-  agents: AgentSummary[] | undefined,
+  projects: ProjectSummary[] | undefined,
   setMain: Dispatch<SetStateAction<MainPlace | null>>,
   start: { place: Place | null; exists: (place: Place) => boolean; show: (place: Place) => void },
 ): boolean {
   const [listed, setListed] = useState(false);
-  const lastAgent = useRef<string | null>(null);
+  const lastProject = useRef<string | null>(null);
   const showLast = (place: MainPlace) => setMain((now) => now ?? place);
   useEffect(() => {
-    if (listed || !pages || (start.place && !agents)) return;
+    if (listed || !pages || (start.place && !projects)) return;
     if (start.place && start.exists(start.place)) {
       start.show(start.place);
       setListed(true);
       return;
     }
     if (chatPlace.get() !== "main") {
-      lastAgent.current = readLastAgent(workspace);
+      lastProject.current = readLastProject(workspace);
       const last = readLastPage(workspace);
-      if (!lastAgent.current && last && pages.some((p) => p.id === last)) showLast({ kind: "page", page: last });
+      if (!lastProject.current && last && pages.some((p) => p.id === last)) showLast({ kind: "page", page: last });
     }
     setListed(true);
-  }, [listed, pages, agents, workspace]);
+  }, [listed, pages, projects, workspace]);
   useEffect(() => {
-    const last = lastAgent.current;
-    if (!last || !agents) return;
-    lastAgent.current = null;
-    if (agents.some((a) => a.id === last)) showLast({ kind: "agent", agent: last });
+    const last = lastProject.current;
+    if (!last || !projects) return;
+    lastProject.current = null;
+    if (projects.some((a) => a.id === last)) showLast({ kind: "agent", agent: last });
     else {
       // It's gone: the last page, then.
-      keepLastAgent(workspace, null);
+      keepLastProject(workspace, null);
       const page = readLastPage(workspace);
       if (page && pages?.some((p) => p.id === page)) showLast({ kind: "page", page });
     }
-  }, [listed, agents]);
+  }, [listed, projects]);
   return listed;
 }
 
@@ -168,10 +168,10 @@ export function useKeepPlace(selected: string | null, agent: string | null, work
   useEffect(() => {
     if (!selected) return;
     keepLastPage(workspace, selected);
-    keepLastAgent(workspace, null);
+    keepLastProject(workspace, null);
   }, [selected]);
   useEffect(() => {
-    if (agent) keepLastAgent(workspace, agent);
+    if (agent) keepLastProject(workspace, agent);
   }, [agent]);
   useEffect(() => keepLastWorkspace(workspace), [workspace]);
 }
@@ -183,14 +183,14 @@ export function useKeepPlace(selected: string | null, agent: string | null, work
 export function useCloseGone(
   selected: string | null,
   agent: string | null,
-  lists: { pages: PageSummary[] | undefined; agents: AgentSummary[] | undefined },
+  lists: { pages: PageSummary[] | undefined; projects: ProjectSummary[] | undefined },
   close: () => void,
 ) {
-  const { pages, agents } = lists;
+  const { pages, projects } = lists;
   useEffect(() => {
     if (selected && pages?.length && !pages.some((p) => p.id === selected)) close();
   }, [pages, selected]);
   useEffect(() => {
-    if (agent && agents && !agents.some((a) => a.id === agent)) close();
-  }, [agents, agent]);
+    if (agent && projects && !projects.some((a) => a.id === agent)) close();
+  }, [projects, agent]);
 }

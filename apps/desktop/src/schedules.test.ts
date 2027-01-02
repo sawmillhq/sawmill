@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentSummary, PageSummary, Schedule } from "./api.ts";
+import type { ProjectSummary, PageSummary, Schedule } from "./api.ts";
 import {
   type Scheduled,
   allSchedules,
@@ -144,15 +144,15 @@ describe("every schedule", () => {
     position: null,
     icon: null,
   });
-  const agent = (id: string, schedules: Schedule[]): AgentSummary => ({ id, name: id, description: "", icon: null, schedules });
+  const agent = (id: string, schedules: Schedule[]): ProjectSummary => ({ id, name: id, description: "", icon: null, schedules });
 
   it("lists the next to run first, leaving out skills that aren't their agent's any more", () => {
-    const agents = [
+    const projects = [
       agent("mail", [schedule({ skill: "triage" }), schedule({ skill: "moved" })]),
       agent("video", [schedule({ skill: "render", times: ["09:00"] })]),
     ];
     const pages = [skill("triage", "Triage", "mail"), skill("moved", "Moved", "video"), skill("render", "Render", "video")];
-    const rows = allSchedules(agents, pages, at(10, 8, 30));
+    const rows = allSchedules(projects, pages, at(10, 8, 30));
     expect(rows.map((r) => [r.agent.id, r.skill.title, r.next])).toEqual([
       ["video", "Render", at(10, 9)],
       ["mail", "Triage", at(10, 16)],

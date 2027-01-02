@@ -7,7 +7,7 @@
 // skips a catch-up.
 
 import { useEffect, useRef } from "react";
-import { type AgentSummary, type PageSummary, type Schedule, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
+import { type ProjectSummary, type PageSummary, type Schedule, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 import { newChatId } from "./chat.ts";
 import { log } from "./devlog.ts";
@@ -102,16 +102,16 @@ export function nextLabel(at: number, now: number): string {
 
 /** A schedule among every one: its skill and agent, and when it runs next. */
 export interface ScheduleRow {
-  agent: AgentSummary;
+  agent: ProjectSummary;
   skill: PageSummary;
   schedule: Schedule;
   next: number | null;
 }
 
 /** Every schedule of a workspace's `agents` whose skill is still its agent's, the next to run first. */
-export function allSchedules(agents: AgentSummary[], pages: PageSummary[], now: number): ScheduleRow[] {
+export function allSchedules(projects: ProjectSummary[], pages: PageSummary[], now: number): ScheduleRow[] {
   const rows: ScheduleRow[] = [];
-  for (const agent of agents) {
+  for (const agent of projects) {
     for (const schedule of agent.schedules) {
       const skill = pages.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
       if (skill) rows.push({ agent, skill, schedule, next: nextDue(schedule, now) });
@@ -217,21 +217,21 @@ const EVERY = 20_000;
  */
 export function useSchedules(
   workspaces: WorkspaceInfo[],
-  agents: Record<string, AgentSummary[]>,
+  projects: Record<string, ProjectSummary[]>,
   pages: Record<string, PageSummary[]>,
   setError: (message: string | null) => void,
 ) {
-  const now = useRef({ workspaces, agents, pages, setError });
-  now.current = { workspaces, agents, pages, setError };
+  const now = useRef({ workspaces, projects, pages, setError });
+  now.current = { workspaces, projects, pages, setError };
   useEffect(() => {
     // The chat each schedule started last, by its key.
     const chats = new Map<string, string>();
     const renamed = new Set<string>();
     const look = () => {
-      const { workspaces, agents, pages } = now.current;
+      const { workspaces, projects, pages } = now.current;
       const mine: (Scheduled & { title: string })[] = [];
       for (const workspace of workspaces) {
-        for (const agent of agents[workspace.path] ?? []) {
+        for (const agent of projects[workspace.path] ?? []) {
           for (const schedule of agent.schedules) {
             const skill = pages[workspace.path]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
             if (!skill || schedule.device !== workspace.deviceId) continue;
@@ -239,13 +239,13 @@ export function useSchedules(
             mine.push(found);
             if (schedule.deviceName !== workspace.device && !renamed.has(key(found))) {
               renamed.add(key(found));
-              void workspaceApi(workspace.path).agents.takeSchedule(agent.id, schedule.skill).catch(() => {});
+              void workspaceApi(workspace.path).projects.takeSchedule(agent.id, schedule.skill).catch(() => {});
             }
           }
         }
       }
       // What's seen of a workspace that's closed, or whose agents and pages aren't read yet, stays.
-      const read = new Set(workspaces.filter((s) => agents[s.path] && pages[s.path]).map((s) => s.path));
+      const read = new Set(workspaces.filter((s) => projects[s.path] && pages[s.path]).map((s) => s.path));
       const before = readSeen();
       const { start, seen } = due(mine, before, Date.now());
       for (const [k, v] of Object.entries(before)) if (!read.has(k.split("\n")[0])) seen[k] = v;

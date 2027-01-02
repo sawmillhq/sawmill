@@ -1,6 +1,6 @@
 // The connected AI (src-tauri/src/ai.rs): connecting it on this device, and asking it about a workspace.
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { DeviceAccess } from "./agentApi.ts";
+import type { DeviceAccess } from "./projectApi.ts";
 import type { Call } from "./api.ts";
 
 /** Whether an AI provider can work on this device right now. */

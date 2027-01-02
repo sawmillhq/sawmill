@@ -3,8 +3,8 @@
 // page with the typed title. Pages and an agent's notes link this way.
 import type { PageChoice, PageLinks } from "@sawmill/editor/react";
 import { useMemo } from "react";
-import { type AgentSummary, type PageSummary, failed } from "./api.ts";
-import { AgentIcon } from "./IconPicker.tsx";
+import { type ProjectSummary, type PageSummary, failed } from "./api.ts";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { type LinkedText, hrefTo } from "./links.ts";
 import { search as searchTitles, titleRank } from "./pageTree.ts";
@@ -13,7 +13,7 @@ import { useWorkspace } from "./workspace.ts";
 /** What "[[" can link to in a workspace. */
 export interface Linkable {
   pages: PageSummary[];
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   /** A page was made from "[[": reread the page list. */
   onPageCreated: () => void;
 }
@@ -36,17 +36,17 @@ export function usePageLinks(from: LinkedText, linkable: Linkable, onError: (mes
       title: p.title,
       href: hrefTo({ page: p.id }, from),
       icon: <PageSummaryIcon page={p} size={15} />,
-      detail: linkable.agents.find((a) => a.id === p.agent)?.name,
+      detail: linkable.projects.find((a) => a.id === p.agent)?.name,
     });
     const agentChoices = (query: string) =>
-      linkable.agents
+      linkable.projects
         .filter((agent) => !self({ agent: agent.id }) && (!query || titleRank(agent.name, query) >= 0))
         .map(
           (agent): PageChoice => ({
             title: agent.name,
             href: hrefTo({ agent: agent.id }, from),
             detail: "Project",
-            icon: <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={14} />,
+            icon: <ProjectIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={14} />,
           }),
         );
     return {

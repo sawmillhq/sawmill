@@ -2,7 +2,7 @@
 // items, tasks, chats and sync status, read as workspaces open and again when asked.
 
 import { useCallback, useEffect, useState } from "react";
-import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type SyncStatus, type TaskSummary, events, failed, workspaceApi } from "./api.ts";
+import { type ProjectSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type SyncStatus, type TaskSummary, events, failed, workspaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 
 /** `openPaths`: the open workspaces' paths, one per line. */
@@ -10,7 +10,7 @@ export function useWorkspaceLists(openPaths: string, setError: (message: string 
   const [pages, setPages] = useState<Record<string, PageSummary[]>>({});
   const [folders, setFolders] = useState<Record<string, FolderInfo[]>>({});
   const [statuses, setStatuses] = useState<Record<string, SyncStatus | null>>({});
-  const [agents, setAgents] = useState<Record<string, AgentSummary[]>>({});
+  const [projects, setProjects] = useState<Record<string, ProjectSummary[]>>({});
   const [inboxItems, setInboxItems] = useState<Record<string, InboxItem[]>>({});
   // Each open workspace's chats, the newest first.
   const [chats, setChats] = useState<Record<string, ChatSummary[]>>({});
@@ -21,8 +21,8 @@ export function useWorkspaceLists(openPaths: string, setError: (message: string 
     async (workspace: string) => {
       // Files changed: an agent may have been made, changed or removed too.
       workspaceApi(workspace)
-        .agents.list()
-        .then((list) => setAgents((now) => ({ ...now, [workspace]: list })), () => {});
+        .projects.list()
+        .then((list) => setProjects((now) => ({ ...now, [workspace]: list })), () => {});
       // Or started or finished a task.
       workspaceApi(workspace)
         .tasks.list()
@@ -73,5 +73,5 @@ export function useWorkspaceLists(openPaths: string, setError: (message: string 
     return () => void unlisten.then((f) => f());
   }, []);
 
-  return { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats };
+  return { pages, folders, statuses, projects, inboxItems, setInboxItems, chats, tasks, reload, listChats };
 }

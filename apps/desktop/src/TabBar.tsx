@@ -7,9 +7,9 @@
 import type { ReactNode } from "react";
 import { CircleCheck, Inbox, Plus, X } from "lucide-react";
 import { WhoIcon } from "./Activity.tsx";
-import type { AgentSummary, ChatSummary, PageSummary, TaskSummary } from "./api.ts";
+import type { ProjectSummary, ChatSummary, PageSummary, TaskSummary } from "./api.ts";
 import type { Place } from "./history.ts";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { tip } from "./shortcuts.ts";
 import { WorkspaceContext } from "./workspace.ts";
@@ -24,13 +24,13 @@ const ICON = 14;
 interface Lists {
   workspace: string;
   pages: PageSummary[];
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   chats: ChatSummary[] | undefined;
   tasks: TaskSummary[];
 }
 
 /** A tab's title and icon, from what it shows. */
-function label(place: Place | null, { workspace, pages, agents, chats, tasks }: Lists): { title: string; icon: ReactNode } {
+function label(place: Place | null, { workspace, pages, projects, chats, tasks }: Lists): { title: string; icon: ReactNode } {
   switch (place?.kind) {
     case "page": {
       const page = pages.find((p) => p.id === place.page);
@@ -45,10 +45,10 @@ function label(place: Place | null, { workspace, pages, agents, chats, tasks }: 
       };
     }
     case "agent": {
-      const agent = agents.find((a) => a.id === place.agent);
+      const agent = projects.find((a) => a.id === place.agent);
       return {
         title: agent?.name ?? "Project",
-        icon: agent && <AgentIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={ICON} />,
+        icon: agent && <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={ICON} />,
       };
     }
     case "inbox":
@@ -60,7 +60,7 @@ function label(place: Place | null, { workspace, pages, agents, chats, tasks }: 
       const who = { agent: chat ? chat.agent : (place.agent ?? null) };
       // On a task, the tab is the task's, whichever step shows.
       const task = chat?.task ? tasks.find((t) => t.id === chat.task) : undefined;
-      return { title: task?.title || chat?.title || "New chat", icon: <WhoIcon agents={agents} who={who} size={ICON} /> };
+      return { title: task?.title || chat?.title || "New chat", icon: <WhoIcon projects={projects} who={who} size={ICON} /> };
     }
     case "new":
       return { title: "New tab", icon: null };

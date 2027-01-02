@@ -3,10 +3,10 @@
 // then those at work, then the rest; which of them are done; the
 // conversation a task opens on; and who was talked to last (product-design.md, "The
 // sidebar"; tasks-design.md, "Work is listed by agent"). Work's sidebar
-// lists what isn't done under its agent (agentWork.ts), and "Done" the
+// lists what isn't done under its agent (projectWork.ts), and "Done" the
 // rest (allWork.ts). Looking at a row never moves it: that it was seen
 // only takes its sign away.
-import type { AgentSummary, ChatSummary, InboxItem, TaskSummary } from "./api.ts";
+import type { ProjectSummary, ChatSummary, InboxItem, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
 /**
@@ -196,15 +196,15 @@ export interface Who {
 }
 
 /** The agent `who` is, if it's still there. */
-export function agentOf(agents: AgentSummary[], who: Who): AgentSummary | undefined {
-  return who.agent ? agents.find((a) => a.id === who.agent) : undefined;
+export function agentOf(projects: ProjectSummary[], who: Who): ProjectSummary | undefined {
+  return who.agent ? projects.find((a) => a.id === who.agent) : undefined;
 }
 
 /** "Sawyer", an agent's name, or "New project" for a chat still making one. */
-export function whoName(agents: AgentSummary[], who: Who): string {
+export function whoName(projects: ProjectSummary[], who: Who): string {
   if (!who.agent) return ASSISTANT;
   if (who.agent === NEW_AGENT) return "New project";
-  return agentOf(agents, who)?.name ?? "An agent";
+  return agentOf(projects, who)?.name ?? "An agent";
 }
 
 /**

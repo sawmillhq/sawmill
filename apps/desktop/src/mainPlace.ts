@@ -47,7 +47,7 @@ export function useMainPlace() {
     selected,
     // Stable for the open page: its views reread when these change.
     selectedPage: selected?.page ?? null,
-    openAgent: main?.kind === "agent" ? main.agent : null,
+    openProject: main?.kind === "agent" ? main.agent : null,
     reveal,
     setReveal,
     ...chat,
@@ -179,7 +179,7 @@ export function mainMoves(
       return task ? openTask(task) : showPage(id, find, keepChat);
     },
     // An agent's page.
-    selectAgent: (id: string, keepChat = false) =>
+    selectProject: (id: string, keepChat = false) =>
       afterSave(() => {
         if (keepChat) keepChatBeside();
         setMain({ kind: "agent", agent: id });

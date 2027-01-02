@@ -3,9 +3,9 @@
 // it (the editor's `renderLinkPreview`).
 import type { RenderLinkPreview } from "@sawmill/editor/react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import type { AgentSummary, PageSummary } from "./api.ts";
+import type { ProjectSummary, PageSummary } from "./api.ts";
 import { answerHtml } from "./chat.ts";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { linkTarget } from "./links.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { ancestry } from "./pageTree.ts";
@@ -17,13 +17,13 @@ const EXCERPT = 200;
 
 /** Previews of the links to what `linkable` has; other links show their address. */
 export function useLinkPreview(linkable: Linkable): RenderLinkPreview {
-  const { pages, agents } = linkable;
+  const { pages, projects } = linkable;
   return useCallback(
     (href) => {
-      const target = linkTarget(href, pages, agents);
+      const target = linkTarget(href, pages, projects);
       if (target.kind === "page") return <PagePreview page={pages.find((p) => p.id === target.id)!} linkable={linkable} />;
       if (target.kind !== "agent") return null;
-      return <AgentCard agent={agents.find((a) => a.id === target.agent)!} />;
+      return <ProjectCard agent={projects.find((a) => a.id === target.agent)!} />;
     },
     [linkable],
   );
@@ -45,8 +45,8 @@ function PagePreview({ page, linkable }: { page: PageSummary; linkable: Linkable
     };
   }, [api, page.id, database]);
   // A skill says whose it is; a page under one starts at its agent.
-  const agent = page.kind === "skill" && linkable.agents.find((a) => a.id === page.agent);
-  const where = agent ? `Skill of ${agent.name}` : ancestry(linkable.pages, page.id, linkable.agents).join(" / ");
+  const agent = page.kind === "skill" && linkable.projects.find((a) => a.id === page.agent);
+  const where = agent ? `Skill of ${agent.name}` : ancestry(linkable.pages, page.id, linkable.projects).join(" / ");
   return (
     <Card icon={<PageSummaryIcon page={page} size={18} />} title={page.title || "Untitled"} where={where || undefined}>
       {database ? (
@@ -58,10 +58,10 @@ function PagePreview({ page, linkable }: { page: PageSummary; linkable: Linkable
   );
 }
 
-function AgentCard({ agent }: { agent: AgentSummary }) {
+function ProjectCard({ agent }: { agent: ProjectSummary }) {
   const api = useWorkspace();
   return (
-    <Card icon={<AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={18} />} title={agent.name} where="Project">
+    <Card icon={<ProjectIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={18} />} title={agent.name} where="Project">
       {agent.description && <span className="link-preview-text">{agent.description}</span>}
     </Card>
   );

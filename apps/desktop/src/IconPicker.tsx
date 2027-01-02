@@ -44,7 +44,7 @@ export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspa
 }
 
 /** The icon of agent `agent` of the workspace in folder `workspace`, or a robot when it has none. */
-export function AgentIcon({
+export function ProjectIcon({
   icon,
   agent,
   workspace,

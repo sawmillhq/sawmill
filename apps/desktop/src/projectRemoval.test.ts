@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 const calls: string[] = [];
 vi.mock("./api.ts", () => ({
   workspaceApi: () => ({
-    agents: {
+    projects: {
       remove: async (id: string) => void calls.push(`remove ${id}`),
       set: async (id: string, field: string, value: string) => void calls.push(`set ${id} ${field} ${value}`),
     },
@@ -12,21 +12,21 @@ vi.mock("./api.ts", () => ({
 }));
 vi.mock("./Dialogs.tsx", () => ({ ask: async () => (calls.push("ask"), true) }));
 
-const { agentActions } = await import("./agentRemoval.ts");
+const { projectActions } = await import("./projectRemoval.ts");
 
 const agent = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
 const actions = () =>
-  agentActions({
+  projectActions({
     workspace: "/s",
-    agents: [agent("open"), agent("other")],
-    selectAgent: async (id) => void calls.push(`select ${id}`),
+    projects: [agent("open"), agent("other")],
+    selectProject: async (id) => void calls.push(`select ${id}`),
     openInbox: async () => void calls.push("inbox"),
     reload: async () => void calls.push("reload"),
     setError: (message) => void (message && calls.push(message)),
     open: "open",
     chat: () => {},
     newSkill: async () => {},
-    agentChanged: () => void calls.push("changed"),
+    projectChanged: () => void calls.push("changed"),
   });
 
 beforeEach(() => {

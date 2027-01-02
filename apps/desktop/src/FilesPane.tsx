@@ -9,8 +9,8 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { Bot, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FolderOpen, Maximize2, Minimize2, Search as SearchIcon, X } from "lucide-react";
-import type { AgentFileContent, AgentFileEntry } from "./agentApi.ts";
-import { foldersOf, nameOf, openableFolders, sizeLabel, visibleEntries } from "./agentFiles.ts";
+import type { ProjectFileContent, ProjectFileEntry } from "./projectApi.ts";
+import { foldersOf, nameOf, openableFolders, sizeLabel, visibleEntries } from "./projectFiles.ts";
 import { fileIcon, folderIcon } from "./fileIcons.ts";
 import { failed } from "./api.ts";
 import { showInFolderLabel } from "./fileManager.ts";
@@ -71,31 +71,31 @@ export function FilesPane({
   onError: (message: string) => void;
   onClose: () => void;
 }) {
-  const agents = useWorkspace().agents;
+  const projects = useWorkspace().projects;
   usePictures();
-  const [entries, setEntries] = useState<AgentFileEntry[] | null>(null);
+  const [entries, setEntries] = useState<ProjectFileEntry[] | null>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState("");
   const [file, setFile] = useState<string | null>(null);
-  const [content, setContent] = useState<AgentFileContent | null>(null);
+  const [content, setContent] = useState<ProjectFileContent | null>(null);
   const [wide, setWide] = useState(false);
   useEffect(() => {
-    agents.files(agent).then(setEntries, (e) => onError(failed("list the project's files", e)));
-  }, [agents, agent, diskVersion, onError]);
+    projects.files(agent).then(setEntries, (e) => onError(failed("list the project's files", e)));
+  }, [projects, agent, diskVersion, onError]);
   // The open file is gone after a change on disk: back to the tree.
   const shownFile = file && entries?.some((entry) => entry.path === file && !entry.folder) ? file : null;
   useEffect(() => {
     setContent(null);
     if (!shownFile) return;
     let current = true;
-    agents.file(agent, shownFile).then(
+    projects.file(agent, shownFile).then(
       (read) => current && setContent(read),
       (e) => current && onError(failed(`read ${shownFile}`, e)),
     );
     return () => {
       current = false;
     };
-  }, [agents, agent, shownFile, diskVersion, onError]);
+  }, [projects, agent, shownFile, diskVersion, onError]);
   useEscCloses(true, onClose);
 
   /** Back to the tree, with `folder` and the folders it's in open. */
@@ -107,12 +107,12 @@ export function FilesPane({
   const saveCopy = async (path: string) => {
     try {
       const dest = await save({ title: "Save a copy", defaultPath: nameOf(path) });
-      if (dest) await agents.saveFile(agent, path, dest);
+      if (dest) await projects.saveFile(agent, path, dest);
     } catch (e) {
       onError(failed(`save a copy of ${nameOf(path)}`, e));
     }
   };
-  const reveal = (path: string) => agents.revealFile(agent, path).catch((e) => onError(failed(`show ${nameOf(path)}`, e)));
+  const reveal = (path: string) => projects.revealFile(agent, path).catch((e) => onError(failed(`show ${nameOf(path)}`, e)));
 
   return (
     <aside
@@ -195,7 +195,7 @@ function Tree({
   setQuery,
   onFile,
 }: {
-  entries: AgentFileEntry[];
+  entries: ProjectFileEntry[];
   open: Set<string>;
   setOpen: (open: Set<string>) => void;
   query: string;

@@ -3,7 +3,7 @@
 // dragged on its agent's page does to the order of its skills, and what
 // the page menu's "Move to an agent…", "Move to Library…" and "Move to
 // folder…" do.
-import type { AgentSummary, FolderInfo, PageSummary } from "./api.ts";
+import type { ProjectSummary, FolderInfo, PageSummary } from "./api.ts";
 import { childrenOf, pagesInside } from "./pageTree.ts";
 import { dropPositions } from "./positions.ts";
 
@@ -92,7 +92,7 @@ export function planSkillOrder(pages: PageSummary[], id: string, index: number):
 export type MovePlace =
   | { kind: "top"; depth: 0 }
   | { kind: "folder"; folder: FolderInfo; depth: 0 }
-  | { kind: "agent"; agent: AgentSummary; depth: 0 }
+  | { kind: "agent"; agent: ProjectSummary; depth: 0 }
   | { kind: "page"; page: PageSummary; depth: number };
 
 /** A place's name, as listed and searched. */
@@ -146,8 +146,8 @@ export function folderPlaces(page: PageSummary, folders: FolderInfo[]): MovePlac
  * agent's already (`moving`): without where it is, itself and what's
  * inside it.
  */
-export function agentPlaces(pages: PageSummary[], agents: AgentSummary[], moving?: PageSummary): MovePlace[] {
-  const places = agents.flatMap((agent): MovePlace[] => {
+export function projectPlaces(pages: PageSummary[], projects: ProjectSummary[], moving?: PageSummary): MovePlace[] {
+  const places = projects.flatMap((agent): MovePlace[] => {
     const own = pages.filter((p) => p.agent === agent.id);
     return [
       { kind: "agent", agent, depth: 0 },

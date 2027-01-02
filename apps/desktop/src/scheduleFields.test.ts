@@ -6,7 +6,7 @@ import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AgentSummary, Schedule } from "./api.ts";
+import type { ProjectSummary, Schedule } from "./api.ts";
 import { SkillSchedule } from "./SkillSchedule.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,7 +20,7 @@ const scheduled: Schedule = {
   deviceName: "Mac",
   prompt: "",
 };
-const agent = (schedules: Schedule[]): AgentSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
+const agent = (schedules: Schedule[]): ProjectSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
 let root: Root;
 let saved: Record<string, unknown>[];
 beforeEach(() => {

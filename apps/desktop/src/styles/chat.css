@@ -175,7 +175,7 @@
   margin-bottom: 12px;
 }
 
-/* "Done" (DoneView.tsx), and the lists that look like it (InboxOverview.tsx, AgentSkills.tsx). */
+/* "Done" (DoneView.tsx), and the lists that look like it (InboxOverview.tsx, ProjectSkills.tsx). */
 .chat-list {
   margin: 0;
   padding: 0;

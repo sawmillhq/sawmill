@@ -4,12 +4,12 @@
 import { type MouseEvent, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { highlightCode, languageOfFile } from "@sawmill/editor";
-import type { AgentFileContent } from "./agentApi.ts";
-import { nameOf, sizeLabel } from "./agentFiles.ts";
+import type { ProjectFileContent } from "./projectApi.ts";
+import { nameOf, sizeLabel } from "./projectFiles.ts";
 import { answerHtml } from "./chat.ts";
 import { Waiting } from "./Waiting.tsx";
 
-export function FileView({ path, content }: { path: string; content: AgentFileContent | null }) {
+export function FileView({ path, content }: { path: string; content: ProjectFileContent | null }) {
   if (!content) return <Waiting />;
   if (content.kind !== "text")
     return <p className="muted files-empty">{content.kind === "binary" ? "This file isn't text." : `This file is too large to show (${sizeLabel(content.size)}).`}</p>;

@@ -14,10 +14,10 @@
 // go along (pageMoves.ts).
 import { type ReactNode, useState } from "react";
 import { AppWindow, BookOpen, Bot, Copy, Ellipsis, FilePlus, FolderInput, Lock, LockOpen, Pencil, Star, StarOff, Trash2 } from "lucide-react";
-import type { AgentSummary, FolderInfo, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { ProjectSummary, FolderInfo, PageSummary, WorkspaceInfo } from "./api.ts";
 import { WorkspaceAvatar } from "./Graphics.tsx";
-import { AgentIcon } from "./IconPicker.tsx";
-import { agentPlaces, folderPlaces, libraryPlaces, type MovePlace, moveTo, type PageMove, placeTitle } from "./pageMoves.ts";
+import { ProjectIcon } from "./IconPicker.tsx";
+import { projectPlaces, folderPlaces, libraryPlaces, type MovePlace, moveTo, type PageMove, placeTitle } from "./pageMoves.ts";
 import { FolderIcon } from "./FolderHeader.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
 import { titleRank } from "./pageTree.ts";
@@ -74,7 +74,7 @@ const KIND: Record<string, string> = { page: "Page", skill: "Skill", database: "
 export function PageMenu({
   page,
   pages,
-  agents,
+  projects,
   folders = [],
   workspace,
   favorite,
@@ -88,7 +88,7 @@ export function PageMenu({
   page: PageSummary;
   /** Its workspace's pages, agents and folders of pages. */
   pages: PageSummary[];
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   folders?: FolderInfo[];
   workspace: PageMenuWorkspace;
   /** It's one of this person's favorites. */
@@ -110,7 +110,7 @@ export function PageMenu({
   const title = page.title || "Untitled";
   // A page of an agent's goes to Library, or to another agent or page of one; a page of Library's (no database, no row) to an agent.
   const toLibrary = !!page.agent;
-  const toAgent = toLibrary || page.kind === "page";
+  const toProject = toLibrary || page.kind === "page";
   // A page of Library's, in a workspace with more than one folder.
   const toFolder = !page.agent && (page.kind === "page" || page.kind === "database") && folders.length > 1;
   // The first item shown takes the keyboard, whichever it is.
@@ -161,7 +161,7 @@ export function PageMenu({
                 ? folderPlaces(page, folders)
                 : choosing === "library"
                   ? libraryPlaces(pages, folders)
-                  : agentPlaces(pages, agents, toLibrary ? page : undefined)
+                  : projectPlaces(pages, projects, toLibrary ? page : undefined)
             }
             workspace={workspace}
             empty={
@@ -169,7 +169,7 @@ export function PageMenu({
                 ? "No folder found."
                 : choosing === "library"
                   ? "No page found."
-                  : agents.length
+                  : projects.length
                     ? "Nothing found."
                     : "This workspace has no projects yet."
             }
@@ -196,7 +196,7 @@ export function PageMenu({
                 : item(<Lock size={14} />, "Lock page", () => actions.setLocked!(true)))}
             {actions.newInside && item(<FilePlus size={14} />, "New page inside", actions.newInside)}
             {toFolder && choose("folder", <FolderInput size={14} />)}
-            {toAgent && choose("agent", <Bot size={14} />)}
+            {toProject && choose("agent", <Bot size={14} />)}
             {toLibrary && choose("library", <BookOpen size={14} />)}
             <div className="menu-separator" role="separator" />
             {item(<Trash2 size={14} />, "Move to Trash", actions.remove, { danger: true })}
@@ -279,7 +279,7 @@ function PlaceChoices({
               ) : place.kind === "folder" ? (
                 <FolderIcon icon={place.folder.icon} size={16} />
               ) : place.kind === "agent" ? (
-                <AgentIcon icon={place.agent.icon} agent={place.agent.id} workspace={workspace.path} size={16} />
+                <ProjectIcon icon={place.agent.icon} agent={place.agent.id} workspace={workspace.path} size={16} />
               ) : (
                 <PageSummaryIcon page={place.page} size={16} />
               )}

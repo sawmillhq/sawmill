@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // "Run" on a skill: a favorite skill's row has it (and its row on its
-// agent's page, agentSkills.test.ts), and the chat it opens asks the agent
+// agent's page, projectSkills.test.ts), and the chat it opens asks the agent
 // to do the skill at once, on its task.
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AgentSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
+import type { ProjectSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { Favorites } from "./Favorites.tsx";
 import { runQuestion } from "./schedules.ts";
@@ -16,7 +16,7 @@ import { TaskTop } from "./TaskTop.tsx";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const WORKSPACE = "/workspaces/team";
-const agent: AgentSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
+const agent: ProjectSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
 const page = (id: string, title: string, kind: PageSummary["kind"], parent: string | null = null): PageSummary => ({
   id,
   title,
@@ -126,7 +126,7 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           onBeforeAsk: async () => {},
           onOpenLink: noop,
           onOpenPage: noop,
-          onOpenAgent: noop,
+          onOpenProject: noop,
           onConnect: noop,
           onClose: noop,
           startWith,

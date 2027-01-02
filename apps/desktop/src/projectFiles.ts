@@ -3,7 +3,7 @@
 // comes from the backend in order, each folder before what's in it
 // (src-tauri/src/projects/files.rs).
 import { useRef, useState } from "react";
-import type { AgentFileEntry } from "./agentApi.ts";
+import type { ProjectFileEntry } from "./projectApi.ts";
 import { developerMode } from "./preferences.ts";
 import { useSlide } from "./slide.ts";
 
@@ -44,7 +44,7 @@ export function foldersOf(path: string): string[] {
  * The rows of the tree: what's in the open folders (`open`), or with a
  * search (`query`), every entry whose name has it, in the folders it's in.
  */
-export function visibleEntries(entries: AgentFileEntry[], open: Set<string>, query: string): AgentFileEntry[] {
+export function visibleEntries(entries: ProjectFileEntry[], open: Set<string>, query: string): ProjectFileEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return entries.filter((entry) => foldersOf(entry.path).every((folder) => open.has(folder)));
   const keep = new Set<string>();
@@ -57,7 +57,7 @@ export function visibleEntries(entries: AgentFileEntry[], open: Set<string>, que
 }
 
 /** The folders "Expand all" opens: every one but the runtime folders, which aren't looked in. */
-export const openableFolders = (entries: AgentFileEntry[]) => entries.filter((e) => e.folder && !e.runtime).map((e) => e.path);
+export const openableFolders = (entries: ProjectFileEntry[]) => entries.filter((e) => e.folder && !e.runtime).map((e) => e.path);
 
 /** A size in bytes, for people. */
 export function sizeLabel(bytes: number): string {
