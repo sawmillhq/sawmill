@@ -255,7 +255,7 @@ mod tests {
         let row = ws.add_row(&db, Default::default()).unwrap();
         let project = ws.create_project("Mail", "").unwrap();
         let skill = ws.create_skill(&project, "Reply", "").unwrap();
-        let task = ws.create_task("Send it", None, None, &[], 0).unwrap().id;
+        let task = ws.create_task("Send it", None, None, "", 0).unwrap().id;
 
         assert_eq!(ws.give_pages_a_folder().unwrap(), 2);
         let folders = ws.list_folders().unwrap();

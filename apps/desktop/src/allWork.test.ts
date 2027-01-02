@@ -10,9 +10,9 @@ const chat = (id: string, title: string, asked: number, task?: string): ChatSumm
   agent: "mail",
   ...(task && { task }),
 });
-const episode: TaskSummary = { id: "ep", title: "Ep. 42", made: 1, project: "mail", done: null, checklist: [{ id: "s", title: "Script", done: 2 }, { id: "r", title: "Record", done: null }], todos: { ticked: 0, total: 0 } };
+const episode: TaskSummary = { id: "ep", title: "Ep. 42", made: 1, project: "mail", done: null, todos: { ticked: 1, total: 2 } };
 // Made on another device: no conversation here. Done at 9 s.
-const elsewhere: TaskSummary = { id: "far", title: "Record the intro", made: 1, project: "mail", done: 9, checklist: [], todos: { ticked: 0, total: 0 } };
+const elsewhere: TaskSummary = { id: "far", title: "Record the intro", made: 1, project: "mail", done: 9, todos: { ticked: 0, total: 0 } };
 const tasks = [episode, elsewhere];
 const rows = activity(
   [chat("4", "Plan the week", 10_000), chat("3", "Try another hook", 8000, "ep"), chat("2", "Write the first draft", 5000, "ep"), chat("1", "Record a voice memo", 3000)],
@@ -38,7 +38,7 @@ test("what's done is a task that is, what's found inside it, and a chat someone 
   expect(done(undefined, marked.map((row) => ({ ...row, done: null })))).toEqual(["Record the intro"]);
 });
 
-test("a search finds a task's chat, under its task's name; what's on a checklist isn't searched", () => {
+test("a search finds a task's chat, under its task's name; what's in its page isn't searched here", () => {
   expect(found("DRAFT")).toEqual([["Ep. 42 › Write the first draft", "2"]]);
   expect(found("hook")).toEqual([["Ep. 42 › Try another hook", "3"]]);
   expect(found("script")).toEqual([]);

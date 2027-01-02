@@ -107,8 +107,7 @@ const task = (id: string, done: number | null = null, project: string | null = "
   made: 1,
   project,
   done,
-  checklist: [{ id: "s", title: "Triage", done: null }],
-  todos: { ticked: 0, total: 0 },
+  todos: { ticked: 0, total: 1 },
 });
 const onTask = (c: ChatSummary, failed = false): ChatSummary => ({ ...c, agent: "mail", task: "t", failed });
 const item = { task: "t" } as InboxItem;
@@ -141,8 +140,8 @@ test("where a task stands follows from its conversations and its Inbox items, as
   // Its answer ended: finished until it's seen, then nothing moves.
   expect(state([ended], task("t"))).toBe("finished");
   expect(state([ended], task("t"), [], [], { since: 200, at: {} })).toBe("idle");
-  // Every item ticked changes nothing: it's open until someone says it's done.
-  const ticked = { ...task("t"), checklist: [{ id: "s", title: "Triage", done: 4 }] };
+  // Every to-do ticked changes nothing: it's open until someone says it's done.
+  const ticked = { ...task("t"), todos: { ticked: 1, total: 1 } };
   const [row] = activity([ended], [], "/a", { since: 200, at: {} }, { tasks: [ticked] });
   expect([row.state, row.done]).toEqual(["idle", null]);
   // Failed while it's open.
@@ -200,12 +199,7 @@ test("a task opens on its conversation that waits for the person, then the one a
 });
 
 test("a task's line says how many of its page's to-dos are ticked, when it has some", () => {
-  const none = { ...task("t"), checklist: [] };
-  expect(ticked({ ...none, todos: { ticked: 3, total: 7 } })).toBe("3 of 7 ticked");
-  expect(ticked({ ...none, todos: { ticked: 2, total: 2 } })).toBe("2 of 2 ticked");
-  expect(ticked(none)).toBeNull();
-  // The checklist it still has beside its page counts with them.
-  const items = [{ id: "a", title: "Script", done: 3 }, { id: "b", title: "Edit", done: null }];
-  expect(ticked({ ...none, checklist: items })).toBe("1 of 2 ticked");
-  expect(ticked({ ...none, checklist: items, todos: { ticked: 3, total: 7 } })).toBe("4 of 9 ticked");
+  expect(ticked({ ...task("t"), todos: { ticked: 3, total: 7 } })).toBe("3 of 7 ticked");
+  expect(ticked({ ...task("t"), todos: { ticked: 2, total: 2 } })).toBe("2 of 2 ticked");
+  expect(ticked({ ...task("t"), todos: { ticked: 0, total: 0 } })).toBeNull();
 });

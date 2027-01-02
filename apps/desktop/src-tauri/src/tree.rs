@@ -476,7 +476,7 @@ mod tests {
         let project = ws.create_project("Mail", "").unwrap();
         let skill = ws.create_skill(&project, "Reply", "").unwrap();
         let tone = ws.create_page("Tone", Some(&skill)).unwrap();
-        let task = ws.create_task("Send it", None, None, &[], 0).unwrap().id;
+        let task = ws.create_task("Send it", None, None, "", 0).unwrap().id;
 
         let pages = list_pages(&ws).unwrap();
         let folder = |id: &str| pages.iter().find(|p| p.id == id).unwrap().folder.clone();
@@ -563,7 +563,7 @@ mod tests {
     fn a_task_is_listed_as_one() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let task = ws.create_task("Email, Mon 8:00", None, None, &[], 1).unwrap();
+        let task = ws.create_task("Email, Mon 8:00", None, None, "", 1).unwrap();
         let all = list_pages(&ws).unwrap();
         assert_eq!(all.iter().find(|p| p.id == task.id).unwrap().kind, "task");
     }

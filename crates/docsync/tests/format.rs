@@ -392,7 +392,7 @@ fn opening_a_format_4_workspace_puts_its_pages_in_a_first_folder() {
 }
 
 #[test]
-fn opening_a_format_5_workspace_turns_its_tasks_steps_into_checklists() {
+fn opening_a_format_5_workspace_turns_its_tasks_steps_into_to_dos_in_their_pages() {
     let net = Net::new();
     let a = net.device("a");
     let root = a.root();
@@ -431,38 +431,136 @@ fn opening_a_format_5_workspace_turns_its_tasks_steps_into_checklists() {
     let episode = a.ws.read_task("episode").unwrap();
     assert_eq!(episode.project.as_deref(), Some("coach"));
     assert_eq!(episode.done, None);
-    let items: Vec<(&str, &str, Option<i64>)> = episode
-        .checklist
-        .iter()
-        .map(|item| {
-            (
-                item.id.as_str(),
-                item.title.as_str(),
-                item.done.as_ref().map(|d| d.at),
-            )
-        })
-        .collect();
+    // A step is a to-do in the task's page, ticked if it was done.
     assert_eq!(
-        items,
-        [
-            ("s1", "Script", Some(200)),
-            ("s2", "Record", None),
-            ("s3", "Edit", None)
-        ]
+        a.ws.read_body("episode").unwrap(),
+        "- [x] Script\n- [ ] Record\n- [ ] Edit\n"
     );
     let meta = a.ws.read_page_meta("episode").unwrap();
     assert!(meta["task"].get("steps").is_none());
-    assert!(meta["task"]["checklist"]["s1"].get("agent").is_none());
+    assert!(meta["task"].get("checklist").is_none());
 
+    // The one step was the task: nothing to tick.
     let mail = a.ws.read_task("mail").unwrap();
     assert_eq!(mail.project.as_deref(), Some(email.as_str()));
-    assert!(mail.checklist.is_empty());
+    assert_eq!(a.ws.read_body("mail").unwrap_or_default(), "");
+    assert!(
+        a.ws.read_page_meta("mail").unwrap()["task"]
+            .get("checklist")
+            .is_none()
+    );
     assert_eq!(mail.done.map(|done| done.at), Some(300));
 
     let head = a.engine.head().unwrap().unwrap();
     assert_eq!(a.engine.format_at(&head).unwrap(), WORKSPACE_FORMAT);
     // Nothing left to do.
     assert_eq!(a.ws.turn_steps_into_checklists().unwrap(), 0);
+    assert_eq!(a.ws.move_checklists_into_pages().unwrap(), 0);
+}
+
+#[test]
+fn opening_a_format_7_workspace_moves_each_tasks_checklist_to_the_top_of_its_page() {
+    let net = Net::new();
+    let a = net.device("a");
+    let root = a.root();
+    write_format(root, 7);
+    let task = |id: &str, checklist: serde_json::Value, text: Option<&str>| {
+        let dir = root.join(format!("pages/{id}"));
+        fs::create_dir_all(&dir).unwrap();
+        let meta = json!({"id": id, "name": id, "parent": null, "properties": {},
+            "task": {"made": 100, "project": "video", "done": {"at": 500}, "checklist": checklist}});
+        fs::write(dir.join("meta.json"), serde_json::to_vec(&meta).unwrap()).unwrap();
+        if let Some(text) = text {
+            fs::write(dir.join("page.md"), text).unwrap();
+        }
+    };
+    // In the order it showed, ticked as it was, over what the page said.
+    task(
+        "episode",
+        json!({
+            "c": {"title": "Edit *all* of it", "position": 3},
+            "a": {"title": "Script", "position": 1, "done": {"at": 200, "by": {"agent": "video"}}},
+            "b": {"title": "Record", "position": 1.5, "done": {"at": 300, "by": {"person": "me"}}},
+            "d": {"title": "", "position": 4}
+        }),
+        Some("\nThe hook comes first.\n\n- [ ] One the page had\n"),
+    );
+    // An empty checklist, and a page without text.
+    task("bare", json!({}), Some("Notes.\n"));
+    task(
+        "new",
+        json!({"a": {"title": "Pick a title", "position": 1}}),
+        None,
+    );
+    // A device that stopped halfway: the page has the list, the task still its checklist.
+    task(
+        "halfway",
+        json!({"a": {"title": "Script", "position": 1, "done": {"at": 200}}}),
+        Some("- [x] Script\n\nNotes.\n"),
+    );
+    a.commit();
+    let a = net.reopen(a);
+
+    assert_eq!(
+        a.ws.read_body("episode").unwrap(),
+        "- [x] Script\n- [x] Record\n- [ ] Edit \\*all\\* of it\n- [ ] <br />\n\nThe hook comes first.\n\n- [ ] One the page had\n"
+    );
+    assert_eq!(a.ws.read_body("bare").unwrap(), "Notes.\n");
+    assert_eq!(a.ws.read_body("new").unwrap(), "- [ ] Pick a title\n");
+    assert_eq!(a.ws.read_body("halfway").unwrap(), "- [x] Script\n\nNotes.\n");
+    for id in ["episode", "bare", "new", "halfway"] {
+        let meta = a.ws.read_page_meta(id).unwrap();
+        assert!(meta["task"].get("checklist").is_none(), "{id}");
+        // The rest of the task is as it was: done, whatever is ticked.
+        let read = a.ws.read_task(id).unwrap();
+        assert_eq!(
+            (read.project.as_deref(), read.done.map(|done| done.at)),
+            (Some("video"), Some(500))
+        );
+    }
+    // Counted as before: two of the checklist's four are ticked, and the page had one of its own.
+    let counted = docsync::todos::count(&a.ws.read_body("episode").unwrap());
+    assert_eq!((counted.ticked, counted.total), (2, 5));
+
+    let head = a.engine.head().unwrap().unwrap();
+    assert_eq!(a.engine.format_at(&head).unwrap(), WORKSPACE_FORMAT);
+    assert_eq!(a.ws.move_checklists_into_pages().unwrap(), 0);
+}
+
+#[test]
+fn two_devices_that_move_a_checklist_into_its_page_agree() {
+    let net = Net::new();
+    let (a, b) = (net.device("a"), net.device("b"));
+    let task =
+        a.ws.create_task("Ep. 42", None, None, "Notes.\n", 100)
+            .unwrap()
+            .id;
+    let path = a.root().join(format!("pages/{task}/meta.json"));
+    let mut meta: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    meta["task"]["checklist"] = json!({
+        "a": {"title": "Script", "position": 1, "done": {"at": 200}},
+        "b": {"title": "Record", "position": 2}
+    });
+    fs::write(&path, serde_json::to_vec(&meta).unwrap()).unwrap();
+    write_format(a.root(), 7);
+    a.sync();
+    // `b` moves it as it takes the old format in, `a` as it opens, and
+    // neither has seen the other's.
+    b.sync();
+    let a = net.reopen(a);
+    assert_ne!(a.engine.head().unwrap(), b.engine.head().unwrap());
+    common::settle(&[&a, &b]);
+    common::assert_converged(&[&a, &b]);
+    // The list once, and no conflict block.
+    assert_eq!(
+        a.ws.read_body(&task).unwrap(),
+        "- [x] Script\n- [ ] Record\n\nNotes.\n"
+    );
+    assert!(
+        a.ws.read_page_meta(&task).unwrap()["task"]
+            .get("checklist")
+            .is_none()
+    );
 }
 
 #[test]

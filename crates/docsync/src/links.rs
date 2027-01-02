@@ -264,8 +264,9 @@ fn unescape(text: &str) -> String {
     out
 }
 
-/// A title as link text: what Markdown would read otherwise escaped.
-fn escape(text: &str) -> String {
+/// A title as link text, or as the text of a line: what Markdown would
+/// read otherwise escaped.
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
         if matches!(c, '\\' | '[' | ']' | '*' | '_' | '`' | '<' | '>') {

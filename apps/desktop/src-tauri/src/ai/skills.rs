@@ -22,7 +22,7 @@ pub const SAWMILL: Builtin = builtin!("sawmill");
 pub const WORKING: Builtin = builtin!("working");
 /// How an agent reports in the Inbox.
 pub const INBOX: Builtin = builtin!("inbox");
-/// How an agent works on a task, keeps its checklist and says it's done.
+/// How an agent works on a task, keeps its page and says it's done.
 pub const TASKS: Builtin = builtin!("tasks");
 /// How an agent changes itself, and follows what its skills link to.
 pub const SKILLS: Builtin = builtin!("skills");

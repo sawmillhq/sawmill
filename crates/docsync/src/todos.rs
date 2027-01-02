@@ -4,6 +4,7 @@
 //! page"): worked out from the text whenever it's asked, and never stored.
 
 use crate::import::Fences;
+use crate::links::escape;
 
 /// How many to-do items a text has, and how many of them are ticked.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -29,6 +30,16 @@ pub fn count(text: &str) -> Todos {
         }
     }
     todos
+}
+
+/// The line of a to-do item that reads `title`, as a page's text has it.
+/// One without a title is an empty item, as the editor writes it.
+pub(crate) fn line(title: &str, ticked: bool) -> String {
+    let mark = if ticked { 'x' } else { ' ' };
+    match title.trim() {
+        "" => format!("- [{mark}] <br />\n"),
+        title => format!("- [{mark}] {}\n", escape(title)),
+    }
 }
 
 /// Whether the to-do item that starts at `line` is ticked; `None` when
@@ -85,6 +96,18 @@ mod tests {
 </details>
 ";
         assert_eq!(counted(text), (5, 11));
+    }
+
+    #[test]
+    fn a_to_do_line_is_written_as_it_is_counted() {
+        assert_eq!(line("Script", true), "- [x] Script\n");
+        assert_eq!(
+            line(" Render `final_cut.mp4` [twice] ", false),
+            "- [ ] Render \\`final\\_cut.mp4\\` \\[twice\\]\n"
+        );
+        assert_eq!(line("", false), "- [ ] <br />\n");
+        let text = [line("Script", true), line("", false), line("*", true)].concat();
+        assert_eq!(counted(&text), (2, 3));
     }
 
     #[test]

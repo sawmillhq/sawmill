@@ -1,22 +1,20 @@
-//! Tasks (`docs/tasks-design.md`): pages with a checklist (`docsync::tasks`)
-//! that gather the conversations and Inbox items of one piece of work, in
-//! one project. A skill that's started makes one here, the MCP server makes
-//! one when a conversation without a task reports an Inbox item, and a
-//! conversation names the task it works on, which its agent is told with
-//! each question. Where a task stands is worked out in the window, from its
-//! conversations and items (activity.ts). A task is done when someone says
-//! so: a person here, which closes its Inbox items, or its agent with
-//! `finish`. Its checklist only says which parts are completed: the person
-//! changes and ticks it here (`ChecklistEdit`), and its agent through the
-//! MCP server (`mcp/tools/tasks.rs`). The to-do items in its page say so
-//! too, and are counted whenever the tasks are listed (`docsync::todos`):
-//! the checklist becomes those with #551.
+//! Tasks (`docs/tasks-design.md`): pages (`docsync::tasks`) that gather
+//! the conversations and Inbox items of one piece of work, in one project.
+//! A skill that's started makes one here, the MCP server makes one when a
+//! conversation without a task reports an Inbox item or calls `make_task`,
+//! and a conversation names the task it works on, which its agent is told
+//! with each question. Where a task stands is worked out in the window,
+//! from its conversations and items (activity.ts). A task is done when
+//! someone says so: a person here, which closes its Inbox items, or its
+//! agent with `finish`. Its checklist is the to-do items in its page's
+//! text, which the person and its agent write and tick as any page's; they
+//! are counted whenever the tasks are listed (`docsync::todos`).
 
 use std::path::PathBuf;
 
 use docsync::tasks::{By, Said, Task};
 use docsync::{Workspace, todos};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::State;
 
 use crate::commands::{self, AppState, CmdResult};
@@ -36,18 +34,8 @@ pub struct TaskSummary {
     /// When it was said to be done, in seconds since the Unix epoch; null
     /// until someone did.
     done: Option<i64>,
-    checklist: Vec<ItemSummary>,
     /// The to-do items in its page's text, counted now.
     todos: TodoCount,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ItemSummary {
-    id: String,
-    title: String,
-    /// When it was ticked, in seconds since the Unix epoch; null otherwise.
-    done: Option<i64>,
 }
 
 /// How many to-do items a page has, and how many of them are ticked.
@@ -70,26 +58,17 @@ fn summary(ws: &Workspace, task: Task) -> TaskSummary {
         made: task.made,
         project: task.project,
         done: task.done.map(|said| said.at),
-        checklist: task
-            .checklist
-            .into_iter()
-            .map(|item| ItemSummary {
-                id: item.id,
-                title: item.title,
-                done: item.done.map(|said| said.at),
-            })
-            .collect(),
     }
 }
 
 /// The task for skill `skill` of `project`, started now, in that
-/// project: its id. The skill says what to do; the task has no checklist
-/// until someone gives it one.
+/// project: its id. The skill says what to do; the task's page is empty
+/// until someone writes in it.
 pub fn start(ws: &Workspace, project: &str, skill: &str, title: &str, by: &By) -> CmdResult<String> {
     ws.read_skill(project, skill)
         .map_err(|_| "This skill isn't its project's any more.")?;
     let task = ws
-        .create_task(title, Some(by), Some(project), &[], now_secs())
+        .create_task(title, Some(by), Some(project), "", now_secs())
         .map_err(|e| e.to_string())?;
     Ok(task.id)
 }
@@ -129,7 +108,7 @@ pub fn ends_conversation(result: &str) -> bool {
 }
 
 /// Task `task` is done, said by `by`: its open Inbox items leave the Inbox.
-/// Its checklist stays as it is. Stopping a conversation at work on it is
+/// Its page stays as it is. Stopping a conversation at work on it is
 /// the window's, which knows of them.
 pub fn finish(ws: &Workspace, task: &str, by: Option<By>) -> CmdResult<()> {
     ws.read_task(task)
@@ -150,82 +129,30 @@ pub fn finish(ws: &Workspace, task: &str, by: Option<By>) -> CmdResult<()> {
         .map_err(|e| e.to_string())
 }
 
-/// The longest an item's title is, in characters.
+/// The longest a task's title is, in characters.
 const MAX_TITLE: usize = 80;
 
 /// As much of a task's text as goes with each question, in characters.
 const MAX_TOLD_TEXT: usize = 4000;
 
-/// An item's title as it's kept: one line, with something in it.
-pub fn item_title(title: &str) -> CmdResult<String> {
+/// A task's title as it's kept: one line, with something in it.
+pub fn task_title(title: &str) -> CmdResult<String> {
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     if title.is_empty() {
-        return Err("An item needs a title.".into());
+        return Err("A task needs a title.".into());
     }
     if title.chars().count() > MAX_TITLE {
         return Err(format!(
-            "An item's title is at most {MAX_TITLE} characters: the rest goes in the task's page."
+            "A task's title is one line of at most {MAX_TITLE} characters: the rest goes in its page."
         ));
     }
     Ok(title)
 }
 
-/// A change to the checklist of a task, as the person makes it in the
-/// task's view.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum ChecklistEdit {
-    /// A new item after the others.
-    Add {
-        title: String,
-    },
-    Rename {
-        item: String,
-        title: String,
-    },
-    /// To place `to` among the other items, counted from 0.
-    Move {
-        item: String,
-        to: usize,
-    },
-    Tick {
-        item: String,
-    },
-    /// Take its tick back.
-    Untick {
-        item: String,
-    },
-    Remove {
-        item: String,
-    },
-}
-
-/// Make `change` to the checklist of task `task`, said by `by`.
-pub fn edit(ws: &Workspace, task: &str, change: ChecklistEdit, by: Option<By>) -> CmdResult<()> {
-    ws.read_task(task)
-        .map_err(|_| "This task isn't in the workspace any more.")?;
-    let gone = |_| "This item isn't on its task's checklist any more.".to_string();
-    match change {
-        ChecklistEdit::Add { title } => ws
-            .add_item(task, &item_title(&title)?)
-            .map(drop)
-            .map_err(|e| e.to_string()),
-        ChecklistEdit::Rename { item, title } => {
-            ws.rename_item(task, &item, &item_title(&title)?).map_err(gone)
-        }
-        ChecklistEdit::Move { item, to } => ws.move_item(task, &item, to).map_err(gone),
-        ChecklistEdit::Tick { item } => {
-            let said = Said { at: now_secs(), by };
-            ws.tick_item(task, &item, &said).map_err(gone)
-        }
-        ChecklistEdit::Untick { item } => ws.untick_item(task, &item).map_err(gone),
-        ChecklistEdit::Remove { item } => ws.remove_item(task, &item).map_err(gone),
-    }
-}
-
 /// What the agent is told with each question of a conversation on task
-/// `task`: the task's title, its checklist with what's ticked, and its
-/// text. None when the task is gone.
+/// `task`: the task's title and the text of its page, with its to-do items
+/// and what's ticked. A long page is cut, and says so. None when the task
+/// is gone.
 pub fn told(ws: &Workspace, task: &str) -> Option<String> {
     let task = ws.read_task(task).ok()?;
     let mut text = format!(
@@ -237,25 +164,18 @@ pub fn told(ws: &Workspace, task: &str) -> Option<String> {
         },
         task.id
     );
-    if task.checklist.is_empty() {
-        text.push_str(" It has no checklist.");
-    } else {
-        text.push_str(" Its checklist, which says what parts are completed:");
-        for item in &task.checklist {
-            let mark = if item.done.is_some() { "x" } else { " " };
-            text.push_str(&format!("\n- [{mark}] {} (item id {})", item.title, item.id));
-        }
-    }
     let body = ws.read_body(&task.id).unwrap_or_default();
     let body = body.trim();
-    if !body.is_empty() {
-        text.push_str("\nThe text of the task's page:\n");
-        match body.char_indices().nth(MAX_TOLD_TEXT) {
-            None => text.push_str(body),
-            Some((end, _)) => {
-                text.push_str(&body[..end]);
-                text.push_str("…\n(It goes on: read the page for the rest.)");
-            }
+    if body.is_empty() {
+        text.push_str(" Its page is empty.");
+        return Some(text);
+    }
+    text.push_str(" The text of its page, where its to-do items say which parts are completed:\n");
+    match body.char_indices().nth(MAX_TOLD_TEXT) {
+        None => text.push_str(body),
+        Some((end, _)) => {
+            text.push_str(&body[..end]);
+            text.push_str("…\n(The page goes on: read_page has the rest.)");
         }
     }
     Some(text)
@@ -297,23 +217,6 @@ pub async fn task_start(
                 format!("Started skill {skill} of project {project} as task {task}"),
             );
             Ok(task)
-        })
-        .await
-}
-
-/// The person changes the checklist of task `task` (`edit`).
-#[tauri::command]
-pub async fn task_edit(
-    state: State<'_, AppState>,
-    workspace: PathBuf,
-    task: String,
-    change: ChecklistEdit,
-) -> CmdResult<()> {
-    state
-        .change(&workspace, "task_edit", move |engine| {
-            let by = engine.writer().person_id.map(By::Person);
-            edit(&Workspace::new(engine.root()), &task, change, by)?;
-            Ok(())
         })
         .await
 }
@@ -366,7 +269,7 @@ mod tests {
         let task = ws.read_task(&on).unwrap();
         assert_eq!(task.title, "Triage the inbox, Mon 8:00");
         assert_eq!(task.project.as_deref(), Some(email.as_str()));
-        assert!(task.checklist.is_empty());
+        assert_eq!(ws.read_body(&on).unwrap(), "");
         assert!(exists(&ws, &on) && !exists(&ws, "nothing"));
         // A task is its project's, and no other's.
         let video = ws.create_project("Video", "").unwrap();
@@ -376,7 +279,7 @@ mod tests {
         assert_eq!(
             told_first,
             format!(
-                "This conversation works on the task “Triage the inbox, Mon 8:00” (page id {on}). It has no checklist."
+                "This conversation works on the task “Triage the inbox, Mon 8:00” (page id {on}). Its page is empty."
             )
         );
         assert_eq!(told(&ws, "nothing"), None);
@@ -386,7 +289,7 @@ mod tests {
     fn a_task_is_listed_with_the_to_dos_of_its_page_counted() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let task = ws.create_task("Ep. 42", None, None, &[], 1).unwrap();
+        let task = ws.create_task("Ep. 42", None, None, "", 1).unwrap();
         let count = |ws: &Workspace| summary(ws, ws.read_task(&task.id).unwrap()).todos;
         // No page text yet, and then one without to-dos.
         assert_eq!(count(&ws), TodoCount { ticked: 0, total: 0 });
@@ -410,28 +313,39 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_is_told_the_checklist_with_its_ticks_and_the_tasks_text() {
+    fn an_agent_is_told_the_text_of_the_tasks_page_with_its_to_dos() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let items = ["Script".to_string(), "Record".to_string()];
-        let task = ws.create_task("Ep. 42", None, None, &items, 1).unwrap();
-        let [script, record] = [0, 1].map(|n| task.checklist[n].id.clone());
-        edit(&ws, &task.id, ChecklistEdit::Tick { item: script.clone() }, None).unwrap();
-        ws.write_body(&task.id, "The hook comes first.\n").unwrap();
+        let text = "- [x] Script\n- [ ] Record\n\nThe hook comes first.\n";
+        let task = ws.create_task("Ep. 42", None, None, text, 1).unwrap();
         assert_eq!(
             told(&ws, &task.id).unwrap(),
             format!(
-                "This conversation works on the task “Ep. 42” (page id {}). Its checklist, which says what \
-                 parts are completed:\n- [x] Script (item id {script})\n- [ ] Record (item id {record})\n\
-                 The text of the task's page:\nThe hook comes first.",
+                "This conversation works on the task “Ep. 42” (page id {}). The text of its page, where its \
+                 to-do items say which parts are completed:\n- [x] Script\n- [ ] Record\n\nThe hook comes first.",
                 task.id
             )
         );
-        // A long text is cut, with a pointer to the page.
+        // A long text is cut, and says where the rest is.
         ws.write_body(&task.id, &"é".repeat(MAX_TOLD_TEXT + 10)).unwrap();
         let long = told(&ws, &task.id).unwrap();
-        assert!(long.ends_with("…\n(It goes on: read the page for the rest.)"));
+        assert!(long.ends_with("…\n(The page goes on: read_page has the rest.)"));
         assert!(long.chars().count() < MAX_TOLD_TEXT + 400);
+    }
+
+    #[test]
+    fn a_tasks_title_is_one_line_with_something_in_it() {
+        assert_eq!(
+            task_title("  Ep. 42:\n Git   worktrees ").unwrap(),
+            "Ep. 42: Git worktrees"
+        );
+        assert_eq!(task_title(" \n").unwrap_err(), "A task needs a title.");
+        assert!(task_title(&"x".repeat(MAX_TITLE)).is_ok());
+        assert!(
+            task_title(&"x".repeat(MAX_TITLE + 1))
+                .unwrap_err()
+                .contains("at most 80")
+        );
     }
 
     #[test]
@@ -439,9 +353,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let email = ws.create_project("Email", "").unwrap();
-        let items = ["Read".to_string(), "Answer".to_string()];
-        let task = ws.create_task("Mail", None, Some(&email), &items, 1).unwrap();
-        let other = ws.create_task("Other", None, Some(&email), &[], 1).unwrap();
+        let text = "- [x] Read\n- [ ] Answer\n";
+        let task = ws.create_task("Mail", None, Some(&email), text, 1).unwrap();
+        let other = ws.create_task("Other", None, Some(&email), "", 1).unwrap();
         let report = |name: &str, task: &str| Report {
             name: name.into(),
             title: name.into(),
@@ -450,18 +364,13 @@ mod tests {
         };
         ws.report(&email, &report("reply", &task.id), 2).unwrap();
         ws.report(&email, &report("else", &other.id), 2).unwrap();
-        let tick = ChecklistEdit::Tick {
-            item: task.checklist[0].id.clone(),
-        };
-        edit(&ws, &task.id, tick, None).unwrap();
 
-        // Every item ticked or not, it's done only when someone says so.
+        // Every to-do ticked or not, it's done only when someone says so.
         assert!(ws.read_task(&task.id).unwrap().done.is_none());
         finish(&ws, &task.id, Some(By::Person("me".into()))).unwrap();
         let read = ws.read_task(&task.id).unwrap();
         assert!(read.done.is_some());
-        let ticked: Vec<bool> = read.checklist.iter().map(|item| item.done.is_some()).collect();
-        assert_eq!(ticked, [true, false]);
+        assert_eq!(ws.read_body(&task.id).unwrap(), text);
         let open: Vec<String> = ws
             .list_items(&email)
             .unwrap()
@@ -477,51 +386,5 @@ mod tests {
         assert!(ws.read_task(&task.id).unwrap().done.is_none());
         carry_on(&ws, &other.id);
         carry_on(&ws, "nothing");
-    }
-
-    #[test]
-    fn a_person_changes_the_checklist_and_takes_a_tick_back() {
-        let dir = tempfile::tempdir().unwrap();
-        let ws = Workspace::new(dir.path());
-        let task = ws.create_task("Ep. 42", None, None, &[], 1).unwrap().id;
-        let add = |title: &str| {
-            let title = title.to_string();
-            edit(&ws, &task, ChecklistEdit::Add { title }, None)
-        };
-        add("  Script   the hook ").unwrap();
-        add("Record").unwrap();
-        assert_eq!(add(" ").unwrap_err(), "An item needs a title.");
-        assert!(
-            add(&"x".repeat(MAX_TITLE + 1))
-                .unwrap_err()
-                .contains("at most 80")
-        );
-        let read = || ws.read_task(&task).unwrap();
-        let titles = || -> Vec<String> { read().checklist.into_iter().map(|i| i.title).collect() };
-        assert_eq!(titles(), ["Script the hook", "Record"]);
-        let [script, record] = [0, 1].map(|n| read().checklist[n].id.clone());
-
-        let by = Some(By::Person("me".into()));
-        let item = script.clone();
-        edit(&ws, &task, ChecklistEdit::Tick { item }, by.clone()).unwrap();
-        assert_eq!(read().item(&script).unwrap().done.as_ref().unwrap().by, by);
-        let item = script.clone();
-        edit(&ws, &task, ChecklistEdit::Untick { item }, None).unwrap();
-        assert!(read().item(&script).unwrap().done.is_none());
-
-        let (item, title) = (record.clone(), "Record it".to_string());
-        edit(&ws, &task, ChecklistEdit::Rename { item, title }, None).unwrap();
-        let item = record.clone();
-        edit(&ws, &task, ChecklistEdit::Move { item, to: 0 }, None).unwrap();
-        assert_eq!(titles(), ["Record it", "Script the hook"]);
-        let item = script.clone();
-        edit(&ws, &task, ChecklistEdit::Remove { item }, None).unwrap();
-        let item = record.clone();
-        edit(&ws, &task, ChecklistEdit::Remove { item }, None).unwrap();
-        assert!(read().checklist.is_empty());
-        let gone = edit(&ws, &task, ChecklistEdit::Tick { item: script }, None).unwrap_err();
-        assert_eq!(gone, "This item isn't on its task's checklist any more.");
-        let add = ChecklistEdit::Add { title: "x".into() };
-        assert!(edit(&ws, "nothing", add, None).is_err());
     }
 }

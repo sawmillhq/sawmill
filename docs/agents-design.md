@@ -127,8 +127,8 @@ developer mode ([In the window](#in-the-window)).
   ([Workflows](#workflows)). Changed on 2026-12-14: the rows are tasks,
   which since 2027-01-02 have a checklist and no steps
   ([tasks-design.md](tasks-design.md#workflows)).
-- **A started skill makes a task** (2026-12-14): a page with a checklist
-  that gathers the run's conversations and Inbox items and says whether
+- **A started skill makes a task** (2026-12-14): a page, its to-do items
+  its checklist, that gathers the run's conversations and Inbox items and says whether
   the work is done ([tasks-design.md](tasks-design.md)).
 - **Agents run on the user's own Claude Code or Codex**, connected the way
   T3 Code does it, not an agent we ship. Which harness runs an agent is a
@@ -1117,8 +1117,8 @@ Until then:
   on a device could act without asking. What its tools may touch there
   is set on that device
   ([Harnesses](#harnesses-claude-code-and-codex)).
-- **A task gives the app nothing to hold back** since 2027-01-02: its
-  checklist starts nothing, and "Start" and "you check" went with the
+- **A task gives the app nothing to hold back** since 2027-01-02: a
+  tick in its page starts nothing, and "Start" and "you check" went with the
   steps ([tasks-design.md](tasks-design.md#decided-so-far)).
 
 Decided on 2026-12-01. What an agent may do without a person is not
