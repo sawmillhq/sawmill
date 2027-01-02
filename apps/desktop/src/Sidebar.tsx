@@ -1,12 +1,12 @@
 import { CircleArrowUp, CircleCheck, Inbox, Library, ListChecks, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
 import { type DOMAttributes, type ReactNode, useMemo, useState } from "react";
 import { type Who, whoName } from "./activity.ts";
-import { type WorkActions, AgentWork } from "./AgentWork.tsx";
-import { entryState } from "./agentWork.ts";
+import { type WorkActions, ProjectWork } from "./ProjectWork.tsx";
+import { entryState } from "./projectWork.ts";
 import type { WorkEntry } from "./allWork.ts";
 import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpdates.ts";
 import { ASSISTANT } from "./chat.ts";
-import { type AgentSummary, type FolderInfo, type PageSummary, type SyncStatus, type WorkspaceEntry, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
+import { type ProjectSummary, type FolderInfo, type PageSummary, type SyncStatus, type WorkspaceEntry, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
 import { Favorites } from "./Favorites.tsx";
 import { type Favorite, favoritesOf } from "./favorites.ts";
 import type { Mode } from "./modes.ts";
@@ -45,14 +45,14 @@ interface SidebarProps {
   /** This person's favorite pages, of both modes (favoritesOf). */
   favorites: Favorite[];
   /** The workspace's agents. */
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   /** The agent whose page is open. */
-  openAgent: string | null;
-  onSelectAgent: (id: string) => void;
+  openProject: string | null;
+  onSelectProject: (id: string) => void;
   /** Start a favorite skill: a new chat with its agent, filling the window. */
   onRunSkill: (agent: string, skill: PageSummary) => void;
   /** Make a new agent. */
-  onNewAgent: () => void;
+  onNewProject: () => void;
   /** How many items the Inbox holds. */
   inboxCount: number;
   /** The Inbox is what's open. */
@@ -202,7 +202,7 @@ export function Sidebar(props: SidebarProps) {
             <div className="sidebar-mode" inert={mode !== "work"} aria-hidden={mode !== "work" || undefined}>
               <button
                 className="button sidebar-new-chat"
-                title={tip(`A new conversation, with ${props.talkedToLast ? whoName(props.agents, props.talkedToLast) : ASSISTANT}`, "newChat")}
+                title={tip(`A new conversation, with ${props.talkedToLast ? whoName(props.projects, props.talkedToLast) : ASSISTANT}`, "newChat")}
                 onClick={() => props.onNewChat(null)}
               >
                 <SquarePen size={15} aria-hidden />
@@ -231,15 +231,15 @@ export function Sidebar(props: SidebarProps) {
                   onSelect={props.onSelect}
                   onRun={props.onRunSkill}
                 />
-                <AgentWork
+                <ProjectWork
                   workspace={current}
-                  agents={props.agents}
+                  projects={props.projects}
                   pages={pages}
                   work={props.work}
-                  openAgent={props.openAgent}
+                  openProject={props.openProject}
                   openWork={props.openWork}
-                  onSelect={props.onSelectAgent}
-                  onNew={props.onNewAgent}
+                  onSelect={props.onSelectProject}
+                  onNew={props.onNewProject}
                   onChat={(agent) => props.onNewChat({ agent })}
                   actions={props.workActions}
                 />

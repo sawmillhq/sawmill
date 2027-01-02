@@ -6,14 +6,14 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { act, createElement, useState } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AgentSummary, InboxItem } from "./api.ts";
+import type { ProjectSummary, InboxItem } from "./api.ts";
 import { type ItemAnswer, type ItemRef, inboxLayout } from "./inbox.ts";
 import { InboxView } from "./InboxView.tsx";
 import { WorkspaceContext } from "./workspace.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mail: AgentSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
+const mail: ProjectSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
 const item = (id: string, title: string, more: Partial<InboxItem> = {}): InboxItem => ({
   id,
   agent: "mail",
@@ -66,7 +66,7 @@ function Inbox() {
     { value: "/ws" },
     createElement(InboxView, {
       items: ITEMS,
-      agents: [mail],
+      projects: [mail],
       pages: [],
       device: "d1",
       open,

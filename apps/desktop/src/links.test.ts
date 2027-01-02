@@ -35,7 +35,7 @@ test("anything else does nothing", () => {
   expect(linkTarget("", pages)).toEqual({ kind: "none" });
 });
 
-const agents = [
+const projects = [
   { id: "mail", name: "Mail", description: "", icon: null, schedules: [] },
 ];
 const page = { page: "q9z8y7" };
@@ -57,12 +57,12 @@ test.each([
 ])("%j is linked to from %j by its way there, which opens it", (to, from, href) => {
   expect(hrefTo(to, from)).toBe(href);
   const target = "page" in to ? { kind: "page", id: to.page } : { kind: "agent", ...to };
-  expect(linkTarget(href, pages, agents)).toEqual(target);
+  expect(linkTarget(href, pages, projects)).toEqual(target);
 });
 
 test("a link to an agent the workspace doesn't have does nothing", () => {
-  expect(linkTarget("../../projects/gone/notes.md", pages, agents)).toEqual({ kind: "none" });
-  expect(linkTarget("../../projects/mail/assets/gone.png", pages, agents)).toEqual({ kind: "agent", agent: "mail" });
+  expect(linkTarget("../../projects/gone/notes.md", pages, projects)).toEqual({ kind: "none" });
+  expect(linkTarget("../../projects/mail/assets/gone.png", pages, projects)).toEqual({ kind: "agent", agent: "mail" });
   // As a chat wrote it before they were projects.
-  expect(linkTarget("../../agents/mail/notes.md", pages, agents)).toEqual({ kind: "agent", agent: "mail" });
+  expect(linkTarget("../../agents/mail/notes.md", pages, projects)).toEqual({ kind: "agent", agent: "mail" });
 });

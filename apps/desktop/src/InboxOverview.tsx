@@ -6,7 +6,7 @@
 import { useContext } from "react";
 import { CircleCheck, Inbox, ListChecks } from "lucide-react";
 import { SawSpinner } from "./Graphics.tsx";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import type { Overview, TaskLine } from "./inboxTasks.ts";
 import { type ScheduleRow, startsNext } from "./schedules.ts";
 import { WorkspaceContext } from "./workspace.ts";
@@ -85,7 +85,7 @@ export function InboxOverview({
               <li key={`${row.agent.id}\n${row.skill.id}`} className="chat-list-item">
                 <button className="chat-list-open" onClick={() => onOpenSkill(row.skill.id)}>
                   <span className="chat-list-icon" aria-hidden>
-                    {workspace && <AgentIcon icon={row.agent.icon} agent={row.agent.id} workspace={workspace} size={16} />}
+                    {workspace && <ProjectIcon icon={row.agent.icon} agent={row.agent.id} workspace={workspace} size={16} />}
                   </span>
                   <span className="chat-list-text">
                     <span className="chat-list-title">{row.skill.title || "Untitled"}</span>

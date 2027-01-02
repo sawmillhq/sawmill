@@ -5,17 +5,17 @@ import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type ActivityRow, activity } from "./activity.ts";
-import { AgentWork } from "./AgentWork.tsx";
-import { entryAgent, entryState, listedWork, workByAgent } from "./agentWork.ts";
+import { ProjectWork } from "./ProjectWork.tsx";
+import { entryProject, entryState, listedWork, workByProject } from "./projectWork.ts";
 import { type WorkEntry, allWork, workTitle } from "./allWork.ts";
-import type { AgentSummary, ChatSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
+import type { ProjectSummary, ChatSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { type Answering, NEW_AGENT, asked } from "./chat.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const workspace = { path: "/workspaces/team", name: "Team", deviceId: "mac" } as WorkspaceInfo;
-const agent = (id: string, name: string): AgentSummary => ({ id, name, description: "", icon: null, schedules: [] });
-const agents = [agent("video", "Video"), agent("mail", "Mail")];
+const agent = (id: string, name: string): ProjectSummary => ({ id, name, description: "", icon: null, schedules: [] });
+const projects = [agent("video", "Video"), agent("mail", "Mail")];
 const chat = (id: string, title: string, at: number, who: string | null, more: Partial<ChatSummary> = {}): ChatSummary => ({
   id,
   title,
@@ -33,7 +33,7 @@ const writing = (id: string, at: number, who: string | null, asking = false): An
   asking: asking ? [{ id: "r", does: "Run the command", what: "ls", why: "" }] : [],
 });
 /** The sidebar's lists, as titles by who they're with. */
-const lists = (entries: WorkEntry[]) => Object.fromEntries([...workByAgent(entries, agents)].map(([who, its]) => [who ?? "sawyer", its.map(workTitle)]));
+const lists = (entries: WorkEntry[]) => Object.fromEntries([...workByProject(entries, projects)].map(([who, its]) => [who ?? "sawyer", its.map(workTitle)]));
 
 test("work that isn't done is listed under who it's with: a chat's agent, and a task's project", () => {
   const tasks = [
@@ -59,7 +59,7 @@ test("work that isn't done is listed under who it's with: a chat's agent, and a 
   // What's done is nobody's in the sidebar: the task and the chat that were marked done.
   expect(entries.filter((e) => e.done).map(workTitle)).toEqual(["Ep. 41", "Sorted"]);
   const of = (title: string) => entries.find((e) => workTitle(e) === title)!;
-  expect([entryAgent(of("Ep. 42"), agents), entryAgent(of("Ep. 42"), [])]).toEqual(["video", null]);
+  expect([entryProject(of("Ep. 42"), projects), entryProject(of("Ep. 42"), [])]).toEqual(["video", null]);
   // A task without a conversation here can't say whether it's at work elsewhere.
   expect(entryState(of("Ep. 42"))).toBe("idle");
 });
@@ -81,7 +81,7 @@ test("what waits or is stuck comes first, then what's at work, then the rest by 
 test("a list shows everything that moves and the newest few of the rest, seen or not", () => {
   const chats = [chat("w", "Works", 10, "mail"), ...[5, 4, 3, 2, 1].map((n) => chat(`${n}`, `Chat ${n}`, n * 100, "mail"))];
   const unseen = { since: 0, at: {} };
-  const entries = workByAgent(allWork([], activity(chats, [writing("w", 20, "mail")], "/a", unseen)), agents).get("mail")!;
+  const entries = workByProject(allWork([], activity(chats, [writing("w", 20, "mail")], "/a", unseen)), projects).get("mail")!;
   const shown = (quiet: number) => {
     const { listed, more } = listedWork(entries, quiet);
     return [listed.map(workTitle), more.map(workTitle)];
@@ -116,7 +116,7 @@ test("the sidebar lists the chats with Sawyer, then each agent with its work und
   const actions = { open: vi.fn(), openInNewTab: vi.fn(), markDone: vi.fn(), remove: vi.fn() };
   const [onSelect, onNew, onChat] = [vi.fn(), vi.fn(), vi.fn()];
   const show = (openWork: string | null = null) =>
-    act(() => root.render(createElement(AgentWork, { workspace, agents, pages: [], work, openAgent: null, openWork, onSelect, onNew, onChat, actions })));
+    act(() => root.render(createElement(ProjectWork, { workspace, projects, pages: [], work, openProject: null, openWork, onSelect, onNew, onChat, actions })));
   show();
   // The chats with Sawyer first, with no row over them, then the agents by name; Mail's shows what's at work and its newest six.
   expect([...document.querySelectorAll(".agents ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work", "Video's work"]);
@@ -157,7 +157,7 @@ test("the sidebar lists the chats with Sawyer, then each agent with its work und
   await press(document.querySelector("button[aria-label=\"Hide Mail's work\"]"));
   expect(titles()).toEqual(["Title ideas", "Ep. 42"]);
   expect(document.querySelector(".activity-signs .saw-spinner")).not.toBeNull();
-  expect(JSON.parse(localStorage.getItem("sawmill.foldedAgents")!)).toEqual(["mail"]);
+  expect(JSON.parse(localStorage.getItem("sawmill.foldedProjects")!)).toEqual(["mail"]);
   await press(document.querySelector("button[aria-label=\"Show Mail's work\"]"));
   expect(titles()).toHaveLength(9);
 });
@@ -166,7 +166,7 @@ test("a long list ends in “Show more”, which shows the rest", async () => {
   const chats = [9, 8, 7, 6, 5, 4, 3, 2].map((n) => chat(`${n}`, `Mail ${n}`, n * 100, "mail"));
   const work = allWork([], activity(chats, [], "/a"));
   const actions = { open: vi.fn(), openInNewTab: vi.fn(), markDone: vi.fn(), remove: vi.fn() };
-  act(() => root.render(createElement(AgentWork, { workspace, agents, pages: [], work, openAgent: null, openWork: null, onSelect: vi.fn(), onNew: vi.fn(), onChat: vi.fn(), actions })));
+  act(() => root.render(createElement(ProjectWork, { workspace, projects, pages: [], work, openProject: null, openWork: null, onSelect: vi.fn(), onNew: vi.fn(), onChat: vi.fn(), actions })));
   expect(titles()).toHaveLength(6);
   const more = () => document.querySelector<HTMLButtonElement>(".work-more")!;
   expect(more().textContent).toBe("Show 2 more");

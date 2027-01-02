@@ -1,7 +1,7 @@
 // The search palette's results (⌘K), grouped in sections. Each kind of thing
 // that can be found (pages by title, text in pages, and later databases,
 // rows, …) adds a section here; the palette only shows them.
-import type { AgentSummary, PageSummary, TextMatch } from "./api.ts";
+import type { ProjectSummary, PageSummary, TextMatch } from "./api.ts";
 import { ancestry, search as searchTitles, titleRank } from "./pageTree.ts";
 
 export type SearchAction =
@@ -34,7 +34,7 @@ export interface SearchWorkspace {
   path: string;
   pages: PageSummary[];
   /** Its agents: a skill, or a page under one, shows its agent's name. */
-  agents?: AgentSummary[];
+  projects?: ProjectSummary[];
 }
 
 const MAX_TITLES = 30;
@@ -53,7 +53,7 @@ export function searchSections(
 ): SearchSection[] {
   const q = query.trim();
   const { pages } = workspace;
-  const pathOf = (id: string) => ancestry(pages, id, workspace.agents).join(" / ") || undefined;
+  const pathOf = (id: string) => ancestry(pages, id, workspace.projects).join(" / ") || undefined;
   const sections: SearchSection[] = [];
   if (inTab && !q) {
     sections.push({

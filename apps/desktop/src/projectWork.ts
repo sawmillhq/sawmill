@@ -1,18 +1,18 @@
-// Work's sidebar, apart from how it looks (AgentWork.tsx): the work that
+// Work's sidebar, apart from how it looks (ProjectWork.tsx): the work that
 // isn't done, under who it's with, and how much of it each lists
 // (product-design.md, "The sidebar"; tasks-design.md, "Work is listed by
 // agent"). What's done is under "Done" (DoneView.tsx).
 import type { ActivityRow } from "./activity.ts";
 import type { WorkEntry } from "./allWork.ts";
-import type { AgentSummary } from "./api.ts";
+import type { ProjectSummary } from "./api.ts";
 
 /**
  * Whose list `entry` is in, of `agents`: a conversation's agent, and a
  * task's project, which it never leaves. Null: Sawyer's, also a
  * conversation that makes a new project, and what was in one that's gone.
  */
-export function entryAgent(entry: WorkEntry, agents: AgentSummary[]): string | null {
-  const known = (id: string | null | undefined) => (id && agents.some((a) => a.id === id) ? id : null);
+export function entryProject(entry: WorkEntry, projects: ProjectSummary[]): string | null {
+  const known = (id: string | null | undefined) => (id && projects.some((a) => a.id === id) ? id : null);
   if (!entry.task) return known(entry.chat?.agent);
   return known(entry.task.project);
 }
@@ -29,16 +29,16 @@ const RANK = { waiting: 0, stuck: 0, working: 1, finished: 2, idle: 2 } as const
 
 /**
  * Of `entries` (allWork.ts, without a search), those that aren't done, by
- * who they're with (`entryAgent`): those that wait for the person or are
+ * who they're with (`entryProject`): those that wait for the person or are
  * stuck, then those at work, then the rest, the newest first within each.
  */
-export function workByAgent(entries: WorkEntry[], agents: AgentSummary[]): Map<string | null, WorkEntry[]> {
+export function workByProject(entries: WorkEntry[], projects: ProjectSummary[]): Map<string | null, WorkEntry[]> {
   const by = new Map<string | null, WorkEntry[]>();
   const open = entries
     .filter((entry) => !entry.done)
     .sort((a, b) => RANK[entryState(a)] - RANK[entryState(b)] || b.at - a.at);
   for (const entry of open) {
-    const agent = entryAgent(entry, agents);
+    const agent = entryProject(entry, projects);
     by.set(agent, [...(by.get(agent) ?? []), entry]);
   }
   return by;

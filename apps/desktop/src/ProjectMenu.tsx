@@ -4,12 +4,12 @@
 // skill, and the Trash, which asks first.
 import { useState } from "react";
 import { AppWindow, Ellipsis, Pencil, SquarePen, Trash2, Zap } from "lucide-react";
-import type { AgentSummary } from "./api.ts";
+import type { ProjectSummary } from "./api.ts";
 import { MenuItem } from "./PageMenu.tsx";
 import { type Point, Popover } from "./Popover.tsx";
 
 /** What the menu does to its agent. */
-export interface AgentMenuActions {
+export interface ProjectMenuActions {
   /** Its name, edited in place: on its page, or in its row. */
   rename: () => void;
   chat: () => void;
@@ -19,7 +19,7 @@ export interface AgentMenuActions {
   openInNewTab?: () => void;
 }
 
-export function AgentMenu({
+export function ProjectMenu({
   agent,
   actions,
   open: controlled,
@@ -27,8 +27,8 @@ export function AgentMenu({
   at,
   triggerClass = "icon-button",
 }: {
-  agent: AgentSummary;
-  actions: AgentMenuActions;
+  agent: ProjectSummary;
+  actions: ProjectMenuActions;
   /** Set by a row, which also opens it on a right-click, `at` the pointer. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;

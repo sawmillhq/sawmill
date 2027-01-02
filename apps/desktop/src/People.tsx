@@ -7,7 +7,7 @@ import { ChevronDown, ImageUp } from "lucide-react";
 import { type PersonInfo, type WorkspaceInfo, api, errorText, failed, workspaceApi } from "./api.ts";
 import { OPTION_COLORS } from "./databases.ts";
 import { ask } from "./Dialogs.tsx";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { fileUrl } from "./pageAssets.ts";
 import { squarePicture } from "./picture.ts";
 import { Row } from "./SettingsRow.tsx";
@@ -24,7 +24,7 @@ export function PersonAvatar({ person, workspace, size }: { person: PersonInfo; 
   if (person.isAgent)
     return (
       <span className="person-avatar agent" style={style} aria-hidden>
-        <AgentIcon icon={person.agentIcon} agent={person.id} workspace={workspace} size={Math.round(size * 0.6)} />
+        <ProjectIcon icon={person.agentIcon} agent={person.id} workspace={workspace} size={Math.round(size * 0.6)} />
       </span>
     );
   if (person.picture)

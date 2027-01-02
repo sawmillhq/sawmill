@@ -6,14 +6,14 @@ import { X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ActivityRow, type Who, activity, seenChats, taskChats, talkedToLast } from "./activity.ts";
 import { useAddPage } from "./AddPageDialog.tsx";
-import type { WorkActions } from "./AgentWork.tsx";
+import type { WorkActions } from "./ProjectWork.tsx";
 import { type WorkEntry, allWork } from "./allWork.ts";
 import { useAppUpdates } from "./appUpdates.ts";
-import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, workspaceApi } from "./api.ts";
+import { type ProjectSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, workspaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
-import { agentActions, agentRemoval } from "./agentRemoval.ts";
-import { AgentPage, type AgentPageHandle } from "./AgentPage.tsx";
-import { useFilesPane } from "./agentFiles.ts";
+import { projectActions, projectRemoval } from "./projectRemoval.ts";
+import { ProjectPage, type ProjectPageHandle } from "./ProjectPage.tsx";
+import { useFilesPane } from "./projectFiles.ts";
 import { FilesPane } from "./FilesPane.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
@@ -57,7 +57,7 @@ import { TabBar } from "./TabBar.tsx";
 import { placeExists, placeOf, startPlace, useTabs } from "./tabs.ts";
 import { workspaceActions } from "./workspaceActions.ts";
 import { useWorkspaceLists } from "./workspaceLists.ts";
-import { PageRowsContext, WorkspaceAgentMenu, WorkspacePageMenu } from "./pageRows.tsx";
+import { PageRowsContext, WorkspaceProjectMenu, WorkspacePageMenu } from "./pageRows.tsx";
 import { PageTitleBar, SidebarToggle } from "./TitleBar.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { WindowDialogs, useWindowDialogs } from "./WindowDialogs.tsx";
@@ -65,7 +65,7 @@ import { useCloseGone, useCollapsedFolders, useKeepPlace, useStartPlace } from "
 
 // The same empty lists every time, so what depends on them isn't redone.
 const NO_PAGES: PageSummary[] = [];
-const NO_AGENTS: AgentSummary[] = [];
+const NO_AGENTS: ProjectSummary[] = [];
 const NO_FOLDERS: FolderInfo[] = [];
 const NO_CHATS: ChatSummary[] = [];
 const NO_TASKS: TaskSummary[] = [];
@@ -107,7 +107,7 @@ export function WorkspaceView({
   // the window shows only `current` (product-design.md, "One workspace in a window").
   const all = workspaces.flatMap((s) => (s.info ? [s.info] : []));
   const mainPlace = useMainPlace();
-  const { main, setMain, selected, selectedPage, openAgent, reveal, chatNow, chatMain, chatUsed, chatPane, chatOpened } = mainPlace;
+  const { main, setMain, selected, selectedPage, openProject, reveal, chatNow, chatMain, chatUsed, chatPane, chatOpened } = mainPlace;
   const { chatWith, setChatWith, clearChatWith, showingChat, setShowingChat } = mainPlace;
   // What the selected tab showed when the workspace was left, which it opens on.
   const [start] = useState(() => startPlace(current.path, startMode));
@@ -129,14 +129,14 @@ export function WorkspaceView({
   }, []);
   // Every open workspace's lists, for the switch's Inbox counts and the schedules.
   const allPaths = all.map((w) => w.path).join("\n");
-  const { pages, folders, statuses, agents, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useWorkspaceLists(allPaths, setError);
+  const { pages, folders, statuses, projects, inboxItems, setInboxItems, chats, tasks, reload, listChats } = useWorkspaceLists(allPaths, setError);
   // What the window shows: the current workspace's lists (undefined until they're read).
   const here = current.path;
   const listedPages = pages[here];
-  const listedAgents = agents[here];
+  const listedProjects = projects[here];
   const listedChats = chats[here];
   const shownPages = listedPages ?? NO_PAGES;
-  const shownAgents = listedAgents ?? NO_AGENTS;
+  const shownProjects = listedProjects ?? NO_AGENTS;
   const shownChats = listedChats ?? NO_CHATS;
   const shownFolders = folders[here] ?? NO_FOLDERS;
   const shownTasks = tasks[here] ?? NO_TASKS;
@@ -147,7 +147,7 @@ export function WorkspaceView({
     [setInboxItems, here],
   );
   // This window starts the scheduled skills of every workspace when it's the first (windows.ts).
-  useSchedules(scheduleAll ? all : [], agents, pages, setError);
+  useSchedules(scheduleAll ? all : [], projects, pages, setError);
   // What makes a page Work's, so it opens in Work's main pane: the agent
   // it belongs to, as its skill or under one, or that it's a task. `list`: a newer page list.
   const workOf = (id: string, list = shownPages) => {
@@ -167,7 +167,7 @@ export function WorkspaceView({
   // in Work. It lies over a conversation that's in the side pane.
   const side = useSidePage(mode, selectedPage);
   // An agent's files beside its page, in developer mode; a page in the side pane lies over them.
-  const files = useFilesPane(chatMain ? null : openAgent, !!side.shown);
+  const files = useFilesPane(chatMain ? null : openProject, !!side.shown);
   const { doneItem, held, heldAnswers } = useInboxAnswers(here, shownChats, setShownItems, reloadHere, setError);
   const dev = useDevPanel();
   const devSlide = useSlide<HTMLElement>(dev.open);
@@ -181,7 +181,7 @@ export function WorkspaceView({
   // Bumped when files change on disk, so the open page rereads its file.
   const [diskVersion, setDiskVersion] = useState(0);
   const page = useRef<PageViewHandle>(null);
-  const agentPage = useRef<AgentPageHandle>(null);
+  const projectPage = useRef<ProjectPageHandle>(null);
   const sidePageRef = useRef<PageViewHandle>(null);
   // The workspace's tasks and conversations as rows (activity.ts).
   const writing = useAnswers();
@@ -193,7 +193,7 @@ export function WorkspaceView({
   // All of it, a task or a conversation of none each, done or not (allWork.ts).
   const work = useMemo(() => allWork(shownTasks, activityRows), [shownTasks, activityRows]);
   // The moves between what the main pane and the conversation show (mainPlace.ts).
-  const { showChat, showTask, openTask, fillChat, chatBeside, showNothing, select, selectAgent, openInbox, openDone, openBlank } =
+  const { showChat, showTask, openTask, fillChat, chatBeside, showNothing, select, selectProject, openInbox, openDone, openBlank } =
     mainMoves(mainPlace, { page, side, tasks: shownTasks, chats: shownChats, rows: activityRows, takeNewTab: () => newTab.take(), inNewTab: () => tabs.inNewTab() });
 
   /** A workspace's info changed: a rename, a move, who is signed in. */
@@ -203,7 +203,7 @@ export function WorkspaceView({
     [setWorkspaces],
   );
 
-  const listed = useStartPlace(here, listedPages, listedAgents, setMain, {
+  const listed = useStartPlace(here, listedPages, listedProjects, setMain, {
     place: start,
     exists: (place) => stillThere(place),
     show: (place) => void show(place),
@@ -243,8 +243,8 @@ export function WorkspaceView({
   useShownPages((workspace, id) => workspace === here && void reloadHere().then((list) => openPage(id, null, list)));
   useSaveOnLeave(useCallback(() => void page.current?.flush(), []));
 
-  useCloseGone(selectedPage, openAgent, { pages: listedPages, agents: listedAgents }, () => setMain(null));
-  useKeepPlace(selectedPage, openAgent, here);
+  useCloseGone(selectedPage, openProject, { pages: listedPages, projects: listedProjects }, () => setMain(null));
+  useKeepPlace(selectedPage, openProject, here);
 
   const openItem = useCallback((item: ItemRef | null) => void openInbox(item), []);
 
@@ -266,7 +266,7 @@ export function WorkspaceView({
   const reopenWork = ({ task, chat }: WorkEntry) => (task ? reopenTask(here, task.id, reloadHere, setError) : void setChatDone(chat!.id, false));
 
   // The chat that makes an agent, filling the window as a new chat does.
-  const newAgent = () => void fillChat(false, { agent: NEW_AGENT });
+  const newProject = () => void fillChat(false, { agent: NEW_AGENT });
 
   const { create, movePage, importPages, changeWorkspaces, pageActions } = workspaceActions(here, {
     flush: async () => page.current?.flush(),
@@ -287,7 +287,7 @@ export function WorkspaceView({
   );
   const reloadCurrent = useCallback(() => void reloadHere(), [reloadHere]);
   // An agent changed from its page: the sidebar, and the open view, read it again.
-  const agentChanged = useCallback(() => {
+  const projectChanged = useCallback(() => {
     reloadCurrent();
     setDiskVersion((n) => n + 1);
   }, [reloadCurrent]);
@@ -298,18 +298,18 @@ export function WorkspaceView({
   const { openSkill, skillLeft, newSkill, skillHeading } = useSkillPages({
     workspace: current,
     pages: shownPages,
-    agents: shownAgents,
+    projects: shownProjects,
     selected: selectedPage,
     reload: reloadHere,
     select,
-    agentChanged,
+    projectChanged,
     setError,
     run: runSkill,
   });
   // What ⌘⇧⌫ moves to the Trash: the open page (a skill too) or agent.
-  const agentDeps = { workspace: here, agents: shownAgents, selectAgent, openInbox, reload: reloadHere, setError };
-  const removeShown = selectedPage ? () => void page.current?.remove() : agentRemoval(openAgent, agentDeps);
-  const agentMenus = agentActions({ ...agentDeps, open: openAgent, chat: (agent) => newChat({ agent }), newSkill, agentChanged });
+  const projectDeps = { workspace: here, projects: shownProjects, selectProject, openInbox, reload: reloadHere, setError };
+  const removeShown = selectedPage ? () => void page.current?.remove() : projectRemoval(openProject, projectDeps);
+  const projectMenus = projectActions({ ...projectDeps, open: openProject, chat: (agent) => newChat({ agent }), newSkill, projectChanged });
   // A page that is asked for: beside what Work holds, or in Library's main
   // pane (modes.ts); an agent's skill, a page under one, or a task, in
   // Work's main pane. `list`: the workspace's pages, newer than what this render has.
@@ -350,7 +350,7 @@ export function WorkspaceView({
   useEffect(() => {
     if (unsettled && listedChats) void openTask(shownTask);
   }, [unsettled, !listedChats]);
-  const stillAround = (who: Who) => !who.agent || shownAgents.some((a) => a.id === who.agent);
+  const stillAround = (who: Who) => !who.agent || shownProjects.some((a) => a.id === who.agent);
   const lastTalkedTo = talkedToLast(activityRows, stillAround);
   // The chat an Inbox item has, which the item shows.
   const itemChat = (item: InboxItem) => chatOf(item, here, shownChats, writing);
@@ -364,12 +364,12 @@ export function WorkspaceView({
   // Locking it from there, except a database (a task has no "…": it's never edited, TaskView.tsx).
   const pageLock = openDisplay && openPageSummary && openPageSummary.kind !== "database"
     ? { locked: openDisplay.locked === "on", set: (on: boolean) => void changeDisplay("locked", on ? "on" : null) } : undefined;
-  const openAgentSummary = shownAgents.find((a) => a.id === openAgent);
+  const openProjectSummary = shownProjects.find((a) => a.id === openProject);
   const shownRow = shownPages.find((p) => p.id === selectedPage && p.kind === "row" && p.parent);
 
   // Back and forward through the places shown in the middle (`shownPlace`).
   const stillThere = (place: Place) =>
-    placeExists(place, { pages: listedPages, agents: listedAgents, chats: listedChats, inbox: shownInbox });
+    placeExists(place, { pages: listedPages, projects: listedProjects, chats: listedChats, inbox: shownInbox });
   // A conversation that filled the window: the one it showed, or a new one.
   const showChatPlace = (place: Extract<Place, { kind: "chat" }>) => {
     if (!place.chat) return newChat(null);
@@ -384,7 +384,7 @@ export function WorkspaceView({
           ? showTask(place.page)
           : select(place.page)
         : place.kind === "agent"
-          ? selectAgent(place.agent)
+          ? selectProject(place.agent)
           : place.kind === "done"
             ? openDone()
             : place.kind === "new"
@@ -410,7 +410,7 @@ export function WorkspaceView({
   const newTab = useNewTabMenu((id) => void select(id));
   // "Open in new tab" in a row's page or agent menu (pageRows.tsx).
   const openInNewTab = (at: { page: string } | { agent: string }) =>
-    newTab.inNewTab(() => void ("page" in at ? select(at.page) : selectAgent(at.agent)));
+    newTab.inNewTab(() => void ("page" in at ? select(at.page) : selectProject(at.agent)));
   // The sidebar's switch selects the tab of the other mode selected last,
   // with the conversation beside again if it was, showing the one it
   // showed. With no such tab only the sidebar changes: the tabs stay.
@@ -449,10 +449,10 @@ export function WorkspaceView({
   };
 
   // What "[[" links to in the workspace. One object, as the editors read it once per change.
-  const searched = useMemo<SearchWorkspace>(() => ({ path: here, pages: shownPages, agents: shownAgents }), [here, shownPages, shownAgents]);
+  const searched = useMemo<SearchWorkspace>(() => ({ path: here, pages: shownPages, projects: shownProjects }), [here, shownPages, shownProjects]);
   const linkable = useMemo<Linkable>(
-    () => ({ pages: shownPages, agents: shownAgents, onPageCreated: reloadCurrent }),
-    [shownPages, shownAgents, reloadCurrent],
+    () => ({ pages: shownPages, projects: shownProjects, onPageCreated: reloadCurrent }),
+    [shownPages, shownProjects, reloadCurrent],
   );
 
   // A link to a page goes there in the pane it's in (`beside`: it's in the
@@ -460,18 +460,18 @@ export function WorkspaceView({
   // its skills, and tasks are always in the main pane.
   const openLink = async (href: string, beside = false) => {
     let list = shownPages;
-    let target = linkTarget(href, list, shownAgents);
+    let target = linkTarget(href, list, shownProjects);
     // A page made a moment ago ("/page" in the editor, or by an agent) that the list doesn't have yet.
     if (target.kind === "none" && /\/page\.md([?#]|$)/.test(href)) {
       list = await reloadHere();
-      target = linkTarget(href, list, shownAgents);
+      target = linkTarget(href, list, shownProjects);
     }
     log("info", "ui", `Link clicked: ${href} (${target.kind})`);
     if (target.kind === "page") {
       if (workOf(target.id, list)) void select(target.id, null, beside);
       else if (beside) side.open(target.id);
       else openPage(target.id, null, list);
-    } else if (target.kind === "agent") void selectAgent(target.agent, beside);
+    } else if (target.kind === "agent") void selectProject(target.agent, beside);
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 
@@ -546,14 +546,14 @@ export function WorkspaceView({
   };
   // What a task's top and what's under it share; a conversation on one fills the window.
   const onTask = {
-    agents: shownAgents, diskVersion, onOpenChat: openChat, onError: setError,
+    projects: shownProjects, diskVersion, onOpenChat: openChat, onError: setError,
     onNewChat: (start: ChatWith) => void fillChat(false, start),
   };
   // Across the top of the main pane, whatever it holds: back and forward, and its tabs.
   const tabBar = (
     <TabBar
       tabs={tabs}
-      lists={{ workspace: here, pages: shownPages, agents: shownAgents, chats: listedChats, tasks: shownTasks }}
+      lists={{ workspace: here, pages: shownPages, projects: shownProjects, chats: listedChats, tasks: shownTasks }}
       nav={{ sidebarHidden: sidebar.hidden, onSearch: () => setDialog("search"), inboxCount: shownInbox.length, onInbox: () => void openInbox() }}
       work={mode === "work"}
       onNew={openNewTab}
@@ -576,7 +576,7 @@ export function WorkspaceView({
 
   return (
     <WorkspaceContext.Provider value={here}>
-      <PageRowsContext.Provider value={{ actions: pageActions, agentActions: agentMenus, workspace: current, pages: shownPages, agents: shownAgents, folders: shownFolders, openInNewTab, newPageIn: (agent, page) => void newSkill(agent, page) }}>
+      <PageRowsContext.Provider value={{ actions: pageActions, projectActions: projectMenus, workspace: current, pages: shownPages, projects: shownProjects, folders: shownFolders, openInNewTab, newPageIn: (agent, page) => void newSkill(agent, page) }}>
       <div
         inert={adding}
         className={"layout" + (sidebar.hidden ? " sidebar-hidden" : "") + (sideOver ? " side-over" : "")}
@@ -592,12 +592,12 @@ export function WorkspaceView({
           pages={shownPages}
           status={statuses[here] ?? null}
           selected={selectedPage}
-          favorites={favoritePages(current, shownPages, shownAgents)}
-          agents={shownAgents}
-          openAgent={openAgent}
-          onSelectAgent={(id) => void selectAgent(id)}
+          favorites={favoritePages(current, shownPages, shownProjects)}
+          projects={shownProjects}
+          openProject={openProject}
+          onSelectProject={(id) => void selectProject(id)}
           onRunSkill={runSkill}
-          onNewAgent={newAgent}
+          onNewProject={newProject}
           inboxCount={shownInbox.length}
           inboxOpen={main?.kind === "inbox"}
           onOpenInbox={() => void openInbox()}
@@ -638,8 +638,8 @@ export function WorkspaceView({
               <PageTitleBar
                 workspace={current}
                 trail={selectedPage ? trail(shownPages, selectedPage) : []}
-                agent={openSkill?.agent ? shownAgents.find((a) => a.id === openSkill.agent) : undefined}
-                onAgent={(id) => void selectAgent(id)}
+                agent={openSkill?.agent ? shownProjects.find((a) => a.id === openSkill.agent) : undefined}
+                onProject={(id) => void selectProject(id)}
                 draftTitle={draftTitle && draftTitle.id === selectedPage ? draftTitle.title : null}
                 // While the conversation isn't in sight: put away, or under a page in the side pane. A task has its own.
                 ask={sideKind === "chat" || shownTask ? undefined : <AskButton onOpen={showChat} />}
@@ -648,7 +648,7 @@ export function WorkspaceView({
                 onDisplayChange={(key, value) => void changeDisplay(key, value)}
                 // None for a task yet: what's done to a page (favorites, duplicating, moving) isn't for one.
                 menu={shownTask ? undefined : openPageSummary ? <WorkspacePageMenu page={openPageSummary} rename={() => page.current?.rename()} lock={pageLock} />
-                  : openAgentSummary && <WorkspaceAgentMenu agent={openAgentSummary} rename={() => agentPage.current?.rename()} />}
+                  : openProjectSummary && <WorkspaceProjectMenu agent={openProjectSummary} rename={() => projectPage.current?.rename()} />}
               />
             )}
             {notices}
@@ -660,7 +660,7 @@ export function WorkspaceView({
                 <DoneView
                   tasks={shownTasks}
                   rows={activityRows}
-                  agents={shownAgents}
+                  projects={shownProjects}
                   onOpenTask={(task) => void openTask(task)}
                   onOpenChat={openChat}
                   onReopen={reopenWork}
@@ -669,7 +669,7 @@ export function WorkspaceView({
               ) : main?.kind === "inbox" ? (
                 <InboxView
                   items={shownInbox}
-                  agents={shownAgents}
+                  projects={shownProjects}
                   pages={shownPages}
                   device={current.deviceId}
                   open={main.item}
@@ -686,23 +686,23 @@ export function WorkspaceView({
                   rows={activityRows}
                   onOpenTask={(task) => void select(task)}
                 />
-              ) : openAgent ? (
-                <AgentPage
-                  key={openAgent}
-                  ref={agentPage}
-                  id={openAgent}
+              ) : openProject ? (
+                <ProjectPage
+                  key={openProject}
+                  ref={projectPage}
+                  id={openProject}
                   workspace={current}
                   diskVersion={diskVersion}
-                  summary={openAgentSummary}
+                  summary={openProjectSummary}
                   skills={{
                     open: (id) => void select(id),
-                    add: () => void newSkill(openAgent),
-                    run: (skill) => runSkill(openAgent, skill),
+                    add: () => void newSkill(openProject),
+                    run: (skill) => runSkill(openProject, skill),
                     move: (id, move) => void movePage(id, move),
                   }}
-                  onChat={() => chatBeside({ agent: openAgent })}
+                  onChat={() => chatBeside({ agent: openProject })}
                   files={{ open: !!files.shown, toggle: files.toggle }}
-                  onChanged={agentChanged}
+                  onChanged={projectChanged}
                   onOpenLink={openLink}
                   onError={setError}
                   linkable={linkable}
@@ -729,7 +729,7 @@ export function WorkspaceView({
                   {...skillHeading}
                   onDeleted={async () => {
                     // An agent's page: its agent's page shows in its place.
-                    if (openSkill?.agent) void selectAgent(openSkill.agent);
+                    if (openSkill?.agent) void selectProject(openSkill.agent);
                     else setMain(null);
                     await reloadHere();
                   }}
@@ -768,7 +768,7 @@ export function WorkspaceView({
           <FilesPane
             key={files.agent}
             agent={files.agent}
-            name={shownAgents.find((a) => a.id === files.agent)?.name ?? "Project"}
+            name={shownProjects.find((a) => a.id === files.agent)?.name ?? "Project"}
             slide={files.slide}
             width={sidePageWidth.width}
             onResize={sidePageWidth.setWidth}
@@ -797,7 +797,7 @@ export function WorkspaceView({
             onBeforeAsk={flush}
             onOpenLink={(href) => void openLink(href, chatMain)}
             onOpenPage={(id) => openPage(id)}
-            onOpenAgent={(id) => void selectAgent(id, true)}
+            onOpenProject={(id) => void selectProject(id, true)}
             onConnect={() => openSettings("ai")}
             onClose={() => chatPlace.set("off")}
             startWith={chatWith}

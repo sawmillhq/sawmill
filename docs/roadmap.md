@@ -269,10 +269,13 @@ follows in this order, each useful without the next.
       for `agents/<id>/agent.json`, and `project` for the key that named
       one in a skill's page and a table; a workspace made before is
       converted when it's opened (workspace format 7).
-- [ ] **The code's own names follow.** (#536) Types, files and the AI's
-      tools say project where they mean one: the sync crate first (PR
-      #541), then the app's Rust (PR #542), then the window. Nothing a
-      person sees changes.
+- [x] **The code's own names follow.** (#536) Types, files and the AI's
+      tools say project where they mean one: the sync crate (PR #541),
+      the app's Rust (PR #542) and the window (PR #543). Nothing a person
+      sees changes. "Agent" stays for who acts or answers.
+- [ ] **A project's page as a place.** (#536) The window's place for it
+      is still `{ kind: "agent" }`, as saved tabs have it, and the styles'
+      class names still say agent.
 - [ ] **Snooze.** Put a piece of work away until a time; it comes back
       then, or sooner when it needs you.
 - [ ] **Move a chat to a project.** Later, if it's missed.

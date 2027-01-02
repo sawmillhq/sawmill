@@ -7,7 +7,7 @@
 // like a window of its own: switching workspaces switches tabs.
 
 import { useEffect, useRef, useState } from "react";
-import type { AgentSummary, ChatSummary, PageSummary } from "./api.ts";
+import type { ProjectSummary, ChatSummary, PageSummary } from "./api.ts";
 import { type History, NO_HISTORY, type Place, step, visit } from "./history.ts";
 import { type ItemRef, sameItem } from "./inbox.ts";
 import { type Mode, modeOf } from "./modes.ts";
@@ -130,7 +130,7 @@ export function lastTabIn(tabs: Tabs, mode: Mode, exists: (place: Place) => bool
 /** What's in the window's workspace, for `placeExists`; undefined: not listed yet. `inbox`: every item of the Inbox. */
 export interface Open {
   pages: PageSummary[] | undefined;
-  agents: AgentSummary[] | undefined;
+  projects: ProjectSummary[] | undefined;
   chats: ChatSummary[] | undefined;
   inbox: ItemRef[];
 }
@@ -140,14 +140,14 @@ export interface Open {
  * is, until the chats are listed without it; a new tab and the lists
  * always are.
  */
-export function placeExists(place: Place, { pages, agents, chats, inbox }: Open): boolean {
+export function placeExists(place: Place, { pages, projects, chats, inbox }: Open): boolean {
   switch (place.kind) {
     case "chat":
       return !place.chat || !chats || chats.some((c) => c.id === place.chat);
     case "page":
       return !!pages?.some((p) => p.id === place.page);
     case "agent":
-      return !!agents?.some((a) => a.id === place.agent);
+      return !!projects?.some((a) => a.id === place.agent);
     case "inbox":
       return !place.item || inbox.some((item) => sameItem(item, place.item!));
     default:

@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { CircleDashed, MessageSquarePlus } from "lucide-react";
 import type { Reader } from "@sawmill/editor";
 import { type ActivityRow, whoName } from "./activity.ts";
-import type { AgentSummary, TaskSummary } from "./api.ts";
+import type { ProjectSummary, TaskSummary } from "./api.ts";
 import { imageUrl } from "./pageAssets.ts";
 import { PageBody } from "./PageBody.tsx";
 import type { Linkable } from "./pageLinks.tsx";
@@ -18,7 +18,7 @@ interface TaskViewProps {
   task: TaskSummary;
   /** Its conversations on this device, the newest first (`taskChats`). */
   chats: ActivityRow[];
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   /** Goes up when files changed on disk: its text is read again. */
   diskVersion: number;
   linkable: Linkable;
@@ -30,7 +30,7 @@ interface TaskViewProps {
   onLoaded?: () => void;
 }
 
-export function TaskView({ task, chats, agents, diskVersion, linkable, reader, onNewChat, onOpenLink, onError, onLoaded }: TaskViewProps) {
+export function TaskView({ task, chats, projects, diskVersion, linkable, reader, onNewChat, onOpenLink, onError, onLoaded }: TaskViewProps) {
   useEffect(() => onLoaded?.(), [onLoaded]);
   const { workspace } = useWorkspace();
   const text = useTaskNotes(task.id, diskVersion);
@@ -66,7 +66,7 @@ export function TaskView({ task, chats, agents, diskVersion, linkable, reader, o
       ) : (
         <>
           <h2>No conversation here yet</h2>
-          <p>This task has no conversation on this device. Start one with {whoName(agents, who)} to work on it.</p>
+          <p>This task has no conversation on this device. Start one with {whoName(projects, who)} to work on it.</p>
           <button className="button primary" onClick={() => onNewChat({ agent: task.project, task: task.id })}>
             New chat
           </button>

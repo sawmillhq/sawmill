@@ -1,4 +1,4 @@
-// "Skills" on an agent's page (AgentPage.tsx): what the agent can do, each
+// "Skills" on an agent's page (ProjectPage.tsx): what the agent can do, each
 // a page that opens in the page view, with when it starts by itself and
 // "Run" beside it. Skills are an agent's definition, changed now and then,
 // so they are here and not in the sidebar (product-design.md, "The
@@ -7,7 +7,7 @@
 // which also moves it to another agent.
 import { type PointerEvent as ReactPointerEvent, useRef } from "react";
 import { Play, Plus } from "lucide-react";
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { ProjectSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import { type PageMove, planSkillOrder, skillsOf } from "./pageMoves.ts";
 import { inRowControl, RowPageMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
@@ -17,7 +17,7 @@ import { type DropLine, useTreeDrag } from "./treeDrag.tsx";
 /** Where a dragged skill would land: before the one at `index` of the others. */
 type Gap = { index: number };
 
-export function AgentSkills({
+export function ProjectSkills({
   workspace,
   agent,
   pages,
@@ -29,7 +29,7 @@ export function AgentSkills({
   onError,
 }: {
   workspace: WorkspaceInfo;
-  agent: AgentSummary;
+  agent: ProjectSummary;
   /** The workspace's pages: the skills are among them. */
   pages: PageSummary[];
   /** Open a skill's page. */

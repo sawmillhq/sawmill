@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { keepLastAgent, keepLastPage, readLastAgent, readLastPage } from "./windowPlace.ts";
+import { keepLastProject, keepLastPage, readLastProject, readLastPage } from "./windowPlace.ts";
 
 describe("the last open page", () => {
   beforeEach(() => localStorage.clear());
@@ -22,11 +22,11 @@ describe("the last open agent's page", () => {
   beforeEach(() => localStorage.clear());
 
   it("is kept per workspace until a page is opened there", () => {
-    keepLastAgent("/work", "email");
-    keepLastAgent("/home", "coach");
-    expect(readLastAgent("/work")).toBe("email");
-    keepLastAgent("/work", null);
-    expect(readLastAgent("/work")).toBeNull();
-    expect(readLastAgent("/home")).toBe("coach");
+    keepLastProject("/work", "email");
+    keepLastProject("/home", "coach");
+    expect(readLastProject("/work")).toBe("email");
+    keepLastProject("/work", null);
+    expect(readLastProject("/work")).toBeNull();
+    expect(readLastProject("/home")).toBe("coach");
   });
 });

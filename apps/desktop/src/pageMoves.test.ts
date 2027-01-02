@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { PageSummary } from "./api.ts";
-import { agentPlaces, canMoveInto, folderPlaces, libraryPlaces, type MovePlace, moveTo, planMove, planSkillOrder } from "./pageMoves.ts";
+import { projectPlaces, canMoveInto, folderPlaces, libraryPlaces, type MovePlace, moveTo, planMove, planSkillOrder } from "./pageMoves.ts";
 
 const page = (id: string, parent: string | null = null, position: number | null = null): PageSummary => ({
   id,
@@ -88,7 +88,7 @@ const reply = { ...page("reply"), kind: "skill" as const, agent: "email" };
 const tone = { ...page("tone", "reply"), agent: "email" };
 const formal = { ...page("formal", "tone"), agent: "email" };
 const r1 = { ...page("r1", "a"), kind: "row" as const };
-const agentNamed = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
+const projectNamed = (id: string) => ({ id, name: id, description: "", icon: null, schedules: [] });
 const names = (places: MovePlace[]) =>
   places.map((p) => [
     p.kind === "top" ? "top" : p.kind === "folder" ? `folder ${p.folder.id}` : p.kind === "agent" ? `agent ${p.agent.id}` : p.page.id,
@@ -108,7 +108,7 @@ test("Library's places are its top and its pages in tree order, without the agen
 
 test("Work's places are each agent, with its skills and the pages under them", () => {
   const all = [...pages, reply, tone, formal, r1];
-  expect(names(agentPlaces(all, [agentNamed("email"), agentNamed("video")]))).toEqual([
+  expect(names(projectPlaces(all, [projectNamed("email"), projectNamed("video")]))).toEqual([
     ["agent email", 0],
     ["reply", 1],
     ["tone", 2],
@@ -120,14 +120,14 @@ test("Work's places are each agent, with its skills and the pages under them", (
 test("a page that is an agent's already can go to another agent, or under another page of one", () => {
   const cut = { ...page("cut"), kind: "skill" as const, agent: "video" };
   const all = [...pages, reply, tone, formal, cut];
-  const agents = [agentNamed("email"), agentNamed("video")];
+  const projects = [projectNamed("email"), projectNamed("video")];
   // A skill: not to its own agent, itself or a page inside it.
-  expect(names(agentPlaces(all, agents, reply))).toEqual([
+  expect(names(projectPlaces(all, projects, reply))).toEqual([
     ["agent video", 0],
     ["cut", 1],
   ]);
   // A page under a skill: to its own agent to become a skill, but not where it is or inside itself.
-  expect(names(agentPlaces(all, agents, tone))).toEqual([
+  expect(names(projectPlaces(all, projects, tone))).toEqual([
     ["agent email", 0],
     ["agent video", 0],
     ["cut", 1],
@@ -135,7 +135,7 @@ test("a page that is an agent's already can go to another agent, or under anothe
 });
 
 test("a move to a place makes a skill, a page under one, or a page of Library", () => {
-  expect(moveTo("b", { kind: "agent", agent: agentNamed("email"), depth: 0 })).toEqual({ parent: null, agent: "email", positions: { b: null } });
+  expect(moveTo("b", { kind: "agent", agent: projectNamed("email"), depth: 0 })).toEqual({ parent: null, agent: "email", positions: { b: null } });
   // Under a skill or a page under one: it belongs to the agent through it.
   expect(moveTo("b", { kind: "page", page: tone, depth: 2 })).toEqual({ parent: "tone", positions: { b: null } });
   // Into Library: a skill or a page under one stops being the agent's.

@@ -9,14 +9,14 @@ import { useMemo, useState } from "react";
 import { type ActivityRow, doneAt, whoName } from "./activity.ts";
 import { StateSign, WhoIcon } from "./Activity.tsx";
 import { type WorkEntry, allWork, workTitle } from "./allWork.ts";
-import type { AgentSummary, TaskSummary } from "./api.ts";
+import type { ProjectSummary, TaskSummary } from "./api.ts";
 import { chatWhen } from "./chat.ts";
 import { useKeptPlace } from "./pageScroll.ts";
 
 export function DoneView({
   tasks,
   rows,
-  agents,
+  projects,
   onOpenTask,
   onOpenChat,
   onReopen,
@@ -25,7 +25,7 @@ export function DoneView({
   tasks: TaskSummary[];
   /** The workspace's tasks and conversations as rows (activity.ts). */
   rows: ActivityRow[];
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   onOpenTask: (task: TaskSummary) => void;
   onOpenChat: (chat: ActivityRow) => void;
   /** Back to its agent: a conversation of no task, or a task someone marked done. */
@@ -51,11 +51,11 @@ export function DoneView({
   /** Who it's with, what state its sign shows, and its line. */
   const about = ({ task, chat, row }: WorkEntry) => {
     if (chat) {
-      const line = [whoName(agents, chat), task ? chatWhen(chat.answered ?? chat.asked) : `Done ${chatWhen(chat.done ?? chat.asked)}`];
+      const line = [whoName(projects, chat), task ? chatWhen(chat.answered ?? chat.asked) : `Done ${chatWhen(chat.done ?? chat.asked)}`];
       return { who: chat, state: chat.state, line: line.join(" · ") };
     }
     const who = { agent: task!.project };
-    return { who, state: row?.state ?? null, line: `${whoName(agents, who)} · Done ${chatWhen(doneAt(task!) * 1000)}` };
+    return { who, state: row?.state ?? null, line: `${whoName(projects, who)} · Done ${chatWhen(doneAt(task!) * 1000)}` };
   };
 
   return (
@@ -94,7 +94,7 @@ export function DoneView({
             <li key={entry.key} className="chat-list-item">
               <button className="chat-list-open" onClick={() => (chat ? onOpenChat(chat) : onOpenTask(task!))}>
                 <span className="chat-list-icon" aria-hidden>
-                  <WhoIcon agents={agents} who={who} size={16} />
+                  <WhoIcon projects={projects} who={who} size={16} />
                 </span>
                 <span className="chat-list-text">
                   <span className={"chat-list-title" + (state === "finished" ? " activity-new-answer" : "")}>{title}</span>
@@ -107,7 +107,7 @@ export function DoneView({
               {reopens && (
                 <button
                   className="icon-button"
-                  title={`Reopen: back with ${whoName(agents, who)}`}
+                  title={`Reopen: back with ${whoName(projects, who)}`}
                   aria-label={`Reopen “${title}”`}
                   onClick={() => onReopen(entry)}
                 >

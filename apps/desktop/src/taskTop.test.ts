@@ -6,7 +6,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AgentSummary, TaskSummary } from "./api.ts";
+import type { ProjectSummary, TaskSummary } from "./api.ts";
 import type { ActivityRow } from "./activity.ts";
 import { TaskTop, type TaskTopProps } from "./TaskTop.tsx";
 import { TaskView } from "./TaskView.tsx";
@@ -26,7 +26,7 @@ const TASK: TaskSummary = {
     { id: "edit", title: "Edit", done: null },
   ],
 };
-const agents = [{ id: "video", name: "Video", icon: null }] as AgentSummary[];
+const projects = [{ id: "video", name: "Video", icon: null }] as ProjectSummary[];
 
 let root: Root;
 let host: HTMLElement;
@@ -55,13 +55,13 @@ afterEach(() => {
 /** The task's top and, as without a conversation, its own view under it. */
 const show = (more: Partial<TaskTopProps> = {}) =>
   act(async () => {
-    const props = { task: TASK, own: true, row: undefined, chats: [], chat: null, items: [], agents, diskVersion: 0, ...on, ...more };
+    const props = { task: TASK, own: true, row: undefined, chats: [], chat: null, items: [], projects, diskVersion: 0, ...on, ...more };
     root.render(
       createElement(
         WorkspaceContext.Provider,
         { value: "/w" },
         createElement(TaskTop, props),
-        createElement(TaskView, { ...props, linkable: { pages: [], agents: [], onPageCreated: () => {} }, reader: {} as never, onOpenLink: () => {} }),
+        createElement(TaskView, { ...props, linkable: { pages: [], projects: [], onPageCreated: () => {} }, reader: {} as never, onOpenLink: () => {} }),
       ),
     );
   });

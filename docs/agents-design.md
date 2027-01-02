@@ -676,7 +676,7 @@ is being typed. Another agent's page opens on the first tab again.
 
 Built on 2027-01-01 (#526). A skill is set up once and seldom changed
 after, so the skills left the sidebar, which is for the work, and are a
-list on their agent's page (`src/AgentSkills.tsx`):
+list on their agent's page (`src/ProjectSkills.tsx`):
 
 - **A row per skill,** with its title, which opens its page, the line on
   when it starts by itself, "…" for its menu and "Run". "New skill" is

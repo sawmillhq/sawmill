@@ -1,7 +1,7 @@
 // An agent's page, opened from the sidebar or the chat's picker: who it
 // is, with a button to talk to it, over two tabs. "Skills and notes" says
 // how it works: what it can do (its skills, each with its schedule,
-// AgentSkills.tsx) and what people told it about its work (its notes,
+// ProjectSkills.tsx) and what people told it about its work (its notes,
 // edited right here as a page is). "Settings" has the rest: what it may
 // use on this device besides the pages
 // (DeviceSettings.tsx) and the credentials its scripts need
@@ -12,8 +12,8 @@
 import { type KeyboardEvent, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { FolderTree, MessageSquare } from "lucide-react";
 import type { PageEditor } from "@sawmill/editor";
-import { type AgentDetails, type AgentSummary, type DeviceAccess, type PageSummary, type WorkspaceInfo, failed } from "./api.ts";
-import { AgentSkills } from "./AgentSkills.tsx";
+import { type ProjectDetails, type ProjectSummary, type DeviceAccess, type PageSummary, type WorkspaceInfo, failed } from "./api.ts";
+import { ProjectSkills } from "./ProjectSkills.tsx";
 import { Backlinks } from "./Backlinks.tsx";
 import { log } from "./devlog.ts";
 import { PageBody } from "./PageBody.tsx";
@@ -23,7 +23,7 @@ import { PageSaver } from "./pageSaver.ts";
 import { developerMode } from "./preferences.ts";
 import { SecretSettings } from "./SecretSettings.tsx";
 import { DeviceSettings } from "./DeviceSettings.tsx";
-import { AgentIcon, IconControl } from "./IconPicker.tsx";
+import { ProjectIcon, IconControl } from "./IconPicker.tsx";
 import { useKeptPlace } from "./pageScroll.ts";
 import { useWorkspace } from "./workspace.ts";
 import { Waiting } from "./Waiting.tsx";
@@ -36,19 +36,19 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 /** What the title bar's menu does to the open agent's page. */
-export interface AgentPageHandle {
+export interface ProjectPageHandle {
   /** Put the keyboard in its name, all of it selected. */
   rename(): void;
 }
 
-interface AgentPageProps {
+interface ProjectPageProps {
   id: string;
   /** The workspace it lives in. */
   workspace: WorkspaceInfo;
   /** Goes up when files change on disk: the agent may have changed itself. */
   diskVersion: number;
   /** It as the workspace lists it, with its schedules; undefined until it's listed. */
-  summary: AgentSummary | undefined;
+  summary: ProjectSummary | undefined;
   /** Its skills: open one's page, make one, start one, and put one where it was dragged. */
   skills: { open: (skill: string) => void; add: () => void; run: (skill: PageSummary) => void; move: (skill: string, move: PageMove) => void };
   /** Start a new chat with it. */
@@ -63,7 +63,7 @@ interface AgentPageProps {
   linkable: Linkable;
 }
 
-export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat, files, onChanged, onOpenLink, onError, linkable, ref }: AgentPageProps & { ref?: Ref<AgentPageHandle> }) {
+export function ProjectPage({ id, workspace, diskVersion, summary, skills, onChat, files, onChanged, onOpenLink, onError, linkable, ref }: ProjectPageProps & { ref?: Ref<ProjectPageHandle> }) {
   const nameField = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({
     rename: () => {
@@ -71,11 +71,11 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
       nameField.current?.select();
     },
   }));
-  const agents = useWorkspace().agents;
-  const [agent, setAgent] = useState<AgentDetails | null>(null);
+  const projects = useWorkspace().projects;
+  const [agent, setAgent] = useState<ProjectDetails | null>(null);
   useEffect(() => {
-    agents.read(id).then(setAgent, (e) => onError(failed("read the project", e)));
-  }, [agents, id, diskVersion, onError]);
+    projects.read(id).then(setAgent, (e) => onError(failed("read the project", e)));
+  }, [projects, id, diskVersion, onError]);
   // The notes as first read: the editor loads them once, and takes later versions as they come.
   const [initialNotes, setInitialNotes] = useState<string | null>(null);
   useEffect(() => {
@@ -83,8 +83,8 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
   }, [agent]);
   const [gone, setGone] = useState(false);
   // Stable, as the settings read again when they change.
-  const loadDevice = useCallback(() => agents.device(id), [agents, id]);
-  const saveDevice = useCallback((access: DeviceAccess) => agents.setDevice(id, access), [agents, id]);
+  const loadDevice = useCallback(() => projects.device(id), [projects, id]);
+  const saveDevice = useCallback((access: DeviceAccess) => projects.setDevice(id, access), [projects, id]);
   const developer = developerMode.use() === "on";
   // The tab shown, of the agent it was chosen for: another agent's page opens on the first.
   const [chosen, setChosen] = useState<{ agent: string; tab: Tab }>({ agent: id, tab: "work" });
@@ -103,7 +103,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
     const before = agent;
     setAgent({ ...agent, [field]: value });
     try {
-      await agents.set(id, field, value);
+      await projects.set(id, field, value);
       onChanged();
     } catch (e) {
       setAgent(before);
@@ -115,9 +115,9 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
     <article className="page agent-page">
       <IconControl
         hasIcon={!!agent.icon}
-        picture={<AgentIcon icon={agent.icon} agent={id} workspace={workspace.path} size={56} />}
+        picture={<ProjectIcon icon={agent.icon} agent={id} workspace={workspace.path} size={56} />}
         onChange={(icon) => change("icon", icon)}
-        onSaveImage={(file) => agents.addAsset(id, file)}
+        onSaveImage={(file) => projects.addAsset(id, file)}
       />
       <header className="page-header">
         <TextField inputRef={nameField} className="page-title" label="Name" value={agent.name} onSave={(name) => void change("name", name)} />
@@ -161,7 +161,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
       {/* Both stay: the notes keep what's typed, and the settings what they read, while the other shows. */}
       <div className="agent-tab-panel" id="agent-panel-work" role="tabpanel" aria-labelledby="agent-tab-work" hidden={tab !== "work"}>
         {summary && (
-          <AgentSkills
+          <ProjectSkills
             workspace={workspace}
             agent={summary}
             pages={linkable.pages}
@@ -230,14 +230,14 @@ function NotesEditor({
   onError: (message: string) => void;
   linkable: Linkable;
 }) {
-  const agents = useWorkspace().agents;
+  const projects = useWorkspace().projects;
   const changed = useRef(false);
   const [saver] = useState(
     () =>
       new PageSaver({
         base: initial,
         write: async (base, body) => {
-          const result = await agents.writeNotes(agent, base, body);
+          const result = await projects.writeNotes(agent, base, body);
           if (result.status !== "gone") changed.current = true;
           return result;
         },

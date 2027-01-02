@@ -4,7 +4,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { type Backlink, errorText } from "./api.ts";
 import { log } from "./devlog.ts";
-import { AgentIcon } from "./IconPicker.tsx";
+import { ProjectIcon } from "./IconPicker.tsx";
 import { type LinkedText, hrefTo } from "./links.ts";
 import type { Linkable } from "./pageLinks.tsx";
 import { PageSection } from "./PageSection.tsx";
@@ -51,12 +51,12 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
       const page = linkable.pages.find((p) => p.id === from.page);
       if (!page) return [];
       const kind = page.kind === "skill" ? "skill" : "page";
-      const detail = linkable.agents.find((a) => a.id === page.agent)?.name;
+      const detail = linkable.projects.find((a) => a.id === page.agent)?.name;
       return [{ ...link, kind, title: page.title || "Untitled", untitled: !page.title, detail, icon: <PageSummaryIcon page={page} size={15} /> }];
     }
-    const agent = linkable.agents.find((a) => a.id === from.agent);
+    const agent = linkable.projects.find((a) => a.id === from.agent);
     if (!agent) return [];
-    const icon = <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={15} />;
+    const icon = <ProjectIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={15} />;
     return [{ ...link, kind: "agent", title: agent.name || "Untitled project", untitled: !agent.name, detail: "Notes", icon }];
   });
   if (shown.length === 0) return null;

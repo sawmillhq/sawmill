@@ -1,7 +1,7 @@
 // All of the workspace's work, apart from how it looks: its tasks and its
 // conversations of none, each saying whether it's done, and what a search
 // in them finds. Work's sidebar lists what isn't done under its agent
-// (agentWork.ts), and "Done" the rest (DoneView.tsx). A task's conversation
+// (projectWork.ts), and "Done" the rest (DoneView.tsx). A task's conversation
 // is found too, under its task's name, so nobody has to know which of the
 // two they're looking for (tasks-design.md, "Work is listed by agent").
 import { type ActivityRow, doneAt, taskDone } from "./activity.ts";

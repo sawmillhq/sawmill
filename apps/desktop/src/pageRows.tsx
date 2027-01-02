@@ -1,4 +1,4 @@
-// The page and agent menus (PageMenu.tsx, AgentMenu.tsx) as the window
+// The page and agent menus (PageMenu.tsx, ProjectMenu.tsx) as the window
 // shows them: in the title bar, and on the rows of a list (Library's tree,
 // the agents, a skill on its agent's page, Favorites), where "…" at the row's end or a
 // right-click anywhere on it opens one, with "Open in new tab" first, and
@@ -6,8 +6,8 @@
 // one menu at a time. The window says, through `PageRowsContext`, what the
 // menu acts on.
 import { type ComponentProps, createContext, type MouseEvent, useContext, useState } from "react";
-import { AgentMenu } from "./AgentMenu.tsx";
-import type { AgentSummary, FolderInfo, PageSummary, WorkspaceInfo } from "./api.ts";
+import { ProjectMenu } from "./ProjectMenu.tsx";
+import type { ProjectSummary, FolderInfo, PageSummary, WorkspaceInfo } from "./api.ts";
 import { PageMenu } from "./PageMenu.tsx";
 import type { PageMove } from "./pageMoves.ts";
 import type { Point } from "./Popover.tsx";
@@ -23,7 +23,7 @@ export interface PageActions {
 }
 
 /** What the agent menus do, to agent `id` of the workspace. */
-export interface AgentActions {
+export interface ProjectActions {
   rename: (id: string, name: string) => void;
   chat: (id: string) => void;
   newSkill: (id: string) => void;
@@ -32,11 +32,11 @@ export interface AgentActions {
 
 export interface PageRows {
   actions: PageActions;
-  agentActions: AgentActions;
+  projectActions: ProjectActions;
   /** The workspace the window shows, and its pages, agents and folders of pages. */
   workspace: WorkspaceInfo;
   pages: PageSummary[];
-  agents: AgentSummary[];
+  projects: ProjectSummary[];
   folders: FolderInfo[];
   /** A row's page or agent, opened in a new tab (tabs.ts). */
   openInNewTab: (open: { page: string } | { agent: string }) => void;
@@ -97,7 +97,7 @@ export function WorkspacePageMenu({
     <PageMenu
       page={page}
       pages={shared.pages}
-      agents={shared.agents}
+      projects={shared.projects}
       folders={shared.folders}
       workspace={workspace}
       favorite={workspace.favorites.includes(page.id)}
@@ -134,20 +134,20 @@ export function RowPageMenu({ rows, rowKey, page }: { rows: RowMenus; rowKey: st
 }
 
 /** Agent `agent`'s menu, acting through `PageRowsContext`. `rename` is where its name is edited. */
-export function WorkspaceAgentMenu({
+export function WorkspaceProjectMenu({
   agent,
   rename,
   inNewTab = false,
   ...rest
-}: { agent: AgentSummary; rename: () => void; inNewTab?: boolean } & Pick<
-  ComponentProps<typeof AgentMenu>,
+}: { agent: ProjectSummary; rename: () => void; inNewTab?: boolean } & Pick<
+  ComponentProps<typeof ProjectMenu>,
   "open" | "onOpenChange" | "at" | "triggerClass"
 >) {
   const shared = useContext(PageRowsContext);
   if (!shared) return null;
-  const { agentActions: actions } = shared;
+  const { projectActions: actions } = shared;
   return (
-    <AgentMenu
+    <ProjectMenu
       agent={agent}
       actions={{
         rename,
@@ -162,10 +162,10 @@ export function WorkspaceAgentMenu({
 }
 
 /** The "…" at the end of an agent's row, with its menu. */
-export function RowAgentMenu({ rows, rowKey, agent }: { rows: RowMenus; rowKey: string; agent: AgentSummary }) {
+export function RowProjectMenu({ rows, rowKey, agent }: { rows: RowMenus; rowKey: string; agent: ProjectSummary }) {
   const open = rows.menu?.key === rowKey;
   return (
-    <WorkspaceAgentMenu
+    <WorkspaceProjectMenu
       agent={agent}
       rename={() => rows.setRenaming(rowKey)}
       inNewTab
@@ -180,7 +180,7 @@ export function RowAgentMenu({ rows, rowKey, agent }: { rows: RowMenus; rowKey: 
 /** A row's title as a field, while it's renamed: a page's, or with `agent` an agent's name. */
 export function RowTitleInput({ rows, page, agent }: { rows: RowMenus } & (
   | { page: PageSummary; agent?: undefined }
-  | { agent: AgentSummary; page?: undefined }
+  | { agent: ProjectSummary; page?: undefined }
 )) {
   const shared = useContext(PageRowsContext);
   return (
@@ -192,7 +192,7 @@ export function RowTitleInput({ rows, page, agent }: { rows: RowMenus } & (
         rows.setRenaming(null);
         if (name === null || !shared) return;
         if (page) shared.actions.rename(page.id, name);
-        else shared.agentActions.rename(agent.id, name);
+        else shared.projectActions.rename(agent.id, name);
       }}
     />
   );

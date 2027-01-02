@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import type { AgentFileEntry } from "./agentApi.ts";
-import { foldersOf, openableFolders, visibleEntries } from "./agentFiles.ts";
+import type { ProjectFileEntry } from "./projectApi.ts";
+import { foldersOf, openableFolders, visibleEntries } from "./projectFiles.ts";
 
-const folder = (path: string, runtime = false): AgentFileEntry => ({ path, folder: true, runtime, size: 0 });
-const file = (path: string): AgentFileEntry => ({ path, folder: false, runtime: false, size: 1 });
+const folder = (path: string, runtime = false): ProjectFileEntry => ({ path, folder: true, runtime, size: 0 });
+const file = (path: string): ProjectFileEntry => ({ path, folder: false, runtime: false, size: 1 });
 const ENTRIES = [
   folder("scripts"),
   folder("scripts/fetch"),
@@ -14,7 +14,7 @@ const ENTRIES = [
   file("views/board.html"),
   file("agent.json"),
 ];
-const paths = (entries: AgentFileEntry[]) => entries.map((e) => e.path);
+const paths = (entries: ProjectFileEntry[]) => entries.map((e) => e.path);
 
 test("shows what's in the open folders only", () => {
   expect(paths(visibleEntries(ENTRIES, new Set(), ""))).toEqual(["scripts", "views", "agent.json"]);

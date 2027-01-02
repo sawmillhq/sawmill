@@ -4,13 +4,13 @@ import type { ChatAsking, ChatProgress, ChatReply, ChatSaid, ChatStep, ChatSumma
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { LinkedText } from "./links.ts";
-import { agentApi, inboxApi } from "./agentApi.ts";
+import { projectApi, inboxApi } from "./projectApi.ts";
 import { taskApi } from "./taskApi.ts";
 import { type AiChoice, type AiChoosable, askApi } from "./aiApi.ts";
 import { type CellValue, type Column, type ColumnChange, type ColumnType, type Related, databaseApi } from "./databaseApi.ts";
 
 // The workspace's databases, agents, Inbox and AI have files of their own; their types come from here too.
-export type * from "./agentApi.ts";
+export type * from "./projectApi.ts";
 export type * from "./taskApi.ts";
 export type * from "./aiApi.ts";
 export type * from "./databaseApi.ts";
@@ -696,7 +696,7 @@ function makeWorkspaceApi(workspace: string) {
     ...api,
     db: databaseApi(call),
     chat: chatApi,
-    agents: agentApi(call, addAsset),
+    projects: projectApi(call, addAsset),
     inbox: inboxApi(call),
     tasks: taskApi(call),
     ai: askApi(call),

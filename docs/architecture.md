@@ -124,7 +124,7 @@ classDiagram
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
 | Chat | `.docsync/chats/`, device only; one of no task says when it was marked done | `chat.rs`, `chat/done.rs`, `chat.ts` |
-| Work, as the sidebar lists it | worked out from the tasks, the chats and the answers being written: a row for each task and each chat of none, under its agent, or under "Done" | `activity.ts`, `allWork.ts`, `agentWork.ts` |
+| Work, as the sidebar lists it | worked out from the tasks, the chats and the answers being written: a row for each task and each chat of none, under its agent, or under "Done" | `activity.ts`, `allWork.ts`, `projectWork.ts` |
 | AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
 
 The file format, its version and the merge rules are in
@@ -187,7 +187,7 @@ flowchart LR
   `WindowDialogs.tsx` the dialogs over the workspace (search, Settings,
   the Trash, …);
   `api.ts` wraps every command and event (the databases', agents' and
-  AI's in `databaseApi.ts`, `agentApi.ts` and `aiApi.ts` beside it), and
+  AI's in `databaseApi.ts`, `projectApi.ts` and `aiApi.ts` beside it), and
   `workspaceApi(path)` / `useWorkspace()` scope them to one workspace. Logic sits in plain `.ts` files
   beside the components and is unit-tested with Vitest.
 - **The editor** (`packages/editor`): Milkdown/ProseMirror, set up so a

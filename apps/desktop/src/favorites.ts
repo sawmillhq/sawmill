@@ -3,7 +3,7 @@
 // other devices show the same ones. The workspace's info lists them.
 // An agent's skills, and the pages under them, are Work's: they show there,
 // the rest in Library.
-import type { AgentSummary, PageSummary, WorkspaceInfo } from "./api.ts";
+import type { ProjectSummary, PageSummary, WorkspaceInfo } from "./api.ts";
 import type { Mode } from "./modes.ts";
 
 export interface Favorite {
@@ -19,13 +19,13 @@ export interface Favorite {
  * order they were added. One whose page is gone stays kept, in case the
  * page comes back.
  */
-export function favoritePages(workspace: WorkspaceInfo, pages: PageSummary[], agents: AgentSummary[] = []): Favorite[] {
+export function favoritePages(workspace: WorkspaceInfo, pages: PageSummary[], projects: ProjectSummary[] = []): Favorite[] {
   return workspace.favorites.flatMap((id) => {
     const page = pages.find((p) => p.id === id);
     // A task is Work's, under its agent: not one of Library's favorites, even one made so before.
     if (!page || page.kind === "task") return [];
     const hasPages = pages.some((p) => p.parent === id && p.kind !== "row");
-    const agent = page.agent ? agents.find((a) => a.id === page.agent)?.name : undefined;
+    const agent = page.agent ? projects.find((a) => a.id === page.agent)?.name : undefined;
     return [{ page, hasPages, agent }];
   });
 }
