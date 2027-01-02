@@ -61,7 +61,7 @@ pub struct OnDevice {
     pub access: Access,
     pub home: PathBuf,
     pub scripts: Option<PathBuf>,
-    /// An agent's secrets on this device, by the variable its scripts
+    /// A project's secrets on this device, by the variable its scripts
     /// read each from (`projects::secrets`). They go into the
     /// environment of its commands, so only when it may use commands.
     pub secrets: Vec<(String, Secret)>,

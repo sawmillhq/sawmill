@@ -513,7 +513,7 @@ impl SyncEngine {
     }
 
     /// Stage every change, but what stays on this device: the runtime and
-    /// the files held back in agents' scripts ([`crate::scripts`]). The
+    /// the files held back in projects' scripts ([`crate::scripts`]). The
     /// rules go in `.git/info/exclude`, which never syncs, so `git add`
     /// doesn't even read them; one held back that was committed before
     /// keeps the version committed.
@@ -611,19 +611,23 @@ impl SyncEngine {
         })
     }
 
-    /// Write an agent's notes, edited from `base`, as
+    /// Write a project's notes, edited from `base`, as
     /// [`SyncEngine::write_page_body`] writes a page's body.
-    /// [`PageWrite::PageGone`] when the agent is.
-    pub fn write_project_notes(&self, agent: &str, base: &str, body: &str) -> Result<PageWrite> {
+    /// [`PageWrite::PageGone`] when the project is.
+    pub fn write_project_notes(&self, project: &str, base: &str, body: &str) -> Result<PageWrite> {
         let _lock = self.lock()?;
         let workspace = Workspace::new(&self.root);
-        if !workspace.list_projects()?.iter().any(|id| id == agent) {
+        if !workspace.list_projects()?.iter().any(|id| id == project) {
             return Ok(PageWrite::PageGone);
         }
-        let on_disk = workspace.read_notes(agent)?;
-        self.write_merged(&format!("notes of agent {agent}"), &on_disk, base, body, |text| {
-            workspace.write_notes_as_is(agent, text)
-        })
+        let on_disk = workspace.read_notes(project)?;
+        self.write_merged(
+            &format!("notes of project {project}"),
+            &on_disk,
+            base,
+            body,
+            |text| workspace.write_notes_as_is(project, text),
+        )
     }
 
     /// Write `body`, edited from `base`, where `on_disk` is now: as it is
@@ -722,13 +726,13 @@ impl SyncEngine {
         Workspace::new(&self.root).add_workspace_asset(name, bytes)
     }
 
-    /// Save an uploaded file in agent `id`'s `assets/` (its icon); see
+    /// Save an uploaded file in project `id`'s `assets/` (its icon); see
     /// [`Workspace::add_project_asset`].
     pub fn add_project_asset(&self, id: &str, name: &str, bytes: &[u8]) -> Result<String> {
         let _lock = self.lock()?;
         let workspace = Workspace::new(&self.root);
-        if !workspace.list_projects()?.iter().any(|agent| agent == id) {
-            return Err(Error::InvalidState(format!("agent {id} doesn't exist")));
+        if !workspace.list_projects()?.iter().any(|project| project == id) {
+            return Err(Error::InvalidState(format!("project {id} doesn't exist")));
         }
         workspace.add_project_asset(id, name, bytes)
     }

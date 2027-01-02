@@ -6,8 +6,8 @@
 //! (`steps.rs`). The window shows one at a time and lists the earlier ones.
 //! A chat is with Sawyer or with one of the workspace's agents
 //! (`projects.rs`), and several can be answering at once. A chat with an
-//! agent can also change the agent, and one that starts as "New agent"
-//! makes an agent and is with it from then on.
+//! agent can also change its project, and one that starts as "New project"
+//! makes a project and is with its agent from then on.
 //! The provider keeps each conversation itself, so a question continues
 //! its chat's, also after a restart. What the AI changes goes straight into
 //! the pages, through the app's MCP server, like an edit from another
@@ -356,7 +356,7 @@ fn record_for(root: &Path, asked: u64) -> PathBuf {
 /// with `agent` (`None`: Sawyer), and keep what came of it. A chat
 /// stays with the agent it started with; one that's gone from the
 /// workspace isn't asked. `sawyer` is what Sawyer may use on this device,
-/// for a chat with Sawyer or one making an agent; an agent's is beside it
+/// for a chat with Sawyer or one making a project; an agent's is beside it
 /// in the workspace.
 /// `task`: the task a new chat works on; one that has started
 /// keeps its own, or the one its first report made.
@@ -401,7 +401,7 @@ pub(crate) fn ask(
     {
         crate::devlog::warn("ai", format!("Couldn't open the chat again: {e}"));
     }
-    // Making an agent is Sawyer's work, with what Sawyer may use.
+    // Making a project is Sawyer's work, with what Sawyer may use.
     let device = match agent.as_deref() {
         None | Some(NEW_PROJECT) => sawyer,
         Some(agent) => Some(projects::device::on_device(&ws, agent).map_err(text)?),
@@ -483,7 +483,7 @@ pub(crate) fn ask(
         task: on.clone(),
     };
     let mut conversation = None;
-    // The agent this chat made, if it made one.
+    // The project this chat made, if it made one.
     let mut made = None;
     // The Inbox items it reported.
     let mut reported = Vec::new();
@@ -654,7 +654,7 @@ fn task_id<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, 
     })
 }
 
-/// The id of what a tool made: the new agent, from what `create_project`
+/// The id of what a tool made: the new project, from what `create_project`
 /// answered, or the item `report` made or updated.
 fn result_id(result: &str) -> Option<String> {
     let result: serde_json::Value = serde_json::from_str(result).ok()?;

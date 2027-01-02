@@ -1,7 +1,7 @@
 //! Saying a conversation of no task is done, and opening it again
 //! (`docs/tasks-design.md`, "Done"): the person does from the window, and
 //! its agent with `finish` (`chat.rs`). Done, it's listed under "Done" in
-//! Work's sidebar, not with its agent. A task's conversation has no done of
+//! Work's sidebar, not in its project. A task's conversation has no done of
 //! its own: the task says when it is. A conversation done longer ago than
 //! the workspace's Keep time is cleared, as the rest of what's finished is
 //! (`docsync::keep`), and so is one left behind by a task that's gone.
@@ -35,7 +35,7 @@ pub(crate) fn set(root: &Path, id: &str, done: bool) -> CmdResult<()> {
 /// ago than its Keep time, at `now` (seconds since the Unix epoch): how
 /// many. One that was done, since then. One whose task is gone, since its
 /// last answer: the task was cleared as finished, or deleted, and without
-/// this its conversations would be back under their agent as chats of no
+/// this its conversations would be back in their project as chats of no
 /// task. They're gone, not in the Trash, as the other finished work that's
 /// cleared. One asked in again isn't done any more, so none of those is at
 /// work.

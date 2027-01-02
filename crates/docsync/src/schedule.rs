@@ -160,7 +160,7 @@ impl Workspace {
             .unwrap_or_default())
     }
 
-    /// Give `skill` of `agent` its schedule, in place of the one it had, or
+    /// Give `skill` of `project` its schedule, in place of the one it had, or
     /// none with `None`. Other skills' entries stay as they are.
     pub fn set_schedule(&self, project: &str, skill: &str, schedule: Option<&Schedule>) -> Result<()> {
         if !self.project_exists(project) {

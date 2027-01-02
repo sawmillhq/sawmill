@@ -1,5 +1,5 @@
 //! Tasks: work with an end (`docs/tasks-design.md`). A task is a page whose
-//! meta.json has a `task` field, as a skill's has `agent` and a row's has
+//! meta.json has a `task` field, as a skill's has `project` and a row's has
 //! `row`:
 //!
 //! ```text
