@@ -255,7 +255,7 @@ mod tests {
         let row = ws.add_row(&db, Default::default()).unwrap();
         let agent = ws.create_agent("Mail", "").unwrap();
         let skill = ws.create_skill(&agent, "Reply", "").unwrap();
-        let task = ws.create_task("Send it", None, &[], 0).unwrap().id;
+        let task = ws.create_task("Send it", None, None, &[], 0).unwrap().id;
 
         assert_eq!(ws.give_pages_a_folder().unwrap(), 2);
         let folders = ws.list_folders().unwrap();

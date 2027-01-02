@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{
     OLD_PAGE_NAME, PAGE_NAME, ROW_FIELD, TITLE_COLUMN, Workspace, list_ids, object_field, row_database,
@@ -12,8 +12,95 @@ use crate::Result;
 use crate::database::{Column, ColumnType};
 use crate::error::IoContext;
 use crate::layout::{LEGACY_DATABASE_ROWS, PAGE_BODY, PAGE_META};
+use crate::skills::PAGE_AGENT;
+use crate::tasks::{By, PAGE_TASK, Said, item_fields};
 
 impl Workspace {
+    /// Turn every task's steps into a checklist, and say which project it's
+    /// in (`crate::tasks`, workspace format 6). Returns how many tasks
+    /// changed. Safe to run again, and on two devices at once: an item
+    /// keeps its step's id, so both write the same.
+    ///
+    /// - A step becomes an item, ticked if it was done. Who did it, the
+    ///   skill it started, what came of it and that it was skipped aren't
+    ///   kept: an item only says whether a part is completed.
+    /// - A task with one step gets no item: the step was the task.
+    /// - A task whose steps were all done or skipped was done by that, and
+    ///   now says so, since ticks no longer do.
+    /// - Its project is the first of its steps' agents, or else who made
+    ///   it: an agent, or the agent of the skill whose schedule did.
+    pub fn turn_steps_into_checklists(&self) -> Result<usize> {
+        let mut changed = 0;
+        for id in self.list_pages()? {
+            let Ok(meta) = self.read_page_meta(&id) else {
+                continue;
+            };
+            let Some(steps) = meta[PAGE_TASK]["steps"].as_object() else {
+                continue;
+            };
+            let mut steps: Vec<(&String, &Value)> = steps.iter().collect();
+            let position = |step: &Value| step["position"].as_f64().unwrap_or(0.0);
+            steps.sort_by(|a, b| position(a.1).total_cmp(&position(b.1)).then_with(|| a.0.cmp(b.0)));
+
+            let by = By::from_json(&meta[PAGE_TASK]["by"]);
+            let project = steps
+                .iter()
+                .find_map(|(_, step)| step["agent"].as_str().map(String::from))
+                .or_else(|| match &by {
+                    Some(By::Agent(agent)) => Some(agent.clone()),
+                    Some(By::Schedule(skill)) => self
+                        .read_page_meta(skill)
+                        .ok()
+                        .and_then(|skill| skill[PAGE_AGENT].as_str().map(String::from)),
+                    _ => None,
+                });
+            // The last that was said of a step, if every one is closed.
+            let closed: Option<Vec<Said>> = steps
+                .iter()
+                .map(|(_, step)| {
+                    let said = |key: &str| {
+                        Some(Said {
+                            at: step[key]["at"].as_i64()?,
+                            by: By::from_json(&step[key]["by"]),
+                        })
+                    };
+                    said("done").or_else(|| said("skipped"))
+                })
+                .collect();
+            let done = closed.and_then(|said| said.into_iter().max_by_key(|said| said.at));
+            let mut checklist = Map::new();
+            if steps.len() > 1 {
+                for (n, (step_id, step)) in steps.iter().enumerate() {
+                    let mut item = item_fields(step["title"].as_str().unwrap_or_default(), (n + 1) as f64);
+                    if let Some(at) = step["done"]["at"].as_i64() {
+                        let by = By::from_json(&step["done"]["by"]);
+                        item["done"] = Said { at, by }.to_json();
+                    }
+                    checklist.insert((*step_id).clone(), item);
+                }
+            }
+            self.update_json(&self.page_dir(&id)?.join(PAGE_META), |meta| {
+                let Some(task) = meta.get_mut(PAGE_TASK).and_then(Value::as_object_mut) else {
+                    return;
+                };
+                task.remove("steps");
+                task.entry("checklist").or_insert(checklist.into());
+                if let Some(project) = project
+                    && !task.contains_key("project")
+                {
+                    task.insert("project".into(), project.into());
+                }
+                if let Some(done) = done
+                    && !task.contains_key("done")
+                {
+                    task.insert("done".into(), done.to_json());
+                }
+            })?;
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
     /// Rename every page's `title` field to `name` ([`PAGE_NAME`], workspace
     /// format 3). A page with both keeps its `name`. Returns how many pages
     /// changed. Safe to run again, and on two devices at once.

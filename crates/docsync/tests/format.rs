@@ -392,6 +392,80 @@ fn opening_a_format_4_workspace_puts_its_pages_in_a_first_folder() {
 }
 
 #[test]
+fn opening_a_format_5_workspace_turns_its_tasks_steps_into_checklists() {
+    let net = Net::new();
+    let a = net.device("a");
+    let root = a.root();
+    let email = a.ws.create_agent("Email", "").unwrap();
+    let triage = a.ws.create_skill(&email, "Triage", "").unwrap();
+    write_format(root, 5);
+    let task = |id: &str, by: serde_json::Value, steps: serde_json::Value| {
+        let path = root.join(format!("pages/{id}/meta.json"));
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let meta = json!({"id": id, "name": id, "parent": null, "properties": {},
+            "task": {"made": 100, "by": by, "steps": steps}});
+        fs::write(path, serde_json::to_vec(&meta).unwrap()).unwrap();
+    };
+    // Steps by a person and two agents, one done and one skipped: still open.
+    task(
+        "episode",
+        json!({"person": "me"}),
+        json!({
+            "s2": {"title": "Record", "position": 2},
+            "s1": {"title": "Script", "position": 1, "agent": "coach",
+                   "done": {"at": 200, "by": {"agent": "coach"}, "result": "Draft ready", "pages": ["p"]}},
+            "s3": {"title": "Edit", "position": 3, "agent": "editor", "skill": "cut",
+                   "skipped": {"at": 250}}
+        }),
+    );
+    // One step, the skill a schedule started, done: the task was done by that.
+    task(
+        "mail",
+        json!({"schedule": triage}),
+        json!({"s1": {"title": "Triage", "position": 1,
+                      "done": {"at": 300, "by": {"agent": email}, "result": "14 archived", "pages": []}}}),
+    );
+    a.commit();
+    let a = net.reopen(a);
+
+    let episode = a.ws.read_task("episode").unwrap();
+    assert_eq!(episode.project.as_deref(), Some("coach"));
+    assert_eq!(episode.done, None);
+    let items: Vec<(&str, &str, Option<i64>)> = episode
+        .checklist
+        .iter()
+        .map(|item| {
+            (
+                item.id.as_str(),
+                item.title.as_str(),
+                item.done.as_ref().map(|d| d.at),
+            )
+        })
+        .collect();
+    assert_eq!(
+        items,
+        [
+            ("s1", "Script", Some(200)),
+            ("s2", "Record", None),
+            ("s3", "Edit", None)
+        ]
+    );
+    let meta = a.ws.read_page_meta("episode").unwrap();
+    assert!(meta["task"].get("steps").is_none());
+    assert!(meta["task"]["checklist"]["s1"].get("agent").is_none());
+
+    let mail = a.ws.read_task("mail").unwrap();
+    assert_eq!(mail.project.as_deref(), Some(email.as_str()));
+    assert!(mail.checklist.is_empty());
+    assert_eq!(mail.done.map(|done| done.at), Some(300));
+
+    let head = a.engine.head().unwrap().unwrap();
+    assert_eq!(a.engine.format_at(&head).unwrap(), WORKSPACE_FORMAT);
+    // Nothing left to do.
+    assert_eq!(a.ws.turn_steps_into_checklists().unwrap(), 0);
+}
+
+#[test]
 fn two_devices_that_add_folders_to_a_workspace_agree() {
     let net = Net::new();
     let (a, b) = (net.device("a"), net.device("b"));
