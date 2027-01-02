@@ -1,7 +1,7 @@
 //! The built-in skills: how every agent works in Sawmill, Sawyer included
 //! (`docs/agents-design.md`, "Built-in skills"). They are Agent Skills
 //! files in `skills/`, built into the app, always on and never shown to
-//! people. An agent's own skills are in its folder (`docsync::project`).
+//! people. A project's own skills are in its folder (`docsync::project`).
 
 /// A built-in skill: its `SKILL.md`, as written.
 pub struct Builtin {
@@ -26,7 +26,7 @@ pub const INBOX: Builtin = builtin!("inbox");
 pub const TASKS: Builtin = builtin!("tasks");
 /// How an agent changes itself, and follows what its skills link to.
 pub const SKILLS: Builtin = builtin!("skills");
-/// How Sawyer makes a new agent with the person.
+/// How Sawyer makes a new project with the person.
 pub const MAKING_PROJECTS: Builtin = builtin!("making-projects");
 /// How an agent writes and keeps its code: read when it does.
 pub const SCRIPTS: Builtin = builtin!("scripts");
@@ -46,7 +46,7 @@ const ALL: [Builtin; 8] = [
 ];
 
 /// The built-in skills read when the work needs them, by the id `read_skill`
-/// takes: `sawmill/<name>`. An agent's own skill can't have a `/` in its id.
+/// takes: `sawmill/<name>`. A project's own skill can't have a `/` in its id.
 pub const ON_DEMAND: [(&str, Builtin); 3] = [
     ("sawmill/scripts", SCRIPTS),
     ("sawmill/tidy", TIDY),

@@ -1,9 +1,9 @@
 //! The tools an agent has for changing itself: its name and what it does,
 //! a new skill, and its notes (`docs/agents-design.md`). A skill is a page
-//! of the agent's, so it's read, changed and deleted with the page tools,
-//! which refuse another agent's (`Tools::may_change`). Only a server
+//! of its project's, so it's read, changed and deleted with the page tools,
+//! which refuse another project's (`Tools::may_change`). Only a server
 //! started for an agent has these, and only for that agent; one started to
-//! make a new agent can make one, and then has them for it.
+//! make a new project can make one, and then has them for its agent.
 
 use serde_json::{Value, json};
 
@@ -21,7 +21,7 @@ pub enum For {
 }
 
 /// How `sawmill mcp <folder> --agent <id>` names an agent still to be made.
-/// An agent's id is twelve letters and digits, so never this.
+/// A project's id is twelve letters and digits, so never this.
 pub const NEW_PROJECT: &str = "new";
 
 impl For {
@@ -70,7 +70,7 @@ pub fn definitions(who: &For) -> Vec<Value> {
         }),
         json!({
             "name": "make_skill",
-            "description": "Add a skill to the agent: a job it does, with the steps it follows. \
+            "description": "Add a skill to the project: a job its agent does, with the steps it follows. \
                             A skill is a page of yours: read and change it with read_page and \
                             update_page, put what its steps point to in pages under it \
                             (create_page with the skill as parent) and link to them, and move it \
@@ -115,7 +115,7 @@ pub fn definitions(who: &For) -> Vec<Value> {
         }),
         json!({
             "name": "update_notes",
-            "description": "The agent's notes: feedback on how it works, which it reads before \
+            "description": "The project's notes: feedback on how its agent works, which it reads before \
                             everything it does. Give “add” for one more note, or “text” for all \
                             of them again (to change or remove one).",
             "inputSchema": {

@@ -48,21 +48,21 @@ fn parse(answer: &str) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-/// Have `provider` write the line of agent `agent` again, now that its
+/// Have `provider` write the line of project `project` again, now that its
 /// skill `skill` changed, and write it.
 fn summarize(
     provider: &dyn Provider,
     model: Asked,
     ws: &Workspace,
-    agent: &str,
+    project: &str,
     skill: &str,
     stop: &Stop,
 ) -> CmdResult<()> {
-    let name = super::read(ws, agent)
+    let name = super::read(ws, project)
         .map(|a| super::name(&a))
         .ok_or("This project isn't in the workspace any more.")?;
-    let changed = ws.read_skill(agent, skill).map_err(text)?;
-    let skills = ws.list_skills(agent).map_err(text)?;
+    let changed = ws.read_skill(project, skill).map_err(text)?;
+    let skills = ws.list_skills(project).map_err(text)?;
     let request = Request {
         prompt: prompt(&name, &skills, &changed),
         instructions: INSTRUCTIONS.into(),
@@ -81,11 +81,11 @@ fn summarize(
         Ended::Failed(problem) => return Err(problem),
     };
     let line = parse(&answer).ok_or("The AI's answer wasn't the description asked for.")?;
-    ws.set_project_field(agent, "description", Some(line.into()))
+    ws.set_project_field(project, "description", Some(line.into()))
         .map_err(text)
 }
 
-/// Write the line on what agent `id` does again, with the connected AI,
+/// Write the line on what the agent of project `id` does again, with the connected AI,
 /// after its skill `skill` was changed by hand.
 #[tauri::command]
 pub async fn project_summarize(
@@ -106,7 +106,7 @@ pub async fn project_summarize(
             summarize(provider, model, &ws, &id, &skill, &answering.stop)?;
             devlog::info(
                 "ai",
-                format!("Agent {id}: wrote its line again, after skill {skill} changed"),
+                format!("Project {id}: wrote its line again, after skill {skill} changed"),
             );
             Ok(())
         })
@@ -157,14 +157,22 @@ mod tests {
     fn a_changed_skill_gets_the_agents_line_written_again() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_project("Email", "Old line").unwrap();
-        let reply = ws.create_skill(&agent, "Reply", "Write back kindly.").unwrap();
-        ws.create_skill(&agent, "Sort", "Sort it.").unwrap();
+        let project = ws.create_project("Email", "Old line").unwrap();
+        let reply = ws.create_skill(&project, "Reply", "Write back kindly.").unwrap();
+        ws.create_skill(&project, "Sort", "Sort it.").unwrap();
         let provider = Scripted {
             answer: "Here:\n{\"agent\": \"Sorts and answers\\n email.\"}",
             asked: Mutex::new(None),
         };
-        summarize(&provider, Asked::default(), &ws, &agent, &reply, &Stop::default()).unwrap();
+        summarize(
+            &provider,
+            Asked::default(),
+            &ws,
+            &project,
+            &reply,
+            &Stop::default(),
+        )
+        .unwrap();
 
         let (prompt, tools) = provider.asked.lock().unwrap().clone().unwrap();
         assert!(!tools);
@@ -172,11 +180,11 @@ mod tests {
         assert!(prompt.contains("<instructions>\nWrite back kindly.\n</instructions>"));
         // The skill is left as it was.
         assert_eq!(
-            ws.read_skill(&agent, &reply).unwrap().instructions,
+            ws.read_skill(&project, &reply).unwrap().instructions,
             "Write back kindly."
         );
         assert_eq!(
-            ws.read_project(&agent).unwrap().description,
+            ws.read_project(&project).unwrap().description,
             "Sorts and answers email."
         );
     }
@@ -185,18 +193,26 @@ mod tests {
     fn an_answer_without_the_line_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_project("Email", "Old line").unwrap();
-        let reply = ws.create_skill(&agent, "Reply", "Write back.").unwrap();
+        let project = ws.create_project("Email", "Old line").unwrap();
+        let reply = ws.create_skill(&project, "Reply", "Write back.").unwrap();
         for answer in ["Sure!", "{\"skill\": \"Answers.\"}", "{\"agent\": \" \"}"] {
             let provider = Scripted {
                 answer,
                 asked: Mutex::new(None),
             };
             assert!(
-                summarize(&provider, Asked::default(), &ws, &agent, &reply, &Stop::default()).is_err(),
+                summarize(
+                    &provider,
+                    Asked::default(),
+                    &ws,
+                    &project,
+                    &reply,
+                    &Stop::default()
+                )
+                .is_err(),
                 "{answer}"
             );
         }
-        assert_eq!(ws.read_project(&agent).unwrap().description, "Old line");
+        assert_eq!(ws.read_project(&project).unwrap().description, "Old line");
     }
 }

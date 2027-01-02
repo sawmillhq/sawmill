@@ -1,7 +1,7 @@
 //! A project's secrets (`docs/agents-design.md`, "Secrets"): the keys,
 //! tokens and passwords its scripts need, named in its manifest, which
 //! syncs. The value of each is never in the workspace: it stays in the
-//! keychain of each device it was set on (the app's `agents/secrets.rs`).
+//! keychain of each device it was set on (the app's `projects/secrets.rs`).
 //!
 //! ```json
 //! "secrets": {

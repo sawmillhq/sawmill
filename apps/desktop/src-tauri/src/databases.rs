@@ -38,7 +38,7 @@ pub struct ColumnInfo {
     pub(crate) colors: BTreeMap<String, String>,
     /// The database whose rows a relation column's cells are.
     pub(crate) database: Option<String>,
-    /// A select column's choices that finish a row, in an agent's own table.
+    /// A select column's choices that finish a row, in a project's own table.
     pub(crate) finished: Vec<String>,
     /// A relation column of another database (or this one), shown here
     /// with the rows that link to each row ([`docsync::workspace::Backlink`]).
@@ -293,15 +293,15 @@ pub(crate) fn check_finished(column: &Column) -> CmdResult<()> {
 }
 
 /// Refuse finished choices from the window where an agent's tools would:
-/// only an agent's own table has them. Unlike those tools, the window
-/// never makes a table an agent's.
+/// only a project's own table has them. Unlike those tools, the window
+/// never makes a table a project's.
 fn check_window_finished(ws: &Workspace, db: &str, column: &str, change: &ColumnChange) -> CmdResult<()> {
     if change.finished.as_ref().is_none_or(Vec::is_empty) {
         return Ok(());
     }
     let schema = ws.read_schema(db).map_err(text)?;
     if schema.project.is_none() {
-        return Err("Only an agent's own tables have finished choices.".into());
+        return Err("Only a project's own tables have finished choices.".into());
     }
     let mut changed = schema
         .columns
@@ -739,7 +739,7 @@ mod tests {
     }
 
     #[test]
-    fn the_window_sets_finished_choices_only_in_an_agents_table() {
+    fn the_window_sets_finished_choices_only_in_a_projects_table() {
         let (_dir, ws) = workspace();
         let id = create(&ws, "Drafts").unwrap();
         let status = ws.add_column(&id, "Status", ColumnType::Select).unwrap();
@@ -752,14 +752,14 @@ mod tests {
             check_window_finished(&ws, &id, &status, change)?;
             ws.update_column(&id, &status, change).map_err(text)
         };
-        assert!(set(&finish(&["Sent"])).is_err(), "not an agent's table");
+        assert!(set(&finish(&["Sent"])).is_err(), "not a project's table");
         assert!(set(&finish(&[])).is_ok(), "none is always fine");
 
-        ws.set_database_project(&id, Some("agent1")).unwrap();
+        ws.set_database_project(&id, Some("project1")).unwrap();
         assert!(set(&finish(&["Gone"])).is_err(), "not one of its choices");
         set(&finish(&["Sent"])).unwrap();
         let db = read(&ws, &id).unwrap();
-        assert_eq!(db.project.as_deref(), Some("agent1"));
+        assert_eq!(db.project.as_deref(), Some("project1"));
         let column = db.columns.iter().find(|c| c.id == status).unwrap();
         assert_eq!(column.finished, vec!["Sent".to_string()]);
 

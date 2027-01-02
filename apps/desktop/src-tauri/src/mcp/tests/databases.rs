@@ -401,7 +401,7 @@ fn an_agent_says_which_choices_finish_a_row_of_its_own_table() {
         ["sent"]
     );
 
-    // Not the agent's table, or not an agent: refused.
+    // Not its project's table, or not an agent: refused.
     let mut anyone = Agent::new();
     let (db, _, _) = tasks(&mut anyone);
     let refused = anyone
@@ -410,5 +410,5 @@ fn an_agent_says_which_choices_finish_a_row_of_its_own_table() {
             json!({ "database": db, "column": "Status", "finished": ["Done"] }),
         )
         .unwrap_err();
-    assert!(refused.contains("Only an agent's own tables"), "{refused}");
+    assert!(refused.contains("Only a project's own tables"), "{refused}");
 }

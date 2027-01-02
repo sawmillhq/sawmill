@@ -182,8 +182,8 @@ impl Tools {
 
     /// Check the finished choices `change` gives a column, as it will be
     /// after it: only a select column has them, and only in a table of the
-    /// agent these tools work for, which giving them makes its own. Returns
-    /// that agent when `change` gives some.
+    /// project these tools work for, which giving them makes its own. Returns
+    /// that project when `change` gives some.
     pub(super) fn finished_owner(
         &self,
         schema: &Schema,
@@ -193,14 +193,14 @@ impl Tools {
         let Some(finished) = &change.finished else {
             return Ok(None);
         };
-        let For::Agent(agent) = &self.who else {
-            return Err("Only an agent's own tables have finished choices.".into());
+        let For::Agent(project) = &self.who else {
+            return Err("Only a project's own tables have finished choices.".into());
         };
-        if schema.project.as_ref().is_some_and(|owner| owner != agent) {
-            return Err(format!("“{}” is another agent's table.", schema.name));
+        if schema.project.as_ref().is_some_and(|owner| owner != project) {
+            return Err(format!("“{}” is another project's table.", schema.name));
         }
         databases::check_finished(column)?;
-        Ok((!finished.is_empty()).then(|| agent.clone()))
+        Ok((!finished.is_empty()).then(|| project.clone()))
     }
 }
 
@@ -220,10 +220,10 @@ pub(super) fn new_column(name: &str, kind: ColumnType, change: &ColumnChange) ->
     column
 }
 
-/// Make database `db` the own table of `agent`, if there is one.
-pub(super) fn take_table(ws: &Workspace, db: &str, agent: Option<&str>) -> CmdResult<()> {
-    match agent {
-        Some(agent) => ws.set_database_project(db, Some(agent)).map_err(text),
+/// Make database `db` the own table of `project`, if there is one.
+pub(super) fn take_table(ws: &Workspace, db: &str, project: Option<&str>) -> CmdResult<()> {
+    match project {
+        Some(project) => ws.set_database_project(db, Some(project)).map_err(text),
         None => Ok(()),
     }
 }

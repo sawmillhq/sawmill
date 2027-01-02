@@ -263,7 +263,7 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
             agent
                 .call(tool, arguments)
                 .unwrap_err()
-                .contains("skill of the agent “Email”"),
+                .contains("skill of the project “Email”"),
             "{tool}"
         );
     }

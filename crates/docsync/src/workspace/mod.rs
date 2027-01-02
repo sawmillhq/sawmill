@@ -235,7 +235,7 @@ impl Workspace {
     }
 
     /// Rename a page: its meta.json's `name` (a `title` from a hand edit
-    /// goes). The links to it that read its old title (in pages, agents'
+    /// goes). The links to it that read its old title (in pages, projects'
     /// notes and skills) read the new one ([`links`](crate::links)).
     pub fn set_title(&self, id: &str, title: &str) -> Result<()> {
         let old = self

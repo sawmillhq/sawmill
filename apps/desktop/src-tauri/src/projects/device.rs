@@ -20,7 +20,7 @@ const FILE: &str = "device.json";
 /// change those without asking.
 const HOME: &str = "work";
 
-/// What agent `id` may use here. Nothing set, or a file that can't be
+/// What the agent of project `id` may use here. Nothing set, or a file that can't be
 /// read, is nothing allowed.
 pub fn read(ws: &Workspace, id: &str) -> Access {
     ws.project_device_dir(id)
@@ -39,7 +39,7 @@ fn write(ws: &Workspace, id: &str, access: &Access) -> std::io::Result<()> {
     )
 }
 
-/// What a request for agent `id` gets on this device.
+/// What a request for the agent of project `id` gets on this device.
 pub fn on_device(ws: &Workspace, id: &str) -> docsync::Result<OnDevice> {
     Ok(OnDevice {
         scripts: Some(ws.project_scripts_dir(id)?),
@@ -48,14 +48,14 @@ pub fn on_device(ws: &Workspace, id: &str) -> docsync::Result<OnDevice> {
     })
 }
 
-/// What agent `id` may use on this device, for its page.
+/// What the agent of project `id` may use on this device, for its page.
 #[tauri::command]
 pub async fn project_device(state: State<'_, AppState>, workspace: PathBuf, id: String) -> CmdResult<Access> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("project_device", move || Ok(read(&Workspace::new(&root), &id))).await
 }
 
-/// Set what agent `id` may use on this device. Returns it as kept.
+/// Set what the agent of project `id` may use on this device. Returns it as kept.
 #[tauri::command]
 pub async fn project_set_device(
     state: State<'_, AppState>,
@@ -76,7 +76,10 @@ pub(crate) fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
     write(&ws, id, &kept).map_err(|e| format!("Couldn't keep what the agent may use: {e}"))?;
     devlog::info(
         "agents",
-        format!("Agent {id} may use {} folders here", kept.folders.len()),
+        format!(
+            "The agent of project {id} may use {} folders here",
+            kept.folders.len()
+        ),
     );
     Ok(kept)
 }

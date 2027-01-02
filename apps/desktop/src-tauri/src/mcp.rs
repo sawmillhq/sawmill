@@ -120,7 +120,7 @@ impl Server {
                 .unwrap_or_default()
                 .contains(id)
         {
-            return Err(format!("The workspace has no agent “{id}”."));
+            return Err(format!("The workspace has no project “{id}”."));
         }
         let git = Arc::new(git::local_git());
         let engine =
