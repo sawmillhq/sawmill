@@ -118,7 +118,7 @@ impl Tools {
             DeletedKind::Skill if !own(deleted.parent.as_deref().unwrap_or_default()) => {
                 return Err("That's another agent's skill: only it, or the user, can restore it.".into());
             }
-            DeletedKind::Agent if !own(&deleted.id) => {
+            DeletedKind::Project if !own(&deleted.id) => {
                 return Err("Only the user can restore another agent.".into());
             }
             _ => {}

@@ -133,9 +133,9 @@ fn rows_databases_and_skills_each_have_their_own_item() {
     cells.insert(TITLE_COLUMN.into(), "Grace".into());
     let grace = a.ws.add_row(&db, cells).unwrap();
     let other = a.ws.create_database("Old", &[]).unwrap();
-    let agent = a.ws.create_agent("Helper", "Helps").unwrap();
-    // A skill as an older version kept it, in its agent's folder.
-    let folder = a.root().join(format!("agents/{agent}/skills/write-report"));
+    let project = a.ws.create_project("Helper", "Helps").unwrap();
+    // A skill as an older version kept it, in its agent's folder, as a project was called.
+    let folder = a.root().join(format!("agents/{project}/skills/write-report"));
     std::fs::create_dir_all(folder.join("scripts")).unwrap();
     std::fs::write(
         folder.join("SKILL.md"),
@@ -161,13 +161,13 @@ fn rows_databases_and_skills_each_have_their_own_item() {
         [
             (DeletedKind::Row, "Ada", Some(db.clone())),
             (DeletedKind::Database, "Old", None),
-            (DeletedKind::Skill, "Write a report", Some(agent.clone())),
+            (DeletedKind::Skill, "Write a report", Some(project.clone())),
         ]
     );
     // It comes back as a page, as skills are now.
     let item = trash.iter().find(|i| i.kind == DeletedKind::Skill).unwrap();
     a.engine.restore_deleted(&item.key).unwrap();
-    let skills = a.ws.list_skills(&agent).unwrap();
+    let skills = a.ws.list_skills(&project).unwrap();
     assert_eq!(skills.len(), 1);
     assert_eq!(
         (skills[0].title.as_str(), skills[0].instructions.as_str()),
@@ -307,42 +307,43 @@ fn pages_that_are_each_others_parents_still_come_back() {
 }
 
 #[test]
-fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
+fn a_project_comes_back_with_its_skills_and_its_own_databases() {
     let net = Net::new();
     let a = net.device("laptop");
-    let agent = a.ws.create_agent("Reporter", "Writes reports").unwrap();
-    a.ws.set_agent_field(&agent, "icon", Some("📝".into())).unwrap();
-    let weekly = a.ws.create_skill(&agent, "weekly", "Steps").unwrap();
+    let project = a.ws.create_project("Reporter", "Writes reports").unwrap();
+    a.ws.set_project_field(&project, "icon", Some("📝".into()))
+        .unwrap();
+    let weekly = a.ws.create_skill(&project, "weekly", "Steps").unwrap();
     let examples = a.ws.create_page("Examples", Some(&weekly)).unwrap();
-    let monthly = a.ws.create_skill(&agent, "monthly", "Steps").unwrap();
-    a.ws.add_note(&agent, "Be brief").unwrap();
+    let monthly = a.ws.create_skill(&project, "monthly", "Steps").unwrap();
+    a.ws.add_note(&project, "Be brief").unwrap();
     let db = a.ws.create_database("Drafts", &[]).unwrap();
-    a.ws.set_database_agent(&db, Some(&agent)).unwrap();
+    a.ws.set_database_project(&db, Some(&project)).unwrap();
     let mut cells = serde_json::Map::new();
     cells.insert(TITLE_COLUMN.into(), "First".into());
     let row = a.ws.add_row(&db, cells).unwrap();
     let other = a.ws.create_database("Shared", &[]).unwrap();
     a.commit();
-    // A skill deleted before the agent was.
+    // A skill deleted before the project was.
     a.ws.delete_page(&monthly).unwrap();
     a.commit();
-    a.ws.delete_agent(&agent).unwrap();
+    a.ws.delete_project(&project).unwrap();
     a.commit();
 
     assert!(!a.ws.database_exists(&db) && !a.ws.page_exists(&row));
     assert!(a.ws.database_exists(&other));
-    // Only the agent: its skill deleted before waits for it to be back.
+    // Only the project: its skill deleted before waits for it to be back.
     let trash = a.engine.trash().unwrap();
     assert_eq!(trash.len(), 1, "{trash:#?}");
     let item = &trash[0];
     assert_eq!(
         (item.kind, item.title.as_str(), item.icon.as_deref()),
-        (DeletedKind::Agent, "Reporter", Some("📝"))
+        (DeletedKind::Project, "Reporter", Some("📝"))
     );
     assert_eq!(
         item.folders,
         [
-            format!("projects/{agent}"),
+            format!("projects/{project}"),
             format!("pages/{weekly}"),
             format!("pages/{examples}"),
             format!("databases/{db}"),
@@ -351,11 +352,14 @@ fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
     );
 
     a.engine.restore_deleted(&item.key).unwrap();
-    assert!(a.ws.agent_exists(&agent));
-    assert_eq!(a.ws.list_skills(&agent).unwrap().len(), 1);
+    assert!(a.ws.project_exists(&project));
+    assert_eq!(a.ws.list_skills(&project).unwrap().len(), 1);
     assert_eq!(a.ws.skill_pages(&weekly).unwrap().len(), 1);
-    assert_eq!(a.ws.read_notes(&agent).unwrap().trim(), "- Be brief");
-    assert_eq!(a.ws.agent_databases(&agent).unwrap(), std::slice::from_ref(&db));
+    assert_eq!(a.ws.read_notes(&project).unwrap().trim(), "- Be brief");
+    assert_eq!(
+        a.ws.project_databases(&project).unwrap(),
+        std::slice::from_ref(&db)
+    );
     assert!(a.ws.page_exists(&row));
     assert_eq!(titles(&a), [(DeletedKind::Skill, "monthly".to_string())]);
 }
@@ -401,9 +405,9 @@ fn what_was_cleared_as_finished_stays_out_of_the_trash() {
 
     let net = Net::new();
     let a = net.device("laptop");
-    let agent = a.ws.create_agent("Email", "").unwrap();
+    let project = a.ws.create_project("Email", "").unwrap();
     let db = a.ws.create_database("Drafts", &[]).unwrap();
-    a.ws.set_database_agent(&db, Some(&agent)).unwrap();
+    a.ws.set_database_project(&db, Some(&project)).unwrap();
     let status = a.ws.add_column(&db, "Status", ColumnType::Select).unwrap();
     let change = ColumnChange {
         options: Some(vec!["draft".into(), "sent".into()]),

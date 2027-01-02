@@ -1,4 +1,4 @@
-//! An agent's code in the space (`docs/agents-design.md`, "Built-in
+//! A project's code in the space (`docs/agents-design.md`, "Built-in
 //! skills"): `projects/<id>/scripts/<name>/`, which syncs like any file
 //! so every device and everyone in the space has it. Two kinds of file in
 //! there stay on the device that made them:
@@ -21,13 +21,13 @@ use crate::error::IoContext;
 use crate::layout::PROJECTS_DIR;
 use crate::workspace::Workspace;
 
-/// The folder of an agent's code, beside its skills.
-pub const AGENT_SCRIPTS: &str = "scripts";
-/// A file in an agent's scripts larger than this, in bytes, stays on the
+/// The folder of a project's code, beside its skills.
+pub const PROJECT_SCRIPTS: &str = "scripts";
+/// A file in a project's scripts larger than this, in bytes, stays on the
 /// device: code is small, and an export or a model doesn't belong in git.
 pub const MAX_SCRIPT_FILE: u64 = 1024 * 1024;
 
-/// Folders in an agent's scripts that hold its runtime, never its code.
+/// Folders in a project's scripts that hold its runtime, never its code.
 pub const RUNTIME_DIRS: [&str; 13] = [
     "node_modules",
     ".venv",
@@ -44,14 +44,14 @@ pub const RUNTIME_DIRS: [&str; 13] = [
     "out",
 ];
 
-/// Why a file in an agent's scripts stays on the device.
+/// Why a file in a project's scripts stays on the device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     TooLarge,
     Secret,
 }
 
-/// A file in an agent's scripts that isn't committed.
+/// A file in a project's scripts that isn't committed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldBack {
     /// From the space's top, with `/` between folders.
@@ -60,7 +60,7 @@ pub struct HeldBack {
 }
 
 /// Whether `path` (from the space's top) is in a runtime folder of an
-/// agent's scripts, which never syncs. For a watcher, so a package
+/// project's scripts, which never syncs. For a watcher, so a package
 /// install isn't taken for edits.
 pub fn is_runtime(path: &Path) -> bool {
     let parts: Vec<&str> = path
@@ -72,7 +72,7 @@ pub fn is_runtime(path: &Path) -> bool {
         .collect();
     parts.windows(3).enumerate().any(|(at, w)| {
         w[0] == PROJECTS_DIR
-            && w[2] == AGENT_SCRIPTS
+            && w[2] == PROJECT_SCRIPTS
             && parts[at + 3..].iter().any(|dir| RUNTIME_DIRS.contains(dir))
     })
 }
@@ -82,9 +82,9 @@ pub fn is_runtime(path: &Path) -> bool {
 pub(crate) fn exclude_rules(held: &[HeldBack]) -> String {
     let mut rules = String::new();
     for dir in RUNTIME_DIRS {
-        rules.push_str(&format!("/{PROJECTS_DIR}/*/{AGENT_SCRIPTS}/**/{dir}/\n"));
+        rules.push_str(&format!("/{PROJECTS_DIR}/*/{PROJECT_SCRIPTS}/**/{dir}/\n"));
     }
-    rules.push_str(&format!("/{PROJECTS_DIR}/*/{AGENT_SCRIPTS}/**/*.pyc\n"));
+    rules.push_str(&format!("/{PROJECTS_DIR}/*/{PROJECT_SCRIPTS}/**/*.pyc\n"));
     for file in held {
         rules.push('/');
         for c in file.path.chars() {
@@ -99,18 +99,18 @@ pub(crate) fn exclude_rules(held: &[HeldBack]) -> String {
 }
 
 impl Workspace {
-    /// Where agent `agent` keeps its code.
-    pub fn agent_scripts_dir(&self, agent: &str) -> Result<PathBuf> {
-        Ok(self.agent_dir(agent)?.join(AGENT_SCRIPTS))
+    /// Where project `project` keeps its code.
+    pub fn project_scripts_dir(&self, project: &str) -> Result<PathBuf> {
+        Ok(self.project_dir(project)?.join(PROJECT_SCRIPTS))
     }
 
-    /// The files in every agent's scripts that stay on this device, by
+    /// The files in every project's scripts that stay on this device, by
     /// path. Runtime folders aren't looked in, nor what a symlink leads to.
     pub fn held_back_scripts(&self) -> Result<Vec<HeldBack>> {
         let mut held = Vec::new();
-        for agent in self.list_agents()? {
-            let dir = self.agent_scripts_dir(&agent)?;
-            let top = format!("{PROJECTS_DIR}/{agent}/{AGENT_SCRIPTS}");
+        for project in self.list_projects()? {
+            let dir = self.project_scripts_dir(&project)?;
+            let top = format!("{PROJECTS_DIR}/{project}/{PROJECT_SCRIPTS}");
             check_folder(&dir, &top, &mut held)?;
         }
         held.sort_by(|a, b| a.path.cmp(&b.path));
@@ -217,7 +217,7 @@ fn secret_text(bytes: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::AGENT_SKILLS;
+    use crate::project::PROJECT_SKILLS;
 
     #[test]
     fn runtime_folders_are_known_by_their_place() {
@@ -299,8 +299,8 @@ mod tests {
     fn large_files_and_secrets_in_scripts_are_held_back() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Videos", "").unwrap();
-        let scripts = ws.agent_scripts_dir(&agent).unwrap();
+        let project = ws.create_project("Videos", "").unwrap();
+        let scripts = ws.project_scripts_dir(&project).unwrap();
         fs::create_dir_all(scripts.join("stats/node_modules/big")).unwrap();
         fs::write(scripts.join("stats/main.py"), "print('hi')").unwrap();
         fs::write(scripts.join("stats/.env"), "TOKEN=1").unwrap();
@@ -314,11 +314,18 @@ mod tests {
             vec![0u8; MAX_SCRIPT_FILE as usize + 1],
         )
         .unwrap();
-        // Not an agent's scripts: none of this applies.
-        fs::create_dir_all(ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS)).unwrap();
-        fs::write(ws.agent_dir(&agent).unwrap().join(AGENT_SKILLS).join(".env"), "x").unwrap();
+        // Not a project's scripts: none of this applies.
+        fs::create_dir_all(ws.project_dir(&project).unwrap().join(PROJECT_SKILLS)).unwrap();
+        fs::write(
+            ws.project_dir(&project)
+                .unwrap()
+                .join(PROJECT_SKILLS)
+                .join(".env"),
+            "x",
+        )
+        .unwrap();
 
-        let top = format!("projects/{agent}/scripts/stats");
+        let top = format!("projects/{project}/scripts/stats");
         assert_eq!(
             ws.held_back_scripts().unwrap(),
             [

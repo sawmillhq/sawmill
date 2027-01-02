@@ -60,7 +60,7 @@ fn kind(kind: DeletedKind) -> &'static str {
         DeletedKind::Row => "row",
         DeletedKind::Database => "table",
         DeletedKind::Skill => "skill",
-        DeletedKind::Agent => "agent",
+        DeletedKind::Project => "agent",
         DeletedKind::Folder => "folder",
     }
 }
@@ -73,8 +73,8 @@ pub fn item(ws: &Workspace, deleted: Deleted) -> TrashItem {
             .ok()
             .map(|meta| docsync::workspace::page_name(&meta).to_string()),
         DeletedKind::Row => ws.read_schema(parent).ok().map(|schema| schema.name),
-        DeletedKind::Skill => ws.read_agent(parent).ok().map(|agent| agent.name),
-        DeletedKind::Database | DeletedKind::Agent | DeletedKind::Folder => None,
+        DeletedKind::Skill => ws.read_project(parent).ok().map(|agent| agent.name),
+        DeletedKind::Database | DeletedKind::Project | DeletedKind::Folder => None,
     });
     TrashItem {
         key: deleted.key,

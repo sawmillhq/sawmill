@@ -55,7 +55,7 @@ pub async fn add_page_asset(
                 let (link, to) = match (&page, &agent) {
                     (Some(page), _) => (engine.add_page_asset(page, &name, &bytes), format!("page {page}")),
                     (None, Some(agent)) => (
-                        engine.add_agent_asset(agent, &name, &bytes),
+                        engine.add_project_asset(agent, &name, &bytes),
                         format!("agent {agent}"),
                     ),
                     (None, None) => (engine.add_workspace_asset(&name, &bytes), "the workspace".into()),

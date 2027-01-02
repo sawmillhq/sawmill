@@ -161,7 +161,7 @@ mod tests {
         // A task's conversation stays while the task is there, and goes
         // once the task is gone, that long after its last answer.
         let ws = Workspace::new(root);
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
         go(&provider, root, "300", Some(&email), None);
         let on = join::join(&ws, "300", None, None).unwrap();
         assert_eq!(clear(root, now + 91 * day), 0);
@@ -180,7 +180,7 @@ mod tests {
         let dir = workspace();
         let root = dir.path();
         let ws = Workspace::new(root);
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
 
         go(
             &finishing(tasks::conversation_done()),
@@ -212,7 +212,7 @@ mod tests {
         let dir = workspace();
         let root = dir.path();
         let ws = Workspace::new(root);
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
         let provider = Scripted::default();
         go(&provider, root, "100", Some(&email), None);
         set(root, "100", true).unwrap();
@@ -229,7 +229,7 @@ mod tests {
         assert!(ws.read_task(&on).unwrap().done.is_none());
 
         // A task is its project's: a chat of another project can't join it.
-        let video = ws.create_agent("Video", "").unwrap();
+        let video = ws.create_project("Video", "").unwrap();
         go(&provider, root, "200", Some(&video), None);
         let refused = join::join(&ws, "200", Some(on.clone()), None).unwrap_err();
         assert_eq!(refused, "This task is in another project.");

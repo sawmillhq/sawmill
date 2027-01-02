@@ -27,10 +27,10 @@ use serde_json::{Map, Value};
 
 use super::{Workspace, list_ids};
 use crate::Result;
-use crate::agent::{AGENT_NOTES, LEGACY_AGENT_MANIFEST, PROJECT_MANIFEST};
 use crate::error::IoContext;
 use crate::layout::{DATABASE_SCHEMA, DEVICE_DIR, LEGACY_AGENTS_DIR, PAGE_META, PROJECTS_DIR, TEMP_SUFFIX};
-use crate::scripts::{AGENT_SCRIPTS, MAX_SCRIPT_FILE, RUNTIME_DIRS};
+use crate::project::{LEGACY_AGENT_MANIFEST, PROJECT_MANIFEST, PROJECT_NOTES};
+use crate::scripts::{MAX_SCRIPT_FILE, PROJECT_SCRIPTS, RUNTIME_DIRS};
 use crate::skills::{LEGACY_PAGE_AGENT, PAGE_PROJECT};
 
 impl Workspace {
@@ -85,7 +85,7 @@ impl Workspace {
     /// project's notes and the text files of its scripts, for the projects
     /// that are there. Returns how many files changed.
     fn rename_agent_paths(&self) -> Result<usize> {
-        let projects = self.list_agents()?;
+        let projects = self.list_projects()?;
         let renamed = |text: &str| -> Option<String> {
             if !text.contains(LEGACY_AGENTS_DIR) {
                 return None;
@@ -107,9 +107,9 @@ impl Workspace {
             }
         }
         for project in &projects {
-            let dir = self.agent_dir(project)?;
-            let mut files = vec![dir.join(AGENT_NOTES)];
-            script_files(&dir.join(AGENT_SCRIPTS), &mut files)?;
+            let dir = self.project_dir(project)?;
+            let mut files = vec![dir.join(PROJECT_NOTES)];
+            script_files(&dir.join(PROJECT_SCRIPTS), &mut files)?;
             for file in files {
                 // What isn't text is left as it is.
                 if let Some(text) = fs::read_to_string(&file).ok().as_deref().and_then(renamed) {

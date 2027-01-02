@@ -224,12 +224,12 @@ fn sweep(ws: &Workspace, store: &Store) {
         if held.is_empty() {
             return Ok(Vec::new());
         }
-        let agents = ws.list_agents().map_err(text)?;
+        let agents = ws.list_projects().map_err(text)?;
         let mut stale = Vec::new();
         for (agent, envs) in held {
             let named: Vec<String> = if !agents.contains(&agent) {
                 Vec::new()
-            } else if let Ok(named) = ws.agent_secrets(&agent) {
+            } else if let Ok(named) = ws.project_secrets(&agent) {
                 named.into_iter().map(|s| s.env).collect()
             } else {
                 continue;
@@ -275,15 +275,15 @@ fn write_private(file: &Path, json: &str) -> std::io::Result<()> {
 /// A secret an agent needs, as its page shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AgentSecret {
+pub struct ProjectSecret {
     pub env: String,
     pub name: String,
     /// It has a value on this device.
     pub set: bool,
 }
 
-fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<AgentSecret>> {
-    let needed = ws.agent_secrets(id).map_err(|_| GONE)?;
+fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<ProjectSecret>> {
+    let needed = ws.project_secrets(id).map_err(|_| GONE)?;
     let set = match store {
         Some(store) => {
             sweep(ws, store);
@@ -293,7 +293,7 @@ fn listed(ws: &Workspace, store: Option<&Store>, id: &str) -> CmdResult<Vec<Agen
     };
     Ok(needed
         .into_iter()
-        .map(|c| AgentSecret {
+        .map(|c| ProjectSecret {
             set: set.contains(&c.env),
             env: c.env,
             name: c.name,
@@ -307,7 +307,7 @@ const GONE: &str = "This project isn't in the workspace any more.";
 /// device. None when it has none, or they can't be read.
 pub fn secrets(ws: &Workspace, id: &str) -> Vec<(String, Secret)> {
     let needed: Vec<String> = ws
-        .agent_secrets(id)
+        .project_secrets(id)
         .unwrap_or_default()
         .into_iter()
         .map(|c| c.env)
@@ -328,7 +328,7 @@ pub fn instructions(ws: &Workspace, id: &str, commands: bool) -> String {
     told(&listed(ws, store().ok(), id).unwrap_or_default(), commands)
 }
 
-fn told(all: &[AgentSecret], commands: bool) -> String {
+fn told(all: &[ProjectSecret], commands: bool) -> String {
     if all.is_empty() {
         return String::new();
     }
@@ -362,7 +362,7 @@ fn told(all: &[AgentSecret], commands: bool) -> String {
 }
 
 fn checked(ws: &Workspace, id: &str, env: &str) -> CmdResult<()> {
-    let needed = ws.agent_secrets(id).map_err(|_| GONE)?;
+    let needed = ws.project_secrets(id).map_err(|_| GONE)?;
     if !needed.iter().any(|c| c.env == env) {
         return Err("The agent doesn't need this secret any more.".into());
     }
@@ -384,10 +384,10 @@ pub(crate) fn set(ws: &Workspace, store: &Store, id: &str, env: &str, secret: &s
 /// its value out of this device's keychain.
 pub(crate) fn remove(ws: &Workspace, store: &Store, id: &str, env: &str) -> CmdResult<()> {
     check_env(env)?;
-    if !ws.agent_exists(id) {
+    if !ws.project_exists(id) {
         return Err(GONE.into());
     }
-    ws.remove_agent_secret(id, env).map_err(text)?;
+    ws.remove_project_secret(id, env).map_err(text)?;
     store.forget(&home(ws), &[(id.to_string(), env.to_string())])?;
     devlog::info("secrets", format!("Agent {id}: {env} removed"));
     Ok(())
@@ -399,7 +399,7 @@ pub async fn agent_secrets(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
-) -> CmdResult<Vec<AgentSecret>> {
+) -> CmdResult<Vec<ProjectSecret>> {
     let root = state.engine(&workspace)?.0.root().to_path_buf();
     commands::blocking("agent_secrets", move || {
         listed(&Workspace::new(&root), Some(store()?), &id)
@@ -413,11 +413,11 @@ pub(crate) fn add(ws: &Workspace, id: &str, env: &str, name: &str) -> CmdResult<
     if name.is_empty() {
         return Err("Say what it is, such as “Moneybird API token”.".into());
     }
-    let needed = ws.agent_secrets(id).map_err(|_| GONE)?;
+    let needed = ws.project_secrets(id).map_err(|_| GONE)?;
     if needed.iter().any(|c| c.env == env) {
         return Err(format!("There's a secret {env} already."));
     }
-    ws.set_agent_secret(id, env, name).map_err(text)
+    ws.set_project_secret(id, env, name).map_err(text)
 }
 
 /// Agent `id` needs the secret `env` from now on, called `name`: into its
@@ -479,8 +479,8 @@ mod tests {
     fn agent() -> (tempfile::TempDir, Workspace, Store, String) {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let id = ws.create_agent("Books", "Keeps the books").unwrap();
-        ws.set_agent_secret(&id, "MONEYBIRD_TOKEN", "Moneybird API token")
+        let id = ws.create_project("Books", "Keeps the books").unwrap();
+        ws.set_project_secret(&id, "MONEYBIRD_TOKEN", "Moneybird API token")
             .unwrap();
         let store = Store::new("test", Some(dir.path().join("device-secrets.json")));
         (dir, ws, store, id)
@@ -494,7 +494,7 @@ mod tests {
         set(&ws, &store, &id, "MONEYBIRD_TOKEN", " s3cret\n").unwrap();
         assert_eq!(
             listed_here(&store),
-            vec![AgentSecret {
+            vec![ProjectSecret {
                 env: "MONEYBIRD_TOKEN".into(),
                 name: "Moneybird API token".into(),
                 set: true
@@ -584,23 +584,23 @@ mod tests {
     fn values_nothing_asks_for_are_taken_out() {
         let (_dir, ws, store, id) = agent();
         let here = home(&ws);
-        ws.set_agent_secret(&id, "BANK_KEY", "Bank API key").unwrap();
+        ws.set_project_secret(&id, "BANK_KEY", "Bank API key").unwrap();
         set(&ws, &store, &id, "MONEYBIRD_TOKEN", "one").unwrap();
         set(&ws, &store, &id, "BANK_KEY", "two").unwrap();
-        let gone = ws.create_agent("Mail", "").unwrap();
-        ws.set_agent_secret(&gone, "MAIL_KEY", "Mail key").unwrap();
+        let gone = ws.create_project("Mail", "").unwrap();
+        ws.set_project_secret(&gone, "MAIL_KEY", "Mail key").unwrap();
         set(&ws, &store, &gone, "MAIL_KEY", "three").unwrap();
-        let unread = ws.create_agent("Other", "").unwrap();
-        ws.set_agent_secret(&unread, "OTHER_KEY", "Other key").unwrap();
+        let unread = ws.create_project("Other", "").unwrap();
+        ws.set_project_secret(&unread, "OTHER_KEY", "Other key").unwrap();
         set(&ws, &store, &unread, "OTHER_KEY", "four").unwrap();
         // Another workspace's are none of this one's business.
         store.set("elsewhere", "someone", "THEIR_KEY", "five").unwrap();
 
         // As after a sync: one secret deleted on another device, one agent
         // deleted, and one manifest that can't be read just now.
-        ws.remove_agent_secret(&id, "BANK_KEY").unwrap();
-        ws.delete_agent(&gone).unwrap();
-        std::fs::write(ws.agent_dir(&unread).unwrap().join("project.json"), "<<<<<<<").unwrap();
+        ws.remove_project_secret(&id, "BANK_KEY").unwrap();
+        ws.delete_project(&gone).unwrap();
+        std::fs::write(ws.project_dir(&unread).unwrap().join("project.json"), "<<<<<<<").unwrap();
         let listed = listed(&ws, Some(&store), &id).unwrap();
         assert_eq!(listed.len(), 1);
         assert!(listed[0].set);
@@ -618,7 +618,7 @@ mod tests {
     #[test]
     fn the_agent_is_told_which_are_set_by_name_only() {
         let (_dir, ws, store, id) = agent();
-        ws.set_agent_secret(&id, "BANK_KEY", "Bank API key").unwrap();
+        ws.set_project_secret(&id, "BANK_KEY", "Bank API key").unwrap();
         store.set(&home(&ws), &id, "BANK_KEY", "s3cret").unwrap();
         let all = listed(&ws, Some(&store), &id).unwrap();
         let text = told(&all, true);
@@ -626,7 +626,7 @@ mod tests {
         assert!(text.contains("Not set on this device: MONEYBIRD_TOKEN (Moneybird API token)."));
         assert!(!text.contains("s3cret"));
         assert!(told(&all, false).contains("Commands are blocked"));
-        let other = ws.create_agent("Other", "").unwrap();
+        let other = ws.create_project("Other", "").unwrap();
         assert_eq!(instructions(&ws, &other, true), "");
     }
 

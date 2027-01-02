@@ -664,8 +664,8 @@ fn its_changes_are_committed_in_its_name() {
 #[test]
 fn an_agent_of_the_workspace_commits_as_itself_with_its_id() {
     let mut agent =
-        Agent::working_for(|ws| For::Agent(ws.create_agent("Mail triage", "Sorts the mail").unwrap()));
-    let id = agent.ws().list_agents().unwrap()[0].clone();
+        Agent::working_for(|ws| For::Agent(ws.create_project("Mail triage", "Sorts the mail").unwrap()));
+    let id = agent.ws().list_projects().unwrap()[0].clone();
     agent.ask("create_page", json!({ "title": "Plan", "text": "One.\n" }));
     let out = std::process::Command::new("git")
         .current_dir(agent.root())

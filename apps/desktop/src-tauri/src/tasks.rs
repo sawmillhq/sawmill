@@ -343,7 +343,7 @@ mod tests {
     fn a_started_skill_is_a_task_in_its_project_which_its_agent_is_told() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
         let skill = ws
             .create_skill(&email, "Triage the inbox", "Read it all.")
             .unwrap();
@@ -357,7 +357,7 @@ mod tests {
         assert!(task.checklist.is_empty());
         assert!(exists(&ws, &on) && !exists(&ws, "nothing"));
         // A task is its project's, and no other's.
-        let video = ws.create_agent("Video", "").unwrap();
+        let video = ws.create_project("Video", "").unwrap();
         assert!(in_project(&ws, &on, &email) && !in_project(&ws, &on, &video));
 
         let told_first = told(&ws, &on).unwrap();
@@ -399,7 +399,7 @@ mod tests {
     fn a_task_said_done_closes_its_inbox_items_and_carrying_on_opens_it_again() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
         let items = ["Read".to_string(), "Answer".to_string()];
         let task = ws.create_task("Mail", None, Some(&email), &items, 1).unwrap();
         let other = ws.create_task("Other", None, Some(&email), &[], 1).unwrap();

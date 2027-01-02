@@ -16,7 +16,7 @@ use super::{PAGE_NAME, ROW_FIELD, Workspace, new_id, page_name, put_position, ro
 use crate::database_page::DatabasePage;
 use crate::error::IoContext;
 use crate::layout::{DATABASE_SCHEMA, PAGE_META, PAGES_DIR, TEMP_SUFFIX};
-use crate::skills::page_agent;
+use crate::skills::page_project;
 use crate::{Error, Result};
 
 /// What a copy is called: its original's title, marked.
@@ -138,14 +138,14 @@ impl Workspace {
         let meta = &metas[id];
         let here = position(meta)?;
         let parent = meta["parent"].as_str();
-        let agent = page_agent(meta);
+        let project = page_project(meta);
         let next = metas
             .iter()
             .filter(|(other, m)| {
                 *other != id
                     && row_database(m).is_none()
                     && m["parent"].as_str() == parent
-                    && (parent.is_some() || page_agent(m) == agent)
+                    && (parent.is_some() || page_project(m) == project)
             })
             .filter_map(|(_, m)| position(m))
             .filter(|p| *p > here)
@@ -310,16 +310,16 @@ mod tests {
     }
 
     #[test]
-    fn a_skill_stays_its_agents() {
+    fn a_skill_stays_its_projects() {
         let (_dir, ws) = ws();
         let skill = ws.create_page("Check", None).unwrap();
         let path = ws.page_dir(&skill).unwrap().join(PAGE_META);
         ws.update_json(&path, |meta| {
-            meta.insert("agent".into(), "bot".into());
+            meta.insert("project".into(), "bot".into());
         })
         .unwrap();
         let copy = ws.duplicate_page(&skill).unwrap();
-        assert_eq!(ws.read_page_meta(&copy).unwrap()["agent"], json!("bot"));
+        assert_eq!(ws.read_page_meta(&copy).unwrap()["project"], json!("bot"));
     }
 
     #[test]

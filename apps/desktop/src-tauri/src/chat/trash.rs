@@ -71,7 +71,7 @@ fn load(root: &Path, id: &str) -> Option<Chat> {
 fn item(ws: &Workspace, id: &str, chat: &Chat, time: SystemTime) -> TrashItem {
     // Who it was with: an agent that's still there, or Sawyer.
     let (parent, parent_title) = match &chat.agent {
-        Some(agent) => match ws.read_agent(agent) {
+        Some(agent) => match ws.read_project(agent) {
             Ok(found) => (Some(agent.clone()), Some(found.name)),
             Err(_) => (None, None),
         },

@@ -270,8 +270,9 @@ follows in this order, each useful without the next.
       one in a skill's page and a table; a workspace made before is
       converted when it's opened (workspace format 7).
 - [ ] **The code's own names follow.** (#536) Types, files and the AI's
-      tools say project where they mean one: the sync crate first, then
-      the app's Rust, then the window. Nothing a person sees changes.
+      tools say project where they mean one: the sync crate first (PR
+      #541), then the app's Rust, then the window. Nothing a person sees
+      changes.
 - [ ] **Snooze.** Put a piece of work away until a time; it comes back
       then, or sooner when it needs you.
 - [ ] **Move a chat to a project.** Later, if it's missed.

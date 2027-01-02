@@ -8,7 +8,7 @@
 //! pages/<page-id>/assets/...          attachments
 //! databases/<db-id>/schema.json       name, columns, and the project it belongs to
 //! folders/<folder-id>/folder.json     a folder of pages: {"id", "name", "icon"?, "position"} (see [`crate::folders`])
-//! projects/<id>/project.json          a project's manifest (see [`crate::agent`])
+//! projects/<id>/project.json          a project's manifest (see [`crate::project`])
 //! projects/<id>/notes.md              feedback, read at the start of every run
 //! projects/<id>/runs/<run-id>.json
 //! projects/<id>/inbox/<item-id>.json  what its agent has for a person (see [`crate::inbox`])
@@ -43,7 +43,7 @@ pub fn is_id(id: &str) -> bool {
 pub const PAGES_DIR: &str = "pages";
 pub const DATABASES_DIR: &str = "databases";
 /// A project's folder: its manifest, notes, runs, Inbox items, scripts
-/// (see [`crate::agent`]).
+/// (see [`crate::project`]).
 pub const PROJECTS_DIR: &str = "projects";
 /// Where projects were while they were called agents (before workspace
 /// format 7). See [`crate::Workspace::move_agents_to_projects`].
@@ -60,7 +60,7 @@ pub const PERSON_PROFILE: &str = "profile.json";
 pub const PERSON_PICTURE: &str = "picture.jpg";
 /// A person's favorite pages (see [`crate::Workspace::favorites`]).
 pub const PERSON_FAVORITES: &str = "favorites.json";
-/// This device's own state in a workspace (search index, caches, an agent's
+/// This device's own state in a workspace (search index, caches, a project's
 /// downloads). Ignored by git, so it never syncs.
 pub const DEVICE_DIR: &str = ".docsync";
 pub const WORKSPACE_FILE: &str = "workspace.json";

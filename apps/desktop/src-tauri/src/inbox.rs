@@ -51,7 +51,7 @@ pub struct InboxItem {
 /// The workspace's open items, the last updated first.
 pub fn list(ws: &Workspace) -> Vec<InboxItem> {
     let mut items: Vec<InboxItem> = ws
-        .list_agents()
+        .list_projects()
         .unwrap_or_default()
         .iter()
         .flat_map(|agent| open(ws, agent).into_iter().map(move |item| (agent, item)))
@@ -395,8 +395,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         assert!(list(&ws).is_empty());
-        let email = ws.create_agent("Email", "").unwrap();
-        let coach = ws.create_agent("Script coach", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
+        let coach = ws.create_project("Script coach", "").unwrap();
         let replies = ws
             .report(&email, &report("replies", "6 replies"), 100)
             .unwrap()
@@ -427,7 +427,7 @@ mod tests {
     fn only_an_item_of_the_workspaces_own_agents_is_marked_done() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
         for (agent, id) in [
             ("nobody", "x"),
             ("../..", "x"),
@@ -444,7 +444,7 @@ mod tests {
 
     /// An item of a new agent that asks which hook.
     fn asking(ws: &Workspace) -> (String, String) {
-        let coach = ws.create_agent("Script coach", "").unwrap();
+        let coach = ws.create_project("Script coach", "").unwrap();
         let mut asks = report("hook", "Hook for Ep. 42");
         asks.decision = Some(
             json!({ "question": "Which hook?", "options": [{ "label": "Use A" }, { "label": "Use B" }] }),
@@ -680,7 +680,7 @@ mod tests {
     fn an_agent_is_told_its_open_items() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
         assert_eq!(open_items(&ws, &email), None);
         let mut replies = report("replies", "6 replies to approve");
         replies.blocks = vec![json!({ "type": "text", "text": "Three need you." })];

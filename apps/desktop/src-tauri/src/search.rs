@@ -60,7 +60,7 @@ impl Place {
     fn target(&self) -> links::Target<'_> {
         match self {
             Place::Page { page } => links::Target::Page(page),
-            Place::Agent { agent } => links::Target::Agent(agent),
+            Place::Agent { agent } => links::Target::Project(agent),
         }
     }
 }
@@ -69,7 +69,7 @@ impl From<links::Place> for Place {
     fn from(place: links::Place) -> Self {
         match place {
             links::Place::Page(page) => Place::Page { page },
-            links::Place::Agent(agent) => Place::Agent { agent },
+            links::Place::Project(agent) => Place::Agent { agent },
         }
     }
 }

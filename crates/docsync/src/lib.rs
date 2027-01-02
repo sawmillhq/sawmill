@@ -8,7 +8,6 @@
 //! See `docs/sync-design.md` in the repository for the design and the
 //! guarantees the test suite checks.
 
-pub mod agent;
 pub mod clock;
 pub mod conflicts;
 pub mod database;
@@ -26,6 +25,7 @@ pub mod layout;
 pub mod links;
 mod merge;
 pub mod people;
+pub mod project;
 pub mod schedule;
 pub mod scripts;
 pub mod secrets;

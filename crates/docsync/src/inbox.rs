@@ -19,7 +19,7 @@ use serde_json::{Map, Value, json};
 use crate::workspace::{Workspace, id_path, list_ids, new_id};
 use crate::{Error, Result};
 
-pub const AGENT_INBOX: &str = "inbox";
+pub const PROJECT_INBOX: &str = "inbox";
 
 /// An Inbox item, from its file.
 #[derive(Debug, Clone, PartialEq)]
@@ -291,7 +291,7 @@ impl Workspace {
     /// The agent's items, open and closed, the last updated first. Files
     /// that can't be read as one are left out.
     pub fn list_items(&self, agent: &str) -> Result<Vec<Item>> {
-        let ids = list_ids(&self.agent_dir(agent)?.join(AGENT_INBOX), None)?;
+        let ids = list_ids(&self.project_dir(agent)?.join(PROJECT_INBOX), None)?;
         let mut items: Vec<Item> = ids
             .iter()
             .filter_map(|id| self.read_item(agent, id).ok())
@@ -310,7 +310,7 @@ impl Workspace {
 
     /// An item's file.
     pub(crate) fn item_path(&self, agent: &str, id: &str) -> Result<PathBuf> {
-        let items = self.agent_dir(agent)?.join(AGENT_INBOX);
+        let items = self.project_dir(agent)?.join(PROJECT_INBOX);
         Ok(id_path(items, id)?.with_extension("json"))
     }
 }
@@ -322,7 +322,7 @@ mod tests {
     fn workspace() -> (tempfile::TempDir, Workspace, String) {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "").unwrap();
+        let agent = ws.create_project("Email", "").unwrap();
         (dir, ws, agent)
     }
 

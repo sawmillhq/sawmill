@@ -341,7 +341,7 @@ fn an_agent_shows_a_database_as_a_board_and_orders_its_cards() {
 
 #[test]
 fn an_agent_says_which_choices_finish_a_row_of_its_own_table() {
-    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Email", "").unwrap()));
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Email", "").unwrap()));
     let For::Agent(email) = agent.server.tools.who().clone() else {
         unreachable!()
     };
@@ -358,7 +358,7 @@ fn an_agent_says_which_choices_finish_a_row_of_its_own_table() {
         let refused = agent.call("update_column", args).unwrap_err();
         assert!(refused.contains(says), "{refused}");
     }
-    assert_eq!(agent.ws().read_schema(&db).unwrap().agent, None);
+    assert_eq!(agent.ws().read_schema(&db).unwrap().project, None);
 
     let changed = agent.ask(
         "update_column",
@@ -366,7 +366,7 @@ fn an_agent_says_which_choices_finish_a_row_of_its_own_table() {
     );
     assert_eq!(changed["finished"], json!(["Done"]));
     let schema = agent.ws().read_schema(&db).unwrap();
-    assert_eq!(schema.agent.as_deref(), Some(email.as_str()));
+    assert_eq!(schema.project.as_deref(), Some(email.as_str()));
     let added = agent.ask(
         "add_column",
         json!({ "database": db, "name": "Sent", "type": "select", "options": ["Yes", "No"], "finished": ["Yes"] }),
@@ -390,7 +390,7 @@ fn an_agent_says_which_choices_finish_a_row_of_its_own_table() {
     );
     let drafts = made["database"].as_str().unwrap();
     let schema = agent.ws().read_schema(drafts).unwrap();
-    assert_eq!(schema.agent.as_deref(), Some(email.as_str()));
+    assert_eq!(schema.project.as_deref(), Some(email.as_str()));
     assert_eq!(
         schema
             .columns

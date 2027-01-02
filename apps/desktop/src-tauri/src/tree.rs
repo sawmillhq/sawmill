@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use docsync::Workspace;
 use docsync::database_page::DatabasePage;
 use docsync::folders::{Folder, page_folder};
-use docsync::skills::page_agent;
+use docsync::skills::page_project;
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -57,7 +57,7 @@ pub fn list_pages(ws: &Workspace) -> docsync::Result<Vec<PageSummary>> {
         let database = DatabasePage::from_meta(&meta);
         // A page that names an agent the workspace doesn't have is an
         // ordinary one.
-        let agent = page_agent(&meta).filter(|agent| ws.agent_exists(agent));
+        let agent = page_project(&meta).filter(|agent| ws.project_exists(agent));
         pages.push(PageSummary {
             title: docsync::workspace::page_name(&meta).to_string(),
             parent: meta["parent"].as_str().map(str::to_string),
@@ -217,7 +217,7 @@ pub fn move_page(
             if parent.is_some() {
                 return Err("A skill is directly under its project.".into());
             }
-            if !ws.agent_exists(agent) {
+            if !ws.project_exists(agent) {
                 return Err("The project to move it to no longer exists.".into());
             }
         }
@@ -241,11 +241,11 @@ pub fn move_page(
     ws.move_page(id, parent, own).map_err(|e| e.to_string())?;
     let names_one = ws
         .read_page_meta(id)
-        .is_ok_and(|meta| page_agent(&meta).is_some());
+        .is_ok_and(|meta| page_project(&meta).is_some());
     match owner {
-        Owner::Agent(agent) => ws.set_page_agent(id, Some(agent)),
-        Owner::Library if names_one => ws.set_page_agent(id, None),
-        Owner::Same if names_one && under_agent => ws.set_page_agent(id, None),
+        Owner::Agent(agent) => ws.set_page_project(id, Some(agent)),
+        Owner::Library if names_one => ws.set_page_project(id, None),
+        Owner::Same if names_one && under_agent => ws.set_page_project(id, None),
         _ => Ok(()),
     }
     .map_err(|e| e.to_string())?;
@@ -473,7 +473,7 @@ mod tests {
         let lost = ws.create_page("Lost", None).unwrap();
         ws.set_page_folder(&leads, Some(&sales)).unwrap();
         ws.set_page_folder(&lost, Some("gone")).unwrap();
-        let agent = ws.create_agent("Mail", "").unwrap();
+        let agent = ws.create_project("Mail", "").unwrap();
         let skill = ws.create_skill(&agent, "Reply", "").unwrap();
         let tone = ws.create_page("Tone", Some(&skill)).unwrap();
         let task = ws.create_task("Send it", None, None, &[], 0).unwrap().id;
@@ -517,7 +517,7 @@ mod tests {
         assert!(move_page(&ws, &calls, Some(&leads), Some(&sales), Owner::Same, &none).is_err());
 
         // A skill is in no folder, and gets the first once it's Library's.
-        let agent = ws.create_agent("Mail", "").unwrap();
+        let agent = ws.create_project("Mail", "").unwrap();
         move_page(&ws, &leads, None, None, Owner::Agent(&agent), &none).unwrap();
         assert_eq!(named(&leads), None);
         move_page(&ws, &leads, None, None, Owner::Library, &none).unwrap();
@@ -535,13 +535,13 @@ mod tests {
     fn skills_and_the_pages_under_them_name_their_agent() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "").unwrap();
+        let agent = ws.create_project("Email", "").unwrap();
         let skill = ws.create_skill(&agent, "Reply", "").unwrap();
         let tone = ws.create_page("Tone", Some(&skill)).unwrap();
         let plans = ws.create_page("Plans", None).unwrap();
         // Its agent is gone: an ordinary page.
         let left = ws.create_page("Left", None).unwrap();
-        ws.set_page_agent(&left, Some("gone")).unwrap();
+        ws.set_page_project(&left, Some("gone")).unwrap();
 
         let deeper = ws.create_page("Openings", Some(&tone)).unwrap();
         let all = list_pages(&ws).unwrap();
@@ -572,8 +572,8 @@ mod tests {
     fn a_move_makes_a_skill_of_another_agent_or_a_page_under_one() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let email = ws.create_agent("Email", "").unwrap();
-        let video = ws.create_agent("Video", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
+        let video = ws.create_project("Video", "").unwrap();
         let reply = ws.create_skill(&email, "Reply", "").unwrap();
         let tone = ws.create_page("Tone", Some(&reply)).unwrap();
         let cut = ws.create_skill(&video, "Cut", "").unwrap();
@@ -601,7 +601,7 @@ mod tests {
         // A skill under another skill's page stops being one.
         move_page(&ws, &cut, Some(&tone), None, Owner::Same, &none).unwrap();
         assert_eq!((get(&cut).kind, get(&cut).agent), ("page", Some(email.clone())));
-        assert!(page_agent(&ws.read_page_meta(&cut).unwrap()).is_none());
+        assert!(page_project(&ws.read_page_meta(&cut).unwrap()).is_none());
 
         assert!(move_page(&ws, &cut, Some(&tone), None, Owner::Agent(&email), &none).is_err());
         assert!(move_page(&ws, &cut, None, None, Owner::Agent("gone"), &none).is_err());
@@ -611,7 +611,7 @@ mod tests {
     fn a_move_to_library_makes_a_page_of_a_skill() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let email = ws.create_agent("Email", "").unwrap();
+        let email = ws.create_project("Email", "").unwrap();
         let reply = ws.create_skill(&email, "Reply", "").unwrap();
         let tone = ws.create_page("Tone", Some(&reply)).unwrap();
         let handbook = ws.create_page("Handbook", None).unwrap();
@@ -627,7 +627,7 @@ mod tests {
             (get(&reply).kind, get(&reply).parent, get(&reply).agent),
             ("page", Some(handbook.clone()), None)
         );
-        assert!(page_agent(&ws.read_page_meta(&reply).unwrap()).is_none());
+        assert!(page_project(&ws.read_page_meta(&reply).unwrap()).is_none());
         assert_eq!((get(&tone).parent, get(&tone).agent), (Some(reply.clone()), None));
 
         // And back: a skill again, still with the page under it.

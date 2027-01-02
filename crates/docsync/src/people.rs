@@ -71,7 +71,7 @@ impl Workspace {
             .filter_map(|id| self.person_profile(&id))
             .collect();
         let mut agents: Vec<Profile> = self
-            .list_agents()?
+            .list_projects()?
             .into_iter()
             .filter_map(|id| self.agent_profile(&id))
             .collect();
@@ -112,7 +112,7 @@ impl Workspace {
     }
 
     fn agent_profile(&self, id: &str) -> Option<Profile> {
-        let agent = self.read_agent(id).ok().filter(|a| !a.name.is_empty())?;
+        let agent = self.read_project(id).ok().filter(|a| !a.name.is_empty())?;
         Some(Profile {
             id: agent.id,
             name: agent.name,
@@ -342,7 +342,7 @@ mod tests {
         ws.set_profile("p1", &named("Ada")).unwrap();
         // Favorites alone make no profile.
         ws.set_favorite("p3", "page", true).unwrap();
-        let agent = ws.create_agent("Triage", "Sorts the mail").unwrap();
+        let agent = ws.create_project("Triage", "Sorts the mail").unwrap();
         let people = ws.people().unwrap();
         let names: Vec<_> = people.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["Ada", "bob", "Triage"]);

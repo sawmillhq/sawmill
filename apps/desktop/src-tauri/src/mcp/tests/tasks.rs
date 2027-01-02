@@ -14,7 +14,7 @@ fn report(name: &str) -> serde_json::Value {
 
 #[test]
 fn a_conversation_without_a_task_makes_one_with_its_first_report() {
-    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Email", "").unwrap()));
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Email", "").unwrap()));
     let ws = agent.ws();
     let For::Agent(email) = agent.server.tools.who().clone() else {
         unreachable!()
@@ -58,7 +58,7 @@ fn a_conversation_without_a_task_makes_one_with_its_first_report() {
 
 #[test]
 fn a_report_goes_to_the_task_the_conversation_works_on() {
-    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Email", "").unwrap()));
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Email", "").unwrap()));
     let ws = agent.ws();
     let For::Agent(email) = agent.server.tools.who().clone() else {
         unreachable!()
@@ -86,7 +86,7 @@ fn a_report_goes_to_the_task_the_conversation_works_on() {
 
 #[test]
 fn a_plan_makes_a_task_with_a_checklist_in_a_conversation_without_one() {
-    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Script coach", "").unwrap()));
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Script coach", "").unwrap()));
     let ws = agent.ws();
     let For::Agent(coach) = agent.server.tools.who().clone() else {
         unreachable!()
@@ -150,7 +150,7 @@ fn a_plan_makes_a_task_with_a_checklist_in_a_conversation_without_one() {
 
 #[test]
 fn a_plan_is_the_whole_checklist_of_the_task_the_conversation_works_on() {
-    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_agent("Email", "").unwrap()));
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Email", "").unwrap()));
     let ws = agent.ws();
     let made = agent.ask(
         "plan",

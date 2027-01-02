@@ -116,7 +116,7 @@ impl Server {
         // The id names a folder: only one of the workspace's own will do.
         if let For::Agent(id) = &who
             && !Workspace::new(root)
-                .list_agents()
+                .list_projects()
                 .unwrap_or_default()
                 .contains(id)
         {

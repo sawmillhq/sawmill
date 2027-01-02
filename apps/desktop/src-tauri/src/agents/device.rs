@@ -23,7 +23,7 @@ const HOME: &str = "work";
 /// What agent `id` may use here. Nothing set, or a file that can't be
 /// read, is nothing allowed.
 pub fn read(ws: &Workspace, id: &str) -> Access {
-    ws.agent_device_dir(id)
+    ws.project_device_dir(id)
         .ok()
         .and_then(|dir| fs::read(dir.join(FILE)).ok())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -31,7 +31,7 @@ pub fn read(ws: &Workspace, id: &str) -> Access {
 }
 
 fn write(ws: &Workspace, id: &str, access: &Access) -> std::io::Result<()> {
-    let dir = ws.agent_device_dir(id).map_err(std::io::Error::other)?;
+    let dir = ws.project_device_dir(id).map_err(std::io::Error::other)?;
     fs::create_dir_all(&dir)?;
     fs::write(
         dir.join(FILE),
@@ -42,9 +42,9 @@ fn write(ws: &Workspace, id: &str, access: &Access) -> std::io::Result<()> {
 /// What a request for agent `id` gets on this device.
 pub fn on_device(ws: &Workspace, id: &str) -> docsync::Result<OnDevice> {
     Ok(OnDevice {
-        scripts: Some(ws.agent_scripts_dir(id)?),
+        scripts: Some(ws.project_scripts_dir(id)?),
         secrets: super::secrets::secrets(ws, id),
-        ..read(ws, id).on_device(ws.agent_device_dir(id)?.join(HOME))
+        ..read(ws, id).on_device(ws.project_device_dir(id)?.join(HOME))
     })
 }
 
@@ -69,7 +69,7 @@ pub async fn agent_set_device(
 
 pub(crate) fn set(root: &Path, id: &str, access: Access) -> CmdResult<Access> {
     let ws = Workspace::new(root);
-    if !ws.agent_exists(id) {
+    if !ws.project_exists(id) {
         return Err("This project isn't in the workspace any more.".into());
     }
     let kept = access.checked(&[root.to_path_buf()])?;
@@ -97,7 +97,7 @@ mod tests {
             Arc::new(docsync::SystemClock),
         )
         .unwrap();
-        let id = Workspace::new(dir.path()).create_agent("Editor", "").unwrap();
+        let id = Workspace::new(dir.path()).create_project("Editor", "").unwrap();
         (dir, id)
     }
 
@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(read(&ws, &id), Access::default());
         let device = on_device(&ws, &id).unwrap();
         assert!(device.access.is_default());
-        assert_eq!(device.home, ws.agent_device_dir(&id).unwrap().join(HOME));
+        assert_eq!(device.home, ws.project_device_dir(&id).unwrap().join(HOME));
     }
 
     #[test]
@@ -127,7 +127,7 @@ mod tests {
         let ws = Workspace::new(dir.path());
         assert_eq!(read(&ws, &id), kept);
         // Never synced: it's in the device's own folder.
-        assert!(ws.agent_device_dir(&id).unwrap().join(FILE).is_file());
+        assert!(ws.project_device_dir(&id).unwrap().join(FILE).is_file());
         assert_eq!(on_device(&ws, &id).unwrap().access, kept);
     }
 

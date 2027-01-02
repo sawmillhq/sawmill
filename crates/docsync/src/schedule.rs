@@ -1,5 +1,5 @@
-//! When an agent's skills start by themselves (`docs/agents-design.md`,
-//! "Schedules"): the `schedule` list in its `agent.json`, which syncs, so
+//! When a project's skills start by themselves (`docs/agents-design.md`,
+//! "Schedules"): the `schedule` list in its `project.json`, which syncs, so
 //! every device knows each one and which device runs it.
 //!
 //! ```json
@@ -25,8 +25,8 @@ use crate::layout::PROJECTS_DIR;
 use crate::workspace::Workspace;
 use crate::{Error, Result};
 
-/// The field of `agent.json` that holds its schedules.
-pub const AGENT_SCHEDULE: &str = "schedule";
+/// The field of `project.json` that holds its schedules.
+pub const PROJECT_SCHEDULE: &str = "schedule";
 
 /// The days of the week, Monday first, as a schedule names them.
 pub const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -151,10 +151,10 @@ fn time_of(text: &str) -> Option<String> {
 }
 
 impl Workspace {
-    /// The agent's schedules that this version can read.
-    pub fn schedules(&self, agent: &str) -> Result<Vec<Schedule>> {
-        let manifest = self.read_agent_json(agent)?;
-        Ok(manifest[AGENT_SCHEDULE]
+    /// The project's schedules that this version can read.
+    pub fn schedules(&self, project: &str) -> Result<Vec<Schedule>> {
+        let manifest = self.read_project_json(project)?;
+        Ok(manifest[PROJECT_SCHEDULE]
             .as_array()
             .map(|entries| entries.iter().filter_map(Schedule::from_json).collect())
             .unwrap_or_default())
@@ -162,17 +162,17 @@ impl Workspace {
 
     /// Give `skill` of `agent` its schedule, in place of the one it had, or
     /// none with `None`. Other skills' entries stay as they are.
-    pub fn set_schedule(&self, agent: &str, skill: &str, schedule: Option<&Schedule>) -> Result<()> {
-        if !self.agent_exists(agent) {
+    pub fn set_schedule(&self, project: &str, skill: &str, schedule: Option<&Schedule>) -> Result<()> {
+        if !self.project_exists(project) {
             return Err(Error::InvalidData {
-                path: format!("{PROJECTS_DIR}/{agent}"),
-                message: format!("there's no agent {agent:?}"),
+                path: format!("{PROJECTS_DIR}/{project}"),
+                message: format!("there's no project {project:?}"),
             });
         }
-        let path = self.agent_dir(agent)?.join(crate::agent::PROJECT_MANIFEST);
+        let path = self.project_dir(project)?.join(crate::project::PROJECT_MANIFEST);
         self.update_json(&path, |manifest: &mut Map<String, Value>| {
             let mut entries: Vec<Value> = manifest
-                .get(AGENT_SCHEDULE)
+                .get(PROJECT_SCHEDULE)
                 .and_then(Value::as_array)
                 .cloned()
                 .unwrap_or_default();
@@ -186,9 +186,9 @@ impl Workspace {
                 (None, None) => {}
             }
             if entries.is_empty() {
-                manifest.remove(AGENT_SCHEDULE);
+                manifest.remove(PROJECT_SCHEDULE);
             } else {
-                manifest.insert(AGENT_SCHEDULE.into(), Value::Array(entries));
+                manifest.insert(PROJECT_SCHEDULE.into(), Value::Array(entries));
             }
         })
     }
@@ -233,17 +233,17 @@ mod tests {
     fn schedules_are_set_per_skill_and_keep_what_this_version_cannot_read() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
-        let agent = ws.create_agent("Email", "").unwrap();
-        ws.set_agent_field(
-            &agent,
-            AGENT_SCHEDULE,
+        let project = ws.create_project("Email", "").unwrap();
+        ws.set_project_field(
+            &project,
+            PROJECT_SCHEDULE,
             Some(json!([
                 {"skill": "old", "days": "weekdays", "times": ["08:00"], "device": "mini"},
                 {"skill": "odd", "when": "at dawn"},
             ])),
         )
         .unwrap();
-        let read = ws.schedules(&agent).unwrap();
+        let read = ws.schedules(&project).unwrap();
         assert_eq!(read.len(), 1);
         assert_eq!(read[0].days, strings(&["mon", "tue", "wed", "thu", "fri"]));
         assert_eq!(read[0].device_name, "");
@@ -251,21 +251,21 @@ mod tests {
         let triage = Schedule::new("triage", &strings(&["sat"]), &strings(&["09:30"]), "mac", "Mac")
             .unwrap()
             .with_prompt(" Only the mail from customers. ");
-        ws.set_schedule(&agent, "triage", Some(&triage)).unwrap();
-        let entry = &ws.read_agent_json(&agent).unwrap()[AGENT_SCHEDULE][2];
+        ws.set_schedule(&project, "triage", Some(&triage)).unwrap();
+        let entry = &ws.read_project_json(&project).unwrap()[PROJECT_SCHEDULE][2];
         assert_eq!(entry["prompt"], "Only the mail from customers.");
         let moved = Schedule {
             device: "mac".into(),
             ..read[0].clone()
         };
-        ws.set_schedule(&agent, "old", Some(&moved)).unwrap();
-        assert_eq!(ws.schedules(&agent).unwrap(), vec![moved, triage]);
+        ws.set_schedule(&project, "old", Some(&moved)).unwrap();
+        assert_eq!(ws.schedules(&project).unwrap(), vec![moved, triage]);
 
-        ws.set_schedule(&agent, "old", None).unwrap();
-        ws.set_schedule(&agent, "triage", None).unwrap();
-        let manifest = ws.read_agent_json(&agent).unwrap();
+        ws.set_schedule(&project, "old", None).unwrap();
+        ws.set_schedule(&project, "triage", None).unwrap();
+        let manifest = ws.read_project_json(&project).unwrap();
         assert_eq!(
-            manifest[AGENT_SCHEDULE],
+            manifest[PROJECT_SCHEDULE],
             json!([{"skill": "odd", "when": "at dawn"}])
         );
         assert!(ws.set_schedule("nobody", "triage", None).is_err());

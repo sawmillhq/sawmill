@@ -163,7 +163,7 @@ impl Tools {
         }
         let description = required(args, "description")?.trim();
         let id = self.edit(&format!("Create agent “{name}”"), |edit| {
-            edit.workspace().create_agent(name, description).map_err(text)
+            edit.workspace().create_project(name, description).map_err(text)
         })?;
         self.who = For::Agent(id.clone());
         // Its edits from now on are its own.
@@ -185,7 +185,7 @@ impl Tools {
             let ws = edit.workspace();
             for (key, value) in [("name", name), ("description", description)] {
                 if let Some(value) = value {
-                    ws.set_agent_field(&agent, key, Some(value.into()))
+                    ws.set_project_field(&agent, key, Some(value.into()))
                         .map_err(text)?;
                 }
             }
@@ -227,7 +227,9 @@ impl Tools {
             return Err("Say what it is in “name”, such as “Moneybird API token”.".into());
         }
         self.edit(&format!("Add secret {env}"), |edit| {
-            edit.workspace().set_agent_secret(&agent, env, name).map_err(text)
+            edit.workspace()
+                .set_project_secret(&agent, env, name)
+                .map_err(text)
         })?;
         Ok(json!({
             "ok": true,

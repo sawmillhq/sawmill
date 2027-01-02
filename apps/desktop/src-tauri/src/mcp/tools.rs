@@ -96,7 +96,7 @@ impl Tools {
 
     fn sign(&self) {
         let agent = match &self.who {
-            For::Agent(id) => self.ws().read_agent(id).ok().filter(|a| !a.name.is_empty()),
+            For::Agent(id) => self.ws().read_project(id).ok().filter(|a| !a.name.is_empty()),
             _ => None,
         };
         self.engine.set_person(Some(match agent {
@@ -146,7 +146,7 @@ impl Tools {
         if self.who == For::Agent(agent.clone()) {
             return Ok(());
         }
-        let name = ws.read_agent(&agent).map(|a| a.name).unwrap_or_default();
+        let name = ws.read_project(&agent).map(|a| a.name).unwrap_or_default();
         Err(format!(
             "This page is a skill of the agent “{name}”, or part of one: only that agent changes it, when the user asks it to."
         ))

@@ -271,17 +271,17 @@ fn files_a_page_no_longer_links_to_are_removed_and_the_removal_syncs() {
 fn notes_edited_by_hand_are_written_as_they_are() {
     let net = Net::new();
     let a = net.device("laptop");
-    let agent = a.ws.create_agent("Email", "").unwrap();
-    a.ws.add_note(&agent, "Keep it short.").unwrap();
-    let base = a.ws.read_notes(&agent).unwrap();
+    let project = a.ws.create_project("Email", "").unwrap();
+    a.ws.add_note(&project, "Keep it short.").unwrap();
+    let base = a.ws.read_notes(&project).unwrap();
     let body = "- Keep it short.\n- British spelling.\n";
     assert_eq!(
-        a.engine.write_agent_notes(&agent, &base, body).unwrap(),
+        a.engine.write_project_notes(&project, &base, body).unwrap(),
         PageWrite::Written
     );
-    assert_eq!(a.ws.read_notes(&agent).unwrap(), body);
+    assert_eq!(a.ws.read_notes(&project).unwrap(), body);
     assert_eq!(
-        a.engine.write_agent_notes("nobody", "", body).unwrap(),
+        a.engine.write_project_notes("nobody", "", body).unwrap(),
         PageWrite::PageGone
     );
 }
