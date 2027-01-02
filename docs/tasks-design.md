@@ -7,8 +7,12 @@ conversation without one, a checklist the agent and the person tick,
 project, "Done", and the Inbox by task. The main choices were decided on
 2026-12-14 and changed on 2027-01-02
 ([Decided so far](#decided-so-far)): a task had steps, each for a person
-or an agent, and is now a set of chats with a checklist, in one project.
-What isn't built says so. It builds on
+or an agent, and is now a set of chats with a page, in one project.
+**Not built: the checklist in the page** (#551), decided later on
+2027-01-02. This note describes it as decided; what the app does until
+then is under
+[Until the checklist is in the page](#until-the-checklist-is-in-the-page).
+What else isn't built says so. It builds on
 [product-design.md](product-design.md) and
 [agents-design.md](agents-design.md), and says at the end what it changes
 in them.
@@ -74,15 +78,35 @@ pages it made, skipping a step, and "you check" (#450). A workspace kept
 in the old format is converted when it's opened
 ([The format](#the-format)).
 
+Decided later on 2027-01-02 (#551,
+[decisions.md](decisions.md#2027-01-02-a-tasks-checklist-is-in-its-page)),
+in place of the checklist a task had of its own:
+
+- **A task's page is the task.** The person and the agent both write in
+  it, with everything a page holds: to-do lists, nested or not, notes,
+  links, a table, a log of what was done.
+- **Its checklist is the to-do items in its page.** A checklist of its
+  own was a second, weaker one beside the editor's, and goes.
+- **Progress is counted, not set:** how many of the page's to-do items
+  are ticked. A percentage that someone sets was considered and left
+  out: it is stale after the next tick.
+- **What a round did is written in its task,** not in a table in
+  Library. What must outlive the task goes in a page or a table of the
+  project, since a task a schedule made is cleared
+  ([The format](#the-format)).
+
+What stays from #535: anyone ticks, a tick starts nothing, and a task is
+never done by its ticks.
+
 ## The idea
 
-A **task** is a piece of work with an end. It has a title, a text, its
-chats, and a checklist. It gathers everything done for it, and it says
-where it stands.
+A **task** is a piece of work with an end. It has a title, a page and
+its chats. It gathers everything done for it, and it says where it
+stands.
 
-A **checklist** is the parts of the work, each ticked when it's
-completed. It helps to see how far the work is. A task doesn't need one:
-most tasks that a skill starts have none.
+Its **checklist** is the to-do items in its page: the parts of the work,
+each ticked when it's completed. They help to see how far the work is. A
+task doesn't need any: most tasks that a skill starts have none.
 
 | | Before tasks | With tasks |
 |---|---|---|
@@ -95,10 +119,9 @@ stays a chat. Handling this morning's email and producing episode 42 are
 tasks.
 
 **A task is a page.** Its title is the page's title and its text is the
-page's text: notes along the way, and the result. Its checklist is kept
-with the page, as a row's properties are ([The format](#the-format)). So
-a task is linked with `[[`, found by search and moved to the Trash as any
-page is.
+page's text: what there is to do, notes along the way, and the result.
+So a task is linked with `[[`, found by search and moved to the Trash as
+any page is.
 
 The page also solves something conversations can't: it syncs. What an
 agent writes there (what it did this round, where the rough cut is) shows
@@ -109,14 +132,15 @@ day or another device. The task is the memory its conversations share.
 
 - **A skill is started:** by its button, by "Run", or by a schedule. The
   task is named after the skill and when it started ("Triage the inbox,
-  Mon 8:00"), and it is in the skill's project. It has no checklist
-  until its agent or the person gives it one.
+  Mon 8:00"), and it is in the skill's project. Its page is empty until
+  its agent or the person writes in it.
 - **A person adds a conversation to one:** "Add to a task" on a
   conversation with an agent that works on none (#428). It joins an open
   task of its project, or "New task" makes a task of it.
-- **An agent makes one** in a conversation, with `plan`, when what was
-  asked has several parts or won't end in this conversation. The task is
-  in the agent's project, with the checklist it planned.
+- **An agent makes one** in a conversation, with `make_task`, when what
+  was asked has several parts or won't end in this conversation. The
+  task is in the agent's project, with the text the agent gave it,
+  usually a to-do list of the parts.
 - **The app makes one** when a conversation without a task reports an
   Inbox item: from then on the work outlives the conversation. So every
   Inbox item has a task, and its answer carries on in that task.
@@ -131,7 +155,7 @@ so it joins no task.
 
 Nobody sets whether a task is at work or waits. It follows from its
 conversations and its Inbox items, as a conversation's own state does,
-and never from its checklist:
+and never from what is ticked in its page:
 
 | State | When |
 |---|---|
@@ -145,8 +169,8 @@ and never from its checklist:
 - **Done is what someone said.** The agent says it with `finish`, with
   one line on what came of it, once what was asked is carried out. The
   person says it with "Mark as done". The app never guesses: an answer
-  that ended leaves the task open, and so does a checklist with every
-  item ticked.
+  that ended leaves the task open, and so does a page with every to-do
+  ticked.
 - **Done can be undone.** "Reopen" opens it again, and so does saying
   more in one of its conversations, or a new conversation in it
   (2027-01-01, #314). The task is then back under its project.
@@ -155,33 +179,58 @@ and never from its checklist:
   sign. "Working" and "stuck" on every device come with run records
   ([Order](#order)).
 
-### The checklist
+### The page
 
-- **An item is a title and a tick.** Who ticked it and when is kept with
-  the tick. It has no owner, no skill and no result.
+Decided on 2027-01-02 (#551), not built. A task is a page, and the
+window shows it as one.
+
+- **Both write in it:** the person with the editor every page has, the
+  agent with `update_page`, which merges with what the person is typing.
+  Its title is the task's name, and either changes it.
+- **Its checklist is its to-do items,** anywhere in its text and nested
+  as deep as the work is. They can be done in any order, anyone ticks
+  one, and a tick can be taken back.
 - **A tick starts nothing and ends nothing.** It doesn't start a
   conversation, and the last tick doesn't make the task done.
-- **Anyone ticks, and a tick can be taken back:** the person with the
-  item's box in the task, the agent with `tick`. When two devices tick
-  the same item, the first tick is kept.
-- **The order is only how it shows.** Items can be done in any order. The
-  person moves one up or down, and the agent gives them in the order it
-  likes.
-- **The person changes it in the task:** add, rename, move, remove. The
-  agent changes it with `plan`, which takes the whole list: an item it
-  names by id keeps its tick, one it leaves out is removed.
+- **Progress is counted from the text:** "3 of 7 ticked", every to-do
+  item counted, a nested one too. A page without to-do items says
+  nothing. The count is never stored, so it is right on every device
+  once the page has synced.
+- **The rest of the page is free.** What the next conversation needs,
+  where the rough cut is, what this round did: it goes under the to-do
+  list, which stays at the top, so it is always in what the agent is
+  told ([What an agent gets](#what-an-agent-gets)).
 - **It can change when the task is done too.** A part ticked afterwards
   doesn't open the task.
+- **Who ticked an item, and when, is not kept** with the task, as it was
+  with a checklist of its own. The workspace's history has it.
+
+### Until the checklist is in the page
+
+What the app does today, from #535, and what #551 takes away:
+
+- **A checklist of its own,** kept in the task's `meta.json` as
+  `checklist`: items keyed by id, each with a title, a position, and who
+  ticked it when. At most 30 items, in one level.
+- **It shows at the task's top,** ticked and changed in place: add,
+  rename, move up or down, remove.
+- **The agent sets it with `plan`,** which takes the whole list and
+  makes a task in a conversation without one, and ticks with `tick`.
+- **The task's text is its agent's to write.** In the window it is
+  read-only, behind "Notes".
+
+Workspace format 8 moves each checklist into its page
+([The format](#the-format)).
 
 ### Marking a task done
 
 Decided on 2026-12-14 (#386). Work often ends before every part does: the
 rest isn't needed any more, or it was done another way. **"Mark as
 done"**, a button at the task's top and in its row's menu, says so,
-whatever its checklist says. Scheduled tasks work the same way.
+whatever is ticked in its page. Scheduled tasks work the same way.
 
-- **The checklist stays as it is.** Done ticks nothing, so it stays
-  clear what was really completed.
+- **The page stays as it is.** Done ticks nothing, so it stays clear
+  what was really completed.
 - **What's still open of it is asked about first:** its open Inbox items
   leave the Inbox, and its conversations at work are stopped. When the
   agent says it's done, with `finish`, its Inbox items stay: the task is
@@ -274,8 +323,9 @@ it leaves its agent's list for "Done", whoever it was with.
   by itself shouldn't be missed. It opens a list of everything done, the
   one done last first, with a search in the titles, which finds a task's
   conversation under its task's name ("Ep. 42 › Write the script") and
-  opens it there. What's on a checklist isn't searched. A conversation of no task can be deleted from there, and from
-  its row's menu.
+  opens it there. A task's text isn't searched there: the workspace's
+  search finds it, as any page's. A conversation of no task can be
+  deleted from there, and from its row's menu.
 - **There is no list of everything any more.** "Show all" and "All
   work" are gone: what isn't done is under its agent, all of it behind
   "Show more".
@@ -326,54 +376,54 @@ so the lists show what there is to do now.
 
 A task opens the same way from everywhere (the sidebar, the Inbox,
 "Done", search, a link): in the main pane, on one of its conversations,
-with the task at the top. Decided on 2026-12-27 (#505), and without steps
-since 2027-01-02 (#535).
+with the task at the top. Decided on 2026-12-27 (#505), without steps
+since 2027-01-02 (#535). Its page beside it comes with #551 (not
+built).
 
 ```text
-| Ep. 42: Git worktrees explained            [Mark as done]  [...] |
-| Open · 2 of 5 ticked · started 30 Dec   Notes                    |
-|                                                                  |
-| [x] Script                                                       |
-| [x] Record                                                       |
-| [ ] Rough cut                                                    |
-| [ ] Thumbnail                                                    |
-| [ ] Upload and schedule                                          |
-|  +  Add an item                                                  |
-|                                                                  |
-| 2 conversations in this task                                     |
-|   Make the rough cut                                    Showing  |
-|   Write the script                                       31 Dec  |
-| ---------------------------------------------------------------- |
-|                                          Make the rough cut      |
-| The rough cut is ready: 11:42...                                 |
-| Ask Video editor...                                              |
+| Ep. 42: Git worktrees      [Mark as done] [...] | Ep. 42: Git worktrees   [<>] [x] |
+| Open · 3 of 7 ticked · started 30 Dec   Page    |                                  |
+|                                                 | [x] Script                       |
+| 2 conversations in this task                    | [x] Record                       |
+|   Make the rough cut                   Showing  | [ ] Rough cut                    |
+|   Write the script                      31 Dec  |     [x] Cut the pauses           |
+| ----------------------------------------------- |     [ ] Colour                   |
+|                         Make the rough cut      | [ ] Thumbnail                    |
+| The rough cut is ready: 11:42...                | [ ] Upload and schedule          |
+|                                                 |                                  |
+| Ask Video editor...                             | The rough cut is in renders/42.  |
 ```
 
 - **The conversation it opens on:** one that waits for the person, then
   one at work, then its newest.
 - **The top is the same over each of its conversations:** its name, where
-  it stands, how much of its checklist is ticked, "Mark as done" or
-  "Reopen", the checklist, its open Inbox items, and its conversations
-  when there are more than the one showing. A click on another
-  conversation shows it in the same place; each is a place for back and
-  forward. Nothing of a task opens beside it, except a page.
-- **The checklist is ticked and changed in place:** a box for each item,
-  a double click or "…" to rename it, and "…" to move it up or down or
-  remove it. "Add an item" is at its end, and a task without a checklist
-  has "Add a checklist". A long one scrolls.
+  it stands, how many of its to-dos are ticked, "Mark as done" or
+  "Reopen", "Page", its open Inbox items, and its conversations when
+  there are more than the one showing. A click on another conversation
+  shows it in the same place; each is a place for back and forward.
+  Nothing of a task opens beside it, except a page.
+- **"Page" opens the task's page in the side pane,** beside the
+  conversation, where it is written and ticked as any page is. What its
+  agent changes in it shows there while it works. Where the window is
+  too narrow for two, it lies over the conversation, as the side pane
+  does ([product-design.md](product-design.md#panes)).
+- **The page beside follows the task.** While one task's page is open
+  there, another task opened from the sidebar shows its own. A
+  conversation of no task leaves the side pane as it is.
+- **"Fill the window" keeps it in Work:** the page takes the
+  conversation's place in the main pane, under the task's top, which
+  then leads back to the conversation. A task is not in Library's tree,
+  so its page doesn't cross over as another page would.
 - **"…" on the task** starts a new chat in it, with its project's agent,
   and moves the conversation showing to the Trash.
 - **A long list shows its first three** and "Show 9 more" (2026-12-22),
   for the Inbox items and the conversations.
-- **"Notes"** shows what its agent wrote in the task, when there is
-  something. A task's title and text are read-only in the window: what's
-  in them is its agent's to write.
-- **A task without a conversation on this device** shows its notes, or
-  "New chat" to start one.
+- **A task without a conversation on this device** shows its page in the
+  main pane, with "New chat" to start one.
 
 ### In the Inbox
 
-- **A card names its task,** and how much of its checklist is ticked.
+- **A card names its task,** and how many of its to-dos are ticked.
 - **Items of one task stand together,** under one line for the task.
   This is the grouping left open for the email agent
   ([agents-design.md](agents-design.md#open-issues)): the task is the
@@ -403,9 +453,10 @@ search finds it, and it opens in Work.
 2. The agent archives 14 emails and reports six replies to approve. The
    row says "6 in the Inbox", and the Inbox shows the six under the task.
 3. "Send all" answers them. The conversation sends five and skips one,
-   writes what it did in the task's text and says it's done: "14
+   writes the round's log in the task's page and says it's done: "14
    archived, 5 sent, 1 skipped". The task moves to "Done", which counts
-   it until it's looked at.
+   it until it's looked at. The log is there for as long as the task is
+   kept; no table in Library holds it.
 4. Had one failed to send, the agent doesn't say it's done: the task
    stays under "Email", with the conversation to open.
 
@@ -415,16 +466,18 @@ withdrawn.
 
 **A video.** In a chat with the Video editor: "Let's make episode 42".
 
-- The agent makes the task with `plan`: Script, Record, Rough cut,
-  Thumbnail, Upload.
+- The agent makes the task with `make_task`, its page a to-do list:
+  Script, Record, Rough cut, Thumbnail, Upload.
 - Scripting takes three conversations over a week, all in the task. The
-  agent ticks "Script" when the person says it's right.
-- Recording is the person's to do. They tick "Record" themselves.
-- The rough cut runs for an hour; afterwards the agent ticks it and
-  writes where the file is in the task's notes.
+  agent ticks "Script" in the page when the person says it's right.
+- Recording is the person's to do. They tick "Record" themselves, in
+  the page beside the conversation.
+- The rough cut has parts of its own, which the person adds under it.
+  It runs for an hour; afterwards the agent ticks what it did and writes
+  where the file is under the list.
 - The thumbnail leaves an Inbox item with three to choose from.
-- Any day, the task's row is under "Video editor", and its checklist
-  says how far the video is. When it's online, the person marks the task
+- Any day, the task's row is under "Video editor", and its page says
+  how far the video is. When it's online, the person marks the task
   as done.
 
 Work by more than one project's agent on one video is several tasks, one
@@ -436,23 +489,22 @@ With each question in a task, as it gets its notes and its open Inbox
 items:
 
 - the task's title;
-- its checklist: each item with its id and whether it's ticked;
-- the text of the task's page, up to 4,000 characters.
+- the text of the task's page, up to 4,000 characters, with its to-do
+  items and what's ticked. When the page is longer it is told so, and
+  reads the rest with `read_page`.
 
 It doesn't get the other conversations. What the next conversation needs
-has to be in the task's text or a page, which is also what makes it show
-on other devices.
+has to be in the task's page, which is also what makes it show on other
+devices.
 
-Three tools, beside `report` and `withdraw`:
+Two tools, beside `report` and `withdraw`:
 
-- **`plan`** sets the task's checklist: the whole list, at most 30
-  items. An item with an `id` is one the task has, and keeps its tick;
-  one without is new; one left out is removed. In a conversation without
-  a task it makes one, named `title`, in the agent's project, and the
-  conversation works on it: the app takes the task from the plan's
-  answer, as from a report's.
-- **`tick`** ticks items by id, or with `done: false` takes their ticks
-  back.
+- **`make_task`** makes a task of a conversation that works on none:
+  its `title`, and the `text` its page starts with, usually a to-do list
+  of the parts. The task is in the agent's project and the conversation
+  works on it from then on: the app takes the task from the tool's
+  answer, as from a report's. In a conversation that works on a task it
+  changes nothing and says so.
 - **`finish`** says the task is done, with one line on what came of it,
   which shows in the conversation. In a conversation that works on no
   task it marks the conversation itself done (2027-01-01, #314): the tool
@@ -461,9 +513,13 @@ Three tools, beside `report` and `withdraw`:
   once what was asked is carried out, and not while it waits for an
   answer or after a question it only answered.
 
+The page itself it changes with `update_page`, as any page: it ticks a
+to-do by replacing its line, adds and removes items, and writes under
+them. `plan` and `tick` go with the checklist of its own (#551).
+
 `report` stays as it is: the app adds the task. How to work in a task,
-when to plan and when to tick is the built-in skill `tasks`, never shown
-([agents-design.md](agents-design.md#built-in-skills)). The MCP server is
+when to give it a to-do list and when to tick is the built-in skill
+`tasks`, never shown ([agents-design.md](agents-design.md#built-in-skills)). The MCP server is
 told the task it works on (`--task <id>`).
 
 ## The format
@@ -479,22 +535,17 @@ A task is a page whose `meta.json` has a `task` field, as a skill's has
     "made": 1765700000,
     "by": {"person": "<person-id>"},
     "project": "<agent-id>",
-    "done": {"at": 1765800000, "by": {"person": "<person-id>"}},
-    "checklist": {
-      "<item-id>": {
-        "title": "Rough cut",
-        "position": 3,
-        "done": {"at": 1765790000, "by": {"agent": "<agent-id>"}}
-      }
-    }
+    "done": {"at": 1765800000, "by": {"person": "<person-id>"}}
   }
 }
 ```
 
-- **Items are keyed by id,** as columns and views are, so two devices
-  that change different items, or different fields of one, merge without
-  a conflict.
-- **Only what someone said is stored:** that an item is ticked, and that
+- **The checklist is not here.** It is the to-do items in the page's
+  text ([markdown.md](markdown.md#bulleted-numbered-and-to-do-lists)),
+  and merges as text does: ticks on different lines merge, and the same
+  tick on two devices is the same change. Ticks on neighbouring lines
+  are an [open question](#open-questions).
+- **Only what someone said is stored:** a tick in the page, and that
   the task is done. Working, needs you and stuck are worked out from the
   conversations and Inbox items, so a device that dies can't leave a task
   "working" for good.
@@ -521,6 +572,11 @@ What points at the task:
   were all done or skipped was marked done; and the task's project is
   that of its first step's agent, or of who made it. A conversation kept
   on a device that names a step still names its task.
+- **Workspace format 8** (#551, not built) moves a task's checklist into
+  its page: a to-do list at the top of the text, over what was there, in
+  the checklist's order and ticked as it was, and `checklist` leaves
+  `meta.json`. Who ticked an item and when is dropped. Two devices that
+  do this write the same lines.
 - **Tasks a schedule made are cleared** once done and past the
   workspace's Keep time (#382, #437,
   [agents-design.md](agents-design.md#keeping-the-data-small)). Tasks a
@@ -534,12 +590,12 @@ whose Status options are the steps, and this note once made its rows
 tasks with steps of their own. With a checklist, which has no current
 item, that needs thinking again:
 
-- **A database can say its rows are tasks,** with the checklist a new
-  row starts with, and the project they are in.
+- **A database can say its rows are tasks,** with the text a new row's
+  page starts with, such as a to-do list, and the project they are in.
 - **Where a row is stays its Status,** which a person or the agent sets:
   a board by Status still shows where every video is. A checklist can't
   say it, since its items have no order.
-- **A row's checklist is its own from then on.** One video can drop
+- **A row's page is its own from then on.** One video can drop
   Shorts or get an item added, without changing the others.
 
 ## What this changes elsewhere
@@ -565,10 +621,18 @@ Each part is useful without the next.
    its conversations, and what an agent is told about its task.
 3. **The Inbox by task** (built). Items grouped under their task, and the
    empty Inbox's overview.
-4. **On every device.** Run records written, with their task, so
+4. **The checklist in the page** (#551), each part useful without the
+   next:
+   1. The page written by both, beside the conversation.
+   2. Progress counted from the page's to-do items.
+   3. Format 8, `make_task`, and the checklist of its own gone with
+      `plan` and `tick`.
+   4. The email agent's log in each round's task, in place of its table
+      in Library: a change to its skill, in the workspace.
+5. **On every device.** Run records written, with their task, so
    "working" and "stuck" show everywhere. Belongs with "Running an
    agent" in the roadmap.
-5. **Workflows.** Rows as tasks.
+6. **Workflows.** Rows as tasks.
 
 ## Open questions
 
@@ -581,6 +645,16 @@ Each part is useful without the next.
   the script coach and the editor is two tasks, or one agent with both
   skills. Moving a chat to another project is on the roadmap, if it's
   missed.
-- **Who may change the checklist.** An agent changes the checklist of
-  the task it works in. Whether that should ask first in a shared
-  workspace is open.
+- **Who may change a task's page.** An agent changes the page of the
+  task it works in. Whether that should ask first in a shared workspace
+  is open.
+- **Ticks on neighbouring lines.** Two devices that each tick an item
+  next to the other's, between two syncs, get a conflict block with both
+  versions ([sync-design.md](sync-design.md#conflict-rules)), where a
+  checklist's items merged by id. If that happens in use, to-do lines
+  get a merge rule of their own: a tick on either side is kept.
+- **A long page.** An agent is told the first 4,000 characters. That
+  holds a round's log; a task of weeks may need its agent to tidy the
+  page, or to be told more.
+- **A percentage set by hand.** Left out for the count. It can still
+  come, for work whose parts aren't to-dos.
