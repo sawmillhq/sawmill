@@ -13,12 +13,14 @@ use crate::database::{Column, ColumnType};
 use crate::error::IoContext;
 use crate::layout::{LEGACY_DATABASE_ROWS, PAGE_BODY, PAGE_META};
 use crate::skills::PAGE_PROJECT;
-use crate::tasks::{By, PAGE_TASK, Said, item_fields};
+use crate::tasks::{By, PAGE_TASK, Said};
+use crate::todos;
 
 impl Workspace {
     /// Turn every task's steps into a checklist, and say which project it's
-    /// in (`crate::tasks`, workspace format 6). Returns how many tasks
-    /// changed. Safe to run again, and on two devices at once: an item
+    /// in (`crate::tasks`, workspace format 6). The checklist then moves
+    /// into the task's page ([`Workspace::move_checklists_into_pages`]).
+    /// Returns how many tasks changed. Safe to run again, and on two devices at once: an item
     /// keeps its step's id, so both write the same.
     ///
     /// - A step becomes an item, ticked if it was done. Who did it, the
@@ -71,7 +73,8 @@ impl Workspace {
             let mut checklist = Map::new();
             if steps.len() > 1 {
                 for (n, (step_id, step)) in steps.iter().enumerate() {
-                    let mut item = item_fields(step["title"].as_str().unwrap_or_default(), (n + 1) as f64);
+                    let mut item =
+                        json!({ "title": step["title"].as_str().unwrap_or_default(), "position": n + 1 });
                     if let Some(at) = step["done"]["at"].as_i64() {
                         let by = By::from_json(&step["done"]["by"]);
                         item["done"] = Said { at, by }.to_json();
@@ -94,6 +97,55 @@ impl Workspace {
                     && !task.contains_key("done")
                 {
                     task.insert("done".into(), done.to_json());
+                }
+            })?;
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
+    /// Move every task's checklist into its page (`crate::todos`, workspace
+    /// format 8): a to-do list at the top of the page's text, over what
+    /// was there, in the order the checklist showed and ticked as it was.
+    /// Who ticked an item and when isn't kept: the history has it. Returns
+    /// how many tasks changed. Safe to run again, and on two devices at
+    /// once, which write the same lines. After a crash halfway too: the
+    /// page is written before its checklist goes, and a page that starts
+    /// with the list already isn't given it again.
+    pub fn move_checklists_into_pages(&self) -> Result<usize> {
+        let mut changed = 0;
+        for id in self.list_pages()? {
+            let Ok(meta) = self.read_page_meta(&id) else {
+                continue;
+            };
+            let Some(checklist) = meta[PAGE_TASK].get("checklist") else {
+                continue;
+            };
+            let mut items: Vec<(&String, &Value)> = checklist.as_object().into_iter().flatten().collect();
+            let position = |item: &Value| item["position"].as_f64().filter(|p| p.is_finite()).unwrap_or(0.0);
+            items.sort_by(|a, b| position(a.1).total_cmp(&position(b.1)).then_with(|| a.0.cmp(b.0)));
+            let list: String = items
+                .iter()
+                .map(|(_, item)| {
+                    todos::line(
+                        item["title"].as_str().unwrap_or_default(),
+                        item["done"]["at"].is_i64(),
+                    )
+                })
+                .collect();
+            let body = self.read_body(&id).unwrap_or_default();
+            if !list.is_empty() && !body.starts_with(&list) {
+                let rest = body.trim_start_matches('\n');
+                let body = if rest.is_empty() {
+                    list
+                } else {
+                    format!("{list}\n{rest}")
+                };
+                self.write_file(&self.page_dir(&id)?.join(PAGE_BODY), body.as_bytes())?;
+            }
+            self.update_json(&self.page_dir(&id)?.join(PAGE_META), |meta| {
+                if let Some(task) = meta.get_mut(PAGE_TASK).and_then(Value::as_object_mut) {
+                    task.remove("checklist");
                 }
             })?;
             changed += 1;

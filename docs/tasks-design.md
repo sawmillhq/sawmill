@@ -1,20 +1,19 @@
 # Tasks: work with an end, in one project
 
-**Status: built** (#380, #448, #387, #386, #314, #535): the `task` field,
-a task for every skill started and every Inbox item reported from a
-conversation without one, a checklist the agent and the person tick,
-`finish` and "Mark as done", the sidebar listing tasks under their
+**Status: built** (#380, #448, #387, #386, #314, #535, #551): the `task`
+field, a task for every skill started and every Inbox item reported from
+a conversation without one, a page the agent and the person write and
+tick, `finish` and "Mark as done", the sidebar listing tasks under their
 project, "Done", and the Inbox by task. The main choices were decided on
 2026-12-14 and changed on 2027-01-02
 ([Decided so far](#decided-so-far)): a task had steps, each for a person
 or an agent, and is now a set of chats with a page, in one project.
-**Partly built: the checklist in the page** (#551), decided later on
-2027-01-02. Its page is written by both and shows beside the
-conversation, and its to-do items are counted; the rest is in
-[Order](#order). This note describes it as
-decided; what the app does until then is under
-[Until the checklist is in the page](#until-the-checklist-is-in-the-page).
-What else isn't built says so. It builds on
+**The checklist is in the page** (#551), decided later on 2027-01-02:
+its page is written by both and shows beside the conversation, its to-do
+items are its checklist and are counted, and the checklist a task had of
+its own is gone ([The checklist before](#the-checklist-before)). What is
+left of #551 is the email agent's log, a change in the workspace
+([Order](#order)). What isn't built says so. It builds on
 [product-design.md](product-design.md) and
 [agents-design.md](agents-design.md), and says at the end what it changes
 in them.
@@ -184,9 +183,7 @@ and never from what is ticked in its page:
 ### The page
 
 Decided on 2027-01-02 (#551). A task is a page, and the window shows it
-as one. Built so far: the page written by both, and the count of its
-to-do items. The checklist of its own is still there beside it
-([Until the checklist is in the page](#until-the-checklist-is-in-the-page)).
+as one.
 
 - **Both write in it:** the person with the editor every page has, the
   agent with `update_page`, which merges with what the person is typing.
@@ -210,24 +207,20 @@ to-do items. The checklist of its own is still there beside it
 - **Who ticked an item, and when, is not kept** with the task, as it was
   with a checklist of its own. The workspace's history has it.
 
-### Until the checklist is in the page
+### The checklist before
 
-What the app does today, from #535, and what #551 takes away:
+From #535 until #551, both of 2027-01-02, a task had a checklist of its
+own beside its page:
 
-- **A checklist of its own,** kept in the task's `meta.json` as
-  `checklist`: items keyed by id, each with a title, a position, and who
-  ticked it when. At most 30 items, in one level.
-- **It shows at the task's top,** ticked and changed in place: add,
-  rename, move up or down, remove.
-- **The agent sets it with `plan`,** which takes the whole list and
-  makes a task in a conversation without one, and ticks with `tick`.
-- **Its items count with the page's to-dos:** a task with three items
-  here, one ticked, and two to-dos in its page, one ticked, says "2 of
-  5 ticked". Format 8 moves the items into the page, so the count stays
-  what it was.
+- **Kept in the task's `meta.json`** as `checklist`: items keyed by id,
+  each with a title, a position, and who ticked it when. At most 30
+  items, in one level.
+- **It showed at the task's top,** ticked and changed in place.
+- **The agent set it with `plan`,** which took the whole list and made a
+  task in a conversation without one, and ticked with `tick`.
 
-Workspace format 8 moves each checklist into its page
-([The format](#the-format)).
+Workspace format 8 moved each checklist into its page
+([The format](#the-format)), and the count stayed what it was.
 
 ### Marking a task done
 
@@ -384,9 +377,7 @@ so the lists show what there is to do now.
 A task opens the same way from everywhere (the sidebar, the Inbox,
 "Done", search, a link): in the main pane, on one of its conversations,
 with the task at the top. Decided on 2026-12-27 (#505), without steps
-since 2027-01-02 (#535), and with its page beside it since #551. The
-checklist still shows at its top, and its items count with the page's
-to-dos, until the rest of #551.
+since 2027-01-02 (#535), and with its page beside it since #551.
 
 ```text
 | Ep. 42: Git worktrees      [Mark as done] [...] | Ep. 42: Git worktrees   [<>] [x] |
@@ -512,8 +503,9 @@ Two tools, beside `report` and `withdraw`:
   its `title`, and the `text` its page starts with, usually a to-do list
   of the parts. The task is in the agent's project and the conversation
   works on it from then on: the app takes the task from the tool's
-  answer, as from a report's. In a conversation that works on a task it
-  changes nothing and says so.
+  answer, as from a report's. The title is one line of at most 80
+  characters. In a conversation that works on a task it changes nothing
+  and says so.
 - **`finish`** says the task is done, with one line on what came of it,
   which shows in the conversation. In a conversation that works on no
   task it marks the conversation itself done (2027-01-01, #314): the tool
@@ -524,7 +516,7 @@ Two tools, beside `report` and `withdraw`:
 
 The page itself it changes with `update_page`, as any page: it ticks a
 to-do by replacing its line, adds and removes items, and writes under
-them. `plan` and `tick` go with the checklist of its own (#551).
+them. `plan` and `tick` went with the checklist of its own (#551).
 
 `report` stays as it is: the app adds the task. How to work in a task,
 when to give it a to-do list and when to tick is the built-in skill
@@ -581,11 +573,13 @@ What points at the task:
   were all done or skipped was marked done; and the task's project is
   that of its first step's agent, or of who made it. A conversation kept
   on a device that names a step still names its task.
-- **Workspace format 8** (#551, not built) moves a task's checklist into
-  its page: a to-do list at the top of the text, over what was there, in
-  the checklist's order and ticked as it was, and `checklist` leaves
-  `meta.json`. Who ticked an item and when is dropped. Two devices that
-  do this write the same lines.
+- **Workspace format 8** (#551) moved a task's checklist into its page
+  when a workspace from before was opened: a to-do list at the top of
+  the text, over what was there, in the checklist's order and ticked as
+  it was, and `checklist` left `meta.json`. Who ticked an item and when
+  was dropped. An item's title is written as text, with what Markdown
+  would read otherwise escaped. Two devices that do this write the same
+  lines, so they merge without a conflict.
 - **Tasks a schedule made are cleared** once done and past the
   workspace's Keep time (#382, #437,
   [agents-design.md](agents-design.md#keeping-the-data-small)). Tasks a
@@ -625,9 +619,9 @@ Each part is useful without the next.
 1. **Tasks around what exists** (built). The `task` field, a task for
    every skill started and every Inbox item reported, conversations and
    items that name their task, `finish`, and the sidebar listing tasks.
-2. **The checklist** (built, #535, in place of steps: #448). `plan`,
-   `tick`, the checklist ticked and changed by hand, the task's top in
-   its conversations, and what an agent is told about its task.
+2. **The checklist** (built, #535, in place of steps: #448; in the
+   page since #551). The task's top in its conversations, and what an
+   agent is told about its task.
 3. **The Inbox by task** (built). Items grouped under their task, and the
    empty Inbox's overview.
 4. **The checklist in the page** (#551), each part useful without the
@@ -635,7 +629,7 @@ Each part is useful without the next.
    1. The page written by both, beside the conversation (built).
    2. Progress counted from the page's to-do items (built).
    3. Format 8, `make_task`, and the checklist of its own gone with
-      `plan` and `tick`.
+      `plan` and `tick` (built).
    4. The email agent's log in each round's task, in place of its table
       in Library: a change to its skill, in the workspace.
 5. **On every device.** Run records written, with their task, so

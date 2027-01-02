@@ -18,14 +18,14 @@ const item = (id: string, task: string | null): InboxItem => ({
   task,
 });
 
-const task = (id: string, made = 100, done: number | null = null, ticks: (number | null)[] = []): TaskSummary => ({
+/** `ticks`: the to-dos in its page, each ticked or not. */
+const task = (id: string, made = 100, done: number | null = null, ticks: boolean[] = []): TaskSummary => ({
   id,
   title: id,
   made,
   project: "email",
   done,
-  checklist: ticks.map((done, n) => ({ id: `${n}`, title: `Item ${n}`, done })),
-  todos: { ticked: 0, total: 0 },
+  todos: { ticked: ticks.filter(Boolean).length, total: ticks.length },
 });
 
 test("items of one task stand together, where its first one is; one of no task alone", () => {
@@ -45,15 +45,15 @@ test("the overview: at work, open, done today; not done earlier", () => {
   const today = new Date(2026, 11, 14, 9, 0).getTime() / 1000;
   const yesterday = new Date(2026, 11, 13, 9, 0).getTime() / 1000;
   const working = task("working", 5);
-  const stuck = task("stuck", 4, null, [today, null]);
-  const open = task("open", 3, null, [today, today]);
+  const stuck = task("stuck", 4, null, [true, false]);
+  const open = task("open", 3, null, [true, true]);
   const plain = task("plain", 2);
-  const done = task("done", 2, today, [null]);
+  const done = task("done", 2, today, [false]);
   const old = task("old", 1, yesterday);
   const row = (t: TaskSummary, state: ActivityRow["state"]) => ({ state, of: { task: t, chats: [], items: 0 } }) as unknown as ActivityRow;
   const seen = overview([old, done, plain, open, stuck, working], [row(working, "working"), row(stuck, "stuck")], now);
   expect(seen.working.map((l) => [l.task.id, l.line])).toEqual([["working", "Working"]]);
-  // Every item ticked, it's still open: only someone saying so makes it done.
+  // Every to-do ticked, it's still open: only someone saying so makes it done.
   expect(seen.open.map((l) => [l.task.id, l.line])).toEqual([
     ["stuck", "Stopped · 1 of 2 ticked"],
     ["open", "2 of 2 ticked"],

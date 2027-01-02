@@ -1,19 +1,16 @@
 //! The tools an agent has for the task its conversation works on
-//! (`docs/tasks-design.md`, "What an agent gets"): it plans and ticks the
-//! checklist, and says the task is done. Only a server started for an agent
-//! has them; in a conversation without a task, a plan makes the task, in
-//! the agent's project.
+//! (`docs/tasks-design.md`, "What an agent gets"): it makes one of a
+//! conversation that works on none, and says the task is done. Only a
+//! server started for an agent has them. The task's page, with its to-do
+//! items, it changes as any page (`pages.rs`).
 
-use docsync::tasks::{By, Planned, Said};
+use docsync::tasks::{By, Said};
 use serde_json::{Value, json};
 
-use super::{For, Tools, optional, required};
+use super::{For, Tools, optional, required, with_newline};
 use crate::commands::{CmdResult, text};
-use crate::tasks::item_title;
+use crate::tasks::task_title;
 use crate::util::now_secs;
-
-/// As many items as a checklist holds.
-const MAX_ITEMS: usize = 30;
 
 pub fn definitions(who: &For) -> Vec<Value> {
     if !matches!(who, For::Agent(_)) {
@@ -21,48 +18,23 @@ pub fn definitions(who: &For) -> Vec<Value> {
     }
     vec![
         json!({
-            "name": "plan",
-            "description": "Set the checklist of the task this conversation works on: all of it, as \
-                            it should show. The checklist says which parts of the work are \
-                            completed and nothing more: its items need no order, and a task needs \
-                            none. An item with an “id” is one the task has, and keeps its tick; \
-                            one without is new; an item you leave out is removed. In a \
-                            conversation without a task this makes one, named “title”, in your \
-                            project, and the conversation works on it from then on. Make a task \
-                            when the work has several parts or won't end in this conversation, \
-                            and say in your answer that you did.",
+            "name": "make_task",
+            "description": "Make a task of this conversation, which works on none: a page in your \
+                            project, named “title”, that the conversation works on from then on. \
+                            Its “text” is what the page starts with, usually a to-do list of the \
+                            parts of the work (“- [ ] Script”), which the person and you tick in \
+                            the page as they're completed. Make a task when the work has several \
+                            parts or won't end in this conversation, and say in your answer that \
+                            you did. The answer has the page's id: change the page with \
+                            update_page from then on. In a conversation that works on a task \
+                            already this changes nothing.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "title": { "type": "string", "description": "The task's title, when this makes one: “Ep. 42: Git worktrees explained”." },
-                    "items": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "id": { "type": "string", "description": "The item's id, for one the task has already." },
-                                "title": { "type": "string", "description": "The part of the work, in a few words: “Record”, “Edit”." },
-                            },
-                            "required": ["title"],
-                        },
-                    },
+                    "title": { "type": "string", "description": "The task's title, in one line: “Ep. 42: Git worktrees explained”." },
+                    "text": { "type": "string", "description": "The Markdown its page starts with: a to-do list of the parts, and what the next conversation needs to know under it. Nothing when left out." },
                 },
-                "required": ["items"],
-            },
-        }),
-        json!({
-            "name": "tick",
-            "description": "Tick items of the checklist of the task this conversation works on, \
-                            when those parts are completed, whoever did them. With “done”: false, \
-                            take their ticks back. Ticking says nothing about the task: it's \
-                            done only when you or the person says so, with finish.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "items": { "type": "array", "items": { "type": "string" }, "description": "The ids of the items, from the top of the question or from plan." },
-                    "done": { "type": "boolean", "description": "false takes the ticks back. Ticks when left out." },
-                },
-                "required": ["items"],
+                "required": ["title"],
             },
         }),
         json!({
@@ -70,7 +42,7 @@ pub fn definitions(who: &For) -> Vec<Value> {
             "description": "Say the task this conversation works on is done, with a line on what \
                             came of it. Only when the work is: nothing you reported for it waits \
                             in the Inbox, and nothing failed. Until you or the person says so \
-                            the task is open, whatever its checklist says and however the \
+                            the task is open, whatever is ticked in its page and however the \
                             conversation ends. In a conversation that works on no task, this \
                             says the conversation itself is done. Either way it leaves the \
                             person's list of ongoing work, and comes back when they say more.",
@@ -91,8 +63,7 @@ impl Tools {
             return None;
         }
         match name {
-            "plan" => Some(self.plan(args)),
-            "tick" => Some(self.tick(args)),
+            "make_task" => Some(self.make_task(args)),
             "finish" => Some(self.finish(args)),
             _ => None,
         }
@@ -104,91 +75,30 @@ impl Tools {
         self.task.clone().filter(|task| crate::tasks::exists(&ws, task))
     }
 
-    fn plan(&mut self, args: &Value) -> CmdResult<Value> {
+    /// A task made of a conversation that worked on none: in the agent's
+    /// project, and the conversation works on it from now on, which the
+    /// app takes from the answer.
+    fn make_task(&mut self, args: &Value) -> CmdResult<Value> {
         let agent = self.agent()?;
-        let items = args["items"]
-            .as_array()
-            .ok_or("“items” is the whole checklist, each item with a “title”; an empty list for none.")?;
-        if items.len() > MAX_ITEMS {
-            return Err(format!("A checklist holds at most {MAX_ITEMS} items."));
+        let title = task_title(required(args, "title")?)?;
+        if let Some(on) = self.own_task() {
+            let name = self.ws().read_task(&on).map_err(text)?.title;
+            return Ok(json!({
+                "task": on,
+                "did": "nothing",
+                "why": format!("This conversation works on the task “{name}” already: change its page with update_page."),
+            }));
         }
-        let mut plan = Vec::new();
-        for item in items {
-            plan.push(Planned {
-                id: optional(item, "id").map(String::from),
-                title: item_title(required(item, "title")?)?,
-            });
-        }
-        let Some(on) = self.own_task() else {
-            return self.plan_new(&agent, args, plan);
-        };
-        let title = self.ws().read_task(&on).map_err(text)?.title;
-        let ids = self.edit(&format!("Plan “{title}”"), |edit| {
-            edit.workspace().plan_checklist(&on, &plan).map_err(|e| {
-                format!("The plan doesn't fit the task: {e}. Its items and their ids are at the top of the question.")
-            })
-        })?;
-        Ok(planned(&on, &ids, &plan))
-    }
-
-    /// A task made from a plan, in a conversation that worked on none: in
-    /// the agent's project, and the conversation works on it from now on.
-    fn plan_new(&mut self, agent: &str, args: &Value, plan: Vec<Planned>) -> CmdResult<Value> {
-        let title = optional(args, "title")
-            .ok_or("This conversation works on no task yet: give the new task's “title”.")
-            .and_then(|title| {
-                item_title(title).map_err(|_| "The task's “title” is one line of at most 80 characters.")
-            })?;
-        if plan.iter().any(|item| item.id.is_some()) {
-            return Err("This conversation works on no task yet: leave “id” out of every item.".into());
-        }
-        let titles: Vec<String> = plan.iter().map(|item| item.title.clone()).collect();
-        let by = By::Agent(agent.to_string());
-        let task = self.edit(&format!("Plan “{title}”"), |edit| {
+        let body = with_newline(optional(args, "text").unwrap_or_default());
+        let by = By::Agent(agent.clone());
+        let task = self.edit(&format!("Make task “{title}”"), |edit| {
             edit.workspace()
-                .create_task(&title, Some(&by), Some(agent), &titles, now_secs())
+                .create_task(&title, Some(&by), Some(&agent), &body, now_secs())
                 .map_err(text)
         })?;
         self.task = Some(task.id.clone());
-        let ids: Vec<String> = task.checklist.into_iter().map(|item| item.id).collect();
-        Ok(planned(&task.id, &ids, &plan))
-    }
-
-    fn tick(&mut self, args: &Value) -> CmdResult<Value> {
-        let agent = self.agent()?;
-        let on = self
-            .own_task()
-            .ok_or("This conversation works on no task: plan makes one, with its checklist.")?;
-        let mut items = Vec::new();
-        for item in args["items"].as_array().into_iter().flatten() {
-            items.push(item.as_str().ok_or("“items” is a list of item ids.")?.to_string());
-        }
-        if items.is_empty() {
-            return Err("“items” is the list of the ids of the items to tick.".into());
-        }
-        let task = self.ws().read_task(&on).map_err(text)?;
-        if let Some(missing) = items.iter().find(|item| task.item(item).is_none()) {
-            return Err(format!(
-                "The checklist has no item “{missing}”. Its items and their ids are at the top of the question."
-            ));
-        }
-        let done = args["done"] != false;
-        let said = Said {
-            at: now_secs(),
-            by: Some(By::Agent(agent)),
-        };
-        self.edit(&format!("Tick “{}”", task.title), |edit| {
-            let ws = edit.workspace();
-            for item in &items {
-                if done {
-                    ws.tick_item(&on, item, &said).map_err(text)?;
-                } else {
-                    ws.untick_item(&on, item).map_err(text)?;
-                }
-            }
-            Ok(())
-        })?;
-        Ok(json!({ "ok": true }))
+        self.saw(&task.id);
+        Ok(json!({ "task": task.id, "did": "made" }))
     }
 
     fn finish(&mut self, args: &Value) -> CmdResult<Value> {
@@ -215,15 +125,4 @@ impl Tools {
         })?;
         Ok(json!({ "ok": true, "done": "task" }))
     }
-}
-
-/// What `plan` answers: the task the conversation works on, which the app
-/// takes from here, and the checklist's items with their ids.
-fn planned(task: &str, ids: &[String], plan: &[Planned]) -> Value {
-    let items: Vec<Value> = ids
-        .iter()
-        .zip(plan)
-        .map(|(id, item)| json!({ "id": id, "title": item.title }))
-        .collect();
-    json!({ "task": task, "items": items })
 }

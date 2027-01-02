@@ -607,7 +607,7 @@ it("opens a project's files beside its page, and the developer panel, in develop
   expect(byText(".project-page .button", " Files")).toBeNull();
 });
 
-/** A task with three conversations and a checklist of three, one ticked; and one without a conversation on this device. */
+/** A task with three conversations and three to-dos in its page, one ticked; and one without a conversation on this device. */
 const addEpisode = () => {
   WORKSPACES[WORKSPACE].pages.push({ ...page("ep42", "Ep. 42"), kind: "task" }, { ...page("ep43", "Ep. 43"), kind: "task" });
   WORKSPACES[WORKSPACE].chats.push(
@@ -622,27 +622,20 @@ const addEpisode = () => {
       made: 1,
       project: "mail",
       done: null,
-      checklist: [
-        { id: "script", title: "Script", done: 2 },
-        { id: "hook", title: "Hook check", done: null },
-        { id: "record", title: "Record", done: null },
-      ],
-      todos: { ticked: 0, total: 0 },
+      todos: { ticked: 1, total: 3 },
     },
-    { id: "ep43", title: "Ep. 43", made: 0, project: "mail", done: null, checklist: [], todos: { ticked: 0, total: 0 } },
+    { id: "ep43", title: "Ep. 43", made: 0, project: "mail", done: null, todos: { ticked: 0, total: 0 } },
   ];
 };
 const taskTop = (title = "Ep. 42") => document.querySelector(`[aria-label='Task “${title}”']`);
 /** The task's conversation that shows, as the list of them marks it. */
 const marked = () => taskTop()?.querySelector("[aria-label='Its conversations'] [aria-current]")?.textContent;
-/** Which of the task's checklist are ticked. */
-const ticks = () => [...taskTop()!.querySelectorAll<HTMLInputElement>(".task-item-box")].map((box) => box.checked);
 const beside = () => document.querySelector("aside.chat:not([aria-hidden]):not(.chat-main)");
 /** The page in the side pane, while it isn't sliding out. */
 const sidePage = () => document.querySelector(".side-page:not(.closing)");
 const inTop = (text: string) => [...taskTop()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text) ?? null;
 
-it("lists a task under its project as one row, and the chats with Sawyer over the projects, and opens the task on its newest conversation in the main pane, with its checklist and its other conversations at the top", async () => {
+it("lists a task under its project as one row, and the chats with Sawyer over the projects, and opens the task on its newest conversation in the main pane, with how far it is and its other conversations at the top", async () => {
   addEpisode();
   await start();
   await click(button("Work"));
@@ -654,13 +647,12 @@ it("lists a task under its project as one row, and the chats with Sawyer over th
   expect(tabTitle()).toBe("Ep. 42");
   expect(workRow("Ep. 42")!.getAttribute("aria-current")).toBe("page");
   expect(taskTop()?.textContent).toContain("1 of 3 ticked");
-  expect(ticks()).toEqual([true, false, false]);
 
   // Another of its conversations, in the same place; the task's top never goes away.
   await click([...taskTop()!.querySelectorAll<HTMLButtonElement>("[aria-label='Its conversations'] button")].find((b) => b.textContent?.includes("Check the hook")) ?? null);
   await vi.waitFor(() => expect(marked()).toContain("Check the hook"));
   await showing("chat", "Work");
-  expect(ticks()).toEqual([true, false, false]);
+  expect(taskTop()?.textContent).toContain("1 of 3 ticked");
 
   // Each conversation is a place to go back to.
   await click(button("Back"));
@@ -684,7 +676,7 @@ it("opens a task's page beside its conversation, to write in, fills the window w
   addEpisode();
   WORKSPACES[WORKSPACE].pages.push({ ...page("ep44", "Ep. 44"), kind: "task" });
   WORKSPACES[WORKSPACE].chats.push({ ...chat("c4", "Pick a title", 1), agent: "mail", task: "ep44" });
-  WORKSPACES[WORKSPACE].tasks!.push({ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, checklist: [], todos: { ticked: 0, total: 0 } });
+  WORKSPACES[WORKSPACE].tasks!.push({ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, todos: { ticked: 0, total: 0 } });
   await start();
   await click(button("Work"));
   await vi.waitFor(() => expect(workRow("Ep. 42")).not.toBeNull());
@@ -716,7 +708,7 @@ it("opens a task's page beside its conversation, to write in, fills the window w
   await click(sidePage()!.querySelector<HTMLButtonElement>("button[aria-label='Fill the window']"));
   await vi.waitFor(() => expect(main()?.querySelector<HTMLInputElement>(".page-title")?.value).toBe("Ep. 42"));
   await vi.waitFor(() => expect(sidePage()).toBeNull());
-  expect(ticks()).toEqual([true, false, false]);
+  expect(taskTop()?.textContent).toContain("1 of 3 ticked");
   expect(inTop("Page")).toBeNull();
   expect(document.querySelector(".task-start")).toBeNull();
   // Back to the conversation, and the page is beside it again.
@@ -801,7 +793,7 @@ it("opens a task on its conversation as the app starts on it, also from a place 
   await showing("page", "Library");
 });
 
-it("marks a task as done, whatever its checklist says, which moves it from its project to Done, until it's reopened", async () => {
+it("marks a task as done, whatever is ticked in its page, which moves it from its project to Done, until it's reopened", async () => {
   addEpisode();
   await start();
   await click(button("Work"));
@@ -812,8 +804,8 @@ it("marks a task as done, whatever its checklist says, which moves it from its p
   await click(inTop("Mark as done"));
   await vi.waitFor(() => expect(inTop("Reopen")).not.toBeNull());
   await vi.waitFor(() => expect(workRow("Ep. 42")).toBeNull());
-  // Done ticks nothing: the checklist is as it was.
-  expect(ticks()).toEqual([true, false, false]);
+  // Done ticks nothing: its page is as it was.
+  expect(taskTop()?.textContent).toContain("Done · 1 of 3 ticked");
 
   // It's under "Done", from which it opens where it was.
   await showDone();
@@ -858,7 +850,7 @@ it("counts a task's to-dos again when one is ticked in its page, and leaves the 
   bodies.ep44 = "- [x] Script\n- [ ] Record\n  - [ ] Set up the light\n\nThe hook comes first.\n";
   WORKSPACES[WORKSPACE].pages.push({ ...page("ep44", "Ep. 44"), kind: "task" });
   WORKSPACES[WORKSPACE].chats.push({ ...chat("c4", "Pick a title", 1), agent: "mail", task: "ep44" });
-  WORKSPACES[WORKSPACE].tasks = [{ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, checklist: [], todos: todos(bodies.ep44) }];
+  WORKSPACES[WORKSPACE].tasks = [{ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, todos: todos(bodies.ep44) }];
   await start();
   await click(button("Work"));
   await vi.waitFor(() => expect(workRow("Ep. 44")).not.toBeNull());

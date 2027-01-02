@@ -68,7 +68,8 @@ classDiagram
     }
     class Task {
         a Page with meta.task
-        project, checklist by id
+        project, done
+        its to-do items are its checklist
     }
     class RunRecord {
         projects/id/runs/run.json
@@ -117,7 +118,7 @@ classDiagram
 | An agent's secrets | their names in `project.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `projects/secrets.rs`, `SecretSettings.tsx` |
 | Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
 | Skill | a page whose `meta.json` has `project`, with the pages under it | `docsync::skills`, `projects.rs` |
-| Task | a page whose `meta.json` has `task`: the project it stays in, its checklist (items keyed by id) and whether someone said it's done; chats and Inbox items name it, and a chat can join one of its project later. How far it is is counted from the to-do items in its page's text, and not stored | `docsync::tasks`, `docsync::todos`, `tasks.rs`, `chat/join.rs`, `taskActions.ts`, `activity.ts` |
+| Task | a page whose `meta.json` has `task`: the project it stays in and whether someone said it's done; chats and Inbox items name it, and a chat can join one of its project later. Its checklist is the to-do items in its page's text: how far it is is counted from them, and not stored | `docsync::tasks`, `docsync::todos`, `tasks.rs`, `chat/join.rs`, `taskActions.ts`, `activity.ts` |
 | Inbox item, with its conversation | `projects/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `projects/<id>/runs/<run>.json` (format only) | `docsync::project` |
 | Person | `people/<id>/` (profile, picture, favorites), and the author and `Person-Id` of each commit; the device's person in `settings.json` | `docsync::people`, `docsync::Person`, `person.rs`, `people.rs`, `People.tsx` |
@@ -234,7 +235,7 @@ flowchart LR
 | When the app commits and syncs | `src-tauri/src/worker.rs` |
 | Opening, creating, joining, moving a workspace | `src-tauri/src/session/`, `workspaces.rs`, `locations.rs`, `cloud.rs`, `commands/workspace.rs` |
 | A command the window calls | `src-tauri/src/commands/*.rs`, or the feature's module (`pages.rs`, `folders.rs`, `databases.rs`, `projects.rs`, `inbox.rs`, `tasks.rs`, `trash.rs` …); registered in `lib.rs`; `AppState` in `commands/mod.rs` |
-| Tasks and their checklists | `crates/docsync/src/tasks.rs`, `crates/docsync/src/todos.rs` (a page's to-do items, counted), `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs`, `src/TaskTop.tsx`, `src/TaskStart.tsx`, `src/taskActions.ts` |
+| Tasks and their checklists | `crates/docsync/src/tasks.rs`, `crates/docsync/src/todos.rs` (a page's to-do items, counted), `src-tauri/src/tasks.rs`, `mcp/tools/tasks.rs` (`make_task`, `finish`), `src/TaskTop.tsx`, `src/TaskStart.tsx`, `src/taskActions.ts` |
 | An agent's secrets | `crates/docsync/src/secrets.rs`, `src-tauri/src/projects/secrets.rs`, `src/SecretSettings.tsx` |
 | What an agent can do in a workspace | `src-tauri/src/mcp/tools.rs`, `mcp/tools/*.rs` |
 | How Claude Code is started | `src-tauri/src/ai/claude_code.rs`, `ai/device.rs` (tools on the device), `ai/models.rs` (model and effort) |

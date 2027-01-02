@@ -49,7 +49,10 @@ pub const OTHER_CHANGES_LABEL: &str = "Changed elsewhere";
 ///   and a skill's page and a project's table name it in `project`, where
 ///   they were `agents/<id>/agent.json` and `agent`
 ///   ([`crate::Workspace::move_agents_to_projects`]).
-pub const WORKSPACE_FORMAT: u32 = 7;
+/// - 8: a task's checklist is the to-do items in its page's text (see
+///   [`crate::todos`]), no longer a field of its meta.json
+///   ([`crate::Workspace::move_checklists_into_pages`]).
+pub const WORKSPACE_FORMAT: u32 = 8;
 
 /// How a workspace's first commit names its id: a line of its message.
 const ROOT_ID_PREFIX: &str = "Workspace ";
@@ -352,6 +355,7 @@ impl SyncEngine {
         // After the id, which the first folder takes.
         changed |= workspace.give_pages_a_folder()? > 0;
         changed |= workspace.turn_steps_into_checklists()? > 0;
+        changed |= workspace.move_checklists_into_pages()? > 0;
         if workspace.format() < WORKSPACE_FORMAT {
             workspace.set_format(WORKSPACE_FORMAT)?;
             changed = true;

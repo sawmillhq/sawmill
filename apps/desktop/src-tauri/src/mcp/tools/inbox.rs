@@ -344,7 +344,7 @@ impl Tools {
                 Some(on) => on,
                 None => {
                     let by = By::Agent(agent.clone());
-                    ws.create_task(&report.title, Some(&by), Some(&agent), &[], now_secs())
+                    ws.create_task(&report.title, Some(&by), Some(&agent), "", now_secs())
                         .map_err(text)?
                         .id
                 }

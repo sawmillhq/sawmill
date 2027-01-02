@@ -801,7 +801,7 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
     let ws = Workspace::new(root);
     let email = ws.create_project("Email", "").unwrap();
     let made = ws
-        .create_task("Reply to Anna", None, Some(&email), &[], 1)
+        .create_task("Reply to Anna", None, Some(&email), "", 1)
         .unwrap();
     let called = |tool: &str, task: &str| Scripted {
         events: vec![
@@ -845,8 +845,8 @@ fn a_chat_without_a_task_takes_the_one_its_first_report_made() {
     assert!(is_with(root, "100", &email) && !is_with(root, "100", "other"));
     assert!(is_with(root, "999", "other"));
 
-    // A plan that made a task does the same.
-    go(&called("plan", &made.id), "150");
+    // A task it made of the conversation does the same.
+    go(&called("make_task", &made.id), "150");
     let listed = list(root).into_iter().find(|c| c.id == "150").unwrap();
     assert_eq!(listed.task.as_deref(), Some(made.id.as_str()));
     assert!(listed.reported.is_empty());
@@ -886,7 +886,7 @@ fn a_chat_with_an_agent_joins_a_task_or_makes_one() {
     assert!(join::join(&ws, "200", None, None).is_err());
 
     go(Some(&email), "100");
-    let on = ws.create_task("Sponsors", None, Some(&email), &[], 1).unwrap().id;
+    let on = ws.create_task("Sponsors", None, Some(&email), "", 1).unwrap().id;
     crate::tasks::finish(&ws, &on, None).unwrap();
     assert!(join::join(&ws, "100", Some("gone".into()), None).is_err());
     assert_eq!(join::join(&ws, "100", Some(on.clone()), None).unwrap(), on);
@@ -895,11 +895,11 @@ fn a_chat_with_an_agent_joins_a_task_or_makes_one() {
     // The task it joins is open again.
     assert!(ws.read_task(&on).unwrap().done.is_none());
 
-    // A new one, named after it, in its project, without a checklist.
+    // A new one, named after it, in its project, with an empty page.
     go(Some(&email), "300");
     let made = join::join(&ws, "300", None, None).unwrap();
     let task = ws.read_task(&made).unwrap();
     assert_eq!(task.title, "Reply to Anna about March");
     assert_eq!(task.project.as_deref(), Some(email.as_str()));
-    assert!(task.checklist.is_empty());
+    assert_eq!(ws.read_body(&made).unwrap(), "");
 }

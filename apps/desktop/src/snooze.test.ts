@@ -16,7 +16,7 @@ import { asleep, canSnooze, over, snoozeChoices, snoozeKey, snoozedUntil } from 
 const workspace = { path: "/a", name: "Team", deviceId: "mac" } as WorkspaceInfo;
 const projects: ProjectSummary[] = [{ id: "mail", name: "Mail", description: "", icon: null, schedules: [] }];
 const chat = (id: string, title: string, at: number, more: Partial<ChatSummary> = {}): ChatSummary => ({ id, title, asked: at, answered: at + 10, agent: "mail", ...more });
-const task = (id: string, title: string): TaskSummary => ({ id, title, made: 1, project: "mail", done: null, checklist: [], todos: { ticked: 0, total: 0 } });
+const task = (id: string, title: string): TaskSummary => ({ id, title, made: 1, project: "mail", done: null, todos: { ticked: 0, total: 0 } });
 const asking = (id: string, at: number): Answering => ({
   workspace: "/a",
   chat: id,

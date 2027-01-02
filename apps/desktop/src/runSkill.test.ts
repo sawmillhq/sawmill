@@ -70,11 +70,7 @@ const TASK: TaskSummary = {
   made: 1,
   project: "mail",
   done: null,
-  checklist: [
-    { id: "i1", title: "Triage", done: null },
-    { id: "i2", title: "Report", done: null },
-  ],
-  todos: { ticked: 0, total: 0 },
+  todos: { ticked: 1, total: 2 },
 };
 
 const TOP = {
@@ -148,9 +144,9 @@ it("asks the agent to do the skill in a new chat on its task, beside the open pa
   await showChat({ agent: "mail", ask: question, task: "t1" });
   await vi.waitFor(() => expect(asked).toHaveLength(1));
   expect(asked[0]).toMatchObject({ workspace: WORKSPACE, agent: "mail", question, page: "triage", task: "t1" });
-  // The conversation says which task it works on, with its checklist.
+  // The conversation says which task it works on, and how far its page's to-dos are.
   expect(document.querySelector(".chat-task-name")?.textContent).toBe("Triage, Mon 8:00");
-  expect([...document.querySelectorAll(".task-item-title")].map((item) => item.textContent)).toEqual(["Triage", "Report"]);
+  expect(document.querySelector(".chat-task-standing")?.textContent).toContain("1 of 2 ticked");
   expect(document.querySelector(".chat-picker")?.textContent).toBe("Mail");
 });
 

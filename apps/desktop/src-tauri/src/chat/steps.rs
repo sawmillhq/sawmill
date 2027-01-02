@@ -328,24 +328,13 @@ pub fn step(
             changed: true,
             ..only("Took an item out of the Inbox")
         },
-        // Its task: the checklist it planned and ticked, and the task
-        // said to be done, or without a task the conversation.
-        "plan" => Step {
+        // Its task: made of this conversation, and said to be done, or
+        // without a task the conversation.
+        "make_task" if result["did"] == "nothing" => only("Looked at its task"),
+        "make_task" => Step {
             what: input["title"].as_str().map(str::to_string),
             changed: true,
-            ..only(if input["title"].is_string() {
-                "Made a task"
-            } else {
-                "Changed the checklist"
-            })
-        },
-        "tick" => Step {
-            changed: true,
-            ..only(if input["done"] == false {
-                "Took a tick back"
-            } else {
-                "Ticked the checklist"
-            })
+            ..only("Made a task")
         },
         "finish" if result["done"] == "conversation" => Step {
             what: input["result"].as_str().map(shortened),
@@ -830,6 +819,17 @@ mod tests {
             changed("Changed its notes", None)
         );
 
+        // Its task, made of the conversation: once.
+        let task = json!({"title": "Pick a hook", "text": "- [ ] Pick the hook\n- [ ] Record"});
+        assert_eq!(
+            workspace.call("make_task", task.clone()).0,
+            changed("Made a task", Some("Pick a hook"))
+        );
+        assert_eq!(
+            workspace.call("make_task", task).0,
+            did("Looked at its task", None)
+        );
+
         // What it leaves in the Inbox.
         let report = json!({"name": "hook", "title": "Which hook?", "needs": "Pick one"});
         assert_eq!(
@@ -848,20 +848,7 @@ mod tests {
             changed("Took an item out of the Inbox", None)
         );
 
-        // Its task, which the report made: its checklist, a tick, and done.
-        workspace.call("report", report);
-        let plan = json!({"items": [{"title": "Pick the hook"}, {"title": "Record"}]});
-        let (did, planned) = workspace.call("plan", plan);
-        assert_eq!(did, changed("Changed the checklist", None));
-        let pick = planned["items"][0]["id"].clone();
-        assert_eq!(
-            workspace.call("tick", json!({"items": [pick.clone()]})).0,
-            changed("Ticked the checklist", None)
-        );
-        assert_eq!(
-            workspace.call("tick", json!({"items": [pick], "done": false})).0,
-            changed("Took a tick back", None)
-        );
+        // Its task is done when it says so.
         assert_eq!(
             workspace.call("finish", json!({"result": "The second hook"})).0,
             changed("Marked the task as done", Some("The second hook"))

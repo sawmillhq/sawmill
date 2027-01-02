@@ -32,7 +32,7 @@ pub(crate) fn join(ws: &Workspace, id: &str, on: Option<String>, by: Option<By>)
         Some(_) => return Err("This task isn't in the workspace any more.".into()),
         None => {
             let title = chat.name().unwrap_or_default();
-            ws.create_task(&title, by.as_ref(), Some(&agent), &[], now_secs())
+            ws.create_task(&title, by.as_ref(), Some(&agent), "", now_secs())
                 .map_err(|e| e.to_string())?
                 .id
         }

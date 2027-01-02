@@ -122,23 +122,15 @@ export function taskChats(task: string, chats: ChatSummary[], rows: ActivityRow[
   return row?.of?.chats ?? chats.filter((c) => c.task === task).map((c): ActivityRow => ({ ...c, state: "idle" }));
 }
 
-/** Someone said it's done. Its checklist never does. */
+/** Someone said it's done. What's ticked in its page never does. */
 export const taskDone = (task: TaskSummary) => task.done !== null;
 
 /** The conversation a task opens on, of its own (the newest first): one that waits for the person, one at work, or the newest. */
 export const taskChat = (chats: ActivityRow[]): ActivityRow | undefined =>
   chats.find((c) => c.state === "waiting") ?? chats.find((c) => c.state === "working") ?? chats[0];
 
-/**
- * How far a task is, for a line about it: "2 of 5 ticked", counted from the
- * to-do items in its page; null when it has none. The items of the
- * checklist it has beside its page count too, until they move into it (#551).
- */
-export function ticked(task: TaskSummary): string | null {
-  const total = task.todos.total + task.checklist.length;
-  const done = task.todos.ticked + task.checklist.filter((item) => item.done !== null).length;
-  return total ? `${done} of ${total} ticked` : null;
-}
+/** How far a task is, for a line about it: "2 of 5 ticked", counted from the to-do items in its page; null when it has none. */
+export const ticked = (task: TaskSummary): string | null => (task.todos.total ? `${task.todos.ticked} of ${task.todos.total} ticked` : null);
 
 /**
  * The tasks a conversation in `project` can be added to (TaskJoin.tsx):
@@ -158,8 +150,8 @@ export const doneAt = (task: TaskSummary) => task.done ?? task.made;
 /**
  * A task's row, from its conversations (the newest first) and how many of
  * its Inbox items are open; `workspace`: the workspace it's in. Where it
- * stands comes from those, as a conversation's does: its checklist says
- * nothing of it.
+ * stands comes from those, as a conversation's does: what is ticked in
+ * its page says nothing of it.
  */
 function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen, workspace: string): ActivityRow {
   const newest = chats[0];

@@ -111,9 +111,10 @@ run on the user's own Claude Code or Codex rather than an agent we ship
 Decided on 2026-12-14, when a conversation no longer covered a piece of
 work ([tasks-design.md](tasks-design.md)):
 
-- **A task is a page with a checklist,** in one project, which gathers
-  the conversations and Inbox items that belong to it and says where it
-  stands. It had steps until 2027-01-02 (#535).
+- **A task is a page,** in one project, which gathers the conversations
+  and Inbox items that belong to it and says where it stands. The to-do
+  items in its page are its checklist (#551). It had steps until
+  2027-01-02 (#535).
 - **Every skill that is started makes a task.** Since 2026-12-27 (#505)
   the sidebar has one row for each task and each chat that belongs to
   none; in Activity, before, a task's chats were listed too.
@@ -136,7 +137,7 @@ Three nouns:
   threads and a comment on a page is a thread. Mention an agent in a
   thread and it does the work, then posts its changes for review in that
   same thread. A task was a thread with an owner and a status until
-  2026-12-14: it is now a page with a checklist, and its threads belong to it
+  2026-12-14: it is now a page, with its checklist in it, and its threads belong to it
   ([tasks-design.md](tasks-design.md)).
 - **Agents:** teammates with a page of their own, defined by files in a
   workspace. The page's properties say what the app lets them do (what they ask

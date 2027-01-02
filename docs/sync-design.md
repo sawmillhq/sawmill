@@ -62,7 +62,11 @@ id, so two devices that do this make the same items. Format 7 stores a
 project as one, where it was an agent: `projects/<id>/project.json` for
 `agents/<id>/agent.json`, `.docsync/projects/` for this device's own, and
 `"project"` for `"agent"` in a skill's `meta.json` and a table's
-`schema.json`. What named a project's folder follows: the links to it and
+`schema.json`. Format 8 moved a task's checklist into its page
+([tasks-design.md](tasks-design.md#the-format)): a to-do list at the top
+of the page's text, in the checklist's order and ticked as it was, so two
+devices that do this write the same lines. In format 7, what named a
+project's folder follows: the links to it and
 the paths written out in the pages, in the projects' notes and in their
 scripts, for the projects that are there. Who did something stays
 `{"agent": "<id>"}`: that is the project's agent. A file that comes back
@@ -73,7 +77,8 @@ and moves rows in the old layout that arrive from a device not yet updated
 (`Workspace::move_rows_into_pages`, `Workspace::rename_title_fields`,
 `Workspace::give_databases_titles`, `Workspace::move_skills_into_pages`,
 `Workspace::give_pages_a_folder`,
-`Workspace::turn_steps_into_checklists`, and before them all
+`Workspace::turn_steps_into_checklists`,
+`Workspace::move_checklists_into_pages`, and before them all
 `Workspace::move_agents_to_projects`). A page that still says `title` (a
 hand edit, an agent) reads as its name until then, and one that still says
 `agent` as its project. A change that older versions of the app would misread raises it

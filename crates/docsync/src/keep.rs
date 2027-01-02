@@ -477,7 +477,7 @@ mod tests {
         let (_dir, ws, project) = workspace();
         let skill = ws.create_skill(&project, "Triage", "").unwrap();
         let made = |by: By| {
-            ws.create_task("Email, Mon 8:00", Some(&by), Some(&project), &[], NOW - 200 * DAY)
+            ws.create_task("Email, Mon 8:00", Some(&by), Some(&project), "", NOW - 200 * DAY)
                 .unwrap()
                 .id
         };
