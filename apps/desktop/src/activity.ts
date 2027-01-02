@@ -1,12 +1,12 @@
 // The workspace's work, apart from how it looks: its tasks and the
 // conversations of none, a row each, those that wait for the person first,
-// then those at work, then the rest; which of them are done; the step a
-// task opens on; and who was talked to last (product-design.md, "The
+// then those at work, then the rest; which of them are done; the
+// conversation a task opens on; and who was talked to last (product-design.md, "The
 // sidebar"; tasks-design.md, "Work is listed by agent"). Work's sidebar
 // lists what isn't done under its agent (agentWork.ts), and "Done" the
 // rest (allWork.ts). Looking at a row never moves it: that it was seen
 // only takes its sign away.
-import type { AgentSummary, ChatSummary, InboxItem, TaskStep, TaskSummary } from "./api.ts";
+import type { AgentSummary, ChatSummary, InboxItem, TaskSummary } from "./api.ts";
 import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.ts";
 
 /**
@@ -15,9 +15,9 @@ import { ASSISTANT, type Answering, NEW_AGENT, chatsWithAnswers } from "./chat.t
  */
 export interface ActivityRow extends ChatSummary {
   /**
-   * "waiting": an answer waits for the person's yes, or a task waits for
-   * them (`of.needs`); "working": it's being written; "stuck": a task's last
-   * conversation failed or was stopped, with its step left open;
+   * "waiting": an answer waits for the person's yes, or a task has
+   * something for them in the Inbox; "working": it's being written;
+   * "stuck": an open task's last conversation failed or was stopped;
    * "finished": its answer ended, or its task was done, since the person
    * last saw it; "idle": nothing moves, and the person saw how it ended.
    */
@@ -37,17 +37,6 @@ export interface TaskRow {
   task: TaskSummary;
   /** Its conversations on this device, the newest first. */
   chats: ActivityRow[];
-  /** The step its newest conversation is on. */
-  step: TaskStep | null;
-  /** The first of its steps that's open, in their order. */
-  next: TaskStep | null;
-  /**
-   * What it waits for the person for: its open Inbox items ("items"), to be
-   * told whether the step its newest conversation left open is done
-   * ("check"), or, with that step done, the next one: theirs to do ("turn")
-   * or an agent's to start ("start").
-   */
-  needs: "items" | "check" | "turn" | "start" | null;
   /** How many of its Inbox items are open. */
   items: number;
 }
@@ -133,90 +122,58 @@ export function taskChats(task: string, chats: ChatSummary[], rows: ActivityRow[
   return row?.of?.chats ?? chats.filter((c) => c.task === task).map((c): ActivityRow => ({ ...c, state: "idle" }));
 }
 
-/** Neither done nor skipped. */
-export const stepOpen = (step: TaskStep) => step.done === null && step.skipped === null;
+/** Someone said it's done. Its checklist never does. */
+export const taskDone = (task: TaskSummary) => task.done !== null;
 
-/** Every step is done or skipped, or someone marked the whole task done. */
-export const taskDone = (task: TaskSummary) => task.done !== null || (task.steps.length > 0 && !task.steps.some(stepOpen));
-
-/** Those of `chats` (a task's) on its step `step`: all of them for a task of one step. */
-export const stepChats = (task: TaskSummary, step: string, chats: ActivityRow[]) =>
-  task.steps.length === 1 ? chats : chats.filter((c) => c.step === step);
-
-/** The conversation a step opens on, of those on it (the newest first): one that waits for the person, one at work, or the newest. */
-export const stepChat = (chats: ActivityRow[]): ActivityRow | undefined =>
+/** The conversation a task opens on, of its own (the newest first): one that waits for the person, one at work, or the newest. */
+export const taskChat = (chats: ActivityRow[]): ActivityRow | undefined =>
   chats.find((c) => c.state === "waiting") ?? chats.find((c) => c.state === "working") ?? chats[0];
 
-/**
- * The step `task` opens on, from its conversations (the newest first) and
- * its open Inbox items: one that waits for the person, then one at work,
- * then the open step its newest conversation is on, then the first open
- * one. Nothing open: the step its newest conversation is on, or the last.
- */
-export function currentStep(task: TaskSummary, chats: ActivityRow[], items: InboxItem[]): TaskStep | undefined {
-  const find = (id: string | null | undefined) => task.steps.find((s) => s.id === id);
-  const newest = find(chats[0]?.step);
-  if (taskDone(task)) return newest ?? task.steps.at(-1);
-  return (
-    find(chats.find((c) => c.state === "waiting")?.step) ??
-    find(items.find((i) => find(i.step))?.step) ??
-    find(chats.find((c) => c.state === "working")?.step) ??
-    (newest && stepOpen(newest) ? newest : task.steps.find(stepOpen))
-  );
-}
+/** How much of a task's checklist is ticked, for a line about it: "2 of 5 ticked"; null without one. */
+export const ticked = (task: TaskSummary): string | null =>
+  task.checklist.length ? `${task.checklist.filter((item) => item.done !== null).length} of ${task.checklist.length} ticked` : null;
 
 /**
- * The steps a conversation can be added to (TaskJoin.tsx): each open step
- * of the `listed` newest open tasks, named with the task, and with the
- * step where the task has several open.
+ * The tasks a conversation in `project` can be added to (TaskJoin.tsx):
+ * the `listed` newest open tasks of that project. A task never moves to
+ * another.
  */
-export function joinable(tasks: TaskSummary[], listed = 12): { on: { task: string; step: string }; title: string; step: string | null }[] {
+export function joinable(tasks: TaskSummary[], project: string | null, listed = 12): { task: string; title: string }[] {
   return tasks
-    .filter((task) => !taskDone(task))
+    .filter((task) => !taskDone(task) && !!project && task.project === project)
     .slice(0, listed)
-    .flatMap((task) => {
-      const open = task.steps.filter(stepOpen);
-      return open.map((step) => ({ on: { task: task.id, step: step.id }, title: task.title || "Untitled", step: open.length > 1 ? step.title : null }));
-    });
+    .map((task) => ({ task: task.id, title: task.title || "Untitled" }));
 }
 
-/** When a done task was done: when it was marked done, or its last step's. */
-export const doneAt = (task: TaskSummary) => task.done ?? Math.max(task.made, ...task.steps.map((s) => s.done ?? s.skipped ?? 0));
+/** When a done task was done. */
+export const doneAt = (task: TaskSummary) => task.done ?? task.made;
 
 /**
  * A task's row, from its conversations (the newest first) and how many of
- * its Inbox items are open; `workspace`: the workspace it's in.
+ * its Inbox items are open; `workspace`: the workspace it's in. Where it
+ * stands comes from those, as a conversation's does: its checklist says
+ * nothing of it.
  */
 function taskRow(task: TaskSummary, chats: ActivityRow[], items: number, seen: Seen, workspace: string): ActivityRow {
   const newest = chats[0];
-  // Done since the person last saw it: its newest conversation's end, unseen.
-  // Marked done by the person, it's seen as it is.
-  const unseen = task.done === null && !seenEnd(newest, seen, workspace);
-  const allDone = taskDone(task);
-  const asks = chats.some((c) => c.state === "waiting");
-  const needs = items > 0 || asks ? "items" : null;
-  const working = chats.some((c) => c.state === "working");
-  const step = task.steps.find((s) => s.id === newest.step) ?? null;
-  // Its newest conversation's step is done or skipped: what's next is another step.
-  const stepClosed = !!step && !stepOpen(step);
-  const next = task.steps.find(stepOpen) ?? null;
+  const done = taskDone(task);
   const state: ActivityRow["state"] =
-    asks || items > 0
+    items > 0 || chats.some((c) => c.state === "waiting")
       ? "waiting"
-      : working
+      : chats.some((c) => c.state === "working")
         ? "working"
-        : allDone
-          ? unseen ? "finished" : "idle"
-          : newest.failed && !stepClosed
-            ? "stuck"
-            : "waiting";
+        : newest.failed && !done
+          ? "stuck"
+          : seenEnd(newest, seen, workspace)
+            ? "idle"
+            : "finished";
   return {
     ...newest,
     title: task.title || newest.title,
     state,
     // Done, with nothing of it at work or waiting any more.
-    done: allDone && (state === "finished" || state === "idle") ? doneAt(task) * 1000 : null,
-    of: { task, chats, step, next, needs: needs ?? (state !== "waiting" ? null : !stepClosed ? "check" : next?.agent ? "start" : "turn"), items },
+    done: done && (state === "finished" || state === "idle") ? doneAt(task) * 1000 : null,
+    of: { task, chats, items },
   };
 }
 

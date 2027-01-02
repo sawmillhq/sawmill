@@ -43,7 +43,7 @@ The format is designed so most concurrent edits never conflict:
 Everything stays readable and editable without the app.
 
 **The format has a version:** the `"format"` field of `workspace.json`
-(`docsync::WORKSPACE_FORMAT`, now 5; a workspace without the field is
+(`docsync::WORKSPACE_FORMAT`, now 6; a workspace without the field is
 format 1). Format 2 made database rows pages of their own; format 1 kept
 them in `databases/<db-id>/rows/`. Format 3 renamed a page's `title` field
 to `name` and gave every database a title column, whose cell is the row
@@ -55,12 +55,16 @@ so two devices that move the same skills make the same pages, and links
 and schedules that named them follow. Format 5 put the pages in folders
 (below): a workspace from before gets one folder, with the workspace's id
 and name, and its top-level pages name it, so two devices that do this
-make the same folder. The engine moves a
+make the same folder. Format 6 gave a task a checklist in place of its
+steps, and the project it stays in
+([tasks-design.md](tasks-design.md#the-format)): an item keeps its step's
+id, so two devices that do this make the same items. The engine moves a
 workspace's files to the current format when it opens, joins or syncs it,
 and moves rows in the old layout that arrive from a device not yet updated
 (`Workspace::move_rows_into_pages`, `Workspace::rename_title_fields`,
 `Workspace::give_databases_titles`, `Workspace::move_skills_into_pages`,
-`Workspace::give_pages_a_folder`). A page that still says `title` (a
+`Workspace::give_pages_a_folder`,
+`Workspace::turn_steps_into_checklists`). A page that still says `title` (a
 hand edit, an agent) reads as its name until then. A change that older versions of the app would misread raises it
 and comes with a migration. A version that finds a newer format than it
 knows changes nothing: it won't open the workspace, join it, or take in

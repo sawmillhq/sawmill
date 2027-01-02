@@ -28,7 +28,7 @@ const item = (id: string, title: string, more: Partial<InboxItem> = {}): InboxIt
   updated: 1,
   ...more,
 });
-const ITEMS = [item("reply", "Reply to the landlord", { task: "t1", step: "s1" }), item("invoice", "Pay the invoice", { made: 2, updated: 2 })];
+const ITEMS = [item("reply", "Reply to the landlord", { task: "t1" }), item("invoice", "Pay the invoice", { made: 2, updated: 2 })];
 
 /** What was asked of the agent. */
 let asked: Record<string, unknown>[] = [];
@@ -134,7 +134,7 @@ it("holds the conversation about an item in the item opened", async () => {
   await act(async () => box()!.form!.requestSubmit());
   await vi.waitFor(() => expect(document.querySelector(".inbox-talk .chat-answer")?.textContent).toContain("Friday it is."));
   expect(asked).toEqual([
-    expect.objectContaining({ agent: "mail", question: "Say Friday instead", item: "reply", task: { task: "t1", step: "s1" } }),
+    expect.objectContaining({ agent: "mail", question: "Say Friday instead", item: "reply", task: "t1" }),
   ]);
   expect(document.querySelector(".inbox-talk .chat-question")?.textContent).toBe("Say Friday instead");
 

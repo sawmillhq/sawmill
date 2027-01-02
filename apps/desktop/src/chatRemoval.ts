@@ -1,4 +1,4 @@
-// Deleting a conversation: from its row in Work's sidebar (AgentWork.tsx), from "Done" (DoneView.tsx) or from its step of a task (TaskTop.tsx).
+// Deleting a conversation: from its row in Work's sidebar (AgentWork.tsx), from "Done" (DoneView.tsx) or from its task's top (TaskTop.tsx).
 import type { ActivityRow } from "./activity.ts";
 import { failed, workspaceApi } from "./api.ts";
 

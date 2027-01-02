@@ -11,7 +11,6 @@ import { answers, useAnswers } from "./ChatPanel.tsx";
 import { Turn } from "./ChatTurn.tsx";
 import { newChatId } from "./chat.ts";
 import { useEmojiInput } from "./EmojiInput.tsx";
-import { itemTask } from "./inbox.ts";
 import { WorkspaceContext, useWorkspace } from "./workspace.ts";
 
 interface ItemChatProps {
@@ -93,8 +92,8 @@ export function ItemChat({
     // A new chat is about the item, on its task, and named after what's written first: also one started
     // here whose first question never got asked.
     const fresh = !chat || (chat === begun && !turns.length && !writing);
-    const task = fresh ? itemTask(item) : null;
-    const where = { workspace, chat: id, agent: item.agent, ...task, ...(fresh ? { item: item.id } : {}) };
+    const task = fresh ? (item.task ?? null) : null;
+    const where = { workspace, chat: id, agent: item.agent, task, ...(fresh ? { item: item.id } : {}) };
     if (fresh) setBegun(id);
     const ask: typeof chatApi.ask = (chat, agent, question, page, onProgress) =>
       chatApi.ask(chat, agent, question, page, onProgress, null, null, null, task, fresh ? item.id : null);

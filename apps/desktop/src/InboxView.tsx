@@ -29,7 +29,7 @@ import {
   RectangleHorizontal,
   Send,
 } from "lucide-react";
-import type { ActivityRow } from "./activity.ts";
+import { type ActivityRow, ticked } from "./activity.ts";
 import type { AgentSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
 import { AgentIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
@@ -60,7 +60,7 @@ import {
 } from "./inbox.ts";
 import { InboxOverview } from "./InboxOverview.tsx";
 import { ItemChat } from "./ItemChat.tsx";
-import { byTask, inboxByTask, overview, stepsDone, taskOf } from "./inboxTasks.ts";
+import { byTask, inboxByTask, overview, taskOf } from "./inboxTasks.ts";
 import { allSchedules, upcoming } from "./schedules.ts";
 import { keysLabel, modHeld } from "./shortcuts.ts";
 import { WorkspaceContext } from "./workspace.ts";
@@ -355,7 +355,7 @@ function TaskGroup({
           <ListChecks size={14} aria-hidden />
           <span>{title}</span>
         </button>
-        <span className="muted small">{[`${items.length} waiting`, stepsDone(task)].filter(Boolean).join(" · ")}</span>
+        <span className="muted small">{[`${items.length} waiting`, ticked(task)].filter(Boolean).join(" · ")}</span>
         {sendable && these.answers.length > 1 && (
           <button
             className="button small inbox-task-send"
@@ -456,7 +456,7 @@ function ItemView({
                 <ListChecks size={14} aria-hidden />
                 <span>{task.title || "Untitled"}</span>
               </button>
-              {stepsDone(task) && <span className="muted small">{stepsDone(task)}</span>}
+              {ticked(task) && <span className="muted small">{ticked(task)}</span>}
             </dd>
           </>
         )}

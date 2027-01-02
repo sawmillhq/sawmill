@@ -8,7 +8,7 @@ import { type ActivityRow, activity } from "./activity.ts";
 import { AgentWork } from "./AgentWork.tsx";
 import { entryAgent, entryState, listedWork, workByAgent } from "./agentWork.ts";
 import { type WorkEntry, allWork, workTitle } from "./allWork.ts";
-import type { AgentSummary, ChatSummary, TaskStep, TaskSummary, WorkspaceInfo } from "./api.ts";
+import type { AgentSummary, ChatSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
 import { type Answering, NEW_AGENT, asked } from "./chat.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,8 +24,7 @@ const chat = (id: string, title: string, at: number, who: string | null, more: P
   agent: who,
   ...more,
 });
-const step = (id: string, who: string | null, done: number | null = null): TaskStep => ({ id, title: id, agent: who, skill: null, done, result: null, pages: [], skipped: null });
-const task = (id: string, title: string, steps: TaskStep[], done: number | null = null): TaskSummary => ({ id, title, made: 1, done, steps });
+const task = (id: string, title: string, project: string | null, done: number | null = null): TaskSummary => ({ id, title, made: 1, project, done, checklist: [] });
 const writing = (id: string, at: number, who: string | null, asking = false): Answering => ({
   workspace: "/a",
   chat: id,
@@ -36,18 +35,16 @@ const writing = (id: string, at: number, who: string | null, asking = false): An
 /** The sidebar's lists, as titles by who they're with. */
 const lists = (entries: WorkEntry[]) => Object.fromEntries([...workByAgent(entries, agents)].map(([who, its]) => [who ?? "sawyer", its.map(workTitle)]));
 
-test("work that isn't done is listed under who it's with: a chat's agent, and a task's the one it started with", () => {
+test("work that isn't done is listed under who it's with: a chat's agent, and a task's project", () => {
   const tasks = [
-    // The person records first: it's the editor's, whose step is the first an agent has.
-    task("ep", "Ep. 42", [step("record", null), step("edit", "video"), step("mail", "mail")]),
-    // Started in a chat with Mail, though its first step is the editor's.
-    task("launch", "Launch", [step("cut", "video"), step("send", "mail")]),
-    task("old", "Ep. 41", [step("edit", "video", 5)]),
+    // No conversation on this device: it's in its project all the same.
+    task("ep", "Ep. 42", "video"),
+    task("launch", "Launch", "mail"),
+    task("old", "Ep. 41", "video", 5),
   ];
   const chats = [
-    chat("5", "Send the launch mail", 500, "mail", { task: "launch", step: "send" }),
-    chat("4", "Cut the teaser", 400, "video", { task: "launch", step: "cut" }),
-    chat("3", "Plan the launch", 300, "mail", { task: "launch", step: "send" }),
+    chat("5", "Send the launch mail", 500, "mail", { task: "launch" }),
+    chat("3", "Plan the launch", 300, "mail", { task: "launch" }),
     chat("2", "Title ideas", 200, null),
     chat("1", "Make a coach", 100, NEW_AGENT),
     chat("0", "Old question", 50, "gone"),
@@ -59,7 +56,7 @@ test("work that isn't done is listed under who it's with: a chat's agent, and a 
     sawyer: ["Title ideas", "Make a coach", "Old question"],
     video: ["Ep. 42"],
   });
-  // What's done is nobody's in the sidebar: the task whose steps are done, and the chat marked done.
+  // What's done is nobody's in the sidebar: the task and the chat that were marked done.
   expect(entries.filter((e) => e.done).map(workTitle)).toEqual(["Ep. 41", "Sorted"]);
   const of = (title: string) => entries.find((e) => workTitle(e) === title)!;
   expect([entryAgent(of("Ep. 42"), agents), entryAgent(of("Ep. 42"), [])]).toEqual(["video", null]);
@@ -109,9 +106,9 @@ const press = (target: Element | null | undefined) => act(() => (target as HTMLE
 const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent === label);
 
 test("the sidebar lists the chats with Sawyer, then each agent with its work under it, which opens, folds away, and is marked done from its menu", async () => {
-  const tasks = [task("ep", "Ep. 42", [step("edit", "video")])];
+  const tasks = [task("ep", "Ep. 42", "video")];
   const chats = [
-    chat("9", "Cut the teaser", 900, "video", { task: "ep", step: "edit" }),
+    chat("9", "Cut the teaser", 900, "video", { task: "ep" }),
     ...[8, 7, 6, 5, 4, 3, 2].map((n) => chat(`${n}`, `Mail ${n}`, n * 100, "mail")),
     chat("1", "Title ideas", 100, null),
   ];

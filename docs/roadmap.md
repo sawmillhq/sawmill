@@ -193,8 +193,8 @@ Right after step 4 and in this order, so both can be used daily.
       daily use; approval is an Inbox item's decision.
 - [x] **Schedules on one device.** (#320, PR #322) With "Scheduled" in Work,
       until each schedule moved to its skill on the agent's page (#526).
-- [ ] **Video pipeline.** After "Steps" under [Tasks](#tasks), which is
-      where a video's steps show. The pipeline's scripts, scripts for the videos
+- [ ] **Video pipeline.** After the checklist under [Tasks](#tasks), which is
+      where a video's parts show. The pipeline's scripts, scripts for the videos
       and settings live in the agent's folder; footage and renders stay in
       an ordinary folder outside the workspace, set per device. The
       large-file store below replaces that folder later, when other spaces
@@ -261,9 +261,10 @@ follows in this order, each useful without the next.
 - [x] **Call the top level "projects".** (#534, PR #537) A project is what an
       agent was, and its agent is the AI with its skills. The words
       people see change here; a workspace's files follow in #536.
-- [ ] **A task stays in one project.** (#535) Its chats and a checklist
+- [x] **A task stays in one project.** (#535) Its chats and a checklist
       in place of steps: no order, ticked by the AI, the person or both,
-      and a tick can be taken back. No more steps by other agents.
+      and a tick can be taken back. No more steps by other agents, and a
+      task is done when someone says so, never by its ticks.
 - [ ] **Store projects as projects.** (#536) `agents/<id>/` and the keys
       that say `agent` for a project follow the new names; a workspace
       made before is converted when it's opened.
@@ -276,19 +277,20 @@ follows in this order, each useful without the next.
 Decided on 2026-12-14 ([tasks-design.md](tasks-design.md),
 [decisions.md](decisions.md#2026-12-14-a-task-is-a-page-with-steps)). In
 this order, each useful without the next. The first is next in step 5,
-for the email agent that is in daily use, and "Steps" comes before the
-video pipeline, which needs it.
+for the email agent that is in daily use. Since 2027-01-02 (#535) a task
+has a checklist in place of steps, and stays in one project.
 
 - [x] **Tasks around what exists** (#380, #384); clearing scheduled tasks is #382.
-- [x] **Steps** (#383, #448, #452): an agent plans them, a person adds and changes them.
-- [ ] **A task a person makes.** (#449) "New task" in Work, its title
-      and text to write, its message box, and steps moved by dragging.
-- [ ] **"You check" and steps that start by themselves.** (#450)
+- [x] **Steps** (#383, #448, #452): an agent plans them, a person adds and changes them. A checklist since #535.
+- [ ] **A task a person makes.** (#449) "New task" in Work, in a project,
+      its title and text to write, and its message box.
+- **"You check" and steps that start by themselves** (#450) went with
+  the steps: a checklist item starts nothing.
 - [x] **The Inbox by task** (#387, #388); grouping is a choice in the Inbox.
 - [x] **Marking a task done** (#386); a done task is under "Done" (#314).
-- [x] **One row per task or chat of none** (#505); a task opens on its current step. Since #314 the rows are under their agent, and "Done" searches what is done.
+- [x] **One row per task or chat of none** (#505); a task opens on its conversation. Since #314 the rows are under their agent, and "Done" searches what is done.
 - [ ] **Tasks on every device.** With "Running an agent": run records
-      written, naming their task and step, so "working" and "stuck"
+      written, naming their task, so "working" and "stuck"
       show everywhere.
 - [ ] **Workflows.** Moved here from "Drafts, review and the rest",
       below.

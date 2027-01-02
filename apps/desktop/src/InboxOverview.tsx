@@ -1,6 +1,6 @@
 // The empty Inbox (InboxView.tsx): nothing waits for the person, so it
 // shows where the work stands instead, as tasks: those at work, those
-// ready for their next step, and those done today (inboxTasks.ts); and
+// that are open, and those done today (inboxTasks.ts); and
 // the skills that start by themselves next (schedules.ts), each leading
 // to its page, where its schedule is.
 import { useContext } from "react";
@@ -27,9 +27,9 @@ export function InboxOverview({
   onOpenSkill: (skill: string) => void;
 }) {
   const workspace = useContext(WorkspaceContext);
-  const { working, next, done, moreNext } = overview;
+  const { working, open, done, moreOpen } = overview;
   const now = Date.now();
-  if (!working.length && !next.length && !done.length && !scheduled.length) {
+  if (!working.length && !open.length && !done.length && !scheduled.length) {
     return (
       <div className="empty">
         <span className="choice-icon tint-accent" aria-hidden>
@@ -40,7 +40,7 @@ export function InboxOverview({
       </div>
     );
   }
-  const group = (title: string, lines: TaskLine[], sign: "working" | "next" | "done", more = 0) =>
+  const group = (title: string, lines: TaskLine[], sign: "working" | "open" | "done", more = 0) =>
     lines.length > 0 && (
       <section aria-label={title}>
         <h2 className="inbox-group">
@@ -75,7 +75,7 @@ export function InboxOverview({
       </header>
       <p className="muted">Nothing waits for you. Where the work stands:</p>
       {group("At work", working, "working")}
-      {group("Ready for their next step", next, "next", moreNext)}
+      {group("Open", open, "open", moreOpen)}
       {group("Done today", done, "done")}
       {scheduled.length > 0 && (
         <section aria-label="Scheduled next">

@@ -85,7 +85,7 @@ it("says in the empty Inbox which skills start by themselves next, each leading 
       createElement(
         WorkspaceContext.Provider,
         { value: workspace.path },
-        createElement(InboxOverview, { overview: { working: [], next: [], done: [], moreNext: 0 }, scheduled, device: "laptop", onOpenTask: noop, onOpenSkill }),
+        createElement(InboxOverview, { overview: { working: [], open: [], done: [], moreOpen: 0 }, scheduled, device: "laptop", onOpenTask: noop, onOpenSkill }),
       ),
     ),
   );

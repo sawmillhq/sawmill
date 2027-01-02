@@ -111,8 +111,9 @@ run on the user's own Claude Code or Codex rather than an agent we ship
 Decided on 2026-12-14, when a conversation no longer covered a piece of
 work ([tasks-design.md](tasks-design.md)):
 
-- **A task is a page with steps,** which gathers the conversations,
-  Inbox items and pages that belong to it and says where it stands.
+- **A task is a page with a checklist,** in one project, which gathers
+  the conversations and Inbox items that belong to it and says where it
+  stands. It had steps until 2027-01-02 (#535).
 - **Every skill that is started makes a task.** Since 2026-12-27 (#505)
   the sidebar has one row for each task and each chat that belongs to
   none; in Activity, before, a task's chats were listed too.
@@ -135,7 +136,7 @@ Three nouns:
   threads and a comment on a page is a thread. Mention an agent in a
   thread and it does the work, then posts its changes for review in that
   same thread. A task was a thread with an owner and a status until
-  2026-12-14: it is now a page with steps, and its threads belong to it
+  2026-12-14: it is now a page with a checklist, and its threads belong to it
   ([tasks-design.md](tasks-design.md)).
 - **Agents:** teammates with a page of their own, defined by files in a
   workspace. The page's properties say what the app lets them do (what they ask
@@ -469,7 +470,7 @@ In Work:
   work, then the rest, the newest first, six of them and "Show more". A
   green tick and a bold title say an answer wasn't seen yet; looking at
   it takes those away and never moves the row. A click opens the task on
-  its current step, or the conversation, which has a short name the AI
+  one of its conversations, or the conversation, which has a short name the AI
   gave it. A row's menu ("…" or a right-click) marks it done
   ([tasks-design.md](tasks-design.md#work-is-listed-by-agent)). Before
   (2026-12-27, #505) "Ongoing" was one list for all agents, above a list
@@ -555,7 +556,7 @@ Under both:
 ### Conversations
 
 A conversation with an agent is a thing, as a page is: it has a title and
-a row under its agent or a step of a task, and it opens in either pane. In Work
+a row under its agent or a place in a task, and it opens in either pane. In Work
 it has the main pane, with what it changed beside it, which is T3 Code's layout. In
 Library it is beside a page, which is what the agent panel was.
 
