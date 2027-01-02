@@ -180,9 +180,9 @@ it("moves a step's conversation to the Trash, once it isn't answering", async ()
   await click(button("More for “Edit”"));
   expect(host.querySelector("[role=menu]")?.textContent).not.toContain("Trash");
   await click(button("More for “Edit”"));
-  await show("edit", { chats: [chat("done")], chat: "c1" });
+  await show("edit", { chats: [chat("idle")], chat: "c1" });
   await more("Edit", "Move this chat to the Trash");
-  expect(on.onDeleteChat).toHaveBeenCalledWith(chat("done"));
+  expect(on.onDeleteChat).toHaveBeenCalledWith(chat("idle"));
 });
 
 it("leaves the steps of a task marked done as they are", async () => {

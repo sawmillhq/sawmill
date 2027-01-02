@@ -17,6 +17,7 @@
 //! `.docsync/ai-runs/`, the last few only: for whoever looks into an answer
 //! that went wrong. Like the chats, it holds page text and stays here.
 
+pub mod done;
 pub mod join;
 pub mod name;
 mod steps;
@@ -87,6 +88,12 @@ struct Chat {
     /// carry on here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     reported: Vec<String>,
+    /// When it was said to be done, in milliseconds since the Unix epoch:
+    /// by the person, or by its agent with `finish` (`done.rs`). Asked in
+    /// again, it isn't any more. A task's conversation has none: the task
+    /// says when that is done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    done: Option<u64>,
     #[serde(default)]
     turns: Vec<Turn>,
 }
@@ -219,6 +226,8 @@ pub struct ChatSummary {
     item: Option<String>,
     /// The Inbox items reported in it, by id.
     reported: Vec<String>,
+    /// When it was said to be done, in milliseconds since the Unix epoch.
+    done: Option<u64>,
     /// Its last answer failed or was stopped.
     failed: bool,
 }
@@ -258,6 +267,7 @@ fn list(root: &Path) -> Vec<ChatSummary> {
                 step: chat.task.map(|on| on.step),
                 item: chat.item,
                 reported: chat.reported,
+                done: chat.done,
                 agent: chat.agent,
                 model: chat.model,
                 effort: chat.effort,
@@ -378,11 +388,20 @@ pub(crate) fn ask(
     {
         on = None;
     }
-    // A new conversation on a step that was done opens it again.
-    if chat.turns.is_empty()
-        && let Some(on) = &on
+    // A new conversation on a step that was done opens it again, and one
+    // that goes on in a task that was done opens that again.
+    if let Some(on) = &on {
+        if chat.turns.is_empty() {
+            tasks::reopen(&ws, on);
+        } else {
+            tasks::carry_on(&ws, on);
+        }
+    }
+    // Asked in again, a conversation that was done isn't any more.
+    if chat.done.is_some()
+        && let Err(e) = Chat::change(root, chat_id, |chat| chat.done = None)
     {
-        tasks::reopen(&ws, on);
+        crate::devlog::warn("ai", format!("Couldn't open the chat again: {e}"));
     }
     // Making an agent is Sawyer's work, with what Sawyer may use.
     let device = match agent.as_deref() {
@@ -470,6 +489,8 @@ pub(crate) fn ask(
     let mut made = None;
     // The Inbox items it reported.
     let mut reported = Vec::new();
+    // It said the conversation is done (`finish`, working on no task).
+    let mut finished = false;
     // Tool calls that haven't answered yet, by id.
     let mut calls = HashMap::new();
     // What it read on this device: the files, and the folders looked through.
@@ -521,6 +542,9 @@ pub(crate) fn ask(
                     // Its first report, or its plan, made the task it works on from then on.
                     if (name == "report" || name == "plan") && !failed && on.is_none() {
                         on = reported_in(&result).filter(|on| tasks::exists(&ws, on));
+                    }
+                    if name == "finish" && !failed {
+                        finished = tasks::ends_conversation(&result);
                     }
                     let step = steps::Step {
                         after: Some(turn.answer.encode_utf16().count()),
@@ -574,6 +598,12 @@ pub(crate) fn ask(
         }
         if on.is_some() {
             chat.task = on;
+        }
+        // Done only when the answer that said so ended well, and the
+        // conversation still works on no task.
+        let whole = turn.problem.is_none() && !turn.stopped;
+        if finished && whole && chat.task.is_none() {
+            chat.done = turn.answered;
         }
         if let Some(model) = model {
             chat.model = Some(model.model);

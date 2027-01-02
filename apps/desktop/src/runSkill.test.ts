@@ -137,6 +137,7 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
           onShowing: noop,
           tasks: [],
           onJoined: noop,
+          done: null,
           taskTop: (on: OnTask) => (on.task === task.id ? createElement(TaskTop, { ...TOP, task, step: on.step }) : null),
         }),
       ),
@@ -191,7 +192,7 @@ it("shows all of a task of one step at the top of its conversation: where it sta
 it("lists a step's conversations at the top of each, the open one marked, so the list stays the same", () => {
   const one: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
   const row = (id: string, title: string, asked: number) =>
-    ({ id, title, agent: "mail", asked, answered: asked, task: "t1", step: "s1", failed: false, state: "done" }) as const;
+    ({ id, title, agent: "mail", asked, answered: asked, task: "t1", step: "s1", failed: false, state: "idle" }) as const;
   const chats = [row("3", "Send the declines", 3), row("1", "Run skill “Triage”", 1)];
   const onOpenChat = vi.fn();
   const top = (chat: string, task: TaskSummary = one) =>
@@ -231,7 +232,7 @@ it("lists a step's conversations at the top of each, the open one marked, so the
 it("shows the first few of a long list at the top, the rest a click away, so the conversation keeps its room", () => {
   const one: TaskSummary = { ...TASK, steps: [TASK.steps[0]] };
   const items = Array.from({ length: 12 }, (_, i) => ({ agent: "mail", id: `i${i}`, title: `Reply ${i}`, task: "t1" }) as InboxItem);
-  const row = (id: string) => ({ id, title: `Chat ${id}`, agent: "mail", asked: 1, answered: 1, task: "t1", step: "s1", failed: false, state: "done" }) as const;
+  const row = (id: string) => ({ id, title: `Chat ${id}`, agent: "mail", asked: 1, answered: 1, task: "t1", step: "s1", failed: false, state: "idle" }) as const;
   const chats = ["6", "5", "4", "3", "2", "1"].map(row);
   const top = (chat: string, list: InboxItem[] = items) =>
     act(() =>

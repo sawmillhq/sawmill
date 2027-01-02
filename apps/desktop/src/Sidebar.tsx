@@ -1,8 +1,9 @@
-import { CircleArrowUp, Inbox, Library, ListChecks, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
+import { CircleArrowUp, CircleCheck, Inbox, Library, ListChecks, Search, Settings, Sparkles, SquarePen, SquareTerminal, Trash2 } from "lucide-react";
 import { type DOMAttributes, type ReactNode, useMemo, useState } from "react";
-import { OngoingList } from "./Activity.tsx";
-import { type ActivityRow, type Who, whoName } from "./activity.ts";
-import { AgentList } from "./AgentList.tsx";
+import { type Who, whoName } from "./activity.ts";
+import { type WorkActions, AgentWork } from "./AgentWork.tsx";
+import { entryState } from "./agentWork.ts";
+import type { WorkEntry } from "./allWork.ts";
 import { downloadShare, progressText, showUpdate, useAppUpdate } from "./appUpdates.ts";
 import { ASSISTANT } from "./chat.ts";
 import { type AgentSummary, type FolderInfo, type PageSummary, type SyncStatus, type WorkspaceEntry, type WorkspaceInfo, failed, workspaceApi } from "./api.ts";
@@ -57,13 +58,14 @@ interface SidebarProps {
   /** The Inbox is what's open. */
   inboxOpen: boolean;
   onOpenInbox: () => void;
-  /** The workspace's tasks and its chats of none, those that wait for the person first (activity.ts). */
-  work: ActivityRow[];
+  /** The workspace's tasks and its chats of none (allWork.ts): what isn't done is listed under its agent. */
+  work: WorkEntry[];
   /** Which of them is in the main pane: a task's id, or a chat's. */
   openWork: string | null;
-  onOpenWork: (row: ActivityRow) => void;
-  /** "Show all", every one of them: whether there's any, whether it's what's open, and opening it. */
-  allWork: { any: boolean; open: boolean; onOpen: () => void };
+  /** What a row of work does, from a click or its menu. */
+  workActions: WorkActions;
+  /** "Done", everything that is: whether it's what's open, and opening it. */
+  done: { open: boolean; onOpen: () => void };
   /** Who a new chat is with (null: Sawyer). */
   talkedToLast: Who | null;
   /** A new chat with `who`; null: with whoever was talked to last. */
@@ -141,7 +143,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 /**
  * Search and the switch between the two modes
  * (product-design.md, "Two modes"); then Work's list (a new chat, the Inbox,
- * the ongoing work and the agents, under the favorite skills) or Library's (the favorites and the
+ * the favorite skills, the agents with their work under them, and "Done") or Library's (the favorites and the
  * workspace's folders with their page trees); at the bottom the Trash, then
  * one row: the workspace the window shows with the switch to another
  * (WorkspaceSwitch.tsx), its sync as an icon, and the app's buttons. Both lists stay in the page, so each keeps what is folded and
@@ -150,7 +152,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 export function Sidebar(props: SidebarProps) {
   const { workspaces, current, pages, selected, mode } = props;
   const path = current.path;
-  // Library's trees leave out the agents' skills, which are on their agent's page, and the tasks, in Ongoing.
+  // Library's trees leave out the agents' skills, which are on their agent's page, and the tasks, under their agent in Work.
   const library = useMemo(() => pages.filter((p) => !p.agent && p.kind !== "task"), [pages]);
   // A new folder's name is being typed.
   const [naming, setNaming] = useState(false);
@@ -168,6 +170,8 @@ export function Sidebar(props: SidebarProps) {
       .catch((e) => props.onError(failed("keep the folders in that order", e)))
       .finally(props.onFoldersChanged);
   const open: WorkspaceSync[] = [{ workspace: current, status: props.status }];
+  // What was done since the person last looked at it: "Done" says how many.
+  const doneUnseen = props.work.filter((entry) => entry.done && entryState(entry) === "finished").length;
   return (
     // Hidden, it stays in the page (so it can slide closed and open) but
     // can't be clicked or tabbed into.
@@ -219,7 +223,7 @@ export function Sidebar(props: SidebarProps) {
                   </span>
                 )}
               </button>
-              <nav className="tree" aria-label="Favorites, ongoing work and agents">
+              <nav className="tree" aria-label="Favorites, and agents with their work">
                 <Favorites
                   mode="work"
                   favorites={favoritesOf(props.favorites, "work")}
@@ -227,17 +231,35 @@ export function Sidebar(props: SidebarProps) {
                   onSelect={props.onSelect}
                   onRun={props.onRunSkill}
                 />
-                <OngoingList rows={props.work} agents={props.agents} open={props.openWork} onOpen={props.onOpenWork} all={props.allWork} />
-                <AgentList
+                <AgentWork
                   workspace={current}
                   agents={props.agents}
                   pages={pages}
-                  open={props.openAgent}
+                  work={props.work}
+                  openAgent={props.openAgent}
+                  openWork={props.openWork}
                   onSelect={props.onSelectAgent}
                   onNew={props.onNewAgent}
                   onChat={(agent) => props.onNewChat({ agent })}
+                  actions={props.workActions}
                 />
               </nav>
+              {/* Under the list, whatever it's scrolled to: everything that's done, whoever it was with. */}
+              <button
+                className={"sidebar-row sidebar-done" + (props.done.open ? " selected" : "")}
+                data-tab
+                title="The tasks and chats that are done"
+                aria-current={props.done.open ? "page" : undefined}
+                onClick={props.done.onOpen}
+              >
+                <CircleCheck size={16} aria-hidden />
+                <span>Done</span>
+                {doneUnseen > 0 && (
+                  <span className="sidebar-count" aria-label={`${doneUnseen} done since you last looked`}>
+                    {doneUnseen}
+                  </span>
+                )}
+              </button>
             </div>
             <div className="sidebar-mode" inert={mode !== "library"} aria-hidden={mode !== "library" || undefined}>
               {/* The favorites are in the list that scrolls, above the folders. */}

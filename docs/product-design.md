@@ -99,7 +99,9 @@ still mixed two ways of working ([Two modes](#two-modes)):
 - **The sidebar always matches the main pane.** Something of the other
   mode's kind opens beside, and each mode remembers where it was.
 - **Activity is a list in Work's sidebar** ("Ongoing" since 2026-12-27),
-  not a row that opens one, and the agents are there too, open.
+  not a row that opens one, and the agents are there too, open. Since
+  2027-01-01 the agents are the list, each with its work under it
+  ([The sidebar](#the-sidebar)).
 
 Decided earlier and still standing: the app always owns syncing
 ([sync-design.md](sync-design.md)), credentials are never synced, and agents
@@ -112,7 +114,7 @@ work ([tasks-design.md](tasks-design.md)):
 - **A task is a page with steps,** which gathers the conversations,
   Inbox items and pages that belong to it and says where it stands.
 - **Every skill that is started makes a task.** Since 2026-12-27 (#505)
-  "Ongoing" has one row for each task and each chat that belongs to
+  the sidebar has one row for each task and each chat that belongs to
   none; in Activity, before, a task's chats were listed too.
 - **"Asks first" comes with connections.** The app enforces it for the
   actions it runs itself, through a connection. Until then an agent asks
@@ -266,16 +268,16 @@ In Work:
 | Search          | Script coach              | Ep. 42        [] x  |
 | [Work]  Library |                           |                     |
 | Inbox         4 | You: check the hook       | # Git worktrees     |
-| v Ongoing       |                           | explained           |
-|   Title ideas   | Script coach: the first   |                     |
-|   Email, Mon  ! | line promises more than   | Hook                |
-|   Ep. 42      ~ | the video shows...        | Most developers     |
-|   Show all      |                           | have never...       |
-| v Agents      + | [Check the hook]          |                     |
-|   Script coach  | [Tighten the intro]       |                     |
-|     Check hook  |                           |                     |
-|   Email         | About: Ep. 42             |                     |
-|          Synced | Ask Script coach...       |                     |
+| * Title ideas   |                           | explained           |
+| o Email         | Script coach: the first   |                     |
+|     Triage    ! | line promises more than   | Hook                |
+| o Script coach  | the video shows...        | Most developers     |
+|     Ep. 42    ~ |                           | have never...       |
+| + New agent     | [Check the hook]          |                     |
+|                 | [Tighten the intro]       |                     |
+|                 |                           |                     |
+| Done            | About: Ep. 42             |                     |
+| Trash    Synced | Ask Script coach...       |                     |
 +-----------------+---------------------------+---------------------+
 ```
 
@@ -405,8 +407,8 @@ side pane. One way of showing a second thing does what took three:
 ### One workspace in a window
 
 A window shows one workspace (2026-12-14, #393): its folders take the
-place of the spaces in Library's list, and Work lists its own Inbox,
-Ongoing and agents. Every workspace on the device stays open behind the
+place of the spaces in Library's list, and Work lists its own Inbox
+and agents with their work. Every workspace on the device stays open behind the
 window, so one that isn't shown keeps syncing, and the window opened
 first starts the scheduled skills of all of them.
 
@@ -452,29 +454,41 @@ In Work:
   shortcuts are looked at again, in one go
   ([roadmap](roadmap.md#developer-essentials)), and so are the keys of
   the switch.
-- **Ongoing** (2026-12-27, #505): the workspace's tasks and the
-  conversations of none, one row each, right in the sidebar: those that wait for a person first, then those at work, then
-  those that finished since they were seen (a green tick and a bold title,
-  until opened), then the last others that are done, with "Show all"
-  under them: everything, with a search. A click opens the task on its
-  current step, or the conversation, which has a short name the AI gave it
-  ([tasks-design.md](tasks-design.md#ongoing-lists-the-work)).
+- **The agents, each with its work under it** (2027-01-01, #314): the
+  top level of Work's list, without a header, as projects are in T3 Code.
+  The conversations with Sawyer are first, as rows of their own with no
+  row over them (2027-01-02): they are of no agent, as threads of no
+  project are in T3 Code. Then the workspace's agents by name, then "New
+  agent". Under each agent is its work that isn't done, one row for a task or
+  a conversation of none: what waits for a person first, then what is at
+  work, then the rest, the newest first, six of them and "Show more". A
+  green tick and a bold title say an answer wasn't seen yet; looking at
+  it takes those away and never moves the row. A click opens the task on
+  its current step, or the conversation, which has a short name the AI
+  gave it. A row's menu ("…" or a right-click) marks it done
+  ([tasks-design.md](tasks-design.md#work-is-listed-by-agent)). Before
+  (2026-12-27, #505) "Ongoing" was one list for all agents, above a list
+  of the agents.
+- **Done** (2027-01-01, #314): one row under the list, above the Trash,
+  for everything that is done, whoever it was with, with the count of
+  what was done since it was last looked at. A person marks work done,
+  or its agent does; saying more in it brings it back to its agent
+  ([tasks-design.md](tasks-design.md#done)).
 - **A new chat** starts from the big "New chat" button at the top of
   Work's sidebar, since a conversation is what Work starts with: a plain
   button the width of the sidebar, so it doesn't compete with the mode
   switch above it (changed on 2026-12-11; before, it was a small button
   on Activity's row). It starts by choosing who to talk to: the agent talked to last is chosen
   already, or Sawyer when there is none
-  ([Conversations](#conversations)). An agent's own row, under Agents,
-  starts one with that agent. "New chat" was a row of its own first,
+  ([Conversations](#conversations)). An agent's own row has a button
+  that starts one with that agent. "New chat" was a row of its own first,
   with the pictures of the agents talked to most beside it: a row for
   one action, between two places to go.
 - **Favorites** (2026-12-20): the agents' skills, and pages under them,
   a person added to Favorites, above the conversations, each with its
   agent's name and a skill with "Run", as on its agent's page. No row at all
   while there are none; the rest of the favorites are Library's.
-- **Agents:** the workspace's agents in one list, open, with "+" for a
-  new one. An agent's row opens its page and has a button for a new chat
+- **An agent's row** opens its page and has a button for a new chat
   with it. Its skills are on its page, not under its row (2027-01-01,
   #526): a skill is set up once and seldom changed after, and the sidebar
   is for the work
@@ -536,7 +550,7 @@ Under both:
 ### Conversations
 
 A conversation with an agent is a thing, as a page is: it has a title and
-a row in Ongoing or a step of a task, and it opens in either pane. In Work
+a row under its agent or a step of a task, and it opens in either pane. In Work
 it has the main pane, with what it changed beside it, which is T3 Code's layout. In
 Library it is beside a page, which is what the agent panel was.
 
@@ -561,7 +575,7 @@ Library it is beside a page, which is what the agent panel was.
   the same message box: an agent asked to work differently from now on
   changes itself wherever it is (decided on 2026-12-01).
 - **Several at once.** A run carries on when another page opens, and
-  Ongoing shows what is working.
+  its row under its agent shows that it is working.
 
 ### The Inbox
 
@@ -639,7 +653,7 @@ ask you to approve.
 
 ### An agent's page
 
-"Agents" in the sidebar lists the agents, and each agent opens as a page.
+Work's sidebar lists the agents, and each agent opens as a page.
 It says in plain words what the agent may do: what it does alone, what it
 asks first and how the person answered, its connections, when it starts
 and where it runs, with its skills, its recent activity and the feedback

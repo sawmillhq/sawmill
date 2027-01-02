@@ -192,7 +192,7 @@ export function mainMoves(
     openInbox: (item: ItemRef | null = null) =>
       afterSave(() => setMain({ kind: "inbox", item: item && { agent: item.agent, id: item.id } })),
     // All the work, in place of a page.
-    openAll: () => afterSave(() => setMain({ kind: "all" })),
+    openDone: () => afterSave(() => setMain({ kind: "done" })),
     // A new tab in `to`'s main pane (`fresh`: beside the tabs there are), or one shown again.
     openBlank: (to: Mode, fresh = false) =>
       afterSave(() => {

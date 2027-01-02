@@ -15,8 +15,8 @@ export type Place =
   | { kind: "page"; page: string; agent?: string; task?: true; step?: string; notes?: true }
   | { kind: "agent"; agent: string }
   | { kind: "inbox"; item: ItemRef | null }
-  /** Every task and every conversation of none, from "Show all" under "Ongoing". */
-  | { kind: "all" }
+  /** Every task and every conversation of none that's done, from "Done" at the bottom of Work's sidebar. */
+  | { kind: "done" }
   /**
    * The conversation, filling the main pane, and which chat it shows once
    * that's known (none: a new one, or one not known yet). Each chat is a

@@ -133,6 +133,30 @@ pub fn reopen(ws: &Workspace, on: &OnTask) {
     }
 }
 
+/// A conversation on a task goes on: when the whole task was done, the
+/// task and the conversation's step are open again, as with a new
+/// conversation (`reopen`), so the work is back with its agent. A done step
+/// of a task that's still open stays done.
+pub fn carry_on(ws: &Workspace, on: &OnTask) {
+    if ws
+        .read_task(&on.task)
+        .is_ok_and(|task| task.done.is_some() || task.all_done())
+    {
+        reopen(ws, on);
+    }
+}
+
+/// What `finish` answers in a conversation that works on no task: the
+/// conversation itself is done, which the app takes from here (`chat.rs`).
+pub fn conversation_done() -> serde_json::Value {
+    serde_json::json!({ "ok": true, "done": "conversation" })
+}
+
+/// Whether what `finish` answered (`result`) says the conversation is done.
+pub fn ends_conversation(result: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(result).is_ok_and(|result| result["done"] == "conversation")
+}
+
 /// The person marks task `task` done, whatever its steps say: the steps
 /// left are skipped, and its open Inbox items leave the Inbox. Stopping a
 /// conversation at work on it is the window's, which knows of them.

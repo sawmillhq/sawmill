@@ -2,9 +2,10 @@
 
 **Status: steps 1 to 3 of the [order](#order) are built** (#380, #448,
 #387): the `task` field, a task for every skill started and every Inbox
-item reported from a conversation without one, `finish`, Ongoing listing
-tasks, steps an agent plans and a person changes, and the Inbox by task.
-So is marking a task done (#386). The main
+item reported from a conversation without one, `finish`, the sidebar
+listing tasks, steps an agent plans and a person changes, and the Inbox
+by task. So are marking a task done (#386) and work listed by agent, with
+"Done" (#314). The main
 choices were decided on 2026-12-14 ([Decided so far](#decided-so-far));
 the rest is the design proposed to go with them, not confirmed point by
 point. It builds on
@@ -41,13 +42,19 @@ Decided on 2026-12-14:
 - **Every skill that is started makes a task,** the scheduled ones too,
   so every piece of work can say it's done
   ([When there is a task](#when-there-is-a-task)).
-- **One list for the work** (2026-12-27, #505). "Ongoing" in the sidebar
-  has a row for each task and each chat that belongs to none, and never
-  one for a task's chat
-  ([Ongoing lists the work](#ongoing-lists-the-work)).
+- **One list for the work** (2026-12-27, #505). The sidebar has a row
+  for each task and each chat that belongs to none, and never one for a
+  task's chat. Since 2027-01-01 (#314) the rows are under their agent,
+  and what is done is under "Done"
+  ([Work is listed by agent](#work-is-listed-by-agent)).
+- **A task stays in one project, with its chats and a checklist of
+  milestones** (2027-01-02, #535; not built yet). A project is what an
+  agent was (#534). No step will be another agent's, so what this note
+  says of tasks that pass between agents holds only until then
+  ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
 - **A person's step isn't an Inbox item.** "Your turn: Record" shows on
-  the task and in Ongoing. The Inbox stays for what's answered in a
-  click.
+  the task and on its row in the sidebar. The Inbox stays for what's
+  answered in a click.
 - **A person starts the next step,** with "Start". A step can be set to
   start by itself when the one before is done.
 - **"Start" and "you check" are what the app holds back.** "Asks first"
@@ -138,7 +145,11 @@ A step is done when someone says so:
   its agent: finishing it leaves an Inbox item, "Edit is ready: look at
   the rough cut", answered with "Looks good" or in a few words.
 - **Done can be undone.** Unticking a step, or a new conversation in a
-  finished task, opens it again.
+  finished task, opens it again. So does saying more in one of its
+  conversations once the whole task is done (2027-01-01, #314): the task
+  and that conversation's step are open again, and the task is back with
+  its agent. Saying more on a done step of a task that is still open
+  leaves the step done.
 
 Steps have an order, which is the plan, and no rules about it: a step can
 start while an earlier one is open (the thumbnail while the edit runs).
@@ -155,35 +166,43 @@ steps say. Scheduled tasks work the same way.
   was really done.
 - **What's still open of it is asked about first:** its open Inbox items
   leave the Inbox, and its conversations at work are stopped.
-- **It's done at once,** and stays in Ongoing until newer work pushes it
-  out ([Ongoing lists the work](#ongoing-lists-the-work)).
+- **It's done at once,** and moves from its agent's list to "Done"
+  ([Work is listed by agent](#work-is-listed-by-agent)).
 - **"Reopen" undoes it,** skipped steps and all, and so does a new
-  conversation in it, as "Done can be undone" above.
+  conversation in it or saying more in one of its conversations, as
+  "Done can be undone" above.
 - **It's kept as what someone said:** a `done` field in the task (when,
   and by whom), as a step keeps `done` and a skipped step `skipped`, so
   it syncs.
 
 ## In the window
 
-### Ongoing lists the work
+### Work is listed by agent
 
-"Ongoing" in Work's sidebar lists the work, one row for each task and each
-conversation that belongs to none: what needs you, what is at work, what
-finished since it was seen, then the last others that are done. Decided on
-2026-12-27 (#505). Before, "Activity" had a task's conversations folding
-out under it, so a click led to a conversation or to a task, and it was
-hard to say which.
+Work's sidebar lists the work under who it is with, one row for each task
+and each conversation that belongs to none, and what is done under one
+"Done" at the bottom. Decided on 2027-01-01 (#314,
+[decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)).
+The conversations with Sawyer are of no agent and come first, without a
+row over them, as the threads of no project do in T3 Code (2027-01-02).
+Before, "Ongoing" (2026-12-27, #505) was one list for all agents, which
+kept what had finished until it was looked at and then only the last few:
+a row went away because someone opened it.
 
 ```text
 | [ New chat           ] |
 | Inbox                4 |
-| Scheduled              |
-| v Ongoing              |
-|   ! Ep. 42             |
-|   ~ Email, Mon 8:00    |
-|     Title ideas        |
-|   ✓ Posts for Ep. 41   |
-|     Show all           |
+| * Title ideas          |
+| o Email             () |
+|     Triage, Mon 8:00 ! |
+|     Reply to Anna    ✓ |
+|     Show 3 more        |
+| o Video editor         |
+|     Ep. 42           ~ |
+| + New agent            |
+|                        |
+| Done                 1 |
+| Trash                  |
 ```
 
 - **A conversation of no task is work without steps.** It has a row like a
@@ -191,18 +210,70 @@ hard to say which.
   its row becomes the task's.
 - **A task's conversations never have a row of their own.** They are in
   the task, at their step.
-- **"Show all"**, under them, opens "All work": every task and every
-  conversation of none, the newest first, also what newer work pushed out
-  of the last few listed, and tasks without a conversation on this device.
-  A conversation of no task is deleted from there.
-- **Its search is in the titles,** and finds a task's conversation as the
-  task at its step ("Ep. 42 › Script"), which opens there. So nobody has
-  to know whether what they look for was a chat or a task.
+- **A row is under the agent the work is with.** A conversation's agent;
+  a task's, the agent it started with: who its oldest conversation on
+  this device is with, or else the first of its steps that is an
+  agent's.
+- **A conversation with Sawyer is of no agent.** It is at the top level,
+  over the agents, with Sawyer's sign where an agent has its icon, and
+  so are one that is making a new agent and what was with an agent that
+  is gone. Sawyer has no row: "New chat" starts a conversation, and the
+  agents' rows each start one with that agent. For a day (2027-01-01)
+  Sawyer had a row with a list under it, like an agent.
+- **Looking never moves a row.** What waits for a person or is stuck
+  comes first, then what is at work, then the rest, the newest first,
+  whether it was seen or not. A green tick and a bold title say an
+  answer wasn't seen yet, and only they go away when it is.
+- **A list shows all that moves and the newest six of the rest,** then
+  "Show 3 more", and so do the conversations with Sawyer. An agent's
+  work folds away under its row, which then has the signs of it.
+- **A task without a conversation on this device is listed too,**
+  without a sign, since this device can't tell whether it is at work on
+  another. Its open Inbox items are in the Inbox.
+
+### Done
+
+Decided on 2027-01-01 (#314). Work is done when someone says so, and then
+it leaves its agent's list for "Done", whoever it was with.
+
+- **A task is done** when every step is, or someone marked it done
+  ([Where a task stands](#where-a-task-stands)), and nothing of it is at
+  work or waits in the Inbox.
+- **A conversation of no task is done when a person marks it,** with
+  "Mark as done" in its title bar or in its row's menu, **or when its
+  agent does,** with `finish`, as it finishes a step
+  ([What an agent gets](#what-an-agent-gets)). An answer that only ended
+  isn't done: the app never guesses here either.
+- **It's kept with the conversation,** on this device, as the
+  conversation is (`done`, when). A task's is the task's, and syncs.
+- **Saying more brings it back.** A question in a done conversation
+  opens it again, and so does one in a done task ("Done can be undone").
+  "Reopen" does the same without a question: in the conversation's title
+  bar, on the task, and on a row of "Done".
+- **"Done" is one row at the bottom of Work's sidebar,** with the count
+  of what was done since it was last looked at: what an agent finished
+  by itself shouldn't be missed. It opens a list of everything done, the
+  one done last first, with a search in the titles, which finds a task's
+  conversation as the task at its step ("Ep. 42 › Script") and opens it
+  there. A conversation of no task can be deleted from there, and from
+  its row's menu.
+- **There is no list of everything any more.** "Show all" and "All
+  work" are gone: what isn't done is under its agent, all of it behind
+  "Show more".
+- **What is done is cleared after the workspace's Keep time**
+  (2027-01-02), as the rest of what agents finished is
+  ([agents-design.md](agents-design.md#keeping-the-data-small)): a
+  conversation that long after it was done, and one whose task is gone
+  that long after its last answer, since the task was cleared or
+  deleted and its conversations would otherwise be back as chats of no
+  task. Each device clears its own conversations, which don't sync.
+  Cleared is gone, not in the Trash. A done task is cleared as before:
+  only one a schedule started.
 
 ### The task
 
-A task opens the same way from everywhere (Ongoing, the Inbox, "All
-work", search, a link): in the main pane, on the step it is at now.
+A task opens the same way from everywhere (the sidebar, the Inbox,
+"Done", search, a link): in the main pane, on the step it is at now.
 Decided on 2026-12-27 (#505). Before, a task of several steps opened as a
 list of them, with a conversation a click further on and beside it, where
 conversations hardly ever are.
@@ -274,12 +345,13 @@ database, and its page shows the same steps under its title.
 **The morning's email.** At 8:00 the schedule starts "Triage the inbox".
 
 1. The app makes the task "Triage the inbox, Mon 8:00" with one step, and
-   starts the conversation on it. Ongoing: one row, working.
+   starts the conversation on it. Under "Email": one row, working.
 2. The agent archives 14 emails and reports six replies to approve. The
    row says "Needs you", and the Inbox shows the six under the task.
 3. "Send all" answers them. One conversation in the task sends five and
    skips one, writes what it did in the task's text and finishes the
-   step: "14 archived, 5 sent, 1 skipped". The row gets its green tick.
+   step: "14 archived, 5 sent, 1 skipped". The task moves to "Done",
+   which counts it until it's looked at.
 4. Had one failed to send, the step stays open and the row says "Stuck:
    1 reply not sent", with the conversation to open and "Try again".
 
@@ -323,7 +395,13 @@ Two tools, beside `report` and `withdraw`:
   order, who does each. In a conversation without a task it makes one.
 - **`finish`** marks the conversation's own step done, with one line on
   the result and the pages it made. It refuses another step's, and a step
-  set to "you check" becomes an Inbox item.
+  set to "you check" becomes an Inbox item. In a conversation that works
+  on no task it marks the conversation itself done (2027-01-01, #314):
+  the tool answers so, and the app, which runs the conversation, keeps it
+  with the conversation when the answer ends well. Nothing changes in the
+  workspace. The built-in skill says when: once what was asked is carried
+  out, and not while it waits for an answer or after a question it only
+  answered.
 
 `report` stays as it is: the app adds the task and the step. How to work
 in a task goes in the built-in skills, never shown
@@ -482,8 +560,9 @@ Steps 1 and 2, as they differ from the design above or add to it:
   agent's. Both count as waiting for the person, who starts the agent's
   too; there is no separate "Ready" state. While that conversation's own
   step is open, it's "Needs you: is this done?" or stuck, as before.
-- **Ongoing lists a task only with a conversation on this device;** tasks
-  on every device come with step 4.
+- **Where a task stands is known only with a conversation on this
+  device;** a task without one is listed under its agent without a sign
+  (#314), and "working" and "stuck" on every device come with step 4.
 - **The task's top** (TaskTop.tsx) is the same over a step's conversation
   and over a step without one (TaskView.tsx), so going from step to step
   changes only what's under it. It has the Inbox items of the step that

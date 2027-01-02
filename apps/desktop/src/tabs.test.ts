@@ -244,9 +244,9 @@ describe("kept on the device", () => {
     });
   });
 
-  it("reads back Activity and Done tasks as All work, which has what was in them", () => {
-    const saved = JSON.stringify({ at: 0, tabs: [{ places: [{ kind: "activity" }, inbox, { kind: "done" }], at: 2 }] });
-    expect(readTabs(saved).tabs[0].history.places).toEqual([{ kind: "all" }, inbox, { kind: "all" }]);
+  it("reads back Activity and All work, which are gone, as Done, which has what's done of what was in them", () => {
+    const saved = JSON.stringify({ at: 0, tabs: [{ places: [{ kind: "activity" }, inbox, { kind: "all" }, { kind: "done" }], at: 2 }] });
+    expect(readTabs(saved).tabs[0].history.places).toEqual([{ kind: "done" }, inbox, { kind: "done" }, { kind: "done" }]);
   });
 
   it("reads back Scheduled, which is gone, as the Inbox, which says what starts next", () => {

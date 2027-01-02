@@ -170,12 +170,12 @@
   margin-bottom: 20px;
 }
 
-/* The search over All work (AllWorkView.tsx). */
+/* The search in what's done (DoneView.tsx). */
 .all-work-search {
   margin-bottom: 12px;
 }
 
-/* All work, and the lists that look like it (InboxOverview.tsx, AgentSkills.tsx). */
+/* "Done" (DoneView.tsx), and the lists that look like it (InboxOverview.tsx, AgentSkills.tsx). */
 .chat-list {
   margin: 0;
   padding: 0;

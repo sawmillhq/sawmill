@@ -370,11 +370,22 @@ impl<E: Events> Loop<E> {
         }
     }
 
-    /// Clear what agents finished longer ago than their Keep time.
+    /// Clear what agents finished longer ago than the workspace's Keep
+    /// time, and the conversations on this device done that long ago.
     fn clear(&mut self) {
         self.cleared_at = Some(Instant::now());
-        match self.engine.clear_finished((now_ms() / 1000) as i64) {
-            Ok(cleared) if cleared.is_empty() => devlog::debug("sync", "Nothing finished to clear"),
+        let now = (now_ms() / 1000) as i64;
+        let chats = crate::chat::done::clear(self.engine.root(), now);
+        if chats > 0 {
+            devlog::info(
+                "sync",
+                format!("Cleared {chats} chats done longer ago than the Keep time"),
+            );
+        }
+        match self.engine.clear_finished(now) {
+            Ok(cleared) if cleared.is_empty() && chats == 0 => {
+                devlog::debug("sync", "Nothing finished to clear")
+            }
             Ok(cleared) => {
                 devlog::info("sync", format!("Cleared what agents finished: {cleared:?}"));
                 self.events.workspace_changed();

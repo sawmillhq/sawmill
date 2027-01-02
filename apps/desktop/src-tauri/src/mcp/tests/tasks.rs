@@ -19,7 +19,12 @@ fn a_conversation_without_a_task_makes_one_with_its_first_report() {
     let For::Agent(email) = agent.server.tools.who().clone() else {
         unreachable!()
     };
-    assert!(agent.call("finish", json!({ "result": "Done" })).is_err());
+    // Without a task, what it finishes is the conversation: the app keeps
+    // that, and nothing changes in the workspace.
+    assert!(agent.call("finish", json!({ "result": " " })).is_err());
+    let finished = agent.ask("finish", json!({ "result": "Answered" }));
+    assert!(crate::tasks::ends_conversation(&finished.to_string()));
+    assert!(ws.list_tasks().unwrap().is_empty());
 
     let first = agent.ask("report", report("anna"));
     let (task, step) = (first["task"].as_str().unwrap(), first["step"].as_str().unwrap());

@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { X } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ActivityRow, type Who, activity, seenChats, taskChats, talkedToLast } from "./activity.ts";
-import { AllWorkView } from "./AllWorkView.tsx";
 import { useAddPage } from "./AddPageDialog.tsx";
+import type { WorkActions } from "./AgentWork.tsx";
+import { type WorkEntry, allWork } from "./allWork.ts";
 import { useAppUpdates } from "./appUpdates.ts";
 import { type AgentSummary, type ChatSummary, type FolderInfo, type InboxItem, type PageSummary, type TaskSummary, type WorkspaceEntry, type WorkspaceInfo, api, errorText, events, workspaceApi } from "./api.ts";
 import { useAppMenu } from "./appMenu.ts";
@@ -16,7 +17,9 @@ import { useFilesPane } from "./agentFiles.ts";
 import { FilesPane } from "./FilesPane.tsx";
 import { AskButton, ChatPanel, useAnswers } from "./ChatPanel.tsx";
 import { NEW_AGENT } from "./chat.ts";
+import { chatDone } from "./chatDone.ts";
 import { chatRemoval } from "./chatRemoval.ts";
+import { DoneView } from "./DoneView.tsx";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { favoritePages } from "./favorites.ts";
 import type { Place } from "./history.ts";
@@ -44,7 +47,7 @@ import { SidePage } from "./SidePage.tsx";
 import { useSidePage } from "./sidePane.ts";
 import { runQuestion, useSchedules } from "./schedules.ts";
 import { useBadge, useSaveOnLeave, useShownPages } from "./windowEffects.ts";
-import { startSkill } from "./taskActions.ts";
+import { finishTask, reopenTask, startSkill } from "./taskActions.ts";
 import { TaskTop } from "./TaskTop.tsx";
 import { TaskView } from "./TaskView.tsx";
 import { useSkillPages } from "./skillPages.tsx";
@@ -187,8 +190,10 @@ export function WorkspaceView({
     () => activity(shownChats, writing, here, seen, { tasks: shownTasks, items: shownItems }),
     [shownChats, writing, here, seen, shownTasks, shownItems],
   );
+  // All of it, a task or a conversation of none each, done or not (allWork.ts).
+  const work = useMemo(() => allWork(shownTasks, activityRows), [shownTasks, activityRows]);
   // The moves between what the main pane and the conversation show (mainPlace.ts).
-  const { showChat, showTask, openTask, fillChat, chatBeside, showNothing, select, selectAgent, openInbox, openAll, openBlank } =
+  const { showChat, showTask, openTask, fillChat, chatBeside, showNothing, select, selectAgent, openInbox, openDone, openBlank } =
     mainMoves(mainPlace, { page, side, tasks: shownTasks, chats: shownChats, rows: activityRows, items: shownItems, takeNewTab: () => newTab.take(), inNewTab: () => tabs.inNewTab() });
 
   /** A workspace's info changed: a rename, a move, who is signed in. */
@@ -246,6 +251,19 @@ export function WorkspaceView({
   // A conversation, filling the window.
   const openChat = (row: ActivityRow) => void fillChat(false, withChat(row));
   const deleteChat = chatRemoval(here, { showing: showingChat, startNew: ({ agent, task, step }) => setChatWith({ agent, task: task && step ? { task, step } : undefined }), listChats: () => listChats(here), setError });
+  const setChatDone = chatDone(here, { listChats: () => listChats(here), setError });
+  // A row of work, under its agent in the sidebar or in "Done": a task on its current step, or a chat of none.
+  const openWork = (entry: WorkEntry) => (entry.task ? void select(entry.task.id) : openChat(entry.chat!));
+  const workActions: WorkActions = {
+    open: openWork,
+    openInNewTab: (entry) => newTab.inNewTab(() => openWork(entry)),
+    markDone: ({ task, chat, row }) =>
+      task
+        ? void finishTask(here, task, { items: shownItems.filter((i) => i.task === task.id).length, chats: row?.of?.chats ?? [] }, reloadHere, setError)
+        : void setChatDone(chat!.id, true),
+    remove: (chat) => void deleteChat(chat),
+  };
+  const reopenWork = ({ task, chat }: WorkEntry) => (task ? reopenTask(here, task.id, reloadHere, setError) : void setChatDone(chat!.id, false));
 
   // The chat that makes an agent, filling the window as a new chat does.
   const newAgent = () => void fillChat(false, { agent: NEW_AGENT });
@@ -367,8 +385,8 @@ export function WorkspaceView({
           : select(place.page)
         : place.kind === "agent"
           ? selectAgent(place.agent)
-          : place.kind === "all"
-            ? openAll()
+          : place.kind === "done"
+            ? openDone()
             : place.kind === "new"
               ? openBlank(place.mode)
             : openInbox(place.item);
@@ -507,6 +525,8 @@ export function WorkspaceView({
   const taskInView = shownTask?.id ?? (chatInView ? activityRows.find((r) => r.of?.chats.some((c) => c.id === chatInView))?.of?.task.id : undefined);
   const finishedInView = activityRows.find((r) => r.state === "finished" && (r.of ? r.of.task.id === taskInView : r.id === chatInView));
   useEffect(() => seenChats.see(finishedInView, here), [finishedInView, here]);
+  // The conversation showing, when it's one of no task whose answer ended: it's marked done, or opened again, from its title bar.
+  const looseShowing = activityRows.find((r) => r.id === showingChat && !r.of && !r.task && (r.state === "idle" || r.state === "finished"));
   const { sideOver, columns } = useSidePaneLayout(
     sidebar.hidden ? 0 : sidebar.width,
     sideKind,
@@ -581,10 +601,10 @@ export function WorkspaceView({
           inboxCount={shownInbox.length}
           inboxOpen={main?.kind === "inbox"}
           onOpenInbox={() => void openInbox()}
-          work={activityRows}
+          work={work}
           openWork={mode === "work" && sideKind !== "chat" ? (taskInView ?? chatInView) : null}
-          onOpenWork={(row) => (row.of ? void select(row.of.task.id) : openChat(row))}
-          allWork={{ any: activityRows.length + shownTasks.length > 0, open: main?.kind === "all", onOpen: () => void openAll() }}
+          workActions={workActions}
+          done={{ open: main?.kind === "done", onOpen: () => void openDone() }}
           talkedToLast={lastTalkedTo}
           onNewChat={newChat}
           collapsed={collapsed}
@@ -636,13 +656,14 @@ export function WorkspaceView({
             <div className="main-scroll">
               {main?.kind === "new" ? (
                 <NewTabSearch key={tabs.strip.at} workspace={searched} onAction={(action) => runSearch(action, true)} />
-              ) : main?.kind === "all" ? (
-                <AllWorkView
+              ) : main?.kind === "done" ? (
+                <DoneView
                   tasks={shownTasks}
                   rows={activityRows}
                   agents={shownAgents}
                   onOpenTask={(task, step) => void openTask(task, step)}
                   onOpenChat={openChat}
+                  onReopen={reopenWork}
                   onDelete={(row) => void deleteChat(row)}
                 />
               ) : main?.kind === "inbox" ? (
@@ -788,6 +809,7 @@ export function WorkspaceView({
               return taskTop(on.task, (steps.find((s) => s.id === on.step) ?? steps[0])?.id ?? null, showingChat);
             }}
             tasks={shownTasks}
+            done={looseShowing ? { is: looseShowing.done != null, set: (done) => void setChatDone(looseShowing.id, done) } : null}
             onJoined={() => {
               void reloadHere();
               listChats(here);

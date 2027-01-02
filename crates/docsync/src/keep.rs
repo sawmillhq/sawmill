@@ -22,6 +22,9 @@
 //!
 //! Clearing is one commit of its own ([`CLEARED`]), which the Trash leaves
 //! out: what's cleared is gone from the app, and only the history keeps it.
+//!
+//! The app clears a device's done conversations after the same time
+//! (`chat/done.rs` in the desktop app): they don't sync, so not here.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;

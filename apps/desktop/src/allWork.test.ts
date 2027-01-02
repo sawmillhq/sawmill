@@ -23,10 +23,20 @@ const rows = activity(
   { tasks },
 );
 const found = (query?: string) => allWork(tasks, rows, query).map((e) => [workTitle(e), e.chat?.id]);
+const done = (query?: string, from = rows) => allWork(tasks, from, query).filter((e) => e.done).map(workTitle);
 
 test("all work is each task and each chat of none, the newest first, also a task without a chat on this device", () => {
   expect(found()).toEqual([["Plan the week", "4"], ["Record the intro", undefined], ["Ep. 42", undefined], ["Record a voice memo", "1"]]);
   expect(found("  ")).toEqual(found());
+});
+
+test("what's done is a task that is, what's found inside it, and a chat someone marked done, by when it was", () => {
+  expect(done()).toEqual(["Record the intro"]);
+  expect(done("record")).toEqual(["Record the intro"]);
+  // A chat marked done later than the task was comes first; at work again, it isn't done.
+  const marked = rows.map((row) => (row.id === "1" ? { ...row, done: 20_000 } : row));
+  expect(done(undefined, marked)).toEqual(["Record a voice memo", "Record the intro"]);
+  expect(done(undefined, marked.map((row) => ({ ...row, done: null })))).toEqual(["Record the intro"]);
 });
 
 test("a search finds a task's chat, or a step without one that matches, as the task at that step", () => {

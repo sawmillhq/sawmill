@@ -5,18 +5,18 @@ use std::sync::{Arc, Mutex};
 
 /// What a provider was asked: the prompt, the conversation, the file
 /// for its output and the instructions.
-type Question = (String, Conversation, Option<PathBuf>, String);
+pub(super) type Question = (String, Conversation, Option<PathBuf>, String);
 
 /// A provider that says what it's told to, and remembers what it was asked.
 #[derive(Default)]
-struct Scripted {
-    events: Vec<Event>,
-    result: Option<Result<Answer, String>>,
-    asked: Mutex<Vec<Question>>,
+pub(super) struct Scripted {
+    pub(super) events: Vec<Event>,
+    pub(super) result: Option<Result<Answer, String>>,
+    pub(super) asked: Mutex<Vec<Question>>,
     /// What the person says while it answers, after so many events.
-    said: Option<(usize, String)>,
+    pub(super) said: Option<(usize, String)>,
     /// The model and effort of each question.
-    models: Mutex<Vec<Asked>>,
+    pub(super) models: Mutex<Vec<Asked>>,
 }
 
 impl Provider for Scripted {
@@ -54,7 +54,7 @@ impl Provider for Scripted {
     }
 }
 
-fn workspace() -> tempfile::TempDir {
+pub(super) fn workspace() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let git = Arc::new(crate::git::git());
     docsync::SyncEngine::init(

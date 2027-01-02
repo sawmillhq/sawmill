@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A select column's menu in an agent's own table says which choices finish a
-// row (cleared after the agent's Keep time), and a person can change them.
+// row (cleared after the workspace's Keep time), and a person can change them.
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";

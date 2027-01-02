@@ -45,7 +45,12 @@ pub(crate) fn join(ws: &Workspace, id: &str, on: Option<OnTask>, by: Option<By>)
         }
     };
     tasks::reopen(ws, &on);
-    Chat::change(root, id, |chat| chat.task = Some(on.clone())).map_err(|e| e.to_string())?;
+    // Whether it's done is the task's to say from now on.
+    Chat::change(root, id, |chat| {
+        chat.task = Some(on.clone());
+        chat.done = None;
+    })
+    .map_err(|e| e.to_string())?;
     Ok(on)
 }
 

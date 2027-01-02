@@ -5,8 +5,8 @@ import { type ActivityRow, stepOpen } from "./activity.ts";
 import type { PageSummary, TaskStep, TaskSummary } from "./api.ts";
 import { runQuestion } from "./schedules.ts";
 
-/** Where a step stands: as a conversation does, or "open" (nothing moves) or "skipped". */
-export type StepState = ActivityRow["state"] | "open" | "skipped";
+/** Where a step stands: as a conversation that moves does, or "open" (nothing moves), "done" or "skipped". */
+export type StepState = Exclude<ActivityRow["state"], "finished" | "idle"> | "open" | "done" | "skipped";
 
 /** Where `step` stands, from whether it's done and its conversations on this device (`chats`, the newest first). */
 export function stepState(step: TaskStep, chats: ActivityRow[]): { state: StepState; text: string } {

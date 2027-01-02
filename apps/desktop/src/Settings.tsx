@@ -338,7 +338,7 @@ function WorkspaceSettings({
       <Row label="Icon" hint="Shown beside its name in the sidebar.">
         <WorkspaceIconButton workspace={workspace} onWorkspaceChange={onWorkspaceChange} onError={setProblem} />
       </Row>
-      <Row label="Keep finished work" hint="What its agents finished is cleared after this time: their runs, closed Inbox items, finished rows of their tables and the tasks their schedules made. The same on all devices.">
+      <Row label="Keep finished work" hint="What its agents finished is cleared after this time: their runs, closed Inbox items, finished rows of their tables, the tasks their schedules made and the chats that are done. The same on all devices.">
         <span className="select-picker">
           <select className="input" aria-label="Keep finished work" value={workspace.keep} onChange={(e) => void saveKeep(e.target.value as Keep)}>
             {KEEP.map(([keep, label]) => (

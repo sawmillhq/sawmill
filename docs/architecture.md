@@ -115,7 +115,7 @@ classDiagram
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
 | Agent, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
 | An agent's secrets | their names in `agent.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `agents/secrets.rs`, `SecretSettings.tsx` |
-| Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it | `docsync::keep`, `worker.rs` |
+| Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
 | Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
 | Task | a page whose `meta.json` has `task`, with its steps (keyed by id); chats and Inbox items name it, and a chat can join one later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskSteps.ts`, `activity.ts` |
 | Inbox item, with its conversation | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
@@ -123,7 +123,8 @@ classDiagram
 | Person | `people/<id>/` (profile, picture, favorites), and the author and `Person-Id` of each commit; the device's person in `settings.json` | `docsync::people`, `docsync::Person`, `person.rs`, `people.rs`, `People.tsx` |
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
-| Chat | `.docsync/chats/`, device only | `chat.rs`, `chat.ts` |
+| Chat | `.docsync/chats/`, device only; one of no task says when it was marked done | `chat.rs`, `chat/done.rs`, `chat.ts` |
+| Work, as the sidebar lists it | worked out from the tasks, the chats and the answers being written: a row for each task and each chat of none, under its agent, or under "Done" | `activity.ts`, `allWork.ts`, `agentWork.ts` |
 | AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
 
 The file format, its version and the merge rules are in
@@ -180,7 +181,7 @@ flowchart LR
   page and the panes, with
   hooks beside it for what stands on its own (`workspaceLists.ts`,
   `workspaceActions.ts`, `inboxAnswers.ts`, …). What the main pane shows is
-  one `Place` (`history.ts`: a page, an agent, the Inbox, All work, a
+  one `Place` (`history.ts`: a page, an agent, the Inbox, what's done, a
   conversation), in tabs (`tabs.ts`), each with its own back and forward;
   `mainPlace.ts` holds it and the moves that change it, and
   `WindowDialogs.tsx` the dialogs over the workspace (search, Settings,
@@ -330,7 +331,10 @@ sequenceDiagram
 An Inbox item's conversation (`ItemChat`, in the item) asks the same way,
 through the same `answers`; a new chat's first question carries the item's id.
 A chat with an agent can be put on a task afterwards (`chat_join_task`,
-`chat/join.rs`).
+`chat/join.rs`). A chat of no task is marked done by the person
+(`chat_done`, `chat/done.rs`) or by its agent: `finish` without a task
+answers that the conversation is done, and `chat::ask` keeps that with
+the chat when the answer ends. Asking in it again clears it.
 `show_page` is the one tool that reaches the window: the server writes
 `.docsync/show.json`, the app's watcher takes it and emits `show-page`.
 Answering an Inbox item (`inbox_answer`) writes the answer on the item,
@@ -358,7 +362,8 @@ then asks its agent through the same `chat::ask`.
   channel: `Edited`, `FilesChanged`, `RemoteChanged`, `SyncNow`, `Focused`,
   `Shown`, `Stop`. It is the only one that commits on a timer and syncs,
   and after a sync, at most once an hour, it clears what agents finished
-  past the workspace's Keep time (`SyncEngine::clear_finished`), in a commit of its own.
+  past the workspace's Keep time (`SyncEngine::clear_finished`), in a commit of its own,
+  and this device's chats that were done that long ago (`chat::done::clear`).
 - **The sync lock** (`.git/docsync.lock`, a file lock) serialises
   everything that changes a workspace: the worker's commits and syncs, the
   window's writes and every MCP tool call, across processes. It isn't
