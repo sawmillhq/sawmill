@@ -620,9 +620,10 @@ An item belongs to its agent (decided on 2026-12-01,
 - **An update never undoes what a person did:** an item that was answered
   or marked done stays so.
 
-Decided on 2027-01-02, and not built: every item can be skipped or
-snoozed from its card (#559, #560,
-[agents-design.md](agents-design.md#skip-and-snooze)). An item shows in
+Decided on 2027-01-02: every item can be skipped (#559, built) or
+snoozed (#560) from its card
+([agents-design.md](agents-design.md#skip-and-snooze)). The rest isn't
+built. An item shows in
 its task too, above the message box (#561), and then the view of an item
 opened goes: a card opens its task, where the person can ask something
 first (#562, [tasks-design.md](tasks-design.md#inbox-items-in-the-task)).

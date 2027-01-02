@@ -1,13 +1,14 @@
-// Doing and answering the Inbox's items: each leaves the list at once, and
-// an answer waits a moment before it goes, so it can be taken back.
+// Doing, answering and skipping the Inbox's items: each leaves the list at
+// once, and an answer or a skip waits a moment before it goes, so it can be
+// taken back.
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { type ChatSummary, type InboxItem, type PageSummary, failed, workspaceApi } from "./api.ts";
 import { answers } from "./ChatPanel.tsx";
 import { newChatId } from "./chat.ts";
-import { type ItemAnswer, type ItemRef, Held, answersChat, byAgent, sameItem } from "./inbox.ts";
+import { type ItemAnswer, type ItemRef, type Outgoing, type SkippedItem, Held, answersChat, byAgent, isSkip, sameItem } from "./inbox.ts";
 
-/** The Inbox's items of `workspace` (its folder), as they're done and answered; `chats`: its chats. */
+/** The Inbox's items of `workspace` (its folder), as they're done, answered and skipped; `chats`: its chats. */
 export function useInboxAnswers(
   workspace: string,
   chats: ChatSummary[],
@@ -23,6 +24,16 @@ export function useInboxAnswers(
       await workspaceApi(workspace).inbox.done(item.agent, item.id);
     } catch (e) {
       setError(failed("take it out of the Inbox", e));
+      void reload();
+    }
+  };
+  const skipItem = async (item: SkippedItem) => {
+    dropItem(item);
+    try {
+      // Changed by its agent meanwhile, it's back: the person hasn't seen that.
+      if (!(await workspaceApi(workspace).inbox.skip(item.agent, item.id, item.seen))) void reload();
+    } catch (e) {
+      setError(failed("skip the item", e));
       void reload();
     }
   };
@@ -60,11 +71,15 @@ export function useInboxAnswers(
       if (!kept) answers.name(where, said, workspaceApi(workspace).chat.name);
     }
   };
-  // An answer waits a moment before it goes, out of the list already, so it can be taken back.
-  const sending = useRef(sendAnswers);
-  sending.current = sendAnswers;
+  // What's given waits a moment before it goes, out of the list already, so it can be taken back.
+  const send = (given: Outgoing[]) => {
+    for (const item of given.filter(isSkip)) void skipItem(item);
+    sendAnswers(given.filter((one): one is ItemAnswer => !isSkip(one)));
+  };
+  const sending = useRef(send);
+  sending.current = send;
   const held = useMemo(() => new Held((given) => sending.current(given)), []);
-  const heldAnswers = useSyncExternalStore(held.subscribe, held.all);
+  const heldItems = useSyncExternalStore(held.subscribe, held.all);
   useEffect(
     () =>
       answers.onEnded((answered) => {
@@ -77,5 +92,5 @@ export function useInboxAnswers(
     [reload, setError],
   );
 
-  return { doneItem, held, heldAnswers };
+  return { doneItem, held, heldItems };
 }

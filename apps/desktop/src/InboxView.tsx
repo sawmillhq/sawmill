@@ -8,7 +8,7 @@
 // from the list, with what its agent recommends chosen; the item opened adds
 // its context. One
 // button sends all that's chosen in the cards, and the list works from the
-// keyboard (`keyAction` in inbox.ts). An answer or "Done" takes the item
+// keyboard (`keyAction` in inbox.ts). An answer, "Skip" or "Done" takes the item
 // out of the Inbox, on every device. The Inbox shows its items that way, as
 // a list, or one at a time (`inboxLayout`): an item as it shows opened, with
 // a way to the one before and after it. An item opened holds the
@@ -33,7 +33,7 @@ import { type ActivityRow, ticked } from "./activity.ts";
 import type { ProjectSummary, InboxItem, PageSummary, TaskSummary } from "./api.ts";
 import { ProjectIcon } from "./IconPicker.tsx";
 import { PageSummaryIcon } from "./PageTree.tsx";
-import { BlockView, Card, DecisionView, type From } from "./InboxCard.tsx";
+import { BlockView, Card, DecisionView, type From, SkipButton } from "./InboxCard.tsx";
 import {
   type InboxAction,
   type InboxLayout,
@@ -78,7 +78,9 @@ interface InboxViewProps {
   onDone: (item: ItemRef) => void;
   /** Answer an item's decision, or those of several items at once. */
   onAnswer: (answers: ItemAnswer[]) => void;
-  /** Take back the answers just sent, while they can be; undefined when there are none. */
+  /** Take an item out without an answer. */
+  onSkip: (item: InboxItem) => void;
+  /** Take back the answers just sent or the item just skipped, while they can be; undefined when there are none. */
   onUndo?: () => void;
   /** The chat an item has, if any: its conversation, shown in the item. */
   chatOf: (item: InboxItem) => string | null;
@@ -103,7 +105,7 @@ const OWN_KEYS: [selector: string, keys: string[]][] = [
 ];
 
 export function InboxView(props: InboxViewProps) {
-  const { items, open, onOpen, onAnswer, onUndo, onDone } = props;
+  const { items, open, onOpen, onAnswer, onSkip, onUndo, onDone } = props;
   const order = inboxOrder.use();
   const layout = inboxLayout.use();
   const pickLayout = (to: InboxLayout) => {
@@ -146,7 +148,7 @@ export function InboxView(props: InboxViewProps) {
 
   // The card the keyboard is on.
   const [cursor, setCursor] = useState<string | null>(null);
-  // When its card goes (answered, done), the keyboard is on the one that takes its place.
+  // When its card goes (answered, skipped, done), the keyboard is on the one that takes its place.
   const at = useRef(-1);
   useEffect(() => {
     const now = listed.findIndex((item) => itemKey(item) === cursor);
@@ -154,7 +156,7 @@ export function InboxView(props: InboxViewProps) {
     else if (cursor !== null) setCursor(listed.length ? itemKey(listed[Math.min(at.current, listed.length - 1)]) : null);
   });
 
-  // Where the keyboard was when answers were last sent with it: taking them back puts it there again.
+  // Where the keyboard was when answers were last sent, or an item skipped, with it: taking them back puts it there again.
   const sentFrom = useRef<string | null>(null);
   const act = (action: InboxAction) => {
     if (action.kind === "move") setCursor(itemKey(action.to));
@@ -162,6 +164,10 @@ export function InboxView(props: InboxViewProps) {
     else if (action.kind === "send") {
       sentFrom.current = cursor;
       onAnswer(action.answers);
+    }
+    else if (action.kind === "skip") {
+      sentFrom.current = cursor;
+      onSkip(action.item);
     }
     else if (action.kind === "open") onOpen(action.item);
     else onDone(action.item);
@@ -249,6 +255,7 @@ export function InboxView(props: InboxViewProps) {
         onOpen={() => onOpen(ref)}
         onPick={(pick) => onPick(item, pick)}
         onAnswer={(pick) => decision && onAnswer([answerOf(item, decision, pick)])}
+        onSkip={() => onSkip(item)}
         onDone={() => onDone(ref)}
         onOpenLink={props.onOpenLink}
       />
@@ -378,6 +385,7 @@ function ItemView({
   task,
   pages,
   onOpen,
+  onSkip,
   onDone,
   onAnswer,
   chatOf,
@@ -429,14 +437,15 @@ function ItemView({
             <MessageSquare size={15} aria-hidden /> Open the conversation
           </button>
         )}
-        <button
-          // With something to answer, that is what the item is for.
-          className={"button" + (decision ? "" : " primary")}
-          title={(decision ? "Without answering: take" : "Take") + " it out of the Inbox, on all your devices"}
-          onClick={() => onDone(ref)}
-        >
-          <Check size={15} aria-hidden /> Done
-        </button>
+        {/* With something to answer, "Skip" is beside the answer. */}
+        {!decision && (
+          <>
+            <SkipButton onSkip={() => onSkip(item)} />
+            <button className="button primary" title="Take it out of the Inbox, on all your devices (D)" onClick={() => onDone(ref)}>
+              <Check size={15} aria-hidden /> Done
+            </button>
+          </>
+        )}
         {one && <LayoutSwitch layout="one" onPick={onLayout} />}
       </div>
       <p className="inbox-item-from">
@@ -492,6 +501,7 @@ function ItemView({
           to={from.name}
           onPick={(pick) => onPick(item, pick)}
           onAnswer={(pick) => onAnswer([answerOf(item, decision, pick)])}
+          onSkip={() => onSkip(item)}
         />
       )}
       <ItemChat

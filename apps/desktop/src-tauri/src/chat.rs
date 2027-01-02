@@ -445,6 +445,12 @@ pub(crate) fn ask(
         },
         _ => prompt,
     };
+    // So does what the person skipped, until an answer shows it got there.
+    let skipped = agent.as_deref().and_then(|agent| inbox::skipped(&ws, agent));
+    let prompt = match &skipped {
+        Some((told, _)) => format!("[{told}]\n\n{prompt}"),
+        None => prompt,
+    };
     // The item it's about, while it's open: the agent updates or withdraws
     // that one as it's settled here.
     let about = chat
@@ -564,6 +570,9 @@ pub(crate) fn ask(
         }
     });
     heard(&mut turn);
+    if let (Ended::Answered(_), Some(agent), Some((_, items))) = (&ended, agent.as_deref(), &skipped) {
+        inbox::told_skipped(&ws, agent, items);
+    }
     match ended {
         // A provider that didn't write its answer in pieces.
         Ended::Answered(answer) if turn.answer.trim().is_empty() => turn.answer = answer.text,

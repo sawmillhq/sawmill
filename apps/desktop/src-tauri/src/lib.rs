@@ -291,6 +291,7 @@ pub fn run() {
             projects::summary::project_summarize,
             inbox::inbox_list,
             inbox::inbox_done,
+            inbox::inbox_skip,
             inbox::inbox_answer,
             tasks::task_list,
             tasks::task_start,

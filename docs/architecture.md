@@ -339,7 +339,9 @@ the chat when the answer ends. Asking in it again clears it.
 `show_page` is the one tool that reaches the window: the server writes
 `.docsync/show.json`, the app's watcher takes it and emits `show-page`.
 Answering an Inbox item (`inbox_answer`) writes the answer on the item,
-then asks its agent through the same `chat::ask`.
+then asks its agent through the same `chat::ask`. Skipping one
+(`inbox_skip`) only closes it: `chat::ask` tells the agent with whatever
+it's asked next, and keeps that it did once an answer came.
 
 ## State and data
 

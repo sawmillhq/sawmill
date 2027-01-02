@@ -155,6 +155,18 @@ export interface ItemAnswer extends ItemRef {
   task?: string | null;
 }
 
+/** An item the person skips, as they saw it: last updated at `seen`. */
+export interface SkippedItem extends ItemRef {
+  seen: number;
+}
+
+/** What the person did with items, held for a moment: answers on their way to agents, or an item skipped. */
+export type Outgoing = ItemAnswer | SkippedItem;
+
+export const isSkip = (one: Outgoing): one is SkippedItem => "seen" in one;
+
+export const skipOf = (item: InboxItem): SkippedItem => ({ agent: item.agent, id: item.id, seen: item.updated });
+
 /**
  * What the person chose in the decisions they touched, by `pickKey`. One
  * they haven't touched has what its agent recommends chosen.
@@ -204,20 +216,20 @@ export function answersFor(items: InboxItem[], picks: Picks): { answers: ItemAns
   return { answers, ready: ready && answers.length > 0 };
 }
 
-/** What a key does in the Inbox: the keyboard on another card, a choice made, answers sent, or an item opened or marked done. */
+/** What a key does in the Inbox: the keyboard on another card, a choice made, answers sent, or an item opened, skipped or marked done. */
 export type InboxAction =
   | { kind: "move"; to: InboxItem }
   | { kind: "pick"; item: InboxItem; pick: Chosen }
   | { kind: "send"; answers: ItemAnswer[] }
-  | { kind: "open" | "done"; item: InboxItem };
+  | { kind: "open" | "skip" | "done"; item: InboxItem };
 
 /**
  * What `key` does (as `KeyboardEvent.key`, in lower case; `mod` with ⌘ or
  * Ctrl held) with `items` listed in this order and the keyboard on the
  * card `cursor`; null when it does nothing. J and K, or the arrows, move
  * between cards; a number chooses that option; Enter sends the card's
- * answer and ⌘Enter everyone's; O opens the item and D marks one with
- * nothing to answer done.
+ * answer and ⌘Enter everyone's; O opens the item, S skips it and D marks
+ * one with nothing to answer done.
  */
 export function keyAction(
   key: string,
@@ -240,6 +252,7 @@ export function keyAction(
   const item = items[at];
   if (!item) return null;
   if (key === "o" || key === "arrowright") return { kind: "open", item };
+  if (key === "s") return { kind: "skip", item };
   const decision = decisionOf(item.decision);
   if (!decision) return key === "d" ? { kind: "done", item } : null;
   const chosen = chosenIn(item, decision, picks);
@@ -273,54 +286,54 @@ export function keyAction(
   return { kind: "pick", item, pick };
 }
 
-/** How long an answer waits before it goes to its agent, so it can be taken back. */
+/** How long an answer or a skip waits before it's carried out, so it can be taken back. */
 export const HOLD_MS = 5000;
 
 /**
- * Answers on their way: held for a moment before `send` gets them, so
+ * Answers and skips on their way: held for a moment before `send` gets them, so
  * they can be taken back. One round at a time: a new one sends the one
  * before it right away.
  */
 export class Held {
-  private held: ItemAnswer[] = [];
+  private held: Outgoing[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private changed = new Set<() => void>();
 
-  constructor(private send: (answers: ItemAnswer[]) => void) {}
+  constructor(private send: (given: Outgoing[]) => void) {}
 
-  /** The answers being held; a new array each time they change. */
-  all = (): ItemAnswer[] => this.held;
+  /** What's being held; a new array each time it changes. */
+  all = (): Outgoing[] => this.held;
 
   subscribe = (listener: () => void) => {
     this.changed.add(listener);
     return () => void this.changed.delete(listener);
   };
 
-  hold(answers: ItemAnswer[]) {
+  hold(given: Outgoing[]) {
     this.flush();
-    this.set(answers);
+    this.set(given);
     this.timer = setTimeout(() => this.flush(), HOLD_MS);
   }
 
   /** Send what's held now. */
   flush() {
-    const answers = this.take();
-    if (answers.length) this.send(answers);
+    const given = this.take();
+    if (given.length) this.send(given);
   }
 
-  /** Take back what's held: it never reaches an agent. */
+  /** Take back what's held: it never happens. */
   undo() {
     this.take();
   }
 
-  private take(): ItemAnswer[] {
+  private take(): Outgoing[] {
     clearTimeout(this.timer);
-    const answers = this.held;
-    if (answers.length) this.set([]);
-    return answers;
+    const given = this.held;
+    if (given.length) this.set([]);
+    return given;
   }
 
-  private set(held: ItemAnswer[]) {
+  private set(held: Outgoing[]) {
     this.held = held;
     this.changed.forEach((listener) => listener());
   }

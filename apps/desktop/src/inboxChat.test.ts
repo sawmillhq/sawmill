@@ -34,12 +34,15 @@ const ITEMS = [item("reply", "Reply to the landlord", { task: "t1" }), item("inv
 let asked: Record<string, unknown>[] = [];
 /** The answers sent. */
 let answered: ItemAnswer[] = [];
+/** The items skipped. */
+let skipped: string[] = [];
 let root: Root;
 beforeEach(() => {
   localStorage.clear();
   inboxLayout.set("list");
   asked = [];
   answered = [];
+  skipped = [];
   mockIPC((cmd, args) => {
     if (cmd === "chat_ask") {
       const { onProgress: _, workspace: __, ...rest } = args as Record<string, unknown>;
@@ -72,6 +75,7 @@ function Inbox() {
       open,
       onOpen: setOpen,
       onDone: () => {},
+      onSkip: (item: InboxItem) => void skipped.push(item.id),
       onAnswer: (given: ItemAnswer[]) => void answered.push(...given),
       chatOf: () => null,
       onOpenChat: () => {},
@@ -118,6 +122,27 @@ it("answers on the card in the person's own words, in place of the one option", 
   await act(async () => button().click());
   expect(answered[1]).toMatchObject({ id: "reply", options: ["Send"] });
   expect(answered[1].other).toBeUndefined();
+});
+
+it("skips an item from its card, from the item opened and with S, and answers nothing", async () => {
+  await act(async () => root.render(createElement(Inbox)));
+  const skip = () => [...document.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.textContent === "Skip");
+  expect(skip()).toHaveLength(2);
+  await act(async () => skip()[1].click());
+  expect(skipped).toEqual(["invoice"]);
+
+  const press = (key: string) => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key })));
+  await press("j");
+  await press("s");
+  expect(skipped).toEqual(["invoice", "reply"]);
+
+  // Opened, it's in one place, and "Done" isn't there for what asks something.
+  await press("o");
+  expect(skip()).toHaveLength(1);
+  expect([...document.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Done");
+  await act(async () => skip()[0].click());
+  expect(skipped).toEqual(["invoice", "reply", "reply"]);
+  expect(answered).toEqual([]);
 });
 
 it("holds the conversation about an item in the item opened", async () => {

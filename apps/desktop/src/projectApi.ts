@@ -158,6 +158,12 @@ export function inboxApi(call: Call) {
     /** Mark an agent's item done: it leaves the Inbox, on every device. */
     done: (agent: string, id: string) => call<void>("inbox_done", { agent, id }),
     /**
+     * Skip an agent's item as it was last updated at `seen`: it leaves the
+     * Inbox, and the agent is told at its next run. Whether it did: not
+     * when the agent changed it since, or it was gone already.
+     */
+    skip: (agent: string, id: string, seen: number) => call<boolean>("inbox_skip", { agent, id, seen }),
+    /**
      * Answer the decisions of an agent's items, one or several at once:
      * they leave the Inbox, and the agent carries on from the answers in
      * the new chat `chat`, which shows `said` as what was asked. As a

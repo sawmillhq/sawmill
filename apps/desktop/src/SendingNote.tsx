@@ -1,13 +1,13 @@
 // A small box floating over the bottom of the window while answers from
-// the Inbox are held back (`Held` in inbox.ts): it says they're about to
-// go, runs down a line for the time left, and takes them back with "Undo".
+// the Inbox, or an item skipped there, are held back (`Held` in inbox.ts):
+// it says they're about to go, runs down a line for the time left, and takes them back with "Undo".
 // It rises in when they're held and sinks away when they've gone.
 import { useState } from "react";
-import { HOLD_MS, type ItemAnswer } from "./inbox.ts";
+import { HOLD_MS, type Outgoing, isSkip } from "./inbox.ts";
 import { keysLabel } from "./shortcuts.ts";
 import { useSlide } from "./slide.ts";
 
-export function SendingNote({ held, onUndo }: { held: ItemAnswer[]; onUndo: () => void }) {
+export function SendingNote({ held, onUndo }: { held: Outgoing[]; onUndo: () => void }) {
   const slide = useSlide<HTMLDivElement>(held.length > 0);
   // What it said while it leaves, when nothing is held any more.
   const [shown, setShown] = useState(held);
@@ -16,9 +16,11 @@ export function SendingNote({ held, onUndo }: { held: ItemAnswer[]; onUndo: () =
   return (
     <div ref={slide.ref} className={`sending-note${slide.closing ? " closing" : ""}`} role="status">
       <span>
-        {shown.length === 1
-          ? "Your answer goes to its agent in a moment."
-          : `Your ${shown.length} answers go to their agents in a moment.`}
+        {shown.some(isSkip)
+          ? "Skipped. Its agent hears of it at its next run."
+          : shown.length === 1
+            ? "Your answer goes to its agent in a moment."
+            : `Your ${shown.length} answers go to their agents in a moment.`}
       </span>
       <button
         className="button small"

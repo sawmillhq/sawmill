@@ -127,8 +127,10 @@
   align-items: center;
 }
 
-.inbox-card-top > .button {
+.inbox-card-out {
+  display: flex;
   flex: none;
+  gap: 8px;
   margin: 0 12px;
 }
 

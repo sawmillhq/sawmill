@@ -7,8 +7,9 @@
 //!
 //! An item belongs to its agent, which writes it as a report and keeps it
 //! up to date: a report under the name of an item that's still open updates
-//! that item. A person only closes one: by marking it done, or by answering
-//! the one decision it may carry, which goes to the agent. What the agent
+//! that item. A person only closes one: by marking it done, by answering
+//! the one decision it may carry, which goes to the agent, or by skipping
+//! it, which the agent is told at its next run. What the agent
 //! writes and what a person does are fields of their own, so a device that
 //! reports and one that closes never conflict in a sync.
 
@@ -42,7 +43,8 @@ pub struct Item {
     pub decision: Option<Value>,
     /// What a person answered, which closed it.
     pub answer: Option<Value>,
-    /// What the last update changed, in the agent's words.
+    /// What the last update changed, in the agent's words; in a new item,
+    /// what is new since the one before it under its name.
     pub changed: Option<String>,
     /// Seconds since the Unix epoch.
     pub made: i64,
@@ -63,6 +65,10 @@ pub struct Closed {
     pub why: Option<String>,
     /// The item's `updated` when it was closed: what the close covers.
     pub updated: i64,
+    /// A person skipped it: they won't deal with it.
+    pub skipped: bool,
+    /// Its agent has been told that it was skipped.
+    pub told: bool,
 }
 
 impl Item {
@@ -102,6 +108,8 @@ impl Item {
                 by_agent: closed["by"] == "agent",
                 why: closed["why"].as_str().map(String::from),
                 updated: closed["updated"].as_i64().unwrap_or_default(),
+                skipped: closed["skipped"] == true,
+                told: closed["told"] == true,
             }),
             task: text("task"),
         })
@@ -118,7 +126,8 @@ pub struct Report {
     pub about: Vec<String>,
     pub blocks: Vec<Value>,
     pub decision: Option<Value>,
-    /// For an update: what it changes.
+    /// What is different from before: for an update, or for a new item
+    /// under the name of one that was closed.
     pub changed: Option<String>,
     /// The task it belongs to. Kept from the first report that names it:
     /// an update without it leaves it as it is.
@@ -183,6 +192,9 @@ impl Workspace {
             let id = new_id();
             let mut file = fields;
             file.retain(|_, value| !value.is_null());
+            if let Some(changed) = &report.changed {
+                file.insert("changed".into(), changed.as_str().into());
+            }
             file.extend([
                 ("id".into(), id.as_str().into()),
                 ("made".into(), now.into()),
@@ -244,6 +256,55 @@ impl Workspace {
     pub fn close_item(&self, agent: &str, id: &str, now: i64) -> Result<()> {
         let item = self.read_item(agent, id)?;
         self.close(agent, &item, now, false, None)
+    }
+
+    /// A person skips the item as they saw it, last updated at `seen`: it's
+    /// closed without an answer, and its agent is told at its next run
+    /// ([`Workspace::skipped_untold`]). Whether it was: one that was closed
+    /// or updated since is left as it is.
+    pub fn skip_item(&self, agent: &str, id: &str, seen: i64, now: i64) -> Result<bool> {
+        let item = self.read_item(agent, id)?;
+        if !item.is_open() || item.updated != seen {
+            return Ok(false);
+        }
+        let closed = json!({ "at": now, "by": "person", "updated": seen, "skipped": true });
+        self.update_json(&self.item_path(agent, id)?, |file| {
+            file.insert("closed".into(), closed);
+        })?;
+        Ok(true)
+    }
+
+    /// The agent's skipped items it hasn't been told of.
+    pub fn skipped_untold(&self, agent: &str) -> Result<Vec<Item>> {
+        let mut items = self.list_items(agent)?;
+        items.retain(|item| {
+            !item.is_open()
+                && item
+                    .closed
+                    .as_ref()
+                    .is_some_and(|closed| closed.skipped && !closed.told)
+        });
+        Ok(items)
+    }
+
+    /// The agent has been told that its item `id` was skipped.
+    pub fn told_skipped(&self, agent: &str, id: &str) -> Result<()> {
+        self.update_json(&self.item_path(agent, id)?, |file| {
+            if let Some(closed) = file.get_mut("closed").and_then(Value::as_object_mut) {
+                closed.insert("told".into(), true.into());
+            }
+        })
+    }
+
+    /// Whether the last of the agent's items named `name` was skipped, with
+    /// none open since.
+    pub fn was_skipped(&self, agent: &str, name: &str) -> Result<bool> {
+        let items = self.list_items(agent)?;
+        let last = items
+            .iter()
+            .filter(|item| item.name == name)
+            .max_by_key(|item| (item.is_open(), item.made, item.updated));
+        Ok(last.is_some_and(|item| !item.is_open() && item.closed.as_ref().is_some_and(|c| c.skipped)))
     }
 
     /// A person answers the item's decision, on any device: it's closed,
@@ -476,6 +537,42 @@ mod tests {
         ws.report(&agent, &asks, 180).unwrap();
         let later = ws.report(&agent, &replies("No question"), 190).unwrap();
         assert_eq!(ws.read_item(&agent, &later.id).unwrap().decision, None);
+    }
+
+    #[test]
+    fn a_skipped_item_is_closed_and_its_agent_is_told_once() {
+        let (_dir, ws, agent) = workspace();
+        let id = ws.report(&agent, &replies("6 replies"), 100).unwrap().id;
+        ws.report(&agent, &replies("7 replies"), 120).unwrap();
+        // Updated since the person saw it: it stays.
+        assert!(!ws.skip_item(&agent, &id, 100, 150).unwrap());
+        assert!(ws.read_item(&agent, &id).unwrap().is_open());
+        assert!(ws.skipped_untold(&agent).unwrap().is_empty());
+
+        assert!(ws.skip_item(&agent, &id, 120, 150).unwrap());
+        let skipped = ws.read_item(&agent, &id).unwrap();
+        assert!(!skipped.is_open() && skipped.answer.is_none());
+        assert!(ws.was_skipped(&agent, "replies").unwrap());
+        assert!(!ws.was_skipped(&agent, "weekly").unwrap());
+        // Once is enough.
+        assert!(!ws.skip_item(&agent, &id, 120, 160).unwrap());
+
+        assert_eq!(ws.skipped_untold(&agent).unwrap(), [skipped]);
+        ws.told_skipped(&agent, &id).unwrap();
+        assert!(ws.skipped_untold(&agent).unwrap().is_empty());
+        // Told, it's still one that was skipped.
+        assert!(ws.was_skipped(&agent, "replies").unwrap());
+
+        // What's new since makes a new item, which says so; done, not skipped.
+        let mut news = replies("Anna wrote again");
+        news.changed = Some("Anna wrote again".into());
+        let later = ws.report(&agent, &news, 200).unwrap();
+        assert!(later.new);
+        assert_eq!(ws.read_item(&agent, &later.id).unwrap().changed, news.changed);
+        assert!(!ws.was_skipped(&agent, "replies").unwrap());
+        ws.close_item(&agent, &later.id, 210).unwrap();
+        assert!(!ws.was_skipped(&agent, "replies").unwrap());
+        assert!(ws.skipped_untold(&agent).unwrap().is_empty());
     }
 
     #[test]

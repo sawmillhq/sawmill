@@ -789,8 +789,8 @@ Inbox's list, not in its place, and the conversation about it is part of
 the item ([product-design.md](product-design.md#the-inbox)). The drawing
 and the keys below are the Inbox as built.
 
-Changed on 2027-01-02, and still to build: every item can be skipped or
-snoozed ([Skip and Snooze](#skip-and-snooze)), it shows in its task too,
+Changed on 2027-01-02: every item can be skipped (#559), and, still to
+build, snoozed ([Skip and Snooze](#skip-and-snooze)), it shows in its task too,
 and the view of an item opened goes
 ([tasks-design.md](tasks-design.md#inbox-items-in-the-task)). Until then
 what is below about opening an item holds.
@@ -828,9 +828,9 @@ writes it as a short report, and keeps it up to date in later runs.
 |                                                                    |
 | Send this reply?                                                   |
 | [Send it]   As drafted                                             |
-| [Skip]      Leave her email for you                                |
+| [Decline]   Politely: no slot free                                 |
 | ( ) [ Other: say it in your own words…                      ]      |
-| [Send]                                                             |
+| [Send] [Skip]                                                      |
 | Your answer goes to Email, which carries on from it.               |
 |                                                                    |
 | [ Ask Email about it…                                   ]  [^]     |
@@ -914,7 +914,7 @@ conversation.
   arrows) move between cards, a number chooses that option, Enter sends
   the card's answer and ⌘Enter all of them, O opens the item and Esc
   goes back, C chats with its agent, and D marks an item with nothing to
-  answer done. The keys show in the keyboard shortcuts overview.
+  answer done. S skips an item. The keys show in the keyboard shortcuts overview.
 - **A moment to take it back.** An answer leaves the list at once and
   goes to its agent a few seconds later; until then a small box at the
   bottom of the window says so, with "Undo" (⌘Z), which puts the item back with what was
@@ -936,12 +936,10 @@ conversation.
 - **A button never runs the agent's code.** It gives the agent an answer;
   what the agent then does is under [Asks first](#asks-first) like
   anything else it does.
-- **"Done" without answering** takes the item away and tells the agent
-  nothing. It is only in the item opened, and becomes "Skip" (#559).
 
 #### Skip and Snooze
 
-Decided on 2027-01-02 (#559, #560). Not built. An item has its answer,
+Decided on 2027-01-02. Skip is built (#559), Snooze isn't (#560). An item has its answer,
 "Send", or "Done" for something only the person can do, and the same two
 ways out on every item:
 
@@ -968,6 +966,8 @@ ways out on every item:
 - **Skip can be taken back** for the same few seconds as an answer.
 - **The task stays open.** To drop the whole piece of work, "Mark as
   done" on the task closes its items too.
+- **Skip covers what the person saw.** An item its agent changed in those
+  few seconds stays in the Inbox.
 - **Skip is no approval and no refusal** when answers are counted
   ([Asks first](#asks-first)).
 - **Snooze has the times a task has:** 3 hours, tomorrow, Monday
@@ -978,7 +978,7 @@ ways out on every item:
   "Snoozed", with when each is back and a way to bring it back now.
 - **Snooze is kept on this device,** as a task's is, so the item still
   shows on another device.
-- **Keys:** S skips and Z snoozes.
+- **Keys:** S skips (built) and Z snoozes.
 
 **The blocks:**
 
@@ -1042,7 +1042,7 @@ What an update can't do:
   was.
 
 **Done.** An item leaves the Inbox when its decision is answered, the
-person marks it done, or the agent withdraws it.
+person marks it done or skips it, or the agent withdraws it.
 
 - **Done stays done.** A closed item is never opened again; news under
   its name makes a new item, and the activity shows both. The one
@@ -1068,7 +1068,7 @@ An item's file:
   "changed": "She wrote again: now asks for two slots",
   "closed": {"at": 1764520000, "by": "person", "updated": 1764518400},
   "decision": {
-    "options": [{"detail": "As drafted", "label": "Send it", "recommended": true}, {"label": "Skip"}],
+    "options": [{"detail": "As drafted", "label": "Send it", "recommended": true}, {"label": "Decline politely"}],
     "question": "Send this reply?"
   },
   "id": "<item-id>",
@@ -1096,7 +1096,8 @@ choose is `recommended`). `answer` is what a person answered: the
 what the last update changed, in the agent's words. `closed` is there once
 the item is: by a `person` or the `agent` (then with `why`), with the
 `updated` it covers, so the item is open again when its `updated` is
-newer.
+newer. A skipped item's `closed` also has `skipped`, and `told` once its
+agent has been told.
 
 ### Custom views
 
