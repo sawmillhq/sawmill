@@ -1319,6 +1319,30 @@ button.tree-row.row-button {
   color: var(--muted);
 }
 
+/* "Snoozed", after the projects: what was put away, a little apart from them. */
+.snoozed-work {
+  margin-top: 6px;
+}
+
+.snoozed-work > .tree-row {
+  color: var(--muted);
+}
+
+.snoozed-work .sidebar-count {
+  flex: none;
+  margin: 0 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* When a row that's away is back. */
+.work-until {
+  flex: none;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* "Done", under Work's list, whatever that is scrolled to: a little apart from it. */
 .sidebar-done {
   margin-top: 6px;

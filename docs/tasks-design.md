@@ -218,6 +218,7 @@ a row went away because someone opened it.
 | o Video editor         |
 |     Ep. 42           ~ |
 | + New project          |
+| Snoozed              2 |
 |                        |
 | Done                 1 |
 | Trash                  |
@@ -287,6 +288,39 @@ it leaves its agent's list for "Done", whoever it was with.
   task. Each device clears its own conversations, which don't sync.
   Cleared is gone, not in the Trash. A done task is cleared as before:
   only one a schedule started.
+
+### Snoozed
+
+Decided on 2027-01-01 with the rest
+([decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)),
+built on 2027-01-02 (#544). Work that can wait is put away until a time,
+so the lists show what there is to do now.
+
+- **A row's menu puts it away:** "Snooze for 3 hours", "Snooze until
+  tomorrow" and "Snooze until Monday", the last two at 9:00. A task and a
+  conversation of no task can be put away, unless it is done or needs a
+  person now.
+- **It leaves its project's list for "Snoozed",** a row after the
+  projects that is only there while something is put away, with the
+  count. Opened, it lists what is away, whoever it's with, the first
+  back first, each with when that is ("15:30", "tomorrow, 9:00"). It is
+  folded when the window opens.
+- **It comes back at its time, or sooner:** when it waits for a person
+  or is stuck, and when a person asks something in it. "Unsnooze" in its
+  row's menu brings it back at once. Back, it stays: answering what it
+  waited for doesn't put it away again.
+- **An answer doesn't bring it back.** Work that is put away while its
+  agent is still at it stays away when the answer ends; the green tick
+  is on its row when it's back.
+- **Only the sidebar's lists change.** It can still be opened from
+  "Snoozed", its Inbox items are in the Inbox, and a schedule still
+  starts its skill.
+- **It's kept on this device,** as what was seen is, and doesn't sync:
+  putting work away is one person's view of it, and a conversation is
+  on one device. A task put away on one device is still listed on
+  another.
+- **Not yet:** a time of one's own choosing, and putting away from the
+  title bar.
 
 ### The task
 

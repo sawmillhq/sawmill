@@ -73,6 +73,12 @@ Settled later that day:
 The order now: the words (#534), then the task (#535) and the stored
 format (#536), each designed in the notes first; then snooze.
 
+Snooze, built that day (#544), is kept on the device and doesn't sync:
+putting work away is one person's view of it, as what they have seen is,
+and a chat is on one device anyway. It has three times to choose from
+and no time of one's own yet
+([tasks-design.md](tasks-design.md#snoozed)).
+
 ## 2027-01-01: An agent's page has two tabs, and finished work is kept for one time
 
 With its skills on it (#526), an agent's page was long: skills, what it
