@@ -15,14 +15,14 @@ interface BacklinksProps {
   to: LinkedText;
   /** Changes whenever files changed on disk: read them again. */
   diskVersion: number;
-  /** The workspace's pages and agents, for the names and icons of what links here. */
+  /** The workspace's pages and projects, for the names and icons of what links here. */
   linkable: Linkable;
   onOpenLink: (href: string) => void;
 }
 
-/** What links here, shown: its kind, name, icon and, for an agent's page, its agent. */
+/** What links here, shown: its kind (a project: its notes), name, icon and, for a project's page, its project. */
 interface Shown extends Backlink {
-  kind: "page" | "agent" | "skill";
+  kind: "page" | "project" | "skill";
   title: string;
   /** Has no name of its own: `title` says "Untitled". */
   untitled: boolean;
@@ -54,10 +54,10 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
       const detail = linkable.projects.find((a) => a.id === page.agent)?.name;
       return [{ ...link, kind, title: page.title || "Untitled", untitled: !page.title, detail, icon: <PageSummaryIcon page={page} size={15} /> }];
     }
-    const agent = linkable.projects.find((a) => a.id === from.agent);
-    if (!agent) return [];
-    const icon = <ProjectIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={15} />;
-    return [{ ...link, kind: "agent", title: agent.name || "Untitled project", untitled: !agent.name, detail: "Notes", icon }];
+    const project = linkable.projects.find((p) => p.id === from.agent);
+    if (!project) return [];
+    const icon = <ProjectIcon icon={project.icon} agent={project.id} workspace={api.workspace} size={15} />;
+    return [{ ...link, kind: "project", title: project.name || "Untitled project", untitled: !project.name, detail: "Notes", icon }];
   });
   if (shown.length === 0) return null;
   return (
@@ -85,8 +85,8 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
 }
 
 /** "Linked from 2 pages and 1 skill". */
-export function linkedFrom(kinds: ("page" | "agent" | "skill")[]): string {
-  const parts = (["page", "agent", "skill"] as const).flatMap((kind) => {
+export function linkedFrom(kinds: ("page" | "project" | "skill")[]): string {
+  const parts = (["page", "project", "skill"] as const).flatMap((kind) => {
     const n = kinds.filter((k) => k === kind).length;
     return n ? [`${n} ${kind}${n === 1 ? "" : "s"}`] : [];
   });

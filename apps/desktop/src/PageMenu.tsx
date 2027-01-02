@@ -66,7 +66,7 @@ export function MenuItem({
 }
 
 /** The moves that ask where to, and what each is called. */
-const MOVES = { folder: "Move to folder", agent: "Move to a project", library: "Move to Library" };
+const MOVES = { folder: "Move to folder", project: "Move to a project", library: "Move to Library" };
 
 /** What the menu's heading calls each kind of page. */
 const KIND: Record<string, string> = { page: "Page", skill: "Skill", database: "Database", row: "Row" };
@@ -108,7 +108,7 @@ export function PageMenu({
   // The first step lists the commands; the second, where it goes: to an agent, to Library, or to a folder.
   const [choosing, setChoosing] = useState<keyof typeof MOVES | null>(null);
   const title = page.title || "Untitled";
-  // A page of an agent's goes to Library, or to another agent or page of one; a page of Library's (no database, no row) to an agent.
+  // A page of a project's goes to Library, or to another project or page of one; a page of Library's (no database, no row) to a project.
   const toLibrary = !!page.agent;
   const toProject = toLibrary || page.kind === "page";
   // A page of Library's, in a workspace with more than one folder.
@@ -196,7 +196,7 @@ export function PageMenu({
                 : item(<Lock size={14} />, "Lock page", () => actions.setLocked!(true)))}
             {actions.newInside && item(<FilePlus size={14} />, "New page inside", actions.newInside)}
             {toFolder && choose("folder", <FolderInput size={14} />)}
-            {toProject && choose("agent", <Bot size={14} />)}
+            {toProject && choose("project", <Bot size={14} />)}
             {toLibrary && choose("library", <BookOpen size={14} />)}
             <div className="menu-separator" role="separator" />
             {item(<Trash2 size={14} />, "Move to Trash", actions.remove, { danger: true })}
@@ -264,8 +264,8 @@ function PlaceChoices({
                 ? ""
                 : place.kind === "folder"
                   ? `folder ${place.folder.id}`
-                  : place.kind === "agent"
-                    ? `agent ${place.agent.id}`
+                  : place.kind === "project"
+                    ? `project ${place.project.id}`
                     : place.page.id
             }
             role="menuitem"
@@ -278,8 +278,8 @@ function PlaceChoices({
                 <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={16} />
               ) : place.kind === "folder" ? (
                 <FolderIcon icon={place.folder.icon} size={16} />
-              ) : place.kind === "agent" ? (
-                <ProjectIcon icon={place.agent.icon} agent={place.agent.id} workspace={workspace.path} size={16} />
+              ) : place.kind === "project" ? (
+                <ProjectIcon icon={place.project.icon} agent={place.project.id} workspace={workspace.path} size={16} />
               ) : (
                 <PageSummaryIcon page={place.page} size={16} />
               )}

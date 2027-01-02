@@ -47,7 +47,7 @@ export function useMainPlace() {
     selected,
     // Stable for the open page: its views reread when these change.
     selectedPage: selected?.page ?? null,
-    openProject: main?.kind === "agent" ? main.agent : null,
+    openProject: main?.kind === "project" ? main.project : null,
     reveal,
     setReveal,
     ...chat,
@@ -178,11 +178,11 @@ export function mainMoves(
       const task = tasks.find((t) => t.id === id);
       return task ? openTask(task) : showPage(id, find, keepChat);
     },
-    // An agent's page.
+    // A project's page.
     selectProject: (id: string, keepChat = false) =>
       afterSave(() => {
         if (keepChat) keepChatBeside();
-        setMain({ kind: "agent", agent: id });
+        setMain({ kind: "project", project: id });
       }),
     // The Inbox, in place of a page: its list, or with `item` one item.
     // Only what says which item it is: the history compares places.

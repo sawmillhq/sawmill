@@ -24,7 +24,7 @@ export function hrefTo(to: LinkedText, from: LinkedText): string {
 
 type LinkTarget =
   | { kind: "page"; id: string }
-  | { kind: "agent"; agent: string }
+  | { kind: "project"; project: string }
   | { kind: "external"; url: string }
   | { kind: "none" };
 
@@ -48,8 +48,8 @@ export function linkTarget(href: string, pages: PageSummary[], projects: Project
   }
   const segments = link.split(/[?#]/)[0].split("/");
   const at = segments.findIndex((s) => s === "projects" || s === "agents");
-  const agent = at >= 0 ? projects.find((a) => a.id === segments[at + 1]) : undefined;
-  if (agent) return { kind: "agent", agent: agent.id };
+  const project = at >= 0 ? projects.find((p) => p.id === segments[at + 1]) : undefined;
+  if (project) return { kind: "project", project: project.id };
   const ids = new Set(pages.map((p) => p.id));
   const id = segments.find((s) => ids.has(s));
   if (id) return { kind: "page", id };

@@ -46,7 +46,7 @@ it("opens Done at its top after a page that was scrolled down, and back on it wh
   show("done");
   expect(main.scrollTop).toBe(0);
   scrollTo(main, 200);
-  show("agent", false);
+  show("project", false);
   expect(main.scrollTop).toBe(0); // still reading: at the top
   show("done");
   expect(main.scrollTop).toBe(200);

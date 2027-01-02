@@ -70,31 +70,31 @@ export function ProjectSkills({
     // The row's other buttons do their own thing, and so do its menus and its title being edited;
     // its title opens it on a click.
     const button = (e.target as HTMLElement).closest("button");
-    if ((button && !button.classList.contains("agent-skill-open")) || inRowControl(e.target)) return;
+    if ((button && !button.classList.contains("project-skill-open")) || inRowControl(e.target)) return;
     start(e, skill.id, skill.title || "Untitled");
   };
 
   return (
-    <section className="agent-skills" aria-label="Skills">
-      <div className="agent-skills-header">
+    <section className="project-skills" aria-label="Skills">
+      <div className="project-skills-header">
         <h2>Skills</h2>
         <button className="button" onClick={onNew}>
           <Plus size={14} aria-hidden /> New skill
         </button>
       </div>
-      <p className="agent-page-about">
+      <p className="project-page-about">
         {skills.length
           ? `What ${agent.name} can do. Each is a page: open one to change it.`
           : `${agent.name} has no skills yet. A skill is a page that says how to do one job.`}
       </p>
-      <div className="agent-skills-list" ref={list}>
+      <div className="project-skills-list" ref={list}>
         <ul className="chat-list">
           {skills.map((skill) => {
             const title = skill.title || "Untitled";
             return (
               <li
                 key={skill.id}
-                className={"chat-list-item agent-skill" + (drag?.id === skill.id ? " dragging" : "")}
+                className={"chat-list-item project-skill" + (drag?.id === skill.id ? " dragging" : "")}
                 data-skill={skill.id}
                 onPointerDown={(e) => press(e, skill)}
                 onContextMenu={rows.onContextMenu(skill.id)}
@@ -102,18 +102,18 @@ export function ProjectSkills({
                 <span className="chat-list-icon" aria-hidden>
                   <PageSummaryIcon page={skill} size={16} />
                 </span>
-                <span className="agent-skill-text">
+                <span className="project-skill-text">
                   {rows.renaming === skill.id ? (
                     <RowTitleInput rows={rows} page={skill} />
                   ) : (
-                    <button className={"agent-skill-open" + (skill.title ? "" : " untitled")} onClick={() => onOpen(skill.id)}>
+                    <button className={"project-skill-open" + (skill.title ? "" : " untitled")} onClick={() => onOpen(skill.id)}>
                       {title}
                     </button>
                   )}
                   <ScheduleMenu workspace={workspace.path} here={workspace.deviceId} agent={agent} skill={skill.id} onChanged={onChanged} onError={onError} />
                 </span>
                 <RowPageMenu rows={rows} rowKey={skill.id} page={skill} />
-                <button className="button agent-skill-run" title={`Ask ${agent.name} to do this now`} aria-label={`Run ${title}`} onClick={() => onRun(skill)}>
+                <button className="button project-skill-run" title={`Ask ${agent.name} to do this now`} aria-label={`Run ${title}`} onClick={() => onRun(skill)}>
                   <Play size={14} aria-hidden /> Run
                 </button>
               </li>

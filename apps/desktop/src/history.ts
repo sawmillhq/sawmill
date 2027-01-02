@@ -8,12 +8,13 @@ import type { Mode } from "./modes.ts";
 
 export type Place =
   /**
-   * With `agent`: the agent's skill, or a page under one; with `task`: a
+   * With `project`: the project's skill, or a page under one; with `task`: a
    * task, which shows its own view without a conversation (`notes`). Both
    * are Work's.
    */
-  | { kind: "page"; page: string; agent?: string; task?: true; notes?: true }
-  | { kind: "agent"; agent: string }
+  | { kind: "page"; page: string; project?: string; task?: true; notes?: true }
+  /** A project's page. */
+  | { kind: "project"; project: string }
   | { kind: "inbox"; item: ItemRef | null }
   /** Every task and every conversation of none that's done, from "Done" at the bottom of Work's sidebar. */
   | { kind: "done" }

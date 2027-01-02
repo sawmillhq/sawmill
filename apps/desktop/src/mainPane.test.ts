@@ -195,8 +195,8 @@ const shows = () =>
     ? "chat"
     : main()?.querySelector(".new-tab")
       ? "new tab"
-      : main()?.querySelector(".agent-page")
-        ? "agent"
+      : main()?.querySelector(".project-page")
+        ? "project"
         : main()?.textContent?.includes("Nothing in your Inbox") || main()?.querySelector(".inbox-list")
           ? "inbox"
           : main()?.querySelector(".ProseMirror")
@@ -208,14 +208,14 @@ const start = async () => {
 };
 /** The agent's page, from its row in Work's sidebar: the switch only changes the sidebar while no tab shows Work. */
 const projectRow = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>(".agents .tree-row:not(.work-row) > button.row-button")].find((b) => b.textContent === name) ?? null;
+  [...document.querySelectorAll<HTMLButtonElement>(".projects .tree-row:not(.work-row) > button.row-button")].find((b) => b.textContent === name) ?? null;
 const openProject = async () => {
   await click(button("Work"));
   await vi.waitFor(() => expect(projectRow("Mail")).not.toBeNull());
   await click(projectRow("Mail"));
 };
 /** The rows of work that isn't done, in Work's sidebar: the chats with Sawyer, then each agent's. */
-const ongoing = () => [...document.querySelectorAll<HTMLButtonElement>(".agents .work-row > button.row-button")];
+const ongoing = () => [...document.querySelectorAll<HTMLButtonElement>(".projects .work-row > button.row-button")];
 const workRow = (title: string) => ongoing().find((b) => b.textContent === title) ?? null;
 const openChat = async (title: string) => {
   await vi.waitFor(() => expect(workRow(title)).not.toBeNull());
@@ -243,7 +243,7 @@ it("keeps the other mode's list out of reach while it's slid out of view", async
 it("goes back and forward between the places the main pane showed, each in its mode", async () => {
   await start();
   await openProject();
-  await showing("agent", "Work");
+  await showing("project", "Work");
   await click(document.querySelector<HTMLButtonElement>("button[title='What your agents have for you']"));
   await showing("inbox", "Work");
   await click(button("New chat with Mail"));
@@ -252,17 +252,17 @@ it("goes back and forward between the places the main pane showed, each in its m
   await click(button("Back"));
   await showing("inbox", "Work");
   await click(button("Back"));
-  await showing("agent", "Work");
+  await showing("project", "Work");
   await click(button("Back"));
   await showing("page", "Library");
   await click(button("Forward"));
-  await showing("agent", "Work");
+  await showing("project", "Work");
 });
 
 it("names no workspace on an agent's page or by the question: the window shows one", async () => {
   await start();
   await openProject();
-  await showing("agent", "Work");
+  await showing("project", "Work");
   expect(main()?.textContent).not.toContain("Lives in");
   await click(button("New chat with Mail"));
   await showing("chat", "Work");
@@ -274,7 +274,7 @@ it("names no workspace on an agent's page or by the question: the window shows o
 it("shows who the conversation is with at its top, with their icon", async () => {
   await start();
   await openProject();
-  await showing("agent", "Work");
+  await showing("project", "Work");
   await click(button("New chat with Mail"));
   await showing("chat", "Work");
   const picker = () => document.querySelector(".chat-main .chat-picker");
@@ -287,12 +287,12 @@ it("switches to where the other mode was left, in its tab", async () => {
   await click(button("New tab"));
   await showing("new tab", "Library");
   await openProject();
-  await showing("agent", "Work");
+  await showing("project", "Work");
 
   await click(button("Library"));
   await showing("page", "Library");
   await click(button("Work"));
-  await showing("agent", "Work");
+  await showing("project", "Work");
 });
 
 it("moves the conversation from beside the page to filling the window, and away", async () => {
@@ -421,7 +421,7 @@ it("opens the tabs kept when each place said its workspace, as they were", async
   await click(tabs()[0]);
   await showing("page", "Library");
   await click(tabs()[1]);
-  await showing("agent", "Work");
+  await showing("project", "Work");
   expect(missing).toEqual([]);
   expect(document.querySelector(".banner-error")).toBeNull();
 });
@@ -437,13 +437,13 @@ describe("moving the page to the Trash", () => {
     await start();
     await click(button("New tab"));
     await openProject();
-    await showing("agent", "Work");
+    await showing("project", "Work");
     await click(document.querySelectorAll<HTMLElement>(".tab-strip [role='tab']")[0]);
     await showing("page", "Library");
     expect(tabCount()).toBe(2);
 
     await trash();
-    await showing("agent", "Work");
+    await showing("project", "Work");
     expect(tabCount()).toBe(1);
   });
 
@@ -459,7 +459,7 @@ describe("moving the page to the Trash", () => {
     await act(async () => root.render(createElement("div", null, createElement(App), createElement(Dialogs))));
     await showing("page", "Work");
     await trash();
-    await showing("agent", "Work");
+    await showing("project", "Work");
     expect(tabCount()).toBe(1);
   });
 });
@@ -468,10 +468,10 @@ it("opens a skill from its agent's page, not the sidebar, and lists and makes th
   WORKSPACES[WORKSPACE].pages = [...WORKSPACES[WORKSPACE].pages, { ...page("policy", "Policy", "mail"), kind: "page", parent: "triage" }];
   await start();
   await openProject();
-  await showing("agent", "Work");
+  await showing("project", "Work");
   // The sidebar has the agent, without its skills.
-  expect(document.querySelector(".sidebar .agents")?.textContent).not.toContain("Triage");
-  const skills = () => [...document.querySelectorAll<HTMLButtonElement>(".agent-skill-open")];
+  expect(document.querySelector(".sidebar .projects")?.textContent).not.toContain("Triage");
+  const skills = () => [...document.querySelectorAll<HTMLButtonElement>(".project-skill-open")];
   expect(skills().map((s) => s.textContent)).toEqual(["Triage"]);
   await click(skills()[0]);
   await showing("page", "Work");
@@ -491,10 +491,10 @@ it("opens a skill from its agent's page, not the sidebar, and lists and makes th
 it("shows an agent's page in two tabs: its skills and notes first, its settings in the other", async () => {
   await start();
   await openProject();
-  await showing("agent", "Work");
-  const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>(".agent-tabs [role='tab']")].find((t) => t.textContent === name) ?? null;
+  await showing("project", "Work");
+  const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>(".project-tabs [role='tab']")].find((t) => t.textContent === name) ?? null;
   /** The headings of the tab that shows. */
-  const headings = () => [...document.querySelectorAll(".agent-tab-panel:not([hidden]) h2")].map((h) => h.textContent);
+  const headings = () => [...document.querySelectorAll(".project-tab-panel:not([hidden]) h2")].map((h) => h.textContent);
   expect(tab("Skills and notes")?.getAttribute("aria-selected")).toBe("true");
   expect(headings()).toEqual(["Skills", "Notes"]);
 
@@ -502,7 +502,7 @@ it("shows an agent's page in two tabs: its skills and notes first, its settings 
   expect(tab("Settings")?.getAttribute("aria-selected")).toBe("true");
   expect(headings()).toEqual(["On this device", "Secrets"]);
   // What's typed in the notes stays while the settings show: their editor isn't taken away.
-  expect(document.querySelector(".agent-tab-panel[hidden] .ProseMirror")).not.toBeNull();
+  expect(document.querySelector(".project-tab-panel[hidden] .ProseMirror")).not.toBeNull();
 
   // The arrows go from one tab to the other.
   await act(async () => void tab("Settings")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
@@ -518,13 +518,13 @@ it("opens an agent's files beside its page, and the developer panel, in develope
   const pane = () => document.querySelector("aside.files-pane:not(.closing)");
   await start();
   await openProject();
-  await showing("agent", "Work");
-  expect(byText(".agent-page .button", " Files")).toBeNull();
+  await showing("project", "Work");
+  expect(byText(".project-page .button", " Files")).toBeNull();
   expect(button("Developer panel")).toBeNull();
 
   await act(async () => developerMode.set("on"));
   expect(button("Developer panel")).not.toBeNull();
-  await click(byText(".agent-page .button", " Files"));
+  await click(byText(".project-page .button", " Files"));
   // The tree first, its folders closed.
   await vi.waitFor(() => expect(rowNamed("scripts")).not.toBeNull());
   expect(pane()).not.toBeNull();
@@ -589,7 +589,7 @@ it("opens an agent's files beside its page, and the developer panel, in develope
   // Turned off, the files and the button go.
   await act(async () => developerMode.set("off"));
   expect(pane()).toBeNull();
-  expect(byText(".agent-page .button", " Files")).toBeNull();
+  expect(byText(".project-page .button", " Files")).toBeNull();
 });
 
 /** A task with three conversations and a checklist of three, one ticked; and one without a conversation on this device. */
@@ -629,7 +629,7 @@ it("lists a task under its project as one row, and the chats with Sawyer over th
   await start();
   await click(button("Work"));
   await vi.waitFor(() => expect(ongoing().map((r) => r.textContent)).toEqual(["Plan the week", "Sort the mail", "Ep. 42", "Ep. 43"]));
-  expect([...document.querySelectorAll(".agents ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work"]);
+  expect([...document.querySelectorAll(".projects ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work"]);
   await click(workRow("Ep. 42"));
   await showing("chat", "Work");
   await vi.waitFor(() => expect(marked()).toContain("Write the script"));

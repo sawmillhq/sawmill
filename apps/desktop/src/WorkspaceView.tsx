@@ -148,11 +148,11 @@ export function WorkspaceView({
   );
   // This window starts the scheduled skills of every workspace when it's the first (windows.ts).
   useSchedules(scheduleAll ? all : [], projects, pages, setError);
-  // What makes a page Work's, so it opens in Work's main pane: the agent
+  // What makes a page Work's, so it opens in Work's main pane: the project
   // it belongs to, as its skill or under one, or that it's a task. `list`: a newer page list.
   const workOf = (id: string, list = shownPages) => {
     const found = list.find((p) => p.id === id);
-    return found?.agent ? { agent: found.agent } : found?.kind === "task" ? { task: true as const } : null;
+    return found?.agent ? { project: found.agent } : found?.kind === "task" ? { task: true as const } : null;
   };
   // The place shown in the middle, for back and forward; a page says whose skill it is, or that it's a task.
   const shownPlace: Place | null = chatMain
@@ -383,8 +383,8 @@ export function WorkspaceView({
         ? place.notes
           ? showTask(place.page)
           : select(place.page)
-        : place.kind === "agent"
-          ? selectProject(place.agent)
+        : place.kind === "project"
+          ? selectProject(place.project)
           : place.kind === "done"
             ? openDone()
             : place.kind === "new"
@@ -471,7 +471,7 @@ export function WorkspaceView({
       if (workOf(target.id, list)) void select(target.id, null, beside);
       else if (beside) side.open(target.id);
       else openPage(target.id, null, list);
-    } else if (target.kind === "agent") void selectProject(target.agent, beside);
+    } else if (target.kind === "project") void selectProject(target.project, beside);
     else if (target.kind === "external") openUrl(target.url).catch((e) => setError(`Couldn't open ${target.url}: ${errorText(e)}`));
   };
 

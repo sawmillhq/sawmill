@@ -22,7 +22,7 @@ import {
 
 const page = (id: string): Place => ({ kind: "page", page: id });
 const inbox: Place = { kind: "inbox", item: null };
-const coach: Place = { kind: "agent", agent: "coach" };
+const coach: Place = { kind: "project", project: "coach" };
 const all = () => true;
 
 const shown = (...places: Place[]) => places.reduce((tabs: Tabs, place) => showIn(tabs, place), NO_TABS);
@@ -228,20 +228,32 @@ describe("kept on the device", () => {
     expect(read.tabs[0].history).toEqual({ places: [inbox, coach], at: 1 });
   });
 
-  // Places kept before they left out their workspace said which it was.
+  // Places kept before they left out their workspace said which it was,
+  // and a project's page was an agent's then.
   const kept = {
     page: (space: string, id: string) => ({ kind: "page", space, page: id }),
-    agent: { kind: "agent", space: "/s", agent: "coach" },
+    project: { kind: "agent", space: "/s", agent: "coach" },
     item: (space: string) => ({ kind: "inbox", item: { space, agent: "mail", id: "1" } }),
     chat: { kind: "chat", space: "/s", chat: "c1", agent: null },
   };
 
   it("reads back tabs kept when each place said its workspace, without it", () => {
-    const saved = JSON.stringify({ at: 0, tabs: [{ places: [kept.page("/s", "a"), kept.agent, kept.item("/s"), kept.chat], at: 3 }] });
+    const saved = JSON.stringify({ at: 0, tabs: [{ places: [kept.page("/s", "a"), kept.project, kept.item("/s"), kept.chat], at: 3 }] });
     expect(readTabs(saved).tabs[0].history).toEqual({
       places: [page("a"), coach, { kind: "inbox", item: { agent: "mail", id: "1" } }, { kind: "chat", chat: "c1", agent: null }],
       at: 3,
     });
+  });
+
+  it("reads back a project's page and its skill from when they said agent, as they're written now", () => {
+    const saved = JSON.stringify({ at: 0, tabs: [{ places: [{ kind: "agent", agent: "coach" }, { kind: "page", page: "plan", agent: "coach" }, { kind: "chat", chat: "c1", agent: "coach" }], at: 1 }] });
+    const skill: Place = { kind: "page", page: "plan", project: "coach" };
+    const read = readTabs(saved);
+    // A chat's agent is who it is with: that stays.
+    expect(read.tabs[0].history.places).toEqual([coach, skill, { kind: "chat", chat: "c1", agent: "coach" }]);
+    // Shown again, the skill is the place it was: nothing is added to go back to.
+    expect(showIn(read, skill)).toBe(read);
+    expect(readTabs(savedTabs(read)).tabs[0].history).toEqual(read.tabs[0].history);
   });
 
   it("reads back Activity and All work, which are gone, as Done, which has what's done of what was in them", () => {
@@ -256,7 +268,7 @@ describe("kept on the device", () => {
 
   it("takes only a workspace's places from the tabs every workspace shared", () => {
     const elsewhere = kept.page("/other", "x");
-    const saved = JSON.stringify({ at: 1, tabs: [{ places: [elsewhere], at: 0 }, { places: [kept.page("/s", "a"), kept.item("/other"), inbox, kept.agent], at: 3 }] });
+    const saved = JSON.stringify({ at: 1, tabs: [{ places: [elsewhere], at: 0 }, { places: [kept.page("/s", "a"), kept.item("/other"), inbox, kept.project], at: 3 }] });
     const read = readTabs(saved, "/s");
     expect(read.tabs).toHaveLength(1);
     expect(read.tabs[0].history.places).toEqual([page("a"), inbox, coach]);

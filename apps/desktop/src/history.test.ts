@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { type History, type Place, NO_HISTORY, step, visit } from "./history.ts";
 
 const page = (id: string): Place => ({ kind: "page", page: id });
-const agent: Place = { kind: "agent", agent: "mail" };
-const skill: Place = { kind: "page", page: "reply", agent: "mail" };
+const project: Place = { kind: "project", project: "mail" };
+const skill: Place = { kind: "page", page: "reply", project: "mail" };
 const inbox: Place = { kind: "inbox", item: null };
 const all = () => true;
 
@@ -11,8 +11,8 @@ const visited = (...places: Place[]) => places.reduce(visit, NO_HISTORY);
 
 describe("visit", () => {
   it("keeps the places in order, without the same one twice in a row", () => {
-    const h = visited(page("a"), page("a"), agent, skill, inbox);
-    expect(h.places).toEqual([page("a"), agent, skill, inbox]);
+    const h = visited(page("a"), page("a"), project, skill, inbox);
+    expect(h.places).toEqual([page("a"), project, skill, inbox]);
     expect(h.at).toBe(3);
   });
 
@@ -23,9 +23,9 @@ describe("visit", () => {
     expect(visit(back, page("a"))).toBe(back);
   });
 
-  it("keeps a page in its place once it's known to be an agent's", () => {
-    const h = visited(agent, page("reply"), skill);
-    expect(h.places).toEqual([agent, skill]);
+  it("keeps a page in its place once it's known to be a project's", () => {
+    const h = visited(project, page("reply"), skill);
+    expect(h.places).toEqual([project, skill]);
     expect(h.at).toBe(1);
   });
 
@@ -64,7 +64,7 @@ describe("visit", () => {
 });
 
 describe("step", () => {
-  const h = visited(page("a"), agent, inbox);
+  const h = visited(page("a"), project, inbox);
 
   it("goes back to the conversation that filled the window, and on from it", () => {
     const chat: Place = { kind: "chat" };
@@ -79,14 +79,14 @@ describe("step", () => {
     expect(step(h, -1, inbox, all)).toBe(1);
     expect(step(h, 1, inbox, all)).toBeNull();
     const back = { ...h, at: 1 };
-    expect(step(back, -1, agent, all)).toBe(0);
-    expect(step(back, 1, agent, all)).toBe(2);
+    expect(step(back, -1, project, all)).toBe(0);
+    expect(step(back, 1, project, all)).toBe(2);
     expect(step({ ...h, at: 0 }, -1, page("a"), all)).toBeNull();
     expect(step(NO_HISTORY, -1, null, all)).toBeNull();
   });
 
   it("skips places that are gone", () => {
-    expect(step(h, -1, inbox, (p) => p.kind !== "agent")).toBe(0);
+    expect(step(h, -1, inbox, (p) => p.kind !== "project")).toBe(0);
     expect(step(h, -1, inbox, (p) => p.kind === "inbox")).toBeNull();
   });
 

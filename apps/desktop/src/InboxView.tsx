@@ -420,7 +420,7 @@ function ItemView({
             <StepButton to={one.step(1)} label="Next item (→)" icon={<ChevronRight size={16} />} onOpen={onOpen} />
           </div>
         ) : (
-          <button className="link agent-doc-back" onClick={() => onOpen(null)}>
+          <button className="link project-doc-back" onClick={() => onOpen(null)}>
             <ChevronLeft size={14} aria-hidden /> Inbox
           </button>
         )}
@@ -446,7 +446,7 @@ function ItemView({
       <header className="page-header">
         <h1 className="page-title">{item.title}</h1>
       </header>
-      {item.summary && <p className="agent-page-about">{item.summary}</p>}
+      {item.summary && <p className="project-page-about">{item.summary}</p>}
       <dl className="inbox-context">
         {task && (
           <>

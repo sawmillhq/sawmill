@@ -7,13 +7,13 @@ describe("modeOf", () => {
     expect(modeOf(null)).toBe("library");
   });
 
-  it("is Work for the Inbox, a conversation, Activity, a task, an agent and its skills", () => {
+  it("is Work for the Inbox, a conversation, Activity, a task, a project and its skills", () => {
     expect(modeOf({ kind: "page", page: "ep42", task: true })).toBe("work");
     expect(modeOf({ kind: "inbox", item: null })).toBe("work");
     expect(modeOf({ kind: "chat" })).toBe("work");
     expect(modeOf({ kind: "done" })).toBe("work");
-    expect(modeOf({ kind: "agent", agent: "mail" })).toBe("work");
-    expect(modeOf({ kind: "page", page: "reply", agent: "mail" })).toBe("work");
+    expect(modeOf({ kind: "project", project: "mail" })).toBe("work");
+    expect(modeOf({ kind: "page", page: "reply", project: "mail" })).toBe("work");
   });
 });
 

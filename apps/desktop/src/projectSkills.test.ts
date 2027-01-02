@@ -53,11 +53,11 @@ it("lists an agent's skills on its page, each to open, to run and with its sched
     root.render(createElement(ProjectSkills, { workspace, agent: mail([daily]), pages, onOpen, onNew, onRun, onMove: noop, onChanged: noop, onError: noop })),
   );
   // The skills, not the page under one: that's on the skill's own page.
-  expect(text(".agent-skill-open")).toEqual(["Triage", "Reply"]);
+  expect(text(".project-skill-open")).toEqual(["Triage", "Reply"]);
   expect(text(".skill-schedule-value")).toEqual(["Every day at 8:00, on this device", "Not scheduled"]);
   act(() => document.querySelector<HTMLButtonElement>("[aria-label='Run Reply']")!.click());
   expect(onRun).toHaveBeenCalledWith(reply);
-  act(() => document.querySelector<HTMLButtonElement>(".agent-skill-open")!.click());
+  act(() => document.querySelector<HTMLButtonElement>(".project-skill-open")!.click());
   expect(onOpen).toHaveBeenCalledWith("triage");
   act(() => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "New skill")!.click());
   expect(onNew).toHaveBeenCalled();
