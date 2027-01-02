@@ -10,6 +10,35 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2027-01-02: Every chat is a task, and a task shows its chats and its page
+
+Tried in the app the same evening (#551, below): a started skill looked
+like only a conversation, since its page was behind a small "Page" link,
+and a plain chat had no page at all. The two lists at a task's top, its
+Inbox items and its conversations, read as part of the conversation
+under them.
+
+Decided (#557, [tasks-design.md](tasks-design.md#every-chat-is-a-task)):
+
+- **Every chat is a task.** A task has a page and one or more chats, and
+  a plain chat is a task with one chat: one kind of thing in Work, not
+  two. The chats with Sawyer and the chat that makes a new project are
+  no exception. This takes back "A chat is talk; a task is work that has
+  to end" (2026-12-14).
+- **Its page is saved on the first write,** by the person or the agent.
+  Saving one when a chat starts is simpler to say, but chats stay on one
+  device and pages sync: every quick question would be a page in Git,
+  and a row on the other devices with no chat behind it.
+- **A task shows what it has:** one header, its chats as tabs with
+  "+ New chat", and its page beside them, open by itself where there is
+  room ([tasks-design.md](tasks-design.md#the-task)).
+- **A task's Inbox items are a link to the Inbox,** not a list over the
+  conversation.
+
+The order: the layout first, for the tasks there are, then chats as
+tasks. "A task a person makes" (#449) gets smaller again: a new chat
+whose page is written before its first question.
+
 ## 2027-01-02: A task's checklist is in its page
 
 The checklist a task got that morning (#535, below) was a second one

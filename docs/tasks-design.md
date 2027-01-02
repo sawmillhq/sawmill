@@ -13,7 +13,11 @@ its page is written by both and shows beside the conversation, its to-do
 items are its checklist and are counted, and the checklist a task had of
 its own is gone ([The checklist before](#the-checklist-before)). What is
 left of #551 is the email agent's log, a change in the workspace
-([Order](#order)). What isn't built says so. It builds on
+([Order](#order)). **Every chat is a task** (#557), decided after that,
+on the same day, and not built: a task shows its chats as tabs with its
+page beside them, and a plain chat is a task whose page isn't saved yet
+([Every chat is a task](#every-chat-is-a-task),
+[The task](#the-task)). What isn't built says so. It builds on
 [product-design.md](product-design.md) and
 [agents-design.md](agents-design.md), and says at the end what it changes
 in them.
@@ -99,6 +103,20 @@ in place of the checklist a task had of its own:
 What stays from #535: anyone ticks, a tick starts nothing, and a task is
 never done by its ticks.
 
+Decided after trying that, still on 2027-01-02 (#557,
+[decisions.md](decisions.md#2027-01-02-every-chat-is-a-task-and-a-task-shows-its-chats-and-its-page)).
+Not built:
+
+- **Every chat is a task.** A task has a page and one or more chats, and
+  a plain chat is a task with one chat. This takes back "a chat that
+  belongs to none" above and "Anything else stays a chat"
+  ([Every chat is a task](#every-chat-is-a-task)).
+- **Its page is saved on the first write,** not when the chat starts.
+- **The window shows what a task has:** one header, its chats as tabs,
+  and its page beside them, open by itself ([The task](#the-task)).
+- **Nothing is listed over the conversation.** A task's Inbox items are
+  one link to the Inbox.
+
 ## The idea
 
 A **task** is a piece of work with an end. It has a title, a page and
@@ -117,7 +135,9 @@ task doesn't need any: most tasks that a skill starts have none.
 
 A chat is talk; a task is work that has to end. Asking Sawyer a question
 stays a chat. Handling this morning's email and producing episode 42 are
-tasks.
+tasks. That was the line until #557, which is not built: every chat is a
+task, and a question to Sawyer is a task with one chat whose page nobody
+wrote in ([Every chat is a task](#every-chat-is-a-task)).
 
 **A task is a page.** Its title is the page's title and its text is the
 page's text: what there is to do, notes along the way, and the result.
@@ -150,7 +170,36 @@ Not built: "New task" in Work (#449), and a database whose rows are
 tasks ([Workflows](#workflows)).
 
 Anything else stays a chat. A conversation with Sawyer is of no project,
-so it joins no task.
+so it joins no task. Both change with #557, below.
+
+### Every chat is a task
+
+Decided on 2027-01-02 (#557). Not built. Tried in the app, a chat and a
+task looked like two kinds of thing, and only one of them had a page. So
+there is one kind: a task, with a page and one or more chats. A plain
+chat is a task with one chat.
+
+- **Every chat shows a page,** empty until someone writes in it, under
+  the same header and tabs as any task ([The task](#the-task)).
+- **The page is saved on the first write.** It is made in the workspace
+  when the person writes in it, when the agent does (`make_task`), when
+  a second chat starts in the task, and when the chat reports an Inbox
+  item, as before. A page for every chat from its start was considered
+  and left out: chats stay on one device and pages sync, so every quick
+  question would be a page in Git, and a row on the other devices with
+  no chat behind it.
+- **Until then the task is its one conversation,** on this device: its
+  name is the conversation's, and whether it's done is kept with the
+  conversation ([Done](#done)). Saved, the task takes the name, and
+  done is the task's and syncs.
+- **No exceptions.** A chat with Sawyer and the chat that makes a new
+  project are tasks too, of no project once saved. Sawyer gets
+  `make_task` and `finish` for its own conversations.
+- **"Add to a task" leaves the title bar.** "Move to another task…" is
+  under "…", while the task's page isn't saved: the chat joins an open
+  task of its project, and nothing is left behind.
+- **The sidebar looks the same:** one row for each task, which is what
+  a row for "a conversation of no task" was.
 
 ## Where a task stands
 
@@ -275,7 +324,9 @@ a row went away because someone opened it.
 
 - **A conversation of no task has a row like a task's** and opens in the
   same place, without the task's top. Made a task, its row becomes the
-  task's.
+  task's. With #557 it is a task whose page isn't saved yet
+  ([Every chat is a task](#every-chat-is-a-task)), and opens as any
+  task.
 - **A task's conversations never have a row of their own.** They are in
   the task.
 - **A row is under the project the work is in.** A conversation's agent's
@@ -314,6 +365,8 @@ it leaves its project's list for "Done", whoever it was with.
   isn't done: the app never guesses here either.
 - **It's kept with the conversation,** on this device, as the
   conversation is (`done`, when). A task's is the task's, and syncs.
+  With #557 such a conversation is a task whose page isn't saved yet,
+  and this stays how its done is kept.
 - **Saying more brings it back.** A question in a done conversation
   opens it again, and so does one in a done task ("Done can be undone").
   "Reopen" does the same without a question: in the conversation's title
@@ -376,8 +429,68 @@ so the lists show what there is to do now.
 
 A task opens the same way from everywhere (the sidebar, the Inbox,
 "Done", search, a link): in the main pane, on one of its conversations,
-with the task at the top. Decided on 2026-12-27 (#505), without steps
-since 2027-01-02 (#535), and with its page beside it since #551.
+under the task's header, with its page beside it. Decided on 2026-12-27
+(#505), without steps since 2027-01-02 (#535), with its page since #551,
+and laid out as here since #557, which is not built:
+[Until #557 is built](#until-557-is-built) says what the window does
+now.
+
+```text
+| Ep. 42: Git worktrees              [===----] 3 of 7  [Mark as done] [...] |
+| Video editor · At work · started 30 Dec · 2 waiting in the Inbox →        |
+|---------------------------------------------------------------------------|
+| (o Make the rough cut) (✓ Write the script) + New chat | Page     [<>] [x] |
+|--------------------------------------------------------|------------------|
+|                       Make the rough cut from yesterday | [x] Script       |
+| The rough cut is ready: 11:42...                        | [x] Record       |
+|                                                         | [ ] Rough cut    |
+|                                                         |     [x] Cut t... |
+|                                                         |     [ ] Colour   |
+| Ask Video editor...                                     | [ ] Thumbnail    |
+```
+
+- **The conversation it opens on:** one that waits for the person, then
+  one at work, then its newest.
+- **One header, over its chats and its page:** the task's name, which a
+  click renames; a bar with "3 of 7" when its page has to-do items;
+  "Mark as done" or "Reopen"; and "…". Under it one line: its project,
+  where it stands and when it started.
+- **Its Inbox items are a link** in that line, "2 waiting in the
+  Inbox →", while it has open ones. It opens the Inbox at the first of
+  them. They are not listed over the conversation: they were read as
+  part of it, most of all once it had ended.
+- **Its chats are tabs,** each with its sign, the oldest first, and
+  "+ New chat" after them, with its project's agent. A click shows that
+  chat in the same place; each is a place for back and forward. When
+  they don't fit, the oldest go under "3 more"; the one showing always
+  has a tab. A task with one chat has one tab.
+- **Its page is the column beside them,** written and ticked as any
+  page is, open by itself when the window has room for both. What its
+  agent changes in it shows there while it works.
+- **Put away, the page stays away,** on this device, for every task,
+  until it's opened again: "Page" is then a button where the column
+  was. In a window too narrow for both, one shows at a time and "Page"
+  is a tab beside the chats.
+- **"Fill the window" on the page** puts the conversation away, still
+  in Work and under the header; a chat's tab brings it back, with the
+  page beside it. A task is not in Library's tree, so its page doesn't
+  cross over as another page would.
+- **A page opened from the conversation** (a link) takes the page's
+  column, as it takes the side pane
+  ([product-design.md](product-design.md#panes)); "Page" brings the
+  task's own back.
+- **"…" on the task** moves the chat showing to the Trash, and to
+  another task while the page isn't saved
+  ([Every chat is a task](#every-chat-is-a-task)).
+- **A task without a conversation on this device** shows its page over
+  the whole width, with "+ New chat" to start one.
+- **Beside a page in Library,** a chat has the task's tabs and no room
+  for its page: "Page" there opens the task in Work.
+
+#### Until #557 is built
+
+The window has the task's top over each of its conversations, and the
+page behind a link:
 
 ```text
 | Ep. 42: Git worktrees      [Mark as done] [...] | Ep. 42: Git worktrees   [<>] [x] |
@@ -393,33 +506,23 @@ since 2027-01-02 (#535), and with its page beside it since #551.
 | Ask Video editor...                             | The rough cut is in renders/42.  |
 ```
 
-- **The conversation it opens on:** one that waits for the person, then
-  one at work, then its newest.
 - **The top is the same over each of its conversations:** its name, where
   it stands, how many of its to-dos are ticked, "Mark as done" or
   "Reopen", "Page", its open Inbox items, and its conversations when
-  there are more than the one showing. A click on another conversation
-  shows it in the same place; each is a place for back and forward.
-  Nothing of a task opens beside it, except a page.
+  there are more than the one showing. A long list shows its first
+  three and "Show 9 more" (2026-12-22).
 - **"Page" opens the task's page in the side pane,** beside the
-  conversation, where it is written and ticked as any page is. What its
-  agent changes in it shows there while it works. Where the window is
-  too narrow for two, it lies over the conversation, as the side pane
-  does ([product-design.md](product-design.md#panes)).
+  conversation, and it is closed until it's clicked. Where the window
+  is too narrow for two, it lies over the conversation.
 - **The page beside follows the task.** While one task's page is open
   there, another task opened from the sidebar shows its own. A
   conversation of no task leaves the side pane as it is.
-- **"Fill the window" keeps it in Work:** the page takes the
-  conversation's place in the main pane, under the task's top, which
-  then leads back to the conversation, with the page beside it again. A
-  task is not in Library's tree, so its page doesn't cross over as
-  another page would.
+- **"Fill the window"** puts the page in the conversation's place,
+  under the task's top, which then leads back to the conversation.
 - **"…" on the task** starts a new chat in it, with its project's agent,
   and moves the conversation showing to the Trash.
-- **A long list shows its first three** and "Show 9 more" (2026-12-22),
-  for the Inbox items and the conversations.
-- **A task without a conversation on this device** shows its page in the
-  main pane, with "New chat" to start one.
+- **A conversation of no task** has no top and no page, and "Add to a
+  task" in its title bar.
 
 ### In the Inbox
 
@@ -632,10 +735,16 @@ Each part is useful without the next.
       `plan` and `tick` (built).
    4. The email agent's log in each round's task, in place of its table
       in Library: a change to its skill, in the workspace.
-5. **On every device.** Run records written, with their task, so
+5. **Every chat is a task** (#557), each part useful without the next:
+   1. The layout, for the tasks there are: the header, the chats as
+      tabs, the page beside them and open by itself, and the link to
+      the Inbox. Window code only.
+   2. A chat without a task shows the same, and its page is saved on
+      the first write.
+6. **On every device.** Run records written, with their task, so
    "working" and "stuck" show everywhere. Belongs with "Running an
    agent" in the roadmap.
-6. **Workflows.** Rows as tasks.
+7. **Workflows.** Rows as tasks.
 
 ## Open questions
 
@@ -643,7 +752,12 @@ Each part is useful without the next.
   finished ones a schedule made should keep that in hand; whether it
   does shows in use.
 - **"New task" in Work** (#449): a task made by hand, with a title and
-  text to write, in a project the person picks.
+  text to write, in a project the person picks. With #557 a new chat
+  could show its page before the first question, and writing there
+  first would be most of it.
+- **A page for every task,** once chats are tasks (#557): the page is
+  only saved when it's written in, so a quick question adds none.
+  Whether agents then write in too many shows in use.
 - **Work across projects.** A task stays in one, so a video that needs
   the script coach and the editor is two tasks, or one agent with both
   skills. Moving a chat to another project is on the roadmap, if it's
