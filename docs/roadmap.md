@@ -276,7 +276,7 @@ follows in this order, each useful without the next.
 - [ ] **A project's page as a place.** (#536) The window's place for it
       is still `{ kind: "agent" }`, as saved tabs have it, and the styles'
       class names still say agent.
-- [x] **Snooze.** (#544) A row's menu puts a task or a chat away for
+- [x] **Snooze.** (#544, PR #545) A row's menu puts a task or a chat away for
       3 hours, until tomorrow or until Monday. It's under "Snoozed" after
       the projects and comes back then, or sooner when it needs you or
       you say something in it. Kept on the device.
