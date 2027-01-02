@@ -18,8 +18,8 @@ test("display order is depth first, like the sidebar", () => {
   expect(displayOrder(pages).map((p) => p.id)).toEqual(["a", "a1", "a1x", "b"]);
 });
 
-test("the page before or after goes through that order, leaving out rows and an agent's pages", () => {
-  const more = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null, icon: null }, { ...pages[1], id: "s", agent: "coach" }];
+test("the page before or after goes through that order, leaving out rows and a project's pages", () => {
+  const more = [...pages, { id: "r", title: "Row", parent: "a", kind: "row" as const, database: "d", position: null, icon: null }, { ...pages[1], id: "s", project: "coach" }];
   expect(pageBeside(more, "a1", 1)).toBe("a1x");
   expect(pageBeside(more, "a", -1)).toBe("a");
   expect(pageBeside(more, "b", 1)).toBe("b");

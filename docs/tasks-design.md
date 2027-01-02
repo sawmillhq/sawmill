@@ -20,8 +20,8 @@ in them.
 
 A note on words: the place work is in (its skills, notes, chats and
 tasks) is a **project**, and the AI that does its work is the project's
-**agent** (#534). The files and the code still say `agent` for both until
-#536.
+**agent** (#534). The files and the code say `project` for the place
+since #536 and #546, and `agent` for who acts or answers.
 
 ## The problem
 
@@ -56,7 +56,7 @@ Decided on 2026-12-14:
   for each task and each chat that belongs to none, and never one for a
   task's chat. Since 2027-01-01 (#314) the rows are under their project,
   and what is done is under "Done"
-  ([Work is listed by agent](#work-is-listed-by-agent)).
+  ([Work is listed by project](#work-is-listed-by-project)).
 
 Decided on 2027-01-02 (#535,
 [decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)),
@@ -236,7 +236,7 @@ whatever is ticked in its page. Scheduled tasks work the same way.
   agent says it's done, with `finish`, its Inbox items stay: the task is
   under "Done" once they're answered.
 - **It moves from its project's list to "Done"**
-  ([Work is listed by agent](#work-is-listed-by-agent)).
+  ([Work is listed by project](#work-is-listed-by-project)).
 - **"Reopen" undoes it,** and so does a new conversation in it or saying
   more in one of its conversations.
 - **It's kept as what someone said:** a `done` field in the task (when,
@@ -244,15 +244,15 @@ whatever is ticked in its page. Scheduled tasks work the same way.
 
 ## In the window
 
-### Work is listed by agent
+### Work is listed by project
 
-Work's sidebar lists the work under who it is with, one row for each task
-and each conversation that belongs to none, and what is done under one
-"Done" at the bottom. Decided on 2027-01-01 (#314,
+Work's sidebar lists the work under the project it is in, one row for
+each task and each conversation that belongs to no task, and what is done
+under one "Done" at the bottom. Decided on 2027-01-01 (#314,
 [decisions.md](decisions.md#2027-01-01-work-is-arranged-by-agent-as-t3-codes-projects-are)).
-The conversations with Sawyer are of no agent and come first, without a
+The conversations with Sawyer are of no project and come first, without a
 row over them, as the threads of no project do in T3 Code (2027-01-02).
-Before, "Ongoing" (2026-12-27, #505) was one list for all agents, which
+Before, "Ongoing" (2026-12-27, #505) was one list for all projects, which
 kept what had finished until it was looked at and then only the last few:
 a row went away because someone opened it.
 
@@ -282,18 +282,18 @@ a row went away because someone opened it.
   project, and a task's own project, which it never leaves (2027-01-02,
   #535). A task of no project, from before tasks stayed in one, is with
   the conversations with Sawyer.
-- **A conversation with Sawyer is of no agent.** It is at the top level,
-  over the agents, with Sawyer's sign where an agent has its icon, and
-  so are one that is making a new agent and what was with an agent that
-  is gone. Sawyer has no row: "New chat" starts a conversation, and the
-  agents' rows each start one with that agent. For a day (2027-01-01)
-  Sawyer had a row with a list under it, like an agent.
+- **A conversation with Sawyer is of no project.** It is at the top level,
+  over the projects, with Sawyer's sign where a project has its icon, and
+  so are one that is making a new project and what was with the agent of
+  one that is gone. Sawyer has no row: "New chat" starts a conversation,
+  and the projects' rows each start one with that project's agent. For a
+  day (2027-01-01) Sawyer had a row with a list under it, like a project.
 - **Looking never moves a row.** What waits for a person or is stuck
   comes first, then what is at work, then the rest, the newest first,
   whether it was seen or not. A green tick and a bold title say an
   answer wasn't seen yet, and only they go away when it is.
 - **A list shows all that moves and the newest six of the rest,** then
-  "Show 3 more", and so do the conversations with Sawyer. An agent's
+  "Show 3 more", and so do the conversations with Sawyer. A project's
   work folds away under its row, which then has the signs of it.
 - **A task without a conversation on this device is listed too,**
   without a sign, since this device can't tell whether it is at work on
@@ -302,7 +302,7 @@ a row went away because someone opened it.
 ### Done
 
 Decided on 2027-01-01 (#314). Work is done when someone says so, and then
-it leaves its agent's list for "Done", whoever it was with.
+it leaves its project's list for "Done", whoever it was with.
 
 - **A task is done** when its agent or a person said so
   ([Where a task stands](#where-a-task-stands)), and nothing of it is at
@@ -327,7 +327,7 @@ it leaves its agent's list for "Done", whoever it was with.
   search finds it, as any page's. A conversation of no task can be
   deleted from there, and from its row's menu.
 - **There is no list of everything any more.** "Show all" and "All
-  work" are gone: what isn't done is under its agent, all of it behind
+  work" are gone: what isn't done is under its project, all of it behind
   "Show more".
 - **What is done is cleared after the workspace's Keep time**
   (2027-01-02), as the rest of what agents finished is
@@ -527,7 +527,7 @@ told the task it works on (`--task <id>`).
 ## The format
 
 A task is a page whose `meta.json` has a `task` field, as a skill's has
-`agent` and a row's has `row`:
+`project` and a row's has `row`:
 
 ```json
 {

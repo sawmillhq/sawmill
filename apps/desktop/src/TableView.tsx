@@ -112,7 +112,7 @@ export function TableView({
                 column={column}
                 index={index}
                 columns={database.columns}
-                finishing={!!database.agent}
+                finishing={!!database.project}
                 sort={sort?.column === column.id ? sort.direction : null}
                 open={menu === column.id}
                 onOpen={(open) => setMenu(open ? column.id : null)}
@@ -215,7 +215,7 @@ function ColumnHeader({
   column: Column;
   index: number;
   columns: Column[];
-  /** Whether a select column's choices can finish a row: the table is an agent's own. */
+  /** Whether a select column's choices can finish a row: the table is a project's own. */
   finishing: boolean;
   sort: Sort["direction"] | null;
   open: boolean;

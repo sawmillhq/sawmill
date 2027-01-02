@@ -116,7 +116,7 @@ classDiagram
 | Project, notes | `projects/<id>/` | `docsync::project`, `projects.rs` |
 | An agent's secrets | their names in `project.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `projects/secrets.rs`, `SecretSettings.tsx` |
 | Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
-| Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `projects.rs` |
+| Skill | a page whose `meta.json` has `project`, with the pages under it | `docsync::skills`, `projects.rs` |
 | Task | a page whose `meta.json` has `task`: the project it stays in, its checklist (items keyed by id) and whether someone said it's done; chats and Inbox items name it, and a chat can join one of its project later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskActions.ts`, `activity.ts` |
 | Inbox item, with its conversation | `projects/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
 | Run record | `projects/<id>/runs/<run>.json` (format only) | `docsync::project` |

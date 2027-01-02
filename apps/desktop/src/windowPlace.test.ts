@@ -18,7 +18,7 @@ describe("the last open page", () => {
   });
 });
 
-describe("the last open agent's page", () => {
+describe("the last open project's page", () => {
   beforeEach(() => localStorage.clear());
 
   it("is kept per workspace until a page is opened there", () => {

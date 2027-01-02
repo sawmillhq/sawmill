@@ -121,15 +121,15 @@ export function SidePaneButtons({
 }
 
 /**
- * Over the main pane, under its tabs, when it holds a page, the Inbox or an
- * agent: where the page is (its workspace, or for a skill its agent, then
+ * Over the main pane, under its tabs, when it holds a page, the Inbox or a
+ * project: where the page is (its workspace, or for a skill its project, then
  * the page tree), and what can be done with it: how it's shown, and its
  * "…" menu (PageMenu.tsx, ProjectMenu.tsx).
  */
 export function PageTitleBar({
   workspace,
   trail,
-  agent,
+  project,
   onProject,
   draftTitle,
   ask,
@@ -142,8 +142,8 @@ export function PageTitleBar({
   workspace: { path: string; name: string; icon: string | null };
   /** The open page and its ancestors, outermost first; empty with no page open. */
   trail: PageSummary[];
-  /** The agent whose skill the open page is, or is under: before the trail, and opened by `onProject`. */
-  agent?: ProjectSummary;
+  /** The project whose skill the open page is, or is under: before the trail, and opened by `onProject`. */
+  project?: ProjectSummary;
   onProject?: (id: string) => void;
   /** The open page's title as it's being typed, before it's saved. */
   draftTitle: string | null;
@@ -153,23 +153,23 @@ export function PageTitleBar({
   /** The open page's display options (null while it loads); undefined for what isn't styled as a page (a task). */
   display: PageDisplay | null | undefined;
   onDisplayChange: <K extends PageDisplayKey>(key: K, value: PageDisplay[K]) => void;
-  /** "…": what else can be done with the open page or agent. */
+  /** "…": what else can be done with the open page or project. */
   menu?: ReactNode;
 }) {
   return (
     <TitleBar>
       <nav className="breadcrumb" aria-label="Page location">
-        {/* Not for an agent's skill or page: where the agent lives means little to the person. */}
-        {!agent && trail.length > 0 && (
+        {/* Not for a project's skill or page: where the project lives means little to the person. */}
+        {!project && trail.length > 0 && (
           <span className="breadcrumb-item breadcrumb-workspace" title={workspace.name}>
             <WorkspaceAvatar name={workspace.name} icon={workspace.icon} workspace={workspace.path} size={16} />
             <span className="breadcrumb-title">{workspace.name}</span>
           </span>
         )}
-        {agent && (
-          <button className="breadcrumb-item" title={agent.name} onClick={() => onProject?.(agent.id)}>
-            <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
-            <span className="breadcrumb-title">{agent.name}</span>
+        {project && (
+          <button className="breadcrumb-item" title={project.name} onClick={() => onProject?.(project.id)}>
+            <ProjectIcon icon={project.icon} project={project.id} workspace={workspace.path} size={16} />
+            <span className="breadcrumb-title">{project.name}</span>
           </button>
         )}
         {trail.map((page, i) => {

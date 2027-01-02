@@ -1,6 +1,6 @@
 //! The Inbox: what a workspace's agents have for a person
 //! (`docs/agents-design.md`, "Inbox items"). The items are files in each
-//! agent's folder (`docsync::inbox`), written by the agent through its
+//! project's folder (`docsync::inbox`), written by its agent through its
 //! tools (`mcp/tools/inbox.rs`); this is what the window needs of them,
 //! what an agent is told about its own, and how a person's answer to an
 //! item's decision reaches its agent.

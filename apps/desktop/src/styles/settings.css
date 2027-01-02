@@ -586,7 +586,7 @@
   font-size: 13px;
 }
 
-/* An agent's secret: the field for its value, shown as it's pasted. */
+/* A project's secret: the field for its value, shown as it's pasted. */
 .secret-controls .input {
   width: 220px;
 }

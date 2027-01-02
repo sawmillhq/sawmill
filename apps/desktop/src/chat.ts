@@ -1,4 +1,4 @@
-// The agent panel's logic, apart from how it looks (ChatPanel.tsx): the
+// The chat panel's logic, apart from how it looks (ChatPanel.tsx): the
 // answers being written, an answer as it grows, its Markdown as HTML, and
 // what it did in words.
 import { micromark } from "micromark";
@@ -223,10 +223,10 @@ export function changedPages(steps: ChatStep[], pages: PageSummary[]): { id: str
 export const ASSISTANT = "Sawyer";
 
 /**
- * Who a "New agent" chat is with until it has made the agent; then it's
- * with that one. As the Rust side has it (`mcp::NEW_AGENT`).
+ * Who a "New project" chat is with until it has made the project; then
+ * it's with that project's agent. As the Rust side has it (`mcp::NEW_PROJECT`).
  */
-export const NEW_AGENT = "new";
+export const NEW_PROJECT = "new";
 
 /** A name for a new chat: when it started, as the Rust side expects (digits only). */
 export function newChatId(now = Date.now()): string {

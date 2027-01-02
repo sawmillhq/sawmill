@@ -254,7 +254,7 @@ follows in this order, each useful without the next.
 - [x] **Work by agent, and "Done".** (#314, PR #533) Each agent's ongoing work
       under it in the sidebar, and one "Done" at the bottom for what is
       finished, by a person or by the agent itself
-      ([tasks-design.md](tasks-design.md#work-is-listed-by-agent)).
+      ([tasks-design.md](tasks-design.md#work-is-listed-by-project)).
       Sawyer's chats are on top, as chats of no agent, and the Keep time
       clears done chats
       ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
@@ -277,9 +277,11 @@ follows in this order, each useful without the next.
       place for it is `{ kind: "project" }`, and a page under one says its
       `project`; tabs saved before are read as they were and written the
       new way. The styles' class names say project too.
-- [ ] **The names inside the code.** (#546) What the app sends the window
-      still names a page's project `agent` in a few places, and many local
-      names and comments say agent for a project.
+- [x] **The names inside the code.** (#546) What the app sends the window
+      says project (PR #548), and so do the names and comments of the
+      window (PR #549) and of the app's Rust and the sync crate (PR #553),
+      with the few messages the AI reads that meant a project. Agent is
+      left for who acts or answers.
 - [x] **Snooze.** (#544, PR #545) A row's menu puts a task or a chat away for
       3 hours, until tomorrow or until Monday. It's under "Snoozed" after
       the projects and comes back then, or sooner when it needs you or

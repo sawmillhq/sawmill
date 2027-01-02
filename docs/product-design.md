@@ -472,8 +472,8 @@ In Work:
   it takes those away and never moves the row. A click opens the task on
   one of its conversations, or the conversation, which has a short name the AI
   gave it. A row's menu ("…" or a right-click) marks it done
-  ([tasks-design.md](tasks-design.md#work-is-listed-by-agent)). Before
-  (2026-12-27, #505) "Ongoing" was one list for all agents, above a list
+  ([tasks-design.md](tasks-design.md#work-is-listed-by-project)). Before
+  (2026-12-27, #505) "Ongoing" was one list for all projects, above a list
   of the agents.
 - **Done** (2027-01-01, #314): one row under the list, above the Trash,
   for everything that is done, whoever it was with, with the count of

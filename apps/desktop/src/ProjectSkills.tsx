@@ -1,10 +1,10 @@
-// "Skills" on an agent's page (ProjectPage.tsx): what the agent can do, each
+// "Skills" on a project's page (ProjectPage.tsx): what its agent can do, each
 // a page that opens in the page view, with when it starts by itself and
-// "Run" beside it. Skills are an agent's definition, changed now and then,
+// "Run" beside it. Skills are a project's definition, changed now and then,
 // so they are here and not in the sidebar (product-design.md, "The
 // sidebar"). "New skill" makes one, a row dragged up or down puts them in
 // order, and "…" or a right-click opens a skill's menu (pageRows.tsx),
-// which also moves it to another agent.
+// which also moves it to another project.
 import { type PointerEvent as ReactPointerEvent, useRef } from "react";
 import { Play, Plus } from "lucide-react";
 import type { ProjectSummary, PageSummary, WorkspaceInfo } from "./api.ts";
@@ -19,7 +19,7 @@ type Gap = { index: number };
 
 export function ProjectSkills({
   workspace,
-  agent,
+  project,
   pages,
   onOpen,
   onNew,
@@ -29,7 +29,7 @@ export function ProjectSkills({
   onError,
 }: {
   workspace: WorkspaceInfo;
-  agent: ProjectSummary;
+  project: ProjectSummary;
   /** The workspace's pages: the skills are among them. */
   pages: PageSummary[];
   /** Open a skill's page. */
@@ -38,11 +38,11 @@ export function ProjectSkills({
   onRun: (skill: PageSummary) => void;
   /** Put a skill where it was dragged. */
   onMove: (skill: string, move: PageMove) => void;
-  /** A schedule changed: the agents are to be read again. */
+  /** A schedule changed: the projects are to be read again. */
   onChanged: () => void;
   onError: (message: string) => void;
 }) {
-  const skills = skillsOf(pages, agent.id);
+  const skills = skillsOf(pages, project.id);
   const list = useRef<HTMLDivElement>(null);
   const rows = useRowMenus();
 
@@ -84,8 +84,8 @@ export function ProjectSkills({
       </div>
       <p className="project-page-about">
         {skills.length
-          ? `What ${agent.name} can do. Each is a page: open one to change it.`
-          : `${agent.name} has no skills yet. A skill is a page that says how to do one job.`}
+          ? `What ${project.name} can do. Each is a page: open one to change it.`
+          : `${project.name} has no skills yet. A skill is a page that says how to do one job.`}
       </p>
       <div className="project-skills-list" ref={list}>
         <ul className="chat-list">
@@ -110,10 +110,10 @@ export function ProjectSkills({
                       {title}
                     </button>
                   )}
-                  <ScheduleMenu workspace={workspace.path} here={workspace.deviceId} agent={agent} skill={skill.id} onChanged={onChanged} onError={onError} />
+                  <ScheduleMenu workspace={workspace.path} here={workspace.deviceId} project={project} skill={skill.id} onChanged={onChanged} onError={onError} />
                 </span>
                 <RowPageMenu rows={rows} rowKey={skill.id} page={skill} />
-                <button className="button project-skill-run" title={`Ask ${agent.name} to do this now`} aria-label={`Run ${title}`} onClick={() => onRun(skill)}>
+                <button className="button project-skill-run" title={`Ask ${project.name} to do this now`} aria-label={`Run ${title}`} onClick={() => onRun(skill)}>
                   <Play size={14} aria-hidden /> Run
                 </button>
               </li>

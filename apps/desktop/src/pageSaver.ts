@@ -1,4 +1,4 @@
-// Saving the open page, or an agent's skill or notes: when to write, and
+// Saving the open page, or a project's skill or notes: when to write, and
 // what to do when the file changed on disk in the meantime. No React and no Tauri here, so it can be tested
 // with a fake editor and a fake write.
 //
@@ -9,7 +9,7 @@
 
 import type { Conflict, Page, TextWrite } from "./api.ts";
 
-/** A text as it's on disk: a page's body, a skill's instructions, an agent's notes. */
+/** A text as it's on disk: a page's body, a skill's instructions, a project's notes. */
 type SavedText = Pick<Page, "body" | "conflicts">;
 
 /** The parts of the page editor (packages/editor) the saver uses. */

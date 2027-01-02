@@ -240,7 +240,7 @@ fn is_workspace_file(path: &Path) -> bool {
     let temp = path
         .to_str()
         .is_some_and(|p| p.ends_with(docsync::layout::TEMP_SUFFIX));
-    // A package install in an agent's scripts isn't an edit: it never syncs.
+    // A package install in a project's scripts isn't an edit: it never syncs.
     !ignored && !temp && !docsync::scripts::is_runtime(path)
 }
 

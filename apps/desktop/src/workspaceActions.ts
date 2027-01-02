@@ -54,7 +54,7 @@ export function workspaceActions(workspace: string, deps: WorkspaceActionsDeps) 
 
   const movePage = async (id: string, move: PageMove) => {
     try {
-      await at.movePage(id, move.parent, move.positions, move.agent, move.library, move.folder);
+      await at.movePage(id, move.parent, move.positions, move.project, move.library, move.folder);
     } catch (e) {
       setError(failed("move the page", e));
     }

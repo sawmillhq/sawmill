@@ -1,4 +1,4 @@
-// One file of an agent's folder, in its files pane (FilesPane.tsx), read
+// One file of a project's folder, in its files pane (FilesPane.tsx), read
 // only: code highlighted as code blocks are, Markdown shown as it reads
 // (or as it's written), and a line for what can't be shown.
 import { type MouseEvent, useMemo, useState } from "react";

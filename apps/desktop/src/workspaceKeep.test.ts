@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // How long finished work is kept is one setting of the workspace, in its
-// settings, not one of each agent.
+// settings, not one of each project.
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";

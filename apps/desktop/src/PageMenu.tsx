@@ -4,9 +4,9 @@
 // duplicate, Favorites, moving it between Library and Work, and the Trash;
 // in the title bar also locking it, so it isn't edited by accident.
 // Moving is what a drag can't do, as Library and Work never show at once,
-// and an agent's skills are only on its page: "Move to an agent…": an
-// agent, to be its skill, or a skill or a page under one, to go under it.
-// A skill or a page under one has that too, for another agent or another
+// and a project's skills are only on its page: "Move to a project…": a
+// project, to be its skill, or a skill or a page under one, to go under it.
+// A skill or a page under one has that too, for another project or another
 // page, with "New page inside" and "Move to Library…": where in Library's
 // tree. In a workspace with more than one folder, a page of Library's
 // also has "Move to folder…", to the top of another folder; dragging does
@@ -37,7 +37,7 @@ export interface PageMenuActions {
   openInNewTab?: () => void;
   /** In the title bar, for a page that can be locked: lock or unlock it. */
   setLocked?: (locked: boolean) => void;
-  /** For a page of an agent's, which no tree lists: a new page under it. */
+  /** For a page of a project's, which no tree lists: a new page under it. */
   newInside?: () => void;
 }
 
@@ -86,7 +86,7 @@ export function PageMenu({
   triggerClass = "icon-button",
 }: {
   page: PageSummary;
-  /** Its workspace's pages, agents and folders of pages. */
+  /** Its workspace's pages, projects and folders of pages. */
   pages: PageSummary[];
   projects: ProjectSummary[];
   folders?: FolderInfo[];
@@ -105,14 +105,14 @@ export function PageMenu({
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
-  // The first step lists the commands; the second, where it goes: to an agent, to Library, or to a folder.
+  // The first step lists the commands; the second, where it goes: to a project, to Library, or to a folder.
   const [choosing, setChoosing] = useState<keyof typeof MOVES | null>(null);
   const title = page.title || "Untitled";
   // A page of a project's goes to Library, or to another project or page of one; a page of Library's (no database, no row) to a project.
-  const toLibrary = !!page.agent;
+  const toLibrary = !!page.project;
   const toProject = toLibrary || page.kind === "page";
   // A page of Library's, in a workspace with more than one folder.
-  const toFolder = !page.agent && (page.kind === "page" || page.kind === "database") && folders.length > 1;
+  const toFolder = !page.project && (page.kind === "page" || page.kind === "database") && folders.length > 1;
   // The first item shown takes the keyboard, whichever it is.
   let shownYet = false;
   const item = (icon: ReactNode, label: string, act: () => void, options: { danger?: boolean } = {}) => {
@@ -279,7 +279,7 @@ function PlaceChoices({
               ) : place.kind === "folder" ? (
                 <FolderIcon icon={place.folder.icon} size={16} />
               ) : place.kind === "project" ? (
-                <ProjectIcon icon={place.project.icon} agent={place.project.id} workspace={workspace.path} size={16} />
+                <ProjectIcon icon={place.project.icon} project={place.project.id} workspace={workspace.path} size={16} />
               ) : (
                 <PageSummaryIcon page={place.page} size={16} />
               )}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // "Run" on a skill: a favorite skill's row has it (and its row on its
-// agent's page, projectSkills.test.ts), and the chat it opens asks the agent
+// project's page, projectSkills.test.ts), and the chat it opens asks its agent
 // to do the skill at once, on its task.
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
@@ -16,13 +16,13 @@ import { TaskTop } from "./TaskTop.tsx";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const WORKSPACE = "/workspaces/team";
-const agent: ProjectSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
+const project: ProjectSummary = { id: "mail", name: "Mail", description: "", icon: null, schedules: [] };
 const page = (id: string, title: string, kind: PageSummary["kind"], parent: string | null = null): PageSummary => ({
   id,
   title,
   parent,
   kind,
-  agent: "mail",
+  project: "mail",
   database: null,
   position: null,
   icon: null,
@@ -49,7 +49,7 @@ it("runs a favorite skill from its row in Work's favorites, not a page under it"
         { value: WORKSPACE },
         createElement(Favorites, {
           mode: "work",
-          favorites: [{ page: triage, hasPages: true, agent: "Mail" }, { page: policy, hasPages: false, agent: "Mail" }],
+          favorites: [{ page: triage, hasPages: true, project: "Mail" }, { page: policy, hasPages: false, project: "Mail" }],
           selected: null,
           onSelect: () => {},
           onRun,
@@ -98,7 +98,7 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
   asked = [];
   mockIPC((cmd, args) => {
     if (cmd === "chat_list") return { chats: [], ai: "Claude Code" };
-    if (cmd === "project_list") return [agent];
+    if (cmd === "project_list") return [project];
     if (cmd === "read_page") return { body: "" };
     if (cmd === "chat_ask") {
       asked.push(args as Record<string, unknown>);

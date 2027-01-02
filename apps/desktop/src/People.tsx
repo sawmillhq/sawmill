@@ -24,7 +24,7 @@ export function PersonAvatar({ person, workspace, size }: { person: PersonInfo; 
   if (person.isAgent)
     return (
       <span className="person-avatar agent" style={style} aria-hidden>
-        <ProjectIcon icon={person.agentIcon} agent={person.id} workspace={workspace} size={Math.round(size * 0.6)} />
+        <ProjectIcon icon={person.agentIcon} project={person.id} workspace={workspace} size={Math.round(size * 0.6)} />
       </span>
     );
   if (person.picture)

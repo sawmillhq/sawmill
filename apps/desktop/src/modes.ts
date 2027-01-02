@@ -1,5 +1,5 @@
 // The window's two modes (product-design.md, "Two modes"): Work, for the
-// Inbox, the conversations and the agents, and Library, for the pages. The
+// Inbox, the conversations and the projects, and Library, for the pages. The
 // sidebar shows the mode of what the main pane holds, and its switch leads
 // to where the other mode was left. This is the logic, apart from how it's
 // drawn (Sidebar.tsx).

@@ -111,7 +111,7 @@ pub fn run() {
                 .then(|| app.path().app_config_dir().ok())
                 .flatten()
                 .map(|dir| dir.join("dev-sign-in.json"));
-            // Agents' secrets too, beside it.
+            // Projects' secrets too, beside it.
             projects::secrets::init(
                 &app.config().identifier,
                 dev_file

@@ -1,4 +1,4 @@
-// An agent's page, opened from the sidebar or the chat's picker: who it
+// A project's page, opened from the sidebar or the chat's picker: who it
 // is, with a button to talk to it, over two tabs. "Skills and notes" says
 // how it works: what it can do (its skills, each with its schedule,
 // ProjectSkills.tsx) and what people told it about its work (its notes,
@@ -35,7 +35,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-/** What the title bar's menu does to the open agent's page. */
+/** What the title bar's menu does to the open project's page. */
 export interface ProjectPageHandle {
   /** Put the keyboard in its name, all of it selected. */
   rename(): void;
@@ -45,7 +45,7 @@ interface ProjectPageProps {
   id: string;
   /** The workspace it lives in. */
   workspace: WorkspaceInfo;
-  /** Goes up when files change on disk: the agent may have changed itself. */
+  /** Goes up when files change on disk: its agent may have changed it. */
   diskVersion: number;
   /** It as the workspace lists it, with its schedules; undefined until it's listed. */
   summary: ProjectSummary | undefined;
@@ -72,24 +72,24 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
     },
   }));
   const projects = useWorkspace().projects;
-  const [agent, setAgent] = useState<ProjectDetails | null>(null);
+  const [project, setProject] = useState<ProjectDetails | null>(null);
   useEffect(() => {
-    projects.read(id).then(setAgent, (e) => onError(failed("read the project", e)));
+    projects.read(id).then(setProject, (e) => onError(failed("read the project", e)));
   }, [projects, id, diskVersion, onError]);
   // The notes as first read: the editor loads them once, and takes later versions as they come.
   const [initialNotes, setInitialNotes] = useState<string | null>(null);
   useEffect(() => {
-    if (agent && initialNotes === null) setInitialNotes(agent.notes);
-  }, [agent]);
+    if (project && initialNotes === null) setInitialNotes(project.notes);
+  }, [project]);
   const [gone, setGone] = useState(false);
   // Stable, as the settings read again when they change.
   const loadDevice = useCallback(() => projects.device(id), [projects, id]);
   const saveDevice = useCallback((access: DeviceAccess) => projects.setDevice(id, access), [projects, id]);
   const developer = developerMode.use() === "on";
-  // The tab shown, of the agent it was chosen for: another agent's page opens on the first.
-  const [chosen, setChosen] = useState<{ agent: string; tab: Tab }>({ agent: id, tab: "work" });
-  const tab = chosen.agent === id ? chosen.tab : "work";
-  const loaded = !!agent && agent.id === id && initialNotes !== null;
+  // The tab shown, of the project it was chosen for: another project's page opens on the first.
+  const [chosen, setChosen] = useState<{ project: string; tab: Tab }>({ project: id, tab: "work" });
+  const tab = chosen.project === id ? chosen.tab : "work";
+  const loaded = !!project && project.id === id && initialNotes !== null;
   useKeptPlace(`project\n${workspace.path}\n${id}`, loaded);
 
   if (!loaded)
@@ -100,13 +100,13 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
     );
 
   const change = async (field: "name" | "icon", value: string | null) => {
-    const before = agent;
-    setAgent({ ...agent, [field]: value });
+    const before = project;
+    setProject({ ...project, [field]: value });
     try {
       await projects.set(id, field, value);
       onChanged();
     } catch (e) {
-      setAgent(before);
+      setProject(before);
       onError(failed(field === "name" ? "rename the project" : "change the project's picture", e));
     }
   };
@@ -114,18 +114,18 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
   return (
     <article className="page project-page">
       <IconControl
-        hasIcon={!!agent.icon}
-        picture={<ProjectIcon icon={agent.icon} agent={id} workspace={workspace.path} size={56} />}
+        hasIcon={!!project.icon}
+        picture={<ProjectIcon icon={project.icon} project={id} workspace={workspace.path} size={56} />}
         onChange={(icon) => change("icon", icon)}
         onSaveImage={(file) => projects.addAsset(id, file)}
       />
       <header className="page-header">
-        <TextField inputRef={nameField} className="page-title" label="Name" value={agent.name} onSave={(name) => void change("name", name)} />
+        <TextField inputRef={nameField} className="page-title" label="Name" value={project.name} onSave={(name) => void change("name", name)} />
       </header>
-      {agent.description && <p className="project-page-about">{agent.description}</p>}
+      {project.description && <p className="project-page-about">{project.description}</p>}
       <div className="row project-page-actions">
         <button className="button primary" onClick={onChat}>
-          <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
+          <MessageSquare size={15} aria-hidden /> Chat with {project.name}
         </button>
         {developer && (
           <button className="button" aria-pressed={files.open} onClick={files.toggle}>
@@ -134,7 +134,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
         )}
       </div>
 
-      <div className="project-tabs" role="tablist" aria-label={agent.name}>
+      <div className="project-tabs" role="tablist" aria-label={project.name}>
         {TABS.map(([name, label]) => (
           <button
             key={name}
@@ -144,12 +144,12 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
             aria-controls={`project-panel-${name}`}
             tabIndex={tab === name ? 0 : -1}
             className={"view-tab" + (tab === name ? " selected" : "")}
-            onClick={() => setChosen({ agent: id, tab: name })}
+            onClick={() => setChosen({ project: id, tab: name })}
             onKeyDown={(e) => {
               // The arrows go to the other tab, as in any row of tabs.
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
               const other = TABS[(TABS.findIndex(([t]) => t === name) + 1) % TABS.length][0];
-              setChosen({ agent: id, tab: other });
+              setChosen({ project: id, tab: other });
               document.getElementById(`project-tab-${other}`)?.focus();
             }}
           >
@@ -163,7 +163,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
         {summary && (
           <ProjectSkills
             workspace={workspace}
-            agent={summary}
+            project={summary}
             pages={linkable.pages}
             onOpen={skills.open}
             onNew={skills.add}
@@ -175,40 +175,40 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
         )}
 
         <h2>Notes</h2>
-        <p className="project-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
+        <p className="project-page-about">What {project.name} reads before everything it does: how you like things done.</p>
         {gone && <div className="banner banner-warn">This project was removed meanwhile. Your latest edits weren't saved.</div>}
         <NotesEditor
-          agent={id}
+          project={id}
           initial={initialNotes}
-          latest={agent.notes}
+          latest={project.notes}
           onChanged={onChanged}
           onGone={() => setGone(true)}
           onOpenLink={onOpenLink}
           onError={onError}
           linkable={linkable}
         />
-        <Backlinks to={{ agent: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
+        <Backlinks to={{ project: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
       </div>
 
       <div className="project-tab-panel" id="project-panel-settings" role="tabpanel" aria-labelledby="project-tab-settings" hidden={tab !== "settings"}>
         <h2>On this device</h2>
-        <p className="project-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
-        <DeviceSettings name={agent.name} load={loadDevice} save={saveDevice} onError={onError} />
+        <p className="project-page-about">What {project.name} may use here besides the pages. Each device has its own.</p>
+        <DeviceSettings name={project.name} load={loadDevice} save={saveDevice} onError={onError} />
 
         <h2>Secrets</h2>
-        <p className="project-page-about">The keys and passwords {agent.name}'s scripts need. Each stays in this device's keychain: it isn't shown again, and every device has its own.</p>
-        <SecretSettings agent={id} name={agent.name} diskVersion={diskVersion} onError={onError} />
+        <p className="project-page-about">The keys and passwords {project.name}'s scripts need. Each stays in this device's keychain: it isn't shown again, and every device has its own.</p>
+        <SecretSettings project={id} name={project.name} diskVersion={diskVersion} onError={onError} />
       </div>
     </article>
   );
 }
 
 /**
- * The agent's notes, edited as a page is (PageBody.tsx): saved as they're
+ * The project's notes, edited as a page is (PageBody.tsx): saved as they're
  * typed, and merged with a newer version on disk (`latest`).
  */
 function NotesEditor({
-  agent,
+  project,
   initial,
   latest,
   onChanged,
@@ -217,14 +217,14 @@ function NotesEditor({
   onError,
   linkable,
 }: {
-  agent: string;
+  project: string;
   /** The notes as first read: the editor loads them once. */
   initial: string;
   /** The notes on disk now. */
   latest: string | null;
   /** Saved, once they're left. */
   onChanged: () => void;
-  /** The agent was removed meanwhile: the latest edits weren't saved. */
+  /** The project was removed meanwhile: the latest edits weren't saved. */
   onGone: () => void;
   onOpenLink: (href: string) => void;
   onError: (message: string) => void;
@@ -237,11 +237,11 @@ function NotesEditor({
       new PageSaver({
         base: initial,
         write: async (base, body) => {
-          const result = await projects.writeNotes(agent, base, body);
+          const result = await projects.writeNotes(project, base, body);
           if (result.status !== "gone") changed.current = true;
           return result;
         },
-        log: (message) => log("debug", "save", `Agent ${agent}, notes: ${message}`),
+        log: (message) => log("debug", "save", `Project ${project}, notes: ${message}`),
         onEvent: (event) => {
           if (event.kind === "gone") onGone();
         },
@@ -251,11 +251,11 @@ function NotesEditor({
   useEffect(() => {
     if (latest !== null) void saver.refresh({ body: latest, conflicts: [] });
   }, [latest, saver]);
-  // Leaving: save, and the sidebar reads the agent again.
+  // Leaving: save, and the sidebar reads the project again.
   useEffect(() => () => void saver.flush().then(() => changed.current && onChanged()), [saver]);
   return (
     <PageBody
-      place={{ agent }}
+      place={{ project: project }}
       linkable={linkable}
       onError={onError}
       markdown={initial}

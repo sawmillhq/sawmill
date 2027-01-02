@@ -233,6 +233,16 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
         .as_str()
         .unwrap()
         .to_string();
+    // Listed, a skill names its project.
+    let pages = agent.ask("list_pages", json!({}));
+    let skill = pages
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == mine.as_str())
+        .unwrap();
+    assert_eq!(skill["kind"], "skill");
+    assert!(skill["project"].is_string() && skill.get("agent").is_none());
     // Another agent's skill: its own and the person's to change.
     let ws = agent.ws();
     let theirs = agent
@@ -253,7 +263,7 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
             agent
                 .call(tool, arguments)
                 .unwrap_err()
-                .contains("skill of the agent “Email”"),
+                .contains("skill of the project “Email”"),
             "{tool}"
         );
     }
@@ -262,7 +272,7 @@ fn an_agent_deletes_and_restores_only_its_own_skills() {
         agent
             .call("move_page", json!({ "id": mine, "parent": null }))
             .unwrap_err()
-            .contains("stays under its agent")
+            .contains("stays in its project")
     );
     agent
         .server

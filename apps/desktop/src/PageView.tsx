@@ -54,7 +54,7 @@ interface PageViewProps {
   /** The page was read (or couldn't be). */
   onLoaded?: () => void;
   onDeleted: () => void;
-  /** Left after it was changed here: a skill's agent gets its line written again. */
+  /** Left after it was changed here: a skill's project gets its line written again. */
   onLeftChanged?: () => void;
   /** A skill: the line the AI wrote on what its agent does, shown under the title. */
   about?: string;
@@ -469,7 +469,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
         downloadImage={(src) => void downloadImage(src)}
         readOnly={readOnly}
       />
-      {(properties || linkable.pages.some((p) => p.id === id && p.agent)) && <RowPages row={id} pages={linkable.pages} onOpenLink={onOpenLink} />}
+      {(properties || linkable.pages.some((p) => p.id === id && p.project)) && <RowPages row={id} pages={linkable.pages} onOpenLink={onOpenLink} />}
       <Backlinks to={{ page: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
     </article>
   );

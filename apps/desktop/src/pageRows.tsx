@@ -1,6 +1,6 @@
-// The page and agent menus (PageMenu.tsx, ProjectMenu.tsx) as the window
+// The page and project menus (PageMenu.tsx, ProjectMenu.tsx) as the window
 // shows them: in the title bar, and on the rows of a list (Library's tree,
-// the agents, a skill on its agent's page, Favorites), where "…" at the row's end or a
+// the projects, a skill on its project's page, Favorites), where "…" at the row's end or a
 // right-click anywhere on it opens one, with "Open in new tab" first, and
 // "Rename" turns the row's title into a field. One list opens
 // one menu at a time. The window says, through `PageRowsContext`, what the
@@ -22,7 +22,7 @@ export interface PageActions {
   remove: (id: string) => void;
 }
 
-/** What the agent menus do, to agent `id` of the workspace. */
+/** What the project menus do, to project `id` of the workspace. */
 export interface ProjectActions {
   rename: (id: string, name: string) => void;
   chat: (id: string) => void;
@@ -33,15 +33,15 @@ export interface ProjectActions {
 export interface PageRows {
   actions: PageActions;
   projectActions: ProjectActions;
-  /** The workspace the window shows, and its pages, agents and folders of pages. */
+  /** The workspace the window shows, and its pages, projects and folders of pages. */
   workspace: WorkspaceInfo;
   pages: PageSummary[];
   projects: ProjectSummary[];
   folders: FolderInfo[];
-  /** A row's page or agent, opened in a new tab (tabs.ts). */
-  openInNewTab: (open: { page: string } | { agent: string }) => void;
-  /** A new page under `page`, a page of `agent`'s: made untitled, and opened to be titled. */
-  newPageIn: (agent: string, page: string) => void;
+  /** A row's page or project, opened in a new tab (tabs.ts). */
+  openInNewTab: (open: { page: string } | { project: string }) => void;
+  /** A new page under `page`, a page of `project`'s: made untitled, and opened to be titled. */
+  newPageIn: (project: string, page: string) => void;
 }
 
 export const PageRowsContext = createContext<PageRows | null>(null);
@@ -110,7 +110,7 @@ export function WorkspacePageMenu({
         remove: () => actions.remove(page.id),
         openInNewTab: inNewTab ? () => shared.openInNewTab({ page: page.id }) : undefined,
         setLocked: lock?.set,
-        newInside: page.agent ? () => shared.newPageIn(page.agent!, page.id) : undefined,
+        newInside: page.project ? () => shared.newPageIn(page.project!, page.id) : undefined,
       }}
       {...rest}
     />
@@ -133,13 +133,13 @@ export function RowPageMenu({ rows, rowKey, page }: { rows: RowMenus; rowKey: st
   );
 }
 
-/** Agent `agent`'s menu, acting through `PageRowsContext`. `rename` is where its name is edited. */
+/** Project `project`'s menu, acting through `PageRowsContext`. `rename` is where its name is edited. */
 export function WorkspaceProjectMenu({
-  agent,
+  project,
   rename,
   inNewTab = false,
   ...rest
-}: { agent: ProjectSummary; rename: () => void; inNewTab?: boolean } & Pick<
+}: { project: ProjectSummary; rename: () => void; inNewTab?: boolean } & Pick<
   ComponentProps<typeof ProjectMenu>,
   "open" | "onOpenChange" | "at" | "triggerClass"
 >) {
@@ -148,25 +148,25 @@ export function WorkspaceProjectMenu({
   const { projectActions: actions } = shared;
   return (
     <ProjectMenu
-      agent={agent}
+      project={project}
       actions={{
         rename,
-        chat: () => actions.chat(agent.id),
-        newSkill: () => actions.newSkill(agent.id),
-        remove: () => actions.remove(agent.id),
-        openInNewTab: inNewTab ? () => shared.openInNewTab({ agent: agent.id }) : undefined,
+        chat: () => actions.chat(project.id),
+        newSkill: () => actions.newSkill(project.id),
+        remove: () => actions.remove(project.id),
+        openInNewTab: inNewTab ? () => shared.openInNewTab({ project: project.id }) : undefined,
       }}
       {...rest}
     />
   );
 }
 
-/** The "…" at the end of an agent's row, with its menu. */
-export function RowProjectMenu({ rows, rowKey, agent }: { rows: RowMenus; rowKey: string; agent: ProjectSummary }) {
+/** The "…" at the end of a project's row, with its menu. */
+export function RowProjectMenu({ rows, rowKey, project }: { rows: RowMenus; rowKey: string; project: ProjectSummary }) {
   const open = rows.menu?.key === rowKey;
   return (
     <WorkspaceProjectMenu
-      agent={agent}
+      project={project}
       rename={() => rows.setRenaming(rowKey)}
       inNewTab
       open={open}
@@ -177,22 +177,22 @@ export function RowProjectMenu({ rows, rowKey, agent }: { rows: RowMenus; rowKey
   );
 }
 
-/** A row's title as a field, while it's renamed: a page's, or with `agent` an agent's name. */
-export function RowTitleInput({ rows, page, agent }: { rows: RowMenus } & (
-  | { page: PageSummary; agent?: undefined }
-  | { agent: ProjectSummary; page?: undefined }
+/** A row's title as a field, while it's renamed: a page's, or with `project` a project's name. */
+export function RowTitleInput({ rows, page, project }: { rows: RowMenus } & (
+  | { page: PageSummary; project?: undefined }
+  | { project: ProjectSummary; page?: undefined }
 )) {
   const shared = useContext(PageRowsContext);
   return (
     <NameInput
-      name={page ? page.title : agent.name}
+      name={page ? page.title : project.name}
       label={page ? "Page title" : "Project name"}
       className="tree-rename"
       onDone={(name) => {
         rows.setRenaming(null);
         if (name === null || !shared) return;
         if (page) shared.actions.rename(page.id, name);
-        else shared.projectActions.rename(agent.id, name);
+        else shared.projectActions.rename(project.id, name);
       }}
     />
   );

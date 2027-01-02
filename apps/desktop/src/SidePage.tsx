@@ -24,8 +24,8 @@ export const typing = () => {
 };
 
 /**
- * Esc closes what's in the side pane (`close`) while `on`: a page, an
- * agent's files, the conversation. Not while typing, nor when a menu or
+ * Esc closes what's in the side pane (`close`) while `on`: a page, a
+ * project's files, the conversation. Not while typing, nor when a menu or
  * the like took the key first (`defaultPrevented`).
  */
 export function useEscCloses(on: boolean, close: () => void) {

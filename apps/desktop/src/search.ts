@@ -33,7 +33,7 @@ interface SearchSection {
 export interface SearchWorkspace {
   path: string;
   pages: PageSummary[];
-  /** Its agents: a skill, or a page under one, shows its agent's name. */
+  /** Its projects: a skill, or a page under one, shows its project's name. */
   projects?: ProjectSummary[];
 }
 

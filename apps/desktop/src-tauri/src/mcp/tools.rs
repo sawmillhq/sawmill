@@ -95,12 +95,12 @@ impl Tools {
     }
 
     fn sign(&self) {
-        let agent = match &self.who {
+        let project = match &self.who {
             For::Agent(id) => self.ws().read_project(id).ok().filter(|a| !a.name.is_empty()),
             _ => None,
         };
-        self.engine.set_person(Some(match agent {
-            Some(agent) => Person::workspace_agent(&agent.name, &agent.id),
+        self.engine.set_person(Some(match project {
+            Some(project) => Person::workspace_agent(&project.name, &project.id),
             None => Person::agent(&self.client),
         }));
     }
@@ -136,19 +136,19 @@ impl Tools {
         self.engine.edit(message, |edit| Ok(change(edit))).map_err(text)?
     }
 
-    /// Refuse page `id` when it's an agent's skill, or under one, and that
-    /// agent isn't the one these tools work for: only its own agent and
-    /// people change a skill (`docs/agents-design.md`, "Skills").
+    /// Refuse page `id` when it's a project's skill, or under one, and that
+    /// project's agent isn't the one these tools work for: only its own
+    /// agent and people change a skill (`docs/agents-design.md`, "Skills").
     fn may_change(&self, ws: &Workspace, id: &str) -> CmdResult<()> {
-        let Some((agent, _)) = ws.skill_of(id).map_err(text)? else {
+        let Some((project, _)) = ws.skill_of(id).map_err(text)? else {
             return Ok(());
         };
-        if self.who == For::Agent(agent.clone()) {
+        if self.who == For::Agent(project.clone()) {
             return Ok(());
         }
-        let name = ws.read_project(&agent).map(|a| a.name).unwrap_or_default();
+        let name = ws.read_project(&project).map(|p| p.name).unwrap_or_default();
         Err(format!(
-            "This page is a skill of the agent “{name}”, or part of one: only that agent changes it, when the user asks it to."
+            "This page is a skill of the project “{name}”, or part of one: only that project's agent changes it, when the user asks it to."
         ))
     }
 
@@ -222,8 +222,8 @@ fn check_parent(ws: &Workspace, parent: &str) -> CmdResult<()> {
 
 fn page_json(page: &PageSummary) -> Value {
     let mut entry = json!({ "id": page.id, "title": page.title, "kind": page.kind });
-    if let Some(agent) = &page.agent {
-        entry["agent"] = agent.as_str().into();
+    if let Some(project) = &page.project {
+        entry["project"] = project.as_str().into();
     }
     if let Some(icon) = &page.icon {
         entry["icon"] = icon.as_str().into();

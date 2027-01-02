@@ -1,7 +1,7 @@
 // The Trash, from the bottom of the sidebar: what was deleted in the
 // workspace, by a person or an agent, the last first. Restore brings an item
 // back where it was (a page with the pages inside it, its database and
-// files; an agent with its skills and own databases; a chat, kept on this
+// files; a project with its skills and own databases; a chat, kept on this
 // device only); "Delete forever" takes it out of the Trash on every device,
 // and "Empty Trash" all of it.
 import { useEffect, useMemo, useState } from "react";
@@ -12,7 +12,7 @@ import { PageIcon } from "./IconPicker.tsx";
 import { matches, trashLine } from "./trash.ts";
 import { Waiting } from "./Waiting.tsx";
 
-const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, agent: Bot, folder: Folder, chat: MessageSquare };
+const KIND_ICONS = { page: FileText, row: FileText, database: Sheet, table: Table2, skill: Zap, project: Bot, folder: Folder, chat: MessageSquare };
 
 export function TrashView({
   workspace,
@@ -22,7 +22,7 @@ export function TrashView({
 }: {
   /** The workspace's folder. */
   workspace: string;
-  /** Something came back: the pages, agents or chats are to be read again. */
+  /** Something came back: the pages, projects or chats are to be read again. */
   onRestored: (item: TrashItem) => void;
   onError: (message: string) => void;
   onClose: () => void;

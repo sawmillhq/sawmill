@@ -24,10 +24,10 @@ use crate::devlog;
 pub const PROTOCOL: &str = "page-asset";
 
 /// Save a file pasted or dropped into page `page` of the workspace `workspace`
-/// (headers) as `name` (header); with an `agent` header instead, into that
-/// agent's `assets/`, and with neither into the workspace's own `assets/`
+/// (headers) as `name` (header); with a `project` header instead, into that
+/// project's `assets/`, and with neither into the workspace's own `assets/`
 /// (their icons). Headers are URI-encoded, and the body is the file's
-/// bytes. Returns the link to it from the page, the agent's folder or the
+/// bytes. Returns the link to it from the page, the project's folder or the
 /// workspace, `assets/<name>`.
 #[tauri::command]
 pub async fn add_page_asset(
@@ -45,18 +45,18 @@ pub async fn add_page_asset(
             .map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned())
             .ok_or_else(|| format!("Missing the {name} header"))
     };
-    let (page, agent) = (header("page").ok(), header("agent").ok());
+    let (page, project) = (header("page").ok(), header("project").ok());
     let (name, bytes) = (header("name")?, bytes.clone());
     state
         .change(
             Path::new(&header("workspace")?),
             "add_page_asset",
             move |engine| {
-                let (link, to) = match (&page, &agent) {
+                let (link, to) = match (&page, &project) {
                     (Some(page), _) => (engine.add_page_asset(page, &name, &bytes), format!("page {page}")),
-                    (None, Some(agent)) => (
-                        engine.add_project_asset(agent, &name, &bytes),
-                        format!("agent {agent}"),
+                    (None, Some(project)) => (
+                        engine.add_project_asset(project, &name, &bytes),
+                        format!("project {project}"),
                     ),
                     (None, None) => (engine.add_workspace_asset(&name, &bytes), "the workspace".into()),
                 };
@@ -182,10 +182,10 @@ fn asset_file(root: &Path, rel: &str) -> Option<PathBuf> {
         [top, ..] if *top == docsync::layout::PAGES_DIR || *top == docsync::layout::WORKSPACE_ASSETS => {
             top.into()
         }
-        [top, agent, assets, _, ..]
+        [top, project, assets, _, ..]
             if *top == docsync::layout::PROJECTS_DIR && *assets == docsync::layout::PAGE_ASSETS =>
         {
-            [top, agent, assets].iter().collect()
+            [top, project, assets].iter().collect()
         }
         // A person's picture, and nothing else of theirs.
         [top, _, picture]
@@ -246,10 +246,10 @@ mod tests {
         assert!(asset_file(dir.path(), "../secret.txt").is_none());
         assert!(asset_file(dir.path(), "/etc/hosts").is_none());
 
-        let agent = dir.path().join("projects/a1");
-        std::fs::create_dir_all(agent.join("assets")).unwrap();
-        std::fs::write(agent.join("assets/icon.png"), b"x").unwrap();
-        std::fs::write(agent.join("project.json"), b"{}").unwrap();
+        let project = dir.path().join("projects/a1");
+        std::fs::create_dir_all(project.join("assets")).unwrap();
+        std::fs::write(project.join("assets/icon.png"), b"x").unwrap();
+        std::fs::write(project.join("project.json"), b"{}").unwrap();
         assert!(asset_file(dir.path(), "projects/a1/assets/icon.png").is_some());
         assert!(asset_file(dir.path(), "projects/a1/project.json").is_none());
 

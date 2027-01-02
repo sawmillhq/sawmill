@@ -157,19 +157,19 @@ pub static MAKING: LazyLock<String> = LazyLock::new(|| {
 /// Who the agent of project `id` is, as the AI gets it: its name and what it does,
 /// its skills and its notes, with the rules every agent answers by, how it
 /// changes itself and how it reports. `None` when the workspace has no such
-/// agent. It changes only when the agent does, so a conversation's prompt
+/// project. It changes only when the project does, so a conversation's prompt
 /// cache holds between questions: what changes more often (its open Inbox
 /// items, the open page) goes with each question.
 pub fn instructions(ws: &Workspace, id: &str) -> Option<String> {
-    let agent = read(ws, id)?;
+    let project = read(ws, id)?;
     let mut text = format!(
         "You are “{}”, the agent of the project with that name in Sawmill, an app where a team keeps \
          its pages and databases. A project is a kind of work with its skills, notes, chats and \
          tasks: that is what the person calls it, and you are the AI that does its work.",
-        name(&agent)
+        name(&project)
     );
-    if !agent.description.is_empty() {
-        text.push_str(&format!(" What you do: {}", agent.description));
+    if !project.description.is_empty() {
+        text.push_str(&format!(" What you do: {}", project.description));
     }
     for skill in [skills::WORKING, skills::SKILLS, skills::INBOX, skills::TASKS] {
         text.push_str(&format!("\n\n{}", skill.instructions()));
@@ -346,8 +346,11 @@ mod tests {
         let email = ws.create_project("email", "Does the email").unwrap();
         let coach = ws.create_project("Script coach", "").unwrap();
         let nameless = ws.create_project("", "").unwrap();
-        let agents = list(&ws);
-        let found: Vec<(&str, &str)> = agents.iter().map(|a| (a.id.as_str(), a.name.as_str())).collect();
+        let projects = list(&ws);
+        let found: Vec<(&str, &str)> = projects
+            .iter()
+            .map(|a| (a.id.as_str(), a.name.as_str()))
+            .collect();
         assert_eq!(
             found,
             [
@@ -356,7 +359,7 @@ mod tests {
                 (nameless.as_str(), "Untitled project"),
             ]
         );
-        assert_eq!(agents[0].description, "Does the email");
+        assert_eq!(projects[0].description, "Does the email");
     }
 
     #[test]
@@ -407,10 +410,10 @@ mod tests {
         let ws = Workspace::new(dir.path());
         let id = ws.create_project("", "Helps write video scripts.").unwrap();
         ws.add_note(&id, "Keep it short.").unwrap();
-        let agent = details(&ws, &id).unwrap();
-        assert_eq!(agent.summary.name, "Untitled project");
-        assert_eq!(agent.summary.description, "Helps write video scripts.");
-        assert_eq!(agent.notes, "- Keep it short.\n");
+        let project = details(&ws, &id).unwrap();
+        assert_eq!(project.summary.name, "Untitled project");
+        assert_eq!(project.summary.description, "Helps write video scripts.");
+        assert_eq!(project.notes, "- Keep it short.\n");
     }
 
     #[test]
@@ -430,10 +433,10 @@ mod tests {
         let id = ws.create_project("Email", "Does the email").unwrap();
         set(&ws, &id, Field::Name, Some(" Inbox ")).unwrap();
         set(&ws, &id, Field::Icon, Some("fluent:mail")).unwrap();
-        let agent = &list(&ws)[0];
-        assert_eq!(agent.name, "Inbox");
-        assert_eq!(agent.icon.as_deref(), Some("fluent:mail"));
-        assert_eq!(agent.description, "Does the email");
+        let project = &list(&ws)[0];
+        assert_eq!(project.name, "Inbox");
+        assert_eq!(project.icon.as_deref(), Some("fluent:mail"));
+        assert_eq!(project.description, "Does the email");
 
         assert!(set(&ws, &id, Field::Name, Some("  ")).is_err());
         assert!(set(&ws, &id, Field::Icon, Some("assets/../x.png")).is_err());

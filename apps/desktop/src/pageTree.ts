@@ -15,13 +15,13 @@ export function childrenOf(pages: PageSummary[]): Children {
   return map;
 }
 
-/** Whether a page is in Library's tree: not a row, a task, or an agent's skill or a page under one. */
-const inLibrary = (page: PageSummary) => page.kind !== "row" && page.kind !== "task" && !page.agent;
+/** Whether a page is in Library's tree: not a row, a task, or a project's skill or a page under one. */
+const inLibrary = (page: PageSummary) => page.kind !== "row" && page.kind !== "task" && !page.project;
 
 /**
  * The page before (-1) or after (1) `selected` in Library's tree, as
- * ⌥⌘↑ and ⌥⌘↓ go: from no page, the last or the first. Rows and an
- * agent's pages aren't in the tree. Null when there are no pages.
+ * ⌥⌘↑ and ⌥⌘↓ go: from no page, the last or the first. Rows and a
+ * project's pages aren't in the tree. Null when there are no pages.
  */
 export function pageBeside(pages: PageSummary[], selected: string | null, by: 1 | -1): string | null {
   const order = displayOrder(pages.filter(inLibrary));
@@ -63,7 +63,7 @@ export function pagesInside(pages: PageSummary[], id: string): string[] {
 
 /**
  * Titles of a page's ancestors, outermost first. A skill, or a page under
- * one, starts with its agent's name, from `agents` when given.
+ * one, starts with its project's name, from `projects` when given.
  */
 export function ancestry(pages: PageSummary[], id: string, projects: ProjectSummary[] = []): string[] {
   const byId = new Map(pages.map((p) => [p.id, p]));
@@ -75,8 +75,8 @@ export function ancestry(pages: PageSummary[], id: string, projects: ProjectSumm
     titles.unshift(page.title || "Untitled");
     current = page.parent;
   }
-  const agent = projects.find((a) => a.id === byId.get(id)?.agent);
-  if (agent) titles.unshift(agent.name);
+  const project = projects.find((a) => a.id === byId.get(id)?.project);
+  if (project) titles.unshift(project.name);
   return titles;
 }
 

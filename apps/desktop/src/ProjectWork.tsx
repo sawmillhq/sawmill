@@ -1,13 +1,13 @@
 // Work's sidebar below the Inbox (product-design.md, "The sidebar";
-// tasks-design.md, "Work is listed by agent"): the chats with Sawyer that
-// aren't done, which are of no agent and so have no row over them, then
-// the workspace's agents, by name, each with its work that isn't done
-// under it, one row for a task or a chat of none, and "New agent" after
-// the last. An agent's row opens its page, where its skills and their
+// tasks-design.md, "Work is listed by project"): the chats with Sawyer that
+// aren't done, which are of no project and so have no row over them, then
+// the workspace's projects, by name, each with its work that isn't done
+// under it, one row for a task or a chat of none, and "New project" after
+// the last. A project's row opens its page, where its skills and their
 // schedules are (ProjectSkills.tsx); its button starts a chat with it, and a
 // clock says when a skill of its starts by itself next. Its work folds
 // away, and then its row has the signs of it. "…" or a right-click opens
-// an agent's menu (pageRows.tsx) or a row of work's, which marks it done
+// a project's menu (pageRows.tsx) or a row of work's, which marks it done
 // or puts it away until a time: then it's under "Snoozed", after the
 // projects, until it's back (snooze.ts). What's done is under "Done"
 // (DoneView.tsx). The logic is in projectWork.ts.
@@ -38,24 +38,24 @@ export interface WorkActions {
 }
 
 interface ProjectWorkProps {
-  /** The workspace the window shows, whose agent icons are files in it. */
+  /** The workspace the window shows, whose project icons are files in it. */
   workspace: WorkspaceInfo;
-  /** Its agents. */
+  /** Its projects. */
   projects: ProjectSummary[];
   /** Its pages: the skills that start by themselves are among them. */
   pages: PageSummary[];
   /** All of its work (allWork.ts): what isn't done is listed here. */
   work: WorkEntry[];
-  /** The agent whose page is open. */
+  /** The project whose page is open. */
   openProject: string | null;
   /** The work in the main pane: a task's id, or a chat's. */
   openWork: string | null;
-  /** Open an agent's page. */
+  /** Open a project's page. */
   onSelect: (id: string) => void;
-  /** Make a new agent. */
+  /** Make a new project. */
   onNew: () => void;
-  /** A new chat with an agent. */
-  onChat: (agent: string) => void;
+  /** A new chat with a project's agent. */
+  onChat: (project: string) => void;
   actions: WorkActions;
 }
 
@@ -138,25 +138,25 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
   // "Snoozed" shows what's away; folded again when the window opens.
   const [showAway, setShowAway] = useState(false);
   const away = new Map(snoozed.away.map(({ entry, until }) => [entry, until]));
-  const byAgent = workByProject(
+  const byProject = workByProject(
     work.filter((entry) => !away.has(entry)),
     projects,
   );
   const named = [...projects].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const now = Date.now();
 
-  /** The rows of work with Sawyer (`agent` null) or under an agent, and whether they show. */
-  const under = (agent: ProjectSummary | null) => {
-    const id = agent?.id ?? "";
-    const entries = byAgent.get(agent?.id ?? null) ?? [];
+  /** The rows of work with Sawyer (`project` null) or under a project, and whether they show. */
+  const under = (project: ProjectSummary | null) => {
+    const id = project?.id ?? "";
+    const entries = byProject.get(project?.id ?? null) ?? [];
     const { listed, more } = listedWork(entries);
     const all = whole.has(id);
     return { id, entries, open: !folded.collapsed.has(id), shown: all ? entries : listed, more, all };
   };
 
   /**
-   * A row of work; `loose`: with Sawyer, so with Sawyer's sign, where an
-   * agent's row has its icon. One that's away says when it's back.
+   * A row of work; `loose`: with Sawyer, so with Sawyer's sign, where a
+   * project's row has its icon. One that's away says when it's back.
    */
   const workRow = (entry: WorkEntry, loose: boolean) => {
     const id = entry.task?.id ?? entry.chat!.id;
@@ -215,7 +215,7 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
     </ul>
   );
 
-  /** The chevron that folds an agent's work away, over its icon, when there is any. */
+  /** The chevron that folds a project's work away, over its icon, when there is any. */
   const fold = (name: string, { id, entries, open }: ReturnType<typeof under>) =>
     entries.length > 0 && (
       <button className="disclosure" aria-expanded={open} aria-label={open ? `Hide ${name}'s work` : `Show ${name}'s work`} onClick={() => folded.toggle(id)}>
@@ -226,39 +226,39 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
   const sawyers = under(null);
   return (
     <section className="projects" aria-label={`Chats with ${ASSISTANT}, and the projects with their work`}>
-      {/* Of no agent: no row over them, and "New chat" above the Inbox starts one. */}
+      {/* Of no project: no row over them, and "New chat" above the Inbox starts one. */}
       {sawyers.entries.length > 0 && workList(`Chats with ${ASSISTANT}`, sawyers, true)}
       <ul className="tree-level">
-        {named.map((agent) => {
-          const its = under(agent);
-          const shown = openProject === agent.id;
-          const rowKey = `project\n${agent.id}`;
+        {named.map((project) => {
+          const its = under(project);
+          const shown = openProject === project.id;
+          const rowKey = `project\n${project.id}`;
           // The skill of its that starts by itself next.
-          const next = allSchedules([agent], pages, now).find((row) => row.next !== null);
+          const next = allSchedules([project], pages, now).find((row) => row.next !== null);
           const starts = next && `“${next.skill.title || "Untitled"}” starts next: ${startsNext(next, workspace.deviceId, now)}`;
           const icon = (
             <span className="tree-icon" aria-hidden>
-              <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace.path} size={16} />
+              <ProjectIcon icon={project.icon} project={project.id} workspace={workspace.path} size={16} />
             </span>
           );
           return (
-            <li key={agent.id}>
+            <li key={project.id}>
               <div className={"tree-row" + (shown ? " selected" : "")} onContextMenu={rows.onContextMenu(rowKey)}>
-                {fold(agent.name, its)}
+                {fold(project.name, its)}
                 {rows.renaming === rowKey ? (
                   <>
                     {icon}
-                    <RowTitleInput rows={rows} agent={agent} />
+                    <RowTitleInput rows={rows} project={project} />
                   </>
                 ) : (
-                  <button className="row-button" title={agent.description || undefined} aria-current={shown ? "page" : undefined} onClick={() => onSelect(agent.id)}>
+                  <button className="row-button" title={project.description || undefined} aria-current={shown ? "page" : undefined} onClick={() => onSelect(project.id)}>
                     {icon}
-                    <span className="tree-title">{agent.name}</span>
+                    <span className="tree-title">{project.name}</span>
                   </button>
                 )}
                 {!its.open && <StateSigns states={its.entries.map(entryState)} />}
-                <RowProjectMenu rows={rows} rowKey={rowKey} agent={agent} />
-                <button className="icon-button row-action" title={`New chat with ${agent.name}`} aria-label={`New chat with ${agent.name}`} onClick={() => onChat(agent.id)}>
+                <RowProjectMenu rows={rows} rowKey={rowKey} project={project} />
+                <button className="icon-button row-action" title={`New chat with ${project.name}`} aria-label={`New chat with ${project.name}`} onClick={() => onChat(project.id)}>
                   <SquarePen size={14} />
                 </button>
                 {starts && (
@@ -267,7 +267,7 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
                   </span>
                 )}
               </div>
-              {its.open && its.entries.length > 0 && workList(`${agent.name}'s work`, its)}
+              {its.open && its.entries.length > 0 && workList(`${project.name}'s work`, its)}
             </li>
           );
         })}

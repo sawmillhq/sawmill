@@ -90,7 +90,7 @@ describe("when a schedule is due", () => {
 });
 
 describe("which schedules start", () => {
-  const mine = (over: Partial<Schedule> = {}): Scheduled => ({ workspace: "/a", agent: "mail", schedule: schedule(over) });
+  const mine = (over: Partial<Schedule> = {}): Scheduled => ({ workspace: "/a", project: "mail", schedule: schedule(over) });
 
   it("starts nothing for a schedule it sees for the first time", () => {
     const first = due([mine()], {}, at(10, 9));
@@ -134,26 +134,26 @@ describe("when a schedule runs next", () => {
 });
 
 describe("every schedule", () => {
-  const skill = (id: string, title: string, agent: string): PageSummary => ({
+  const skill = (id: string, title: string, project: string): PageSummary => ({
     id,
     title,
     parent: null,
     kind: "skill",
-    agent,
+    project,
     database: null,
     position: null,
     icon: null,
   });
-  const agent = (id: string, schedules: Schedule[]): ProjectSummary => ({ id, name: id, description: "", icon: null, schedules });
+  const project = (id: string, schedules: Schedule[]): ProjectSummary => ({ id, name: id, description: "", icon: null, schedules });
 
-  it("lists the next to run first, leaving out skills that aren't their agent's any more", () => {
+  it("lists the next to run first, leaving out skills that aren't their project's any more", () => {
     const projects = [
-      agent("mail", [schedule({ skill: "triage" }), schedule({ skill: "moved" })]),
-      agent("video", [schedule({ skill: "render", times: ["09:00"] })]),
+      project("mail", [schedule({ skill: "triage" }), schedule({ skill: "moved" })]),
+      project("video", [schedule({ skill: "render", times: ["09:00"] })]),
     ];
     const pages = [skill("triage", "Triage", "mail"), skill("moved", "Moved", "video"), skill("render", "Render", "video")];
     const rows = allSchedules(projects, pages, at(10, 8, 30));
-    expect(rows.map((r) => [r.agent.id, r.skill.title, r.next])).toEqual([
+    expect(rows.map((r) => [r.project.id, r.skill.title, r.next])).toEqual([
       ["video", "Render", at(10, 9)],
       ["mail", "Triage", at(10, 16)],
     ]);

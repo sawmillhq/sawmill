@@ -250,7 +250,7 @@ pub async fn search_text(
     .await
 }
 
-/// The texts that link to a page, an agent or a skill, for its bottom.
+/// The texts that link to a page, a project or a skill, for its bottom.
 #[tauri::command]
 pub async fn backlinks(
     state: State<'_, AppState>,
@@ -338,13 +338,13 @@ pub async fn create_page(
 }
 
 /// Where a page is moved to in the sidebar: under `parent` (null: the top
-/// level), or with `agent` to be that agent's skill, or with `library` out
+/// level), or with `project` to be that project's skill, or with `library` out
 /// of Work into Library's tree. At Library's top level, `folder` is the
 /// folder it goes in; without one it stays in its own.
 #[derive(Debug, Deserialize)]
 pub struct MoveTo {
     parent: Option<String>,
-    agent: Option<String>,
+    project: Option<String>,
     #[serde(default)]
     library: bool,
     folder: Option<String>,
@@ -362,8 +362,8 @@ pub async fn move_page(
 ) -> CmdResult<()> {
     state
         .change(&workspace, "move_page", move |engine| {
-            let owner = match (&to.agent, to.library) {
-                (Some(agent), false) => tree::Owner::Agent(agent),
+            let owner = match (&to.project, to.library) {
+                (Some(project), false) => tree::Owner::Project(project),
                 (None, true) => tree::Owner::Library,
                 (None, false) => tree::Owner::Same,
                 (Some(_), true) => return Err("A page goes to a project or to Library, not both.".into()),

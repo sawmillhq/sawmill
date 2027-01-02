@@ -4,9 +4,9 @@ import { hrefTo, linkTarget } from "./links.ts";
 const pages = [
   { id: "p1a2b3", title: "Plans", parent: null, kind: "page" as const, database: null, position: null, icon: null },
   { id: "q9z8y7", title: "Launch", parent: null, kind: "page" as const, database: null, position: null, icon: null },
-  // An agent's skill and a page under it: pages too.
-  { id: "triage", title: "Triage", parent: null, kind: "skill" as const, agent: "mail", database: null, position: null, icon: null },
-  { id: "tone", title: "Tone", parent: "triage", kind: "page" as const, agent: "mail", database: null, position: null, icon: null },
+  // A project's skill and a page under it: pages too.
+  { id: "triage", title: "Triage", parent: null, kind: "skill" as const, project: "mail", database: null, position: null, icon: null },
+  { id: "tone", title: "Tone", parent: "triage", kind: "page" as const, project: "mail", database: null, position: null, icon: null },
 ];
 
 test("web and mail addresses open outside the app", () => {
@@ -39,7 +39,7 @@ const projects = [
   { id: "mail", name: "Mail", description: "", icon: null, schedules: [] },
 ];
 const page = { page: "q9z8y7" };
-const notes = { agent: "mail" };
+const notes = { project: "mail" };
 const skill = { page: "triage" };
 const under = { page: "tone" };
 
@@ -56,7 +56,7 @@ test.each([
   [under, skill, "../tone/page.md"],
 ])("%j is linked to from %j by its way there, which opens it", (to, from, href) => {
   expect(hrefTo(to, from)).toBe(href);
-  const target = "page" in to ? { kind: "page", id: to.page } : { kind: "project", project: to.agent };
+  const target = "page" in to ? { kind: "page", id: to.page } : { kind: "project", ...to };
   expect(linkTarget(href, pages, projects)).toEqual(target);
 });
 

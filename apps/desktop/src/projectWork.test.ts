@@ -9,13 +9,13 @@ import { ProjectWork } from "./ProjectWork.tsx";
 import { entryProject, entryState, listedWork, workByProject } from "./projectWork.ts";
 import { type WorkEntry, allWork, workTitle } from "./allWork.ts";
 import type { ProjectSummary, ChatSummary, TaskSummary, WorkspaceInfo } from "./api.ts";
-import { type Answering, NEW_AGENT, asked } from "./chat.ts";
+import { type Answering, NEW_PROJECT, asked } from "./chat.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const workspace = { path: "/workspaces/team", name: "Team", deviceId: "mac" } as WorkspaceInfo;
-const agent = (id: string, name: string): ProjectSummary => ({ id, name, description: "", icon: null, schedules: [] });
-const projects = [agent("video", "Video"), agent("mail", "Mail")];
+const project = (id: string, name: string): ProjectSummary => ({ id, name, description: "", icon: null, schedules: [] });
+const projects = [project("video", "Video"), project("mail", "Mail")];
 const chat = (id: string, title: string, at: number, who: string | null, more: Partial<ChatSummary> = {}): ChatSummary => ({
   id,
   title,
@@ -46,7 +46,7 @@ test("work that isn't done is listed under who it's with: a chat's agent, and a 
     chat("5", "Send the launch mail", 500, "mail", { task: "launch" }),
     chat("3", "Plan the launch", 300, "mail", { task: "launch" }),
     chat("2", "Title ideas", 200, null),
-    chat("1", "Make a coach", 100, NEW_AGENT),
+    chat("1", "Make a coach", 100, NEW_PROJECT),
     chat("0", "Old question", 50, "gone"),
     chat("d", "Sorted", 40, "mail", { done: 60 }),
   ];
@@ -105,7 +105,7 @@ const titles = () => rows().map((row) => row.textContent);
 const press = (target: Element | null | undefined) => act(() => (target as HTMLElement).click());
 const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent === label);
 
-test("the sidebar lists the chats with Sawyer, then each agent with its work under it, which opens, folds away, and is marked done from its menu", async () => {
+test("the sidebar lists the chats with Sawyer, then each project with its work under it, which opens, folds away, and is marked done from its menu", async () => {
   const tasks = [task("ep", "Ep. 42", "video")];
   const chats = [
     chat("9", "Cut the teaser", 900, "video", { task: "ep" }),
@@ -118,7 +118,7 @@ test("the sidebar lists the chats with Sawyer, then each agent with its work und
   const show = (openWork: string | null = null) =>
     act(() => root.render(createElement(ProjectWork, { workspace, projects, pages: [], work, openProject: null, openWork, onSelect, onNew, onChat, actions })));
   show();
-  // The chats with Sawyer first, with no row over them, then the agents by name; Mail's shows what's at work and its newest six.
+  // The chats with Sawyer first, with no row over them, then the projects by name; Mail's shows what's at work and its newest six.
   expect([...document.querySelectorAll(".projects ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work", "Video's work"]);
   expect([...document.querySelectorAll(".projects .tree-row:not(.work-row) .tree-title")].map((t) => t.textContent)).toEqual(["Mail", "Video"]);
   expect(document.querySelectorAll(".work-row .who-sawyer")).toHaveLength(1);
@@ -145,7 +145,7 @@ test("the sidebar lists the chats with Sawyer, then each agent with its work und
   await press(menuItem("Open in new tab"));
   expect(actions.openInNewTab).toHaveBeenCalledWith(expect.objectContaining({ key: "2" }));
 
-  // An agent's row opens its page, and has a button for a new chat with it.
+  // A project's row opens its page, and has a button for a new chat with it.
   await press([...document.querySelectorAll(".tree-title")].find((t) => t.textContent === "Mail"));
   expect(onSelect).toHaveBeenCalledWith("mail");
   await press(document.querySelector("button[aria-label='New chat with Video']"));

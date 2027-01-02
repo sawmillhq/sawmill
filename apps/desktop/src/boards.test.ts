@@ -51,7 +51,7 @@ test("a board groups by the view's column, else the first select or checkbox col
     name: "Tasks",
     path: "",
     related: {},
-    agent: null,
+    project: null,
     rows: [],
     columns: [col("name"), col("done", { type: "checkbox" }), status],
   };

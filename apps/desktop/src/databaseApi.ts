@@ -45,7 +45,7 @@ export interface Column {
   colors: Record<string, string>;
   /** The database whose rows a relation column's cells are. */
   database: string | null;
-  /** A select column's choices that finish a row, in an agent's own table: such rows are cleared after its Keep time. */
+  /** A select column's choices that finish a row, in a project's own table: such rows are cleared after its Keep time. */
   finished: string[];
   /**
    * A relation column of another database (or this one) that links here,
@@ -83,8 +83,8 @@ export interface Database {
   rows: Row[];
   /** The databases its relation columns link to, by id. */
   related: Record<string, Related>;
-  /** The agent whose own table this is: only then do its select columns have finished choices. */
-  agent: string | null;
+  /** The project whose own table this is: only then do its select columns have finished choices. */
+  project: string | null;
   /** The database's folder on disk. */
   path: string;
 }
@@ -96,7 +96,7 @@ export interface ColumnChange {
   options?: string[];
   /** The database a relation column links to. */
   database?: string;
-  /** A select column's finished choices; [] for none. Only in an agent's own table. */
+  /** A select column's finished choices; [] for none. Only in a project's own table. */
   finished?: string[];
 }
 

@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn the_keep_time_reads_back_and_is_90_days_without_one() {
-        let (dir, ws, _agent) = workspace();
+        let (dir, ws, _project) = workspace();
         assert_eq!(ws.keep(), Keep::Days(90));
         ws.set_keep(Keep::Days(7)).unwrap();
         let settings = || ws.read_json(&dir.path().join(WORKSPACE_FILE)).unwrap();
@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn a_choice_renamed_stays_finished() {
-        let (_dir, ws, _agent) = workspace();
+        let (_dir, ws, _project) = workspace();
         let (db, status) = drafts(&ws, &["sent"]);
         let finished = || {
             ws.read_schema(&db)

@@ -1,5 +1,5 @@
 // Dragging a row of a tree in the sidebar to move it: Library's page tree
-// and the agents' skills in Work. A press becomes a drag once the pointer
+// and the projects' skills in Work. A press becomes a drag once the pointer
 // moves a little; the tree scrolls near its top and bottom, Esc puts the
 // row back, and a line or a lit-up row shows where it would land. A folded
 // row held over for a moment opens, so the drag can go on inside it. What a

@@ -30,7 +30,7 @@ test("an item says where it was, when it went and who deleted it", () => {
   expect(whereItWas(item({ kind: "row", parent: "db", parentTitle: "Contacts" }))).toBe("In Contacts");
   expect(whereItWas(item({ kind: "skill", parent: "x", parentTitle: "Helper" }))).toBe("Skill of Helper");
   expect(whereItWas(item({ kind: "table" }))).toBe("Database");
-  expect(whereItWas(item({ kind: "agent" }))).toBe("Project");
+  expect(whereItWas(item({ kind: "project" }))).toBe("Project");
   expect(whereItWas(item({ parent: "p", parentTitle: "" }))).toBe("In Untitled");
 
   const now = new Date(2026, 11, 3, 12).getTime();

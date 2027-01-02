@@ -11,13 +11,13 @@ export function matches(item: TrashItem, query: string): boolean {
   return [item.title || "Untitled", item.parentTitle ?? ""].some((text) => text.toLowerCase().includes(q));
 }
 
-/** Where it was: "In Plans", "In Contacts" (a row), "Skill of Helper", "Database", "Agent", "Folder", "Chat with Sawyer"; null for a page at the top level. */
+/** Where it was: "In Plans", "In Contacts" (a row), "Skill of Helper", "Database", "Project", "Folder", "Chat with Sawyer"; null for a page at the top level. */
 export function whereItWas(item: TrashItem): string | null {
   const parent = item.parentTitle === null ? null : item.parentTitle || "Untitled";
   if (item.kind === "chat") return parent === null ? "Chat" : `Chat with ${parent}`;
   if (item.kind === "skill") return parent === null ? "Skill" : `Skill of ${parent}`;
   if (item.kind === "table") return "Database";
-  if (item.kind === "agent") return "Project";
+  if (item.kind === "project") return "Project";
   if (item.kind === "folder") return "Folder";
   return parent === null ? null : `In ${parent}`;
 }

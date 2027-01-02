@@ -20,14 +20,14 @@ pub struct TrashItem {
     /// What names it, to restore or forget it.
     pub key: String,
     /// "page", "database" (a page that showed one), "row", "table" (a
-    /// database deleted on its own), "skill", "agent", "folder" or "chat".
+    /// database deleted on its own), "skill", "project", "folder" or "chat".
     pub kind: &'static str,
     pub id: String,
     pub title: String,
     /// An emoji or `fluent:<name>`.
     pub icon: Option<String>,
     /// What it was in, when that's still there: a page's parent page, a
-    /// row's database, a skill's agent, a chat's agent.
+    /// row's database, a skill's project, a chat's agent.
     pub parent: Option<String>,
     /// That place's name.
     pub parent_title: Option<String>,
@@ -60,7 +60,7 @@ fn kind(kind: DeletedKind) -> &'static str {
         DeletedKind::Row => "row",
         DeletedKind::Database => "table",
         DeletedKind::Skill => "skill",
-        DeletedKind::Project => "agent",
+        DeletedKind::Project => "project",
         DeletedKind::Folder => "folder",
     }
 }
@@ -73,7 +73,7 @@ pub fn item(ws: &Workspace, deleted: Deleted) -> TrashItem {
             .ok()
             .map(|meta| docsync::workspace::page_name(&meta).to_string()),
         DeletedKind::Row => ws.read_schema(parent).ok().map(|schema| schema.name),
-        DeletedKind::Skill => ws.read_project(parent).ok().map(|agent| agent.name),
+        DeletedKind::Skill => ws.read_project(parent).ok().map(|project| project.name),
         DeletedKind::Database | DeletedKind::Project | DeletedKind::Folder => None,
     });
     TrashItem {

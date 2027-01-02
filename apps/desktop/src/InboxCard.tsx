@@ -56,7 +56,7 @@ export function Card({
       <div className="inbox-card-top">
         <button className="inbox-row" title="Open it, with all of its context (O)" onClick={onOpen}>
           <span className="inbox-row-icon" aria-hidden>
-            <ProjectIcon icon={agent?.icon ?? null} agent={item.agent} workspace={workspace} size={20} />
+            <ProjectIcon icon={agent?.icon ?? null} project={item.agent} workspace={workspace} size={20} />
           </span>
           <span className="inbox-row-text">
             <span className="inbox-row-top">

@@ -1,7 +1,7 @@
 // Moving pages, kept apart from React so it can be tested: what a drop in
 // Library's tree does to a page's parent and position, what a skill
-// dragged on its agent's page does to the order of its skills, and what
-// the page menu's "Move to an agent…", "Move to Library…" and "Move to
+// dragged on its project's page does to the order of its skills, and what
+// the page menu's "Move to a project…", "Move to Library…" and "Move to
 // folder…" do.
 import type { ProjectSummary, FolderInfo, PageSummary } from "./api.ts";
 import { childrenOf, pagesInside } from "./pageTree.ts";
@@ -18,7 +18,7 @@ export type PageDrop = { inside: string } | { parent: string | null; index: numb
 
 /**
  * What a drop changes: the page's parent, and positions by page id (null
- * removes one). With `agent` it becomes that agent's skill; with `library`
+ * removes one). With `project` it becomes that project's skill; with `library`
  * it leaves Work for Library's tree and is no skill any more. At Library's
  * top level, `folder` is the folder it goes in (without one, it stays in
  * its own).
@@ -26,7 +26,7 @@ export type PageDrop = { inside: string } | { parent: string | null; index: numb
 export interface PageMove {
   parent: string | null;
   positions: Record<string, number | null>;
-  agent?: string;
+  project?: string;
   library?: true;
   folder?: string;
 }
@@ -63,31 +63,31 @@ export function planMove(pages: PageSummary[], id: string, drop: PageDrop): Page
   return folder === undefined ? { parent: drop.parent, positions } : { parent: null, folder, positions };
 }
 
-/** An agent's skills, in their order. */
-export function skillsOf(pages: PageSummary[], agent: string): PageSummary[] {
-  return pages.filter((p) => p.kind === "skill" && p.agent === agent);
+/** A project's skills, in their order. */
+export function skillsOf(pages: PageSummary[], project: string): PageSummary[] {
+  return pages.filter((p) => p.kind === "skill" && p.project === project);
 }
 
 /**
- * What putting skill `id` before the one at `index` of its agent's other
+ * What putting skill `id` before the one at `index` of its project's other
  * skills changes, or null when that's where it is. `pages` are one
  * workspace's, in the order they're listed.
  */
 export function planSkillOrder(pages: PageSummary[], id: string, index: number): PageMove | null {
   const page = pages.find((p) => p.id === id);
-  if (page?.kind !== "skill" || !page.agent) return null;
-  const skills = skillsOf(pages, page.agent);
+  if (page?.kind !== "skill" || !page.project) return null;
+  const skills = skillsOf(pages, page.project);
   if (skills.findIndex((p) => p.id === id) === index) return null;
   const others = skills.filter((p) => p.id !== id);
-  return { parent: null, agent: page.agent, positions: dropPositions(others, index, page, key) };
+  return { parent: null, project: page.project, positions: dropPositions(others, index, page, key) };
 }
 
 /**
- * A place the page menu's "Move to an agent…", "Move to Library…" and
+ * A place the page menu's "Move to a project…", "Move to Library…" and
  * "Move to folder…" offer (PageMenu.tsx), with how deep it is in its tree:
- * Library's top level (before its folders are listed), a folder's top, an
- * agent (the page becomes its skill), or a page to go under, Library's or
- * an agent's.
+ * Library's top level (before its folders are listed), a folder's top, a
+ * project (the page becomes its skill), or a page to go under, Library's or
+ * a project's.
  */
 export type MovePlace =
   | { kind: "top"; depth: 0 }
@@ -117,11 +117,11 @@ function treePlaces(pages: PageSummary[], parent: string | null, depth: number):
 }
 
 /**
- * Where a page of an agent's can go in Library: its top level, then its
+ * Where a page of a project's can go in Library: its top level, then its
  * pages; with folders, each folder, then the pages in it.
  */
 export function libraryPlaces(pages: PageSummary[], folders: FolderInfo[] = []): MovePlace[] {
-  const library = pages.filter((p) => !p.agent);
+  const library = pages.filter((p) => !p.project);
   if (!folders.length) return [{ kind: "top", depth: 0 }, ...treePlaces(library, null, 1)];
   return folders.flatMap((folder): MovePlace[] => [
     { kind: "folder", folder, depth: 0 },
@@ -141,14 +141,14 @@ export function folderPlaces(page: PageSummary, folders: FolderInfo[]): MovePlac
 }
 
 /**
- * Where a page can go in Work: each agent (`agents` in the sidebar's
- * order), then its skills and the pages under them. For a page that is an
- * agent's already (`moving`): without where it is, itself and what's
+ * Where a page can go in Work: each project (`projects` in the sidebar's
+ * order), then its skills and the pages under them. For a page that is a
+ * project's already (`moving`): without where it is, itself and what's
  * inside it.
  */
 export function projectPlaces(pages: PageSummary[], projects: ProjectSummary[], moving?: PageSummary): MovePlace[] {
   const places = projects.flatMap((project): MovePlace[] => {
-    const own = pages.filter((p) => p.agent === project.id);
+    const own = pages.filter((p) => p.project === project.id);
     return [
       { kind: "project", project, depth: 0 },
       ...skillsOf(own, project.id).flatMap((skill): MovePlace[] => [
@@ -160,21 +160,21 @@ export function projectPlaces(pages: PageSummary[], projects: ProjectSummary[], 
   if (!moving) return places;
   return places.filter((place) =>
     place.kind === "project"
-      ? !(moving.kind === "skill" && moving.agent === place.project.id)
+      ? !(moving.kind === "skill" && moving.project === place.project.id)
       : place.kind === "page" && place.page.id !== moving.parent && canMoveInto(pages, moving.id, place.page.id),
   );
 }
 
 /**
  * What moving page `id` to `place` changes, the pages under it going
- * along: last among the pages nobody arranged there. Onto an agent it
- * becomes its skill; under a page of an agent's, a page of that agent's;
+ * along: last among the pages nobody arranged there. Onto a project it
+ * becomes its skill; under a page of a project's, a page of that project's;
  * into Library, a page of Library's, no longer a skill.
  */
 export function moveTo(id: string, place: MovePlace): PageMove {
   const positions = { [id]: null };
-  if (place.kind === "project") return { parent: null, agent: place.project.id, positions };
+  if (place.kind === "project") return { parent: null, project: place.project.id, positions };
   if (place.kind === "top") return { parent: null, library: true, positions };
   if (place.kind === "folder") return { parent: null, library: true, folder: place.folder.id, positions };
-  return place.page.agent ? { parent: place.page.id, positions } : { parent: place.page.id, library: true, positions };
+  return place.page.project ? { parent: place.page.id, positions } : { parent: place.page.id, library: true, positions };
 }

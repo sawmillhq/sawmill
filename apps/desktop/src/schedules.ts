@@ -100,21 +100,21 @@ export function nextLabel(at: number, now: number): string {
   return `${day} at ${timesLabel([`${pad(then.getHours())}:${pad(then.getMinutes())}`])}`;
 }
 
-/** A schedule among every one: its skill and agent, and when it runs next. */
+/** A schedule among every one: its skill and project, and when it runs next. */
 export interface ScheduleRow {
-  agent: ProjectSummary;
+  project: ProjectSummary;
   skill: PageSummary;
   schedule: Schedule;
   next: number | null;
 }
 
-/** Every schedule of a workspace's `agents` whose skill is still its agent's, the next to run first. */
+/** Every schedule of a workspace's `projects` whose skill is still its project's, the next to run first. */
 export function allSchedules(projects: ProjectSummary[], pages: PageSummary[], now: number): ScheduleRow[] {
   const rows: ScheduleRow[] = [];
-  for (const agent of projects) {
-    for (const schedule of agent.schedules) {
-      const skill = pages.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
-      if (skill) rows.push({ agent, skill, schedule, next: nextDue(schedule, now) });
+  for (const project of projects) {
+    for (const schedule of project.schedules) {
+      const skill = pages.find((p) => p.id === schedule.skill && p.kind === "skill" && p.project === project.id);
+      if (skill) rows.push({ project, skill, schedule, next: nextDue(schedule, now) });
     }
   }
   return rows.sort((a, b) => (a.next ?? Infinity) - (b.next ?? Infinity) || a.skill.title.localeCompare(b.skill.title));
@@ -142,11 +142,11 @@ export interface Seen {
 /** A skill whose schedule this device runs, where it is. */
 export interface Scheduled {
   workspace: string;
-  agent: string;
+  project: string;
   schedule: Schedule;
 }
 
-const key = (s: Scheduled) => `${s.workspace}\n${s.agent}\n${s.schedule.skill}`;
+const key = (s: Scheduled) => `${s.workspace}\n${s.project}\n${s.schedule.skill}`;
 const when = (s: Schedule) => JSON.stringify([s.days, s.times, s.device]);
 
 /**
@@ -231,20 +231,20 @@ export function useSchedules(
       const { workspaces, projects, pages } = now.current;
       const mine: (Scheduled & { title: string })[] = [];
       for (const workspace of workspaces) {
-        for (const agent of projects[workspace.path] ?? []) {
-          for (const schedule of agent.schedules) {
-            const skill = pages[workspace.path]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.agent === agent.id);
+        for (const project of projects[workspace.path] ?? []) {
+          for (const schedule of project.schedules) {
+            const skill = pages[workspace.path]?.find((p) => p.id === schedule.skill && p.kind === "skill" && p.project === project.id);
             if (!skill || schedule.device !== workspace.deviceId) continue;
-            const found = { workspace: workspace.path, agent: agent.id, schedule, title: skill.title };
+            const found = { workspace: workspace.path, project: project.id, schedule, title: skill.title };
             mine.push(found);
             if (schedule.deviceName !== workspace.device && !renamed.has(key(found))) {
               renamed.add(key(found));
-              void workspaceApi(workspace.path).projects.takeSchedule(agent.id, schedule.skill).catch(() => {});
+              void workspaceApi(workspace.path).projects.takeSchedule(project.id, schedule.skill).catch(() => {});
             }
           }
         }
       }
-      // What's seen of a workspace that's closed, or whose agents and pages aren't read yet, stays.
+      // What's seen of a workspace that's closed, or whose projects and pages aren't read yet, stays.
       const read = new Set(workspaces.filter((s) => projects[s.path] && pages[s.path]).map((s) => s.path));
       const before = readSeen();
       const { start, seen } = due(mine, before, Date.now());
@@ -257,11 +257,11 @@ export function useSchedules(
         chats.set(key(s), chat);
         const api = workspaceApi(s.workspace);
         const question = scheduledQuestion(s.title, s.schedule.prompt);
-        log("info", "agents", `Starting skill ${s.schedule.skill} of agent ${s.agent} on its schedule`);
+        log("info", "agents", `Starting skill ${s.schedule.skill} of project ${s.project} on its schedule`);
         // As a task of its own, which its conversation works on.
-        void api.tasks.start(s.agent, s.schedule.skill, taskTitle(s.title), true).then(
+        void api.tasks.start(s.project, s.schedule.skill, taskTitle(s.title), true).then(
           (task) => {
-            const where = { workspace: s.workspace, chat, agent: s.agent, task };
+            const where = { workspace: s.workspace, chat, agent: s.project, task };
             void answers.ask(
               (chat, agent, question, page, onProgress) => api.chat.ask(chat, agent, question, page, onProgress, null, null, null, task),
               where,

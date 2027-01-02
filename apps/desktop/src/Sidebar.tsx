@@ -32,7 +32,7 @@ interface SidebarProps {
   inboxCounts: Record<string, number>;
   /** Show another workspace in the window. */
   onSwitch: (path: string) => void;
-  /** The workspace's pages, its agents' skills among them. */
+  /** The workspace's pages, its projects' skills among them. */
   pages: PageSummary[];
   /** Its folders of pages, in order. */
   folders: FolderInfo[];
@@ -44,21 +44,21 @@ interface SidebarProps {
   selected: string | null;
   /** This person's favorite pages, of both modes (favoritesOf). */
   favorites: Favorite[];
-  /** The workspace's agents. */
+  /** The workspace's projects. */
   projects: ProjectSummary[];
-  /** The agent whose page is open. */
+  /** The project whose page is open. */
   openProject: string | null;
   onSelectProject: (id: string) => void;
   /** Start a favorite skill: a new chat with its agent, filling the window. */
-  onRunSkill: (agent: string, skill: PageSummary) => void;
-  /** Make a new agent. */
+  onRunSkill: (project: string, skill: PageSummary) => void;
+  /** Make a new project. */
   onNewProject: () => void;
   /** How many items the Inbox holds. */
   inboxCount: number;
   /** The Inbox is what's open. */
   inboxOpen: boolean;
   onOpenInbox: () => void;
-  /** The workspace's tasks and its chats of none (allWork.ts): what isn't done is listed under its agent. */
+  /** The workspace's tasks and its chats of none (allWork.ts): what isn't done is listed under its project. */
   work: WorkEntry[];
   /** Which of them is in the main pane: a task's id, or a chat's. */
   openWork: string | null;
@@ -143,7 +143,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 /**
  * Search and the switch between the two modes
  * (product-design.md, "Two modes"); then Work's list (a new chat, the Inbox,
- * the favorite skills, the agents with their work under them, and "Done") or Library's (the favorites and the
+ * the favorite skills, the projects with their work under them, and "Done") or Library's (the favorites and the
  * workspace's folders with their page trees); at the bottom the Trash, then
  * one row: the workspace the window shows with the switch to another
  * (WorkspaceSwitch.tsx), its sync as an icon, and the app's buttons. Both lists stay in the page, so each keeps what is folded and
@@ -152,8 +152,8 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
 export function Sidebar(props: SidebarProps) {
   const { workspaces, current, pages, selected, mode } = props;
   const path = current.path;
-  // Library's trees leave out the agents' skills, which are on their agent's page, and the tasks, under their agent in Work.
-  const library = useMemo(() => pages.filter((p) => !p.agent && p.kind !== "task"), [pages]);
+  // Library's trees leave out the projects' skills, which are on their project's page, and the tasks, under their project in Work.
+  const library = useMemo(() => pages.filter((p) => !p.project && p.kind !== "task"), [pages]);
   // A new folder's name is being typed.
   const [naming, setNaming] = useState(false);
   const newFolder = (name: string | null) => {
@@ -240,7 +240,7 @@ export function Sidebar(props: SidebarProps) {
                   openWork={props.openWork}
                   onSelect={props.onSelectProject}
                   onNew={props.onNewProject}
-                  onChat={(agent) => props.onNewChat({ agent })}
+                  onChat={(project) => props.onNewChat({ agent: project })}
                   actions={props.workActions}
                 />
               </nav>

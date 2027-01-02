@@ -1,5 +1,5 @@
-// "Linked from …" at the bottom of a page (a skill too) or an agent's page:
-// the pages, agents' skills and notes that link to it, each with the
+// "Linked from …" at the bottom of a page (a skill too) or a project's page:
+// the pages, projects' skills and notes that link to it, each with the
 // sentence around its link. Clicking one goes there.
 import { type ReactNode, useEffect, useState } from "react";
 import { type Backlink, errorText } from "./api.ts";
@@ -51,12 +51,12 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
       const page = linkable.pages.find((p) => p.id === from.page);
       if (!page) return [];
       const kind = page.kind === "skill" ? "skill" : "page";
-      const detail = linkable.projects.find((a) => a.id === page.agent)?.name;
+      const detail = linkable.projects.find((a) => a.id === page.project)?.name;
       return [{ ...link, kind, title: page.title || "Untitled", untitled: !page.title, detail, icon: <PageSummaryIcon page={page} size={15} /> }];
     }
-    const project = linkable.projects.find((p) => p.id === from.agent);
+    const project = linkable.projects.find((p) => p.id === from.project);
     if (!project) return [];
-    const icon = <ProjectIcon icon={project.icon} agent={project.id} workspace={api.workspace} size={15} />;
+    const icon = <ProjectIcon icon={project.icon} project={project.id} workspace={api.workspace} size={15} />;
     return [{ ...link, kind: "project", title: project.name || "Untitled project", untitled: !project.name, detail: "Notes", icon }];
   });
   if (shown.length === 0) return null;

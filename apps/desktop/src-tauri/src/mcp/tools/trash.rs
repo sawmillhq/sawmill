@@ -1,10 +1,11 @@
 //! The Trash, for agents: moving a page there, seeing what's in it, and
-//! bringing something back (`docsync::trash`). An agent's own skills are
+//! bringing something back (`docsync::trash`). A project's skills are
 //! pages and go there with `delete_page` too. Each is one commit in the
 //! agent's name, as every change is.
 //!
-//! An agent restores pages, databases and rows, and its own skills; another
-//! agent's skills, or another agent, are left to that agent or the person.
+//! An agent restores pages, databases and rows, and its own project's
+//! skills; another project's skills, or another project, are left to its
+//! agent or the person.
 //! A server for nobody in particular (the chat) restores anything.
 
 use docsync::trash::DeletedKind;
@@ -32,7 +33,7 @@ pub(super) fn definitions() -> Vec<Value> {
         json!({
             "name": "list_trash",
             "description": "What's in the Trash, the last deleted first: pages (with the pages \
-                            and databases deleted with them), databases, rows, skills and agents. \
+                            and databases deleted with them), databases, rows, skills and projects. \
                             Each has a key to restore it with, its kind, title, what it was in \
                             (parent and parent_title, when that's still there), when it was \
                             deleted (time, in seconds since 1970) and by whom.",
@@ -113,13 +114,15 @@ impl Tools {
             .into_iter()
             .find(|item| item.key == key)
             .ok_or("There's nothing in the Trash by that key: see list_trash.")?;
-        let own = |agent: &str| self.who == For::Anyone || self.who == For::Agent(agent.to_string());
+        let own = |project: &str| self.who == For::Anyone || self.who == For::Agent(project.to_string());
         match deleted.kind {
             DeletedKind::Skill if !own(deleted.parent.as_deref().unwrap_or_default()) => {
-                return Err("That's another agent's skill: only it, or the user, can restore it.".into());
+                return Err(
+                    "That's another project's skill: only its agent, or the user, can restore it.".into(),
+                );
             }
             DeletedKind::Project if !own(&deleted.id) => {
-                return Err("Only the user can restore another agent.".into());
+                return Err("Only the user can restore another project.".into());
             }
             _ => {}
         }

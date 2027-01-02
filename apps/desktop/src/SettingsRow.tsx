@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * A setting: its name and what it does on the left, the control on the
- * right (or below, with `wide`). In Settings, and on an agent's page.
+ * right (or below, with `wide`). In Settings, and on a project's page.
  */
 export function Row({
   label,
