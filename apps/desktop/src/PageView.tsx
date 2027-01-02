@@ -60,6 +60,8 @@ interface PageViewProps {
   about?: string;
   /** What a skill shows under that: its schedule. */
   top?: ReactNode;
+  /** A task's page: its name is in the task's header (TaskHead.tsx), so the page shows its text only. */
+  bare?: boolean;
   onError: (message: string) => void;
   /** Open another page: a database's row, from a database page. */
   onOpenPage: (id: string) => void;
@@ -121,7 +123,7 @@ export function PageView(props: PageViewProps) {
   return <LoadedPage {...props} initial={page} />;
 }
 
-function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, top, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
+function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, onTitleChange, display, onDisplay, onDeleted, onLeftChanged, about, top, bare, onError, reader, linkable, ref }: PageViewProps & { initial: Page }) {
   const [title, setTitle] = useState(initial.title);
   const shown = display ?? initial.display;
   // Shown, not edited: its title, icon and text, once it's locked from its menu.
@@ -265,7 +267,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
 
   // A new page starts with its title focused.
   useEffect(() => {
-    if (!initial.title && !initial.body) titleInput.current?.focus();
+    if (!initial.title && !initial.body && !bare) titleInput.current?.focus();
   }, [initial]);
 
   const keep = async (index: number, version: number) => {
@@ -391,7 +393,7 @@ function LoadedPage({ id, initial, diskVersion, reveal, onOpenLink, onRenamed, o
   return (
     <article
       ref={article}
-      className="page"
+      className={"page" + (bare ? " page-bare" : "")}
       data-width={shown.width ?? undefined}
       data-text-size={shown.textSize ?? undefined}
     >

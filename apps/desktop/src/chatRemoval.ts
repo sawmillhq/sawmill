@@ -1,4 +1,4 @@
-// Deleting a conversation: from its row in Work's sidebar (ProjectWork.tsx), from "Done" (DoneView.tsx) or from its task's top (TaskTop.tsx).
+// Deleting a conversation: from its row in Work's sidebar (ProjectWork.tsx), from "Done" (DoneView.tsx) or from its task's header (TaskHead.tsx).
 import type { ActivityRow } from "./activity.ts";
 import { failed, workspaceApi } from "./api.ts";
 

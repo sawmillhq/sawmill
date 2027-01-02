@@ -309,10 +309,11 @@ checklist is the to-do items in the task's page since #551.
       log in its task, a change to its skill in the workspace
       ([tasks-design.md](tasks-design.md#the-page),
       [decisions.md](decisions.md#2027-01-02-a-tasks-checklist-is-in-its-page)).
-- [ ] **Every chat is a task.** (#557) First the layout: a task's
-      header, its chats as tabs, its page beside them and open by
-      itself, and its Inbox items as one link. Then a plain chat is a
-      task with one chat, whose page is saved on the first write
+- [ ] **Every chat is a task.** (#557) Built: the layout, with a
+      task's header over its chats as tabs and its page beside them,
+      open by itself, and its Inbox items as one link. Left: a plain
+      chat is a task with one chat, whose page is saved on the first
+      write
       ([tasks-design.md](tasks-design.md#every-chat-is-a-task),
       [decisions.md](decisions.md#2027-01-02-every-chat-is-a-task-and-a-task-shows-its-chats-and-its-page)).
 - [ ] **Skip and Snooze on every Inbox item.** (#559, #560) Before
