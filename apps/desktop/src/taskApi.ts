@@ -19,6 +19,12 @@ export type ChecklistEdit =
   | { kind: "move"; item: string; to: number }
   | { kind: "tick" | "untick" | "remove"; item: string };
 
+/** How many to-do items a page has, and how many of them are ticked. */
+export interface TodoCount {
+  ticked: number;
+  total: number;
+}
+
 /** A task, as the window lists it. Its id is its page's. */
 export interface TaskSummary {
   id: string;
@@ -31,6 +37,8 @@ export interface TaskSummary {
   done: number | null;
   /** As it shows: its items need no order. */
   checklist: TaskItem[];
+  /** The to-do items in its page's text, counted when it was listed. */
+  todos: TodoCount;
 }
 
 export function taskApi(call: Call) {

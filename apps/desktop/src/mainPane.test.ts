@@ -2,6 +2,7 @@
 // The whole window, walked through the places its main pane shows: a page,
 // a project's page, the Inbox, the conversation filling it, a new tab; back
 // and forward between them, and the switch between the two modes.
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -58,6 +59,10 @@ let displays: unknown[][] = [];
 let inbox: Record<string, unknown[]> = {};
 /** The windows open, and what each shows. */
 let windows: { label: string; workspace: string | null }[] = [];
+/** The text of the pages that have another than "Some notes.", by id. */
+let bodies: Record<string, string> = {};
+/** The to-do items in `body`, counted as the Rust side does. */
+const todos = (body: string) => ({ ticked: (body.match(/^\s*- \[x\] /gm) ?? []).length, total: (body.match(/^\s*- \[[ x]\] /gm) ?? []).length });
 
 let root: Root;
 beforeEach(() => {
@@ -70,6 +75,7 @@ beforeEach(() => {
   displays = [];
   windows = [{ label: "main", workspace: null }];
   inbox = {};
+  bodies = {};
   WORKSPACES[WORKSPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
   WORKSPACES[HOME].pages = [page("garden", "Garden")];
   WORKSPACES[WORKSPACE].chats = [chat("t1", "Plan the week", 3), chat("t2", "Sort the mail", 2)];
@@ -94,7 +100,14 @@ beforeEach(() => {
             missing.push(`${id} in ${workspace}`);
             throw `page ${id} doesn't exist`;
           }
-          return { id, title: found.title, body: "Some notes.", conflicts: [], icon: null, display: {}, database: null, row: null, metaChanged: false };
+          return { id, title: found.title, body: bodies[id] ?? "Some notes.", conflicts: [], icon: null, display: {}, database: null, row: null, metaChanged: false };
+        }
+        case "write_page": {
+          bodies[id] = (args as { body: string }).body;
+          // A task is listed with its page's to-do items counted.
+          const task = lists.tasks?.find((t) => t.id === id);
+          if (task) task.todos = todos(bodies[id]);
+          return { status: "written", conflicts: [] };
         }
         case "delete_page":
           lists.pages = lists.pages.filter((p) => p.id !== id);
@@ -172,6 +185,8 @@ beforeEach(() => {
   );
   // jsdom has no layout.
   Element.prototype.scrollIntoView = () => {};
+  // Nor what's under the pointer, which the editor asks at a click.
+  document.elementFromPoint = () => null;
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
 afterEach(async () => {
@@ -612,8 +627,9 @@ const addEpisode = () => {
         { id: "hook", title: "Hook check", done: null },
         { id: "record", title: "Record", done: null },
       ],
+      todos: { ticked: 0, total: 0 },
     },
-    { id: "ep43", title: "Ep. 43", made: 0, project: "mail", done: null, checklist: [] },
+    { id: "ep43", title: "Ep. 43", made: 0, project: "mail", done: null, checklist: [], todos: { ticked: 0, total: 0 } },
   ];
 };
 const taskTop = (title = "Ep. 42") => document.querySelector(`[aria-label='Task “${title}”']`);
@@ -668,7 +684,7 @@ it("opens a task's page beside its conversation, to write in, fills the window w
   addEpisode();
   WORKSPACES[WORKSPACE].pages.push({ ...page("ep44", "Ep. 44"), kind: "task" });
   WORKSPACES[WORKSPACE].chats.push({ ...chat("c4", "Pick a title", 1), agent: "mail", task: "ep44" });
-  WORKSPACES[WORKSPACE].tasks!.push({ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, checklist: [] });
+  WORKSPACES[WORKSPACE].tasks!.push({ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, checklist: [], todos: { ticked: 0, total: 0 } });
   await start();
   await click(button("Work"));
   await vi.waitFor(() => expect(workRow("Ep. 42")).not.toBeNull());
@@ -836,4 +852,36 @@ it("locks a page from its menu, so it's shown and not edited, until it's unlocke
   expect(title().readOnly).toBe(false);
   expect(displays).toEqual([["notes", "locked", "on"], ["notes", "locked", null]]);
   expect(document.querySelector(".titlebar-locked")).toBeNull();
+});
+
+it("counts a task's to-dos again when one is ticked in its page, and leaves the task open with all of them ticked", async () => {
+  bodies.ep44 = "- [x] Script\n- [ ] Record\n  - [ ] Set up the light\n\nThe hook comes first.\n";
+  WORKSPACES[WORKSPACE].pages.push({ ...page("ep44", "Ep. 44"), kind: "task" });
+  WORKSPACES[WORKSPACE].chats.push({ ...chat("c4", "Pick a title", 1), agent: "mail", task: "ep44" });
+  WORKSPACES[WORKSPACE].tasks = [{ id: "ep44", title: "Ep. 44", made: 0, project: "mail", done: null, checklist: [], todos: todos(bodies.ep44) }];
+  await start();
+  await click(button("Work"));
+  await vi.waitFor(() => expect(workRow("Ep. 44")).not.toBeNull());
+  await click(workRow("Ep. 44"));
+  await vi.waitFor(() => expect(taskTop("Ep. 44")?.textContent).toContain("1 of 3 ticked"));
+
+  // Its page beside the conversation: a click left of an item ticks it, as in any page.
+  await click([...taskTop("Ep. 44")!.querySelectorAll("button")].find((b) => b.textContent === "Page") ?? null);
+  const items = () => [...(sidePage()?.querySelectorAll<HTMLElement>("li[data-item-type='task']") ?? [])];
+  await vi.waitFor(() => expect(items().map((item) => item.dataset.checked)).toEqual(["true", "false", "false"]));
+  // Once the page has saved, the backend says files changed (its watcher sees the write), and the tasks are listed again.
+  const tick = async (item: HTMLElement, text: string) => {
+    await act(async () => void item.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: -5 })));
+    await vi.waitFor(() => expect(bodies.ep44).toContain(text), { timeout: 3000 });
+    await act(() => emit("workspace-changed", WORKSPACE));
+  };
+  await tick(items()[2], "- [x] Set up the light");
+  // Without anyone setting it.
+  await vi.waitFor(() => expect(taskTop("Ep. 44")?.textContent).toContain("2 of 3 ticked"));
+
+  // The last tick ends nothing: the task is as open as it was.
+  await tick(items()[1], "- [x] Record");
+  await vi.waitFor(() => expect(taskTop("Ep. 44")?.textContent).toContain("3 of 3 ticked"));
+  expect(taskTop("Ep. 44")?.textContent).toContain("Mark as done");
+  expect(WORKSPACES[WORKSPACE].tasks![0].done).toBeNull();
 });

@@ -10,9 +10,9 @@ const chat = (id: string, title: string, asked: number, task?: string): ChatSumm
   agent: "mail",
   ...(task && { task }),
 });
-const episode: TaskSummary = { id: "ep", title: "Ep. 42", made: 1, project: "mail", done: null, checklist: [{ id: "s", title: "Script", done: 2 }, { id: "r", title: "Record", done: null }] };
+const episode: TaskSummary = { id: "ep", title: "Ep. 42", made: 1, project: "mail", done: null, checklist: [{ id: "s", title: "Script", done: 2 }, { id: "r", title: "Record", done: null }], todos: { ticked: 0, total: 0 } };
 // Made on another device: no conversation here. Done at 9 s.
-const elsewhere: TaskSummary = { id: "far", title: "Record the intro", made: 1, project: "mail", done: 9, checklist: [] };
+const elsewhere: TaskSummary = { id: "far", title: "Record the intro", made: 1, project: "mail", done: 9, checklist: [], todos: { ticked: 0, total: 0 } };
 const tasks = [episode, elsewhere];
 const rows = activity(
   [chat("4", "Plan the week", 10_000), chat("3", "Try another hook", 8000, "ep"), chat("2", "Write the first draft", 5000, "ep"), chat("1", "Record a voice memo", 3000)],

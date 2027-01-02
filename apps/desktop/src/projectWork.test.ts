@@ -24,7 +24,7 @@ const chat = (id: string, title: string, at: number, who: string | null, more: P
   agent: who,
   ...more,
 });
-const task = (id: string, title: string, project: string | null, done: number | null = null): TaskSummary => ({ id, title, made: 1, project, done, checklist: [] });
+const task = (id: string, title: string, project: string | null, done: number | null = null): TaskSummary => ({ id, title, made: 1, project, done, checklist: [], todos: { ticked: 0, total: 0 } });
 const writing = (id: string, at: number, who: string | null, asking = false): Answering => ({
   workspace: "/a",
   chat: id,

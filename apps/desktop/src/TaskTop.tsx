@@ -7,7 +7,8 @@
 // showing marked. A click on a conversation shows it in the same place,
 // never beside. The checklist says what parts are completed and nothing
 // else: a tick starts nothing, and the task is done when someone says so.
-// The checklist moves into the page with #551.
+// How many are ticked counts the to-do items in its page too (`ticked` in
+// activity.ts); the checklist here moves into the page with #551.
 import { type FormEvent, type ReactNode, useContext, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Ellipsis, MessageSquarePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ActivityRow, taskChat, taskDone, ticked } from "./activity.ts";
@@ -102,7 +103,7 @@ export function TaskTop(props: TaskTopProps) {
         ) : (
           <button
             className="button chat-task-button"
-            title="Say this task is finished, whatever its checklist says"
+            title="Say this task is finished, whatever is ticked"
             onClick={() => void finishTask(workspace, task, { items: items.length, chats }, onChanged, onError)}
           >
             Mark as done

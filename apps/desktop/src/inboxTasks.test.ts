@@ -25,6 +25,7 @@ const task = (id: string, made = 100, done: number | null = null, ticks: (number
   project: "email",
   done,
   checklist: ticks.map((done, n) => ({ id: `${n}`, title: `Item ${n}`, done })),
+  todos: { ticked: 0, total: 0 },
 });
 
 test("items of one task stand together, where its first one is; one of no task alone", () => {
