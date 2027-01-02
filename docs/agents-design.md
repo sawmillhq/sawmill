@@ -789,6 +789,12 @@ Inbox's list, not in its place, and the conversation about it is part of
 the item ([product-design.md](product-design.md#the-inbox)). The drawing
 and the keys below are the Inbox as built.
 
+Changed on 2027-01-02, and still to build: every item can be skipped or
+snoozed ([Skip and Snooze](#skip-and-snooze)), it shows in its task too,
+and the view of an item opened goes
+([tasks-design.md](tasks-design.md#inbox-items-in-the-task)). Until then
+what is below about opening an item holds.
+
 An Inbox item is what an agent needs from a person: something to decide,
 or something only they can do. Decided on 2026-12-11: nothing that's only
 to read, as each cost a click on "Done"; that goes in the conversation or
@@ -931,7 +937,48 @@ conversation.
   what the agent then does is under [Asks first](#asks-first) like
   anything else it does.
 - **"Done" without answering** takes the item away and tells the agent
-  nothing.
+  nothing. It is only in the item opened, and becomes "Skip" (#559).
+
+#### Skip and Snooze
+
+Decided on 2027-01-02 (#559, #560). Not built. An item has its answer,
+"Send", or "Done" for something only the person can do, and the same two
+ways out on every item:
+
+| | Says | Its agent hears |
+|---|---|---|
+| **Send** | My answer | At once, and carries on from it |
+| **Done** | I did it | Nothing |
+| **Skip** | I won't deal with this | At its next run |
+| **Snooze** | Not now | Nothing |
+
+- **Skip closes the item and starts no AI.** The file keeps that it was
+  skipped, apart from answered and done. It isn't deleted: the record is
+  what keeps the agent from asking again.
+- **The agent is told once,** with the next question or run it gets
+  anyway: what was skipped, not to act on it, and to settle it on its
+  side, such as the draft's row. Otherwise the cause is still there, and
+  the next run reports it again. A run that fails hasn't told it.
+- **News can bring it back, repeating can't.** `report` refuses the name
+  of a skipped item unless `changed` says what is new since; with it, it
+  makes a new item.
+- **Agents don't offer "Skip" themselves,** as with "Other": two on one
+  card would work differently. A "no" the agent has to act on ("Decline
+  politely") is an option like any other.
+- **Skip can be taken back** for the same few seconds as an answer.
+- **The task stays open.** To drop the whole piece of work, "Mark as
+  done" on the task closes its items too.
+- **Skip is no approval and no refusal** when answers are counted
+  ([Asks first](#asks-first)).
+- **Snooze has the times a task has:** 3 hours, tomorrow, Monday
+  ([tasks-design.md](tasks-design.md#snoozed)). The item leaves the
+  Inbox, its counts and "Send all", and its task no longer waits because
+  of it. It comes back at its time, or sooner when its agent changes it.
+- **What is snoozed is at the end of the Inbox,** under a folded
+  "Snoozed", with when each is back and a way to bring it back now.
+- **Snooze is kept on this device,** as a task's is, so the item still
+  shows on another device.
+- **Keys:** S skips and Z snoozes.
 
 **The blocks:**
 

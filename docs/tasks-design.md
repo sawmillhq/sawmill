@@ -106,7 +106,8 @@ never done by its ticks.
 
 Decided after trying that, still on 2027-01-02 (#557,
 [decisions.md](decisions.md#2027-01-02-every-chat-is-a-task-and-a-task-shows-its-chats-and-its-page)).
-The first is not built:
+The layout is built; chats as tasks, and a task's Inbox items above its
+message box, are not:
 
 - **Every chat is a task.** A task has a page and one or more chats, and
   a plain chat is a task with one chat. This takes back "a chat that
@@ -116,7 +117,9 @@ The first is not built:
 - **The window shows what a task has:** one header, its chats as tabs,
   and its page beside them, open by itself ([The task](#the-task)).
 - **Nothing is listed over the conversation.** A task's Inbox items are
-  one link to the Inbox.
+  one link to the Inbox, and the open ones show one at a time above the
+  message box (#561,
+  [Inbox items in the task](#inbox-items-in-the-task)).
 
 ## The idea
 
@@ -416,6 +419,9 @@ so the lists show what there is to do now.
 - **An answer doesn't bring it back.** Work that is put away while its
   agent is still at it stays away when the answer ends; the green tick
   is on its row when it's back.
+- **An Inbox item gets the same snooze** (#560, not built): while its
+  items are snoozed, a task doesn't need the person because of them
+  ([agents-design.md](agents-design.md#skip-and-snooze)).
 - **Only the sidebar's lists change.** It can still be opened from
   "Snoozed", its Inbox items are in the Inbox, and a schedule still
   starts its skill.
@@ -492,6 +498,39 @@ and laid out as here since #557.
   the whole width, with "New chat" in its tabs to start one.
 - **Beside a page in Library,** a chat has the task's tabs under its
   bar and no header: "Page" there shows the task's page in Work.
+
+#### Inbox items in the task
+
+Decided on 2027-01-02 (#561, #562). Not built; comes after the layout of
+#557, which is built. What a task needs from the person is answered in
+the task as well as in the Inbox:
+
+```text
+| ...the conversation...                          | [x] Script      |
+|                                                 | [x] Record      |
+| +---------------------------------- < 1 of 2 >+ | [ ] Rough cut   |
+| | Which opening do you want?                  | |                 |
+| | (o) A  Recommended   ( ) B   ( ) Other      | |                 |
+| | [Send]                     [Skip] [Snooze v]| |                 |
+| +---------------------------------------------+ |                 |
+| Ask Video editor...                             |                 |
+```
+
+- **It is the Inbox's own card,** between the conversation and the
+  message box, and it is answered, skipped and snoozed as there
+  ([agents-design.md](agents-design.md#skip-and-snooze)).
+- **Only open items, one at a time,** with a way to the one before and
+  after. The list over the conversation confused because it stayed once
+  the conversation had ended; this is gone once it's dealt with.
+- **It shows on each of the task's chats,** as an item belongs to the
+  task. A task without a chat on this device shows it over its page.
+- **A long item scrolls in its card,** so the conversation stays in view.
+- **To ask something first,** the person types in the message box under
+  it. The agent gets its open items with each question already.
+- **Then an item has no view of its own** (#562). A card shows all it
+  says and links to the pages it's about, and its top row opens its task,
+  on the chat that reported it when that is on this device. One at a time
+  in the Inbox shows the card alone, unfolded.
 
 #### Until the rest of #557 is built
 
@@ -718,6 +757,9 @@ Each part is useful without the next.
       the Inbox (built).
    2. A chat without a task shows the same, and its page is saved on
       the first write.
+
+   After the layout: the task's open Inbox items above its message box
+   (#561), and then no view of an item opened (#562).
 6. **On every device.** Run records written, with their task, so
    "working" and "stuck" show everywhere. Belongs with "Running an
    agent" in the roadmap.

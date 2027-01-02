@@ -10,6 +10,34 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2027-01-02: Skip and Snooze on every Inbox item, and no view of an item opened
+
+An item that asks something could only be put away without an answer by
+opening it, and its agent never heard of it, so it could ask the same
+again. Some agents offered a "Skip" of their own, which started the AI to
+do nothing. And since a card shows all an item says, opening one added
+little but the conversation about it, which is rarely used.
+
+Decided ([agents-design.md](agents-design.md#skip-and-snooze),
+[tasks-design.md](tasks-design.md#inbox-items-in-the-task)):
+
+- **Two ways out, the same on every item:** "Skip" (#559), which the
+  agent hears of at its next run, and "Snooze" (#560), for the times a
+  task has. Deleting an item was left out: without the record the agent
+  asks again.
+- **Skip starts no AI.** Agents no longer offer one themselves.
+- **A task shows its open items,** one at a time above its message box
+  (#561). Below, the same day, they were to be a link only, because the
+  list over the conversation confused; the link stays, and no list
+  comes back.
+- **The view of an item opened goes** (#562): a card opens its task, and
+  the message box there is where to ask something first. This takes back
+  "An Inbox item holds its conversation" (2026-12-17), from before a task
+  had a place of its own.
+
+The order: Skip and Snooze, which need nothing else, then the card in the
+task after the layout of #557, and the opened item last.
+
 ## 2027-01-02: Every chat is a task, and a task shows its chats and its page
 
 Tried in the app the same evening (#551, below): a started skill looked

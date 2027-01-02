@@ -316,6 +316,14 @@ checklist is the to-do items in the task's page since #551.
       write
       ([tasks-design.md](tasks-design.md#every-chat-is-a-task),
       [decisions.md](decisions.md#2027-01-02-every-chat-is-a-task-and-a-task-shows-its-chats-and-its-page)).
+- [ ] **Skip and Snooze on every Inbox item.** (#559, #560) Before
+      the rest of #557 or beside it
+      ([agents-design.md](agents-design.md#skip-and-snooze),
+      [decisions.md](decisions.md#2027-01-02-skip-and-snooze-on-every-inbox-item-and-no-view-of-an-item-opened)).
+- [ ] **Inbox items in their task.** (#561, #562) After the layout of
+      #557: a task's open items above its message box, and then no view
+      of an item opened
+      ([tasks-design.md](tasks-design.md#inbox-items-in-the-task)).
 - [ ] **A task a person makes.** (#449) "New task" in Work, in a project,
       its title and text to write, and its message box. After #551,
       which makes a task's page writable.
