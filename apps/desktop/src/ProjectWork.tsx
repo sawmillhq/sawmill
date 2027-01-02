@@ -7,10 +7,12 @@
 // schedules are (ProjectSkills.tsx); its button starts a chat with it, and a
 // clock says when a skill of its starts by itself next. Its work folds
 // away, and then its row has the signs of it. "…" or a right-click opens
-// an agent's menu (pageRows.tsx) or a row of work's, which marks it done.
-// What's done is under "Done" (DoneView.tsx). The logic is in projectWork.ts.
+// an agent's menu (pageRows.tsx) or a row of work's, which marks it done
+// or puts it away until a time: then it's under "Snoozed", after the
+// projects, until it's back (snooze.ts). What's done is under "Done"
+// (DoneView.tsx). The logic is in projectWork.ts.
 import { useState } from "react";
-import { AppWindow, ChevronDown, ChevronRight, CircleCheck, Clock, Ellipsis, Plus, Sparkles, SquarePen, Trash2 } from "lucide-react";
+import { AlarmClock, AlarmClockOff, AppWindow, ChevronDown, ChevronRight, CircleCheck, Clock, Ellipsis, Plus, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { StateSign, StateSigns, stateLabel } from "./Activity.tsx";
 import type { ActivityRow } from "./activity.ts";
 import { entryState, listedWork, workByProject } from "./projectWork.ts";
@@ -22,6 +24,7 @@ import { MenuItem } from "./PageMenu.tsx";
 import { type RowMenus, RowProjectMenu, RowTitleInput, useRowMenus } from "./pageRows.tsx";
 import { Popover } from "./Popover.tsx";
 import { allSchedules, startsNext } from "./schedules.ts";
+import { canSnooze, snoozeChoices, snoozedUntil, useSnoozed } from "./snooze.ts";
 import { useFoldedProjects } from "./windowPlace.ts";
 
 /** What a row of work does, from a click or its menu. */
@@ -66,8 +69,15 @@ const sawyer = (
 /** Its answer ended: it can be marked done or deleted. */
 const ended = (state: ActivityRow["state"]) => state === "idle" || state === "finished";
 
+/** Putting a row of work away and bringing it back (snooze.ts). */
+interface Snoozing {
+  /** Set on a row that's away: bring it back now. */
+  wake?: () => void;
+  snooze: (until: number) => void;
+}
+
 /** "…" on a row of work, with its menu; `at`: where a right-click opened it. */
-function WorkMenu({ rows, rowKey, entry, actions }: { rows: RowMenus; rowKey: string; entry: WorkEntry; actions: WorkActions }) {
+function WorkMenu({ rows, rowKey, entry, actions, snoozing }: { rows: RowMenus; rowKey: string; entry: WorkEntry; actions: WorkActions; snoozing: Snoozing }) {
   const open = rows.menu?.key === rowKey;
   const title = workTitle(entry);
   const setOpen = (on: boolean) => rows.setMenu(on ? { key: rowKey, at: null } : null);
@@ -95,6 +105,18 @@ function WorkMenu({ rows, rowKey, entry, actions }: { rows: RowMenus; rowKey: st
           <div className="db-menu-title">{entry.task ? "Task" : "Chat"}</div>
           <MenuItem icon={<AppWindow size={14} />} label="Open in new tab" first onClick={act(() => actions.openInNewTab(entry))} />
           {canEnd && <MenuItem icon={<CircleCheck size={14} />} label="Mark as done" onClick={act(() => actions.markDone(entry))} />}
+          {snoozing.wake ? (
+            <MenuItem icon={<AlarmClockOff size={14} />} label="Unsnooze" onClick={act(snoozing.wake)} />
+          ) : (
+            canSnooze(entry) && (
+              <>
+                <div className="menu-separator" role="separator" />
+                {snoozeChoices(Date.now()).map(({ label, until }) => (
+                  <MenuItem key={label} icon={<AlarmClock size={14} />} label={label} onClick={act(() => snoozing.snooze(until))} />
+                ))}
+              </>
+            )
+          )}
           {chat && ended(chat.state) && (
             <>
               <div className="menu-separator" role="separator" />
@@ -112,7 +134,14 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
   const folded = useFoldedProjects();
   // Whose list shows all of its work, until the window closes.
   const [whole, setWhole] = useState<Set<string>>(new Set());
-  const byAgent = workByProject(work, projects);
+  const snoozed = useSnoozed(workspace.path, work);
+  // "Snoozed" shows what's away; folded again when the window opens.
+  const [showAway, setShowAway] = useState(false);
+  const away = new Map(snoozed.away.map(({ entry, until }) => [entry, until]));
+  const byAgent = workByProject(
+    work.filter((entry) => !away.has(entry)),
+    projects,
+  );
   const named = [...projects].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const now = Date.now();
 
@@ -125,14 +154,20 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
     return { id, entries, open: !folded.collapsed.has(id), shown: all ? entries : listed, more, all };
   };
 
-  /** A row of work; `loose`: with Sawyer, so with Sawyer's sign, where an agent's row has its icon. */
+  /**
+   * A row of work; `loose`: with Sawyer, so with Sawyer's sign, where an
+   * agent's row has its icon. One that's away says when it's back.
+   */
   const workRow = (entry: WorkEntry, loose: boolean) => {
     const id = entry.task?.id ?? entry.chat!.id;
     const rowKey = `work\n${id}`;
     const on = openWork === id;
     const title = workTitle(entry);
     const state = entryState(entry);
-    const label = entry.row ? stateLabel(entry.row) : entry.chat ? stateLabel(entry.chat) : "";
+    const until = away.get(entry);
+    const back = until === undefined ? "" : `snoozed until ${snoozedUntil(until, snoozed.now)}`;
+    const label = back || (entry.row ? stateLabel(entry.row) : entry.chat ? stateLabel(entry.chat) : "");
+    const snoozing = { snooze: (to: number) => snoozed.snooze(entry, to), wake: until === undefined ? undefined : () => snoozed.wake(entry) };
     return (
       <li key={id}>
         <div className={"tree-row work-row" + (on ? " selected" : "")} onContextMenu={rows.onContextMenu(rowKey)}>
@@ -145,9 +180,10 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
           >
             {loose && sawyer}
             <span className={"tree-title" + (state === "finished" ? " activity-new-answer" : "")}>{title}</span>
+            {until !== undefined && <span className="work-until">{snoozedUntil(until, snoozed.now)}</span>}
             <StateSign state={state} />
           </button>
-          <WorkMenu rows={rows} rowKey={rowKey} entry={entry} actions={actions} />
+          <WorkMenu rows={rows} rowKey={rowKey} entry={entry} actions={actions} snoozing={snoozing} />
         </div>
       </li>
     );
@@ -240,6 +276,25 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
         <Plus size={14} aria-hidden />
         <span>New project</span>
       </button>
+      {/* What was put away until a time, whoever it's with: only while there is some. */}
+      {away.size > 0 && (
+        <div className="snoozed-work">
+          <button className="tree-row row-button" title="Work you put away until a time" aria-expanded={showAway} onClick={() => setShowAway(!showAway)}>
+            <span className="tree-icon" aria-hidden>
+              <AlarmClock size={16} />
+            </span>
+            <span className="tree-title">Snoozed</span>
+            <span className="sidebar-count" aria-label={`${away.size} snoozed`}>
+              {away.size}
+            </span>
+          </button>
+          {showAway && (
+            <ul className="tree-level" aria-label="Snoozed work">
+              {[...away.keys()].map((entry) => workRow(entry, false))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   );
 }

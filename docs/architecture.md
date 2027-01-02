@@ -124,7 +124,7 @@ classDiagram
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
 | Chat | `.docsync/chats/`, device only; one of no task says when it was marked done | `chat.rs`, `chat/done.rs`, `chat.ts` |
-| Work, as the sidebar lists it | worked out from the tasks, the chats and the answers being written: a row for each task and each chat of none, under its agent, or under "Done" | `activity.ts`, `allWork.ts`, `projectWork.ts` |
+| Work, as the sidebar lists it | worked out from the tasks, the chats and the answers being written: a row for each task and each chat of none, under its agent, under "Snoozed" while it's put away (kept in the window's own storage, device only), or under "Done" | `activity.ts`, `allWork.ts`, `projectWork.ts`, `snooze.ts` |
 | AI provider | Claude Code on the device | `ai::Provider`, `ai/claude_code.rs` |
 
 The file format, its version and the merge rules are in
