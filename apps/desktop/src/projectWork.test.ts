@@ -119,8 +119,8 @@ test("the sidebar lists the chats with Sawyer, then each agent with its work und
     act(() => root.render(createElement(ProjectWork, { workspace, projects, pages: [], work, openProject: null, openWork, onSelect, onNew, onChat, actions })));
   show();
   // The chats with Sawyer first, with no row over them, then the agents by name; Mail's shows what's at work and its newest six.
-  expect([...document.querySelectorAll(".agents ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work", "Video's work"]);
-  expect([...document.querySelectorAll(".agents .tree-row:not(.work-row) .tree-title")].map((t) => t.textContent)).toEqual(["Mail", "Video"]);
+  expect([...document.querySelectorAll(".projects ul[aria-label]")].map((list) => list.getAttribute("aria-label"))).toEqual(["Chats with Sawyer", "Mail's work", "Video's work"]);
+  expect([...document.querySelectorAll(".projects .tree-row:not(.work-row) .tree-title")].map((t) => t.textContent)).toEqual(["Mail", "Video"]);
   expect(document.querySelectorAll(".work-row .who-sawyer")).toHaveLength(1);
   expect(titles()).toEqual(["Title ideas", "Mail 2", "Mail 8", "Mail 7", "Mail 6", "Mail 5", "Mail 4", "Mail 3", "Ep. 42"]);
   expect(rows().map((row) => row.getAttribute("aria-label"))).toContain("Mail 2, at work");

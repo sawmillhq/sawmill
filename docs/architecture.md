@@ -53,13 +53,13 @@ classDiagram
         a Page with meta.database
         views: table, board
     }
-    class Agent {
+    class Project {
         projects/id/project.json
         secrets named, keep_finished
         notes.md
     }
     class Skill {
-        a Page with meta.agent
+        a Page with meta.project
         pages under it
     }
     class InboxItem {
@@ -87,7 +87,7 @@ classDiagram
     Workspace "1" *-- "1..*" Folder
     Folder "1" o-- "*" Page : top-level pages (meta.folder)
     Workspace "1" *-- "*" Database
-    Workspace "1" *-- "*" Agent
+    Workspace "1" *-- "*" Project
     Workspace "1" *-- "*" Person
     Page "0..1" --> "*" Page : parent
     Row --|> Page
@@ -95,11 +95,11 @@ classDiagram
     Database "1" *-- "*" Row : row.database
     DatabasePage "*" --> "1" Database : shows
     Skill --|> Page
-    Agent "1" *-- "*" Skill : owns (meta.agent)
-    Agent "1" *-- "*" InboxItem
-    Agent "1" *-- "*" RunRecord
-    Agent "0..1" --> "*" Database : owns (schema.agent)
-    Chat "*" --> "0..1" Agent : with
+    Project "1" *-- "*" Skill : owns (meta.project)
+    Project "1" *-- "*" InboxItem
+    Project "1" *-- "*" RunRecord
+    Project "0..1" --> "*" Database : owns (schema.project)
+    Chat "*" --> "0..1" Project : with its agent
     Task --|> Page
     Chat "*" --> "0..1" Task : works on
     InboxItem "*" --> "0..1" Task : came from
@@ -113,7 +113,7 @@ classDiagram
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
 | Row | a page whose `meta.json` has `row`; like any page, it can hold pages | `page_properties.rs`, `tree.rs`, `RowPages.tsx` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
-| Agent, notes | `projects/<id>/` | `docsync::project`, `projects.rs` |
+| Project, notes | `projects/<id>/` | `docsync::project`, `projects.rs` |
 | An agent's secrets | their names in `project.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `projects/secrets.rs`, `SecretSettings.tsx` |
 | Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
 | Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `projects.rs` |

@@ -44,11 +44,11 @@ function label(place: Place | null, { workspace, pages, projects, chats, tasks }
         ),
       };
     }
-    case "agent": {
-      const agent = projects.find((a) => a.id === place.agent);
+    case "project": {
+      const project = projects.find((p) => p.id === place.project);
       return {
-        title: agent?.name ?? "Project",
-        icon: agent && <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={ICON} />,
+        title: project?.name ?? "Project",
+        icon: project && <ProjectIcon icon={project.icon} agent={project.id} workspace={workspace} size={ICON} />,
       };
     }
     case "inbox":

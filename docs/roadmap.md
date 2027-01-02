@@ -273,9 +273,10 @@ follows in this order, each useful without the next.
       tools say project where they mean one: the sync crate (PR #541),
       the app's Rust (PR #542) and the window (PR #543). Nothing a person
       sees changes. "Agent" stays for who acts or answers.
-- [ ] **A project's page as a place.** (#536) The window's place for it
-      is still `{ kind: "agent" }`, as saved tabs have it, and the styles'
-      class names still say agent.
+- [x] **A project's page as a place.** (#536) The window's place for it
+      is `{ kind: "project" }`, and a page under one says its `project`;
+      tabs saved before are read as they were and written the new way.
+      The styles' class names say project too.
 - [x] **Snooze.** (#544, PR #545) A row's menu puts a task or a chat away for
       3 hours, until tomorrow or until Monday. It's under "Snoozed" after
       the projects and comes back then, or sooner when it needs you or

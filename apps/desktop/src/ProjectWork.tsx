@@ -225,14 +225,14 @@ export function ProjectWork({ workspace, projects, pages, work, openProject, ope
 
   const sawyers = under(null);
   return (
-    <section className="agents" aria-label={`Chats with ${ASSISTANT}, and the projects with their work`}>
+    <section className="projects" aria-label={`Chats with ${ASSISTANT}, and the projects with their work`}>
       {/* Of no agent: no row over them, and "New chat" above the Inbox starts one. */}
       {sawyers.entries.length > 0 && workList(`Chats with ${ASSISTANT}`, sawyers, true)}
       <ul className="tree-level">
         {named.map((agent) => {
           const its = under(agent);
           const shown = openProject === agent.id;
-          const rowKey = `agent\n${agent.id}`;
+          const rowKey = `project\n${agent.id}`;
           // The skill of its that starts by itself next.
           const next = allSchedules([agent], pages, now).find((row) => row.next !== null);
           const starts = next && `“${next.skill.title || "Untitled"}” starts next: ${startsNext(next, workspace.deviceId, now)}`;

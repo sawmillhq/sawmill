@@ -1,4 +1,4 @@
-// Tabs in the main pane: more than one page, skill, agent or conversation
+// Tabs in the main pane: more than one page, skill, project or conversation
 // open, each in a tab with its own back and forward (history.ts). One row
 // of tabs, whatever they hold: selecting one shows it, and the sidebar
 // shows its mode (modes.ts). What shows goes in the selected tab. They're
@@ -146,8 +146,8 @@ export function placeExists(place: Place, { pages, projects, chats, inbox }: Ope
       return !place.chat || !chats || chats.some((c) => c.id === place.chat);
     case "page":
       return !!pages?.some((p) => p.id === place.page);
-    case "agent":
-      return !!projects?.some((a) => a.id === place.agent);
+    case "project":
+      return !!projects?.some((p) => p.id === place.project);
     case "inbox":
       return !place.item || inbox.some((item) => sameItem(item, place.item!));
     default:
@@ -165,17 +165,20 @@ const isString = (v: unknown): v is string => typeof v === "string";
 const isOptional = (v: unknown) => v === undefined || isString(v);
 
 /**
- * Whether something read back is a place, as this version knows them.
- * One kept before places left out their workspace still says it
- * (`space`), which `asPlace` leaves out.
+ * Whether something read back is a place, as this version knows them, or
+ * as one before did: `asPlace` makes it this version's. One kept before
+ * places left out their workspace still says it (`space`), and one kept
+ * before a project was called one says `agent` for it.
  */
 export function isPlace(v: unknown): v is Place {
   if (!v || typeof v !== "object") return false;
   const p = v as Record<string, unknown>;
   switch (p.kind) {
     case "page":
-      return isString(p.page) && isOptional(p.agent) && (p.task === undefined || p.task === true) && (p.notes === undefined || p.notes === true);
-    case "agent":
+      return isString(p.page) && isOptional(p.project) && isOptional(p.agent) && (p.task === undefined || p.task === true) && (p.notes === undefined || p.notes === true);
+    case "project":
+      return isString(p.project);
+    case "agent": // A project's page, from before it was called one (`asPlace`)
       return isString(p.agent);
     case "inbox": {
       const item = p.item as Record<string, unknown> | null;
@@ -195,14 +198,22 @@ export function isPlace(v: unknown): v is Place {
   }
 }
 
-/** A place read back, without the workspace one kept before said it was in: they compare as they're written. */
+/**
+ * A place read back, as this version writes it, since places compare as
+ * they're written: without the workspace one kept before said it was in,
+ * and with `project` where one kept before said `agent` for a project.
+ */
 function asPlace(place: Place): Place {
+  const old = place as { kind: string; agent?: string };
+  if (old.kind === "agent") return { kind: "project", project: old.agent! };
   if (place.kind === "inbox") return { kind: "inbox", item: place.item && { agent: place.item.agent, id: place.item.id } };
   if (["activity", "all"].includes(place.kind)) return { kind: "done" };
   if ((place.kind as string) === "schedules") return { kind: "inbox", item: null };
   // A task's step, from when it had those: the task itself, which opens where it is now.
   const { space: _, step: __, ...rest } = place as Place & { space?: unknown; step?: unknown };
-  return rest as Place;
+  if (rest.kind !== "page" || old.agent === undefined) return rest as Place;
+  const { agent: project, ...page } = rest as typeof rest & { agent?: string };
+  return { ...page, project };
 }
 
 /**

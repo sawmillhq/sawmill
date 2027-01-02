@@ -56,13 +56,13 @@ test.each([
   [under, skill, "../tone/page.md"],
 ])("%j is linked to from %j by its way there, which opens it", (to, from, href) => {
   expect(hrefTo(to, from)).toBe(href);
-  const target = "page" in to ? { kind: "page", id: to.page } : { kind: "agent", ...to };
+  const target = "page" in to ? { kind: "page", id: to.page } : { kind: "project", project: to.agent };
   expect(linkTarget(href, pages, projects)).toEqual(target);
 });
 
-test("a link to an agent the workspace doesn't have does nothing", () => {
+test("a link to a project the workspace doesn't have does nothing", () => {
   expect(linkTarget("../../projects/gone/notes.md", pages, projects)).toEqual({ kind: "none" });
-  expect(linkTarget("../../projects/mail/assets/gone.png", pages, projects)).toEqual({ kind: "agent", agent: "mail" });
+  expect(linkTarget("../../projects/mail/assets/gone.png", pages, projects)).toEqual({ kind: "project", project: "mail" });
   // As a chat wrote it before they were projects.
-  expect(linkTarget("../../agents/mail/notes.md", pages, projects)).toEqual({ kind: "agent", agent: "mail" });
+  expect(linkTarget("../../agents/mail/notes.md", pages, projects)).toEqual({ kind: "project", project: "mail" });
 });

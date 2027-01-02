@@ -22,8 +22,8 @@ export function useLinkPreview(linkable: Linkable): RenderLinkPreview {
     (href) => {
       const target = linkTarget(href, pages, projects);
       if (target.kind === "page") return <PagePreview page={pages.find((p) => p.id === target.id)!} linkable={linkable} />;
-      if (target.kind !== "agent") return null;
-      return <ProjectCard agent={projects.find((a) => a.id === target.agent)!} />;
+      if (target.kind !== "project") return null;
+      return <ProjectCard agent={projects.find((p) => p.id === target.project)!} />;
     },
     [linkable],
   );

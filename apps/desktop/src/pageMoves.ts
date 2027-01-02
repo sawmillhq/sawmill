@@ -92,14 +92,14 @@ export function planSkillOrder(pages: PageSummary[], id: string, index: number):
 export type MovePlace =
   | { kind: "top"; depth: 0 }
   | { kind: "folder"; folder: FolderInfo; depth: 0 }
-  | { kind: "agent"; agent: ProjectSummary; depth: 0 }
+  | { kind: "project"; project: ProjectSummary; depth: 0 }
   | { kind: "page"; page: PageSummary; depth: number };
 
 /** A place's name, as listed and searched. */
 export function placeTitle(place: MovePlace, workspace: string): string {
   if (place.kind === "top") return workspace;
   if (place.kind === "folder") return place.folder.name || "Untitled";
-  return place.kind === "agent" ? place.agent.name : place.page.title || "Untitled";
+  return place.kind === "project" ? place.project.name : place.page.title || "Untitled";
 }
 
 /** Pages (no rows) top to bottom as in their tree with everything open, from those under `parent`, at `depth`. */
@@ -147,11 +147,11 @@ export function folderPlaces(page: PageSummary, folders: FolderInfo[]): MovePlac
  * inside it.
  */
 export function projectPlaces(pages: PageSummary[], projects: ProjectSummary[], moving?: PageSummary): MovePlace[] {
-  const places = projects.flatMap((agent): MovePlace[] => {
-    const own = pages.filter((p) => p.agent === agent.id);
+  const places = projects.flatMap((project): MovePlace[] => {
+    const own = pages.filter((p) => p.agent === project.id);
     return [
-      { kind: "agent", agent, depth: 0 },
-      ...skillsOf(own, agent.id).flatMap((skill): MovePlace[] => [
+      { kind: "project", project, depth: 0 },
+      ...skillsOf(own, project.id).flatMap((skill): MovePlace[] => [
         { kind: "page", page: skill, depth: 1 },
         ...treePlaces(own, skill.id, 2),
       ]),
@@ -159,8 +159,8 @@ export function projectPlaces(pages: PageSummary[], projects: ProjectSummary[], 
   });
   if (!moving) return places;
   return places.filter((place) =>
-    place.kind === "agent"
-      ? !(moving.kind === "skill" && moving.agent === place.agent.id)
+    place.kind === "project"
+      ? !(moving.kind === "skill" && moving.agent === place.project.id)
       : place.kind === "page" && place.page.id !== moving.parent && canMoveInto(pages, moving.id, place.page.id),
   );
 }
@@ -173,7 +173,7 @@ export function projectPlaces(pages: PageSummary[], projects: ProjectSummary[], 
  */
 export function moveTo(id: string, place: MovePlace): PageMove {
   const positions = { [id]: null };
-  if (place.kind === "agent") return { parent: null, agent: place.agent.id, positions };
+  if (place.kind === "project") return { parent: null, agent: place.project.id, positions };
   if (place.kind === "top") return { parent: null, library: true, positions };
   if (place.kind === "folder") return { parent: null, library: true, folder: place.folder.id, positions };
   return place.page.agent ? { parent: place.page.id, positions } : { parent: place.page.id, library: true, positions };

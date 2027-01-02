@@ -90,7 +90,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
   const [chosen, setChosen] = useState<{ agent: string; tab: Tab }>({ agent: id, tab: "work" });
   const tab = chosen.agent === id ? chosen.tab : "work";
   const loaded = !!agent && agent.id === id && initialNotes !== null;
-  useKeptPlace(`agent\n${workspace.path}\n${id}`, loaded);
+  useKeptPlace(`project\n${workspace.path}\n${id}`, loaded);
 
   if (!loaded)
     return (
@@ -112,7 +112,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
   };
 
   return (
-    <article className="page agent-page">
+    <article className="page project-page">
       <IconControl
         hasIcon={!!agent.icon}
         picture={<ProjectIcon icon={agent.icon} agent={id} workspace={workspace.path} size={56} />}
@@ -122,8 +122,8 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
       <header className="page-header">
         <TextField inputRef={nameField} className="page-title" label="Name" value={agent.name} onSave={(name) => void change("name", name)} />
       </header>
-      {agent.description && <p className="agent-page-about">{agent.description}</p>}
-      <div className="row agent-page-actions">
+      {agent.description && <p className="project-page-about">{agent.description}</p>}
+      <div className="row project-page-actions">
         <button className="button primary" onClick={onChat}>
           <MessageSquare size={15} aria-hidden /> Chat with {agent.name}
         </button>
@@ -134,14 +134,14 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
         )}
       </div>
 
-      <div className="agent-tabs" role="tablist" aria-label={agent.name}>
+      <div className="project-tabs" role="tablist" aria-label={agent.name}>
         {TABS.map(([name, label]) => (
           <button
             key={name}
-            id={`agent-tab-${name}`}
+            id={`project-tab-${name}`}
             role="tab"
             aria-selected={tab === name}
-            aria-controls={`agent-panel-${name}`}
+            aria-controls={`project-panel-${name}`}
             tabIndex={tab === name ? 0 : -1}
             className={"view-tab" + (tab === name ? " selected" : "")}
             onClick={() => setChosen({ agent: id, tab: name })}
@@ -150,7 +150,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
               const other = TABS[(TABS.findIndex(([t]) => t === name) + 1) % TABS.length][0];
               setChosen({ agent: id, tab: other });
-              document.getElementById(`agent-tab-${other}`)?.focus();
+              document.getElementById(`project-tab-${other}`)?.focus();
             }}
           >
             {label}
@@ -159,7 +159,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
       </div>
 
       {/* Both stay: the notes keep what's typed, and the settings what they read, while the other shows. */}
-      <div className="agent-tab-panel" id="agent-panel-work" role="tabpanel" aria-labelledby="agent-tab-work" hidden={tab !== "work"}>
+      <div className="project-tab-panel" id="project-panel-work" role="tabpanel" aria-labelledby="project-tab-work" hidden={tab !== "work"}>
         {summary && (
           <ProjectSkills
             workspace={workspace}
@@ -175,7 +175,7 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
         )}
 
         <h2>Notes</h2>
-        <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
+        <p className="project-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
         {gone && <div className="banner banner-warn">This project was removed meanwhile. Your latest edits weren't saved.</div>}
         <NotesEditor
           agent={id}
@@ -190,13 +190,13 @@ export function ProjectPage({ id, workspace, diskVersion, summary, skills, onCha
         <Backlinks to={{ agent: id }} diskVersion={diskVersion} linkable={linkable} onOpenLink={onOpenLink} />
       </div>
 
-      <div className="agent-tab-panel" id="agent-panel-settings" role="tabpanel" aria-labelledby="agent-tab-settings" hidden={tab !== "settings"}>
+      <div className="project-tab-panel" id="project-panel-settings" role="tabpanel" aria-labelledby="project-tab-settings" hidden={tab !== "settings"}>
         <h2>On this device</h2>
-        <p className="agent-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
+        <p className="project-page-about">What {agent.name} may use here besides the pages. Each device has its own.</p>
         <DeviceSettings name={agent.name} load={loadDevice} save={saveDevice} onError={onError} />
 
         <h2>Secrets</h2>
-        <p className="agent-page-about">The keys and passwords {agent.name}'s scripts need. Each stays in this device's keychain: it isn't shown again, and every device has its own.</p>
+        <p className="project-page-about">The keys and passwords {agent.name}'s scripts need. Each stays in this device's keychain: it isn't shown again, and every device has its own.</p>
         <SecretSettings agent={id} name={agent.name} diskVersion={diskVersion} onError={onError} />
       </div>
     </article>

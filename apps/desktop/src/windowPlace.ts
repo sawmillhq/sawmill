@@ -149,7 +149,7 @@ export function useStartPlace(
     const last = lastProject.current;
     if (!last || !projects) return;
     lastProject.current = null;
-    if (projects.some((a) => a.id === last)) showLast({ kind: "agent", agent: last });
+    if (projects.some((a) => a.id === last)) showLast({ kind: "project", project: last });
     else {
       // It's gone: the last page, then.
       keepLastProject(workspace, null);

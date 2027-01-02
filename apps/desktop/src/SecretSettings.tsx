@@ -61,7 +61,7 @@ export function SecretSettings({
   return (
     <>
       {secrets.length === 0 ? (
-        <p className="agent-page-about muted">None yet. {name} asks for one when its scripts need a key or a password, or add one yourself.</p>
+        <p className="project-page-about muted">None yet. {name} asks for one when its scripts need a key or a password, or add one yourself.</p>
       ) : (
         <div className="device-settings">
           {secrets.map((secret) => (

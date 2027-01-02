@@ -1302,7 +1302,7 @@ button.tree-row.row-button {
  * A task or a chat under its agent, and "Show more" under them (ProjectWork.tsx):
  * no icon, as the agent's is right above, and its title under the agent's name.
  */
-.agents .tree-row:is(.work-row, .work-more) {
+.projects .tree-row:is(.work-row, .work-more) {
   padding-left: 34px;
 }
 
@@ -1310,7 +1310,7 @@ button.tree-row.row-button {
  * A chat with Sawyer is of no agent: at Work's top level, over the agents,
  * with Sawyer's sign where an agent has its icon.
  */
-.agents .loose-work .tree-row:is(.work-row, .work-more) {
+.projects .loose-work .tree-row:is(.work-row, .work-more) {
   padding-left: 8px;
 }
 
@@ -1383,7 +1383,7 @@ button.tree-row.row-button {
 }
 
 /* At work: the spinner, where the dot would be. */
-.agents .saw-spinner {
+.projects .saw-spinner {
   flex: none;
   margin: 0 2px;
 }
