@@ -1,22 +1,23 @@
-//! Agents: teammates defined by files in a space
-//! (`docs/agents-design.md`).
+//! Projects, and the agent each has: teammates defined by files in a
+//! workspace (`docs/agents-design.md`). In this code a project is still
+//! called an agent, as it was before workspace format 7.
 //!
 //! ```text
-//! agents/<agent>/agent.json                   {"id", "name", "description", "icon"?, "harness"?, ...}
-//! pages/<skill>/meta.json                     with "agent": "<agent>": one job ([`crate::skills`])
-//! agents/<agent>/notes.md                     feedback, read at the start of every run
-//! agents/<agent>/runs/<run>.json              what one run did
-//! agents/<agent>/inbox/<item>.json            what it has for a person ([`crate::inbox`])
-//! agents/<agent>/assets/                     its uploaded icon, and the agent's own files
-//! agents/<agent>/scripts/, views/             the agent's own, as it likes
-//! databases/<db>/schema.json                  with "agent": "<agent>": its own tables
-//! .docsync/agents/<agent>/                    this device's own: downloads, caches
+//! projects/<id>/project.json                  {"id", "name", "description", "icon"?, "harness"?, ...}
+//! pages/<skill>/meta.json                     with "project": "<id>": one job ([`crate::skills`])
+//! projects/<id>/notes.md                      feedback, read at the start of every run
+//! projects/<id>/runs/<run>.json               what one run did
+//! projects/<id>/inbox/<item>.json             what it has for a person ([`crate::inbox`])
+//! projects/<id>/assets/                       its uploaded icon, and the project's own files
+//! projects/<id>/scripts/, views/              the project's own, as it likes
+//! databases/<db>/schema.json                  with "project": "<id>": its own tables
+//! .docsync/projects/<id>/                     this device's own: downloads, caches
 //! ```
 //!
-//! An agent is an entity, like a page ([`crate::layout::dir_entity`]):
+//! A project is an entity, like a page ([`crate::layout::dir_entity`]):
 //! deleted on one device while changed on another, it comes back whole.
 //! Its skills are ordinary pages and its tables ordinary databases, rows
-//! and all, so they read, merge and show like any other; their `agent`
+//! and all, so they read, merge and show like any other; their `project`
 //! field says whose they are.
 //!
 //! The manifest holds more than [`Agent`] reads: its secrets
@@ -30,21 +31,25 @@ use std::path::PathBuf;
 use serde_json::{Map, Value, json};
 
 use crate::error::IoContext;
-use crate::layout::{AGENTS_DIR, DATABASE_SCHEMA, DEVICE_DIR, PAGE_ASSETS};
+use crate::layout::{DATABASE_SCHEMA, DEVICE_DIR, PAGE_ASSETS, PROJECTS_DIR};
+use crate::skills::PAGE_PROJECT;
 use crate::workspace::id_path;
 use crate::workspace::{Workspace, list_ids, new_id, save_new_file};
 use crate::{Error, Result};
 
-pub const AGENT_MANIFEST: &str = "agent.json";
+pub const PROJECT_MANIFEST: &str = "project.json";
+/// What the manifest was called before workspace format 7. See
+/// [`Workspace::move_agents_to_projects`].
+pub const LEGACY_AGENT_MANIFEST: &str = "agent.json";
 /// Where its skills were before they were pages (workspace format 4):
 /// `skills/<skill>/SKILL.md`, see [`Workspace::move_skills_into_pages`].
 pub const AGENT_SKILLS: &str = "skills";
 pub const SKILL_FILE: &str = "SKILL.md";
 pub const AGENT_NOTES: &str = "notes.md";
 pub const AGENT_RUNS: &str = "runs";
-/// The field of agent.json that holds its icon, as a page's meta.json does.
+/// The field of project.json that holds its icon, as a page's meta.json does.
 pub const AGENT_ICON: &str = "icon";
-/// Who an agent is, from its `agent.json`.
+/// Who an agent is, from its `project.json`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Agent {
     pub id: String,
@@ -196,22 +201,22 @@ impl Workspace {
     pub fn create_agent(&self, name: &str, description: &str) -> Result<String> {
         let id = new_id();
         let manifest = json!({ "id": id, "name": name, "description": description });
-        self.write_json(&self.agent_dir(&id)?.join(AGENT_MANIFEST), &manifest)?;
+        self.write_json(&self.agent_dir(&id)?.join(PROJECT_MANIFEST), &manifest)?;
         Ok(id)
     }
 
     pub fn agent_exists(&self, id: &str) -> bool {
         self.agent_dir(id)
-            .is_ok_and(|dir| dir.join(AGENT_MANIFEST).is_file())
+            .is_ok_and(|dir| dir.join(PROJECT_MANIFEST).is_file())
     }
 
     pub fn list_agents(&self) -> Result<Vec<String>> {
-        list_ids(&self.root().join(AGENTS_DIR), Some(AGENT_MANIFEST))
+        list_ids(&self.root().join(PROJECTS_DIR), Some(PROJECT_MANIFEST))
     }
 
-    /// The agent's agent.json as written, fields still being designed and all.
+    /// The agent's project.json as written, fields still being designed and all.
     pub fn read_agent_json(&self, id: &str) -> Result<Value> {
-        self.read_json(&self.agent_dir(id)?.join(AGENT_MANIFEST))
+        self.read_json(&self.agent_dir(id)?.join(PROJECT_MANIFEST))
     }
 
     pub fn read_agent(&self, id: &str) -> Result<Agent> {
@@ -223,7 +228,7 @@ impl Workspace {
     pub fn set_agent_field(&self, id: &str, key: &str, value: Option<Value>) -> Result<()> {
         let name = || self.read_agent(id).map(|a| a.name).unwrap_or_default();
         let old = (key == "name").then(name);
-        self.update_json(&self.agent_dir(id)?.join(AGENT_MANIFEST), |manifest| {
+        self.update_json(&self.agent_dir(id)?.join(PROJECT_MANIFEST), |manifest| {
             match value {
                 Some(value) => manifest.insert(key.into(), value),
                 None => manifest.remove(key),
@@ -245,7 +250,7 @@ impl Workspace {
     /// Where this device keeps the agent's own state: downloads, caches,
     /// scratch files. It never syncs.
     pub fn agent_device_dir(&self, id: &str) -> Result<PathBuf> {
-        id_path(self.root().join(DEVICE_DIR).join(AGENTS_DIR), id)
+        id_path(self.root().join(DEVICE_DIR).join(PROJECTS_DIR), id)
     }
 
     /// Delete an agent, to the Trash (see [`crate::trash`]): its folder,
@@ -361,8 +366,8 @@ impl Workspace {
     pub fn set_database_agent(&self, db: &str, agent: Option<&str>) -> Result<()> {
         self.update_json(&self.database_dir(db)?.join(DATABASE_SCHEMA), |schema| {
             match agent {
-                Some(agent) => schema.insert("agent".into(), agent.into()),
-                None => schema.remove("agent"),
+                Some(agent) => schema.insert(PAGE_PROJECT.into(), agent.into()),
+                None => schema.remove(PAGE_PROJECT),
             };
         })
     }
@@ -383,7 +388,7 @@ impl Workspace {
 
     /// The folder of agent `id`, whether it exists or not.
     pub fn agent_dir(&self, id: &str) -> Result<PathBuf> {
-        id_path(self.root().join(AGENTS_DIR), id)
+        id_path(self.root().join(PROJECTS_DIR), id)
     }
 }
 

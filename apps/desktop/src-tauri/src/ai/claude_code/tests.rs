@@ -551,7 +551,7 @@ esac
         let home = workspace
             .path()
             .join(".docsync")
-            .join("agents")
+            .join("projects")
             .join("abc")
             .join("work");
         let mut request = request(workspace.path(), Conversation::New);
@@ -566,7 +566,7 @@ esac
                 folders: vec![folder(videos.path(), true), folder(sounds.path(), false)],
             },
             home: home.clone(),
-            scripts: Some(workspace.path().join("agents").join("abc").join("scripts")),
+            scripts: Some(workspace.path().join("projects").join("abc").join("scripts")),
             secrets: vec![("BOOKS_TOKEN".into(), Secret::new("s3cret"))],
         });
         for yes in [true, false] {
@@ -612,7 +612,7 @@ esac
         );
         assert_eq!(after(&arguments, "--permission-mode"), "default");
         assert_eq!(after(&arguments, "--permission-prompt-tool"), "stdio");
-        let scripts = fs::canonicalize(workspace.path().join("agents/abc/scripts")).unwrap();
+        let scripts = fs::canonicalize(workspace.path().join("projects/abc/scripts")).unwrap();
         for given in [videos.path(), sounds.path(), scripts.as_path()] {
             let given = fs::canonicalize(given).unwrap();
             assert!(arguments.contains(&format!("--add-dir={}", given.display())));

@@ -12,7 +12,7 @@ use crate::Result;
 use crate::database::{Column, ColumnType};
 use crate::error::IoContext;
 use crate::layout::{LEGACY_DATABASE_ROWS, PAGE_BODY, PAGE_META};
-use crate::skills::PAGE_AGENT;
+use crate::skills::PAGE_PROJECT;
 use crate::tasks::{By, PAGE_TASK, Said, item_fields};
 
 impl Workspace {
@@ -51,7 +51,7 @@ impl Workspace {
                     Some(By::Schedule(skill)) => self
                         .read_page_meta(skill)
                         .ok()
-                        .and_then(|skill| skill[PAGE_AGENT].as_str().map(String::from)),
+                        .and_then(|skill| skill[PAGE_PROJECT].as_str().map(String::from)),
                     _ => None,
                 });
             // The last that was said of a step, if every one is closed.

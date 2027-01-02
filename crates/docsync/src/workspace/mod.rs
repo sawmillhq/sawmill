@@ -16,6 +16,7 @@ use crate::{Error, Result, front_matter, json_merge};
 mod databases;
 mod duplicate;
 mod migrations;
+mod project_folders;
 mod relations;
 
 pub use duplicate::copy_title;

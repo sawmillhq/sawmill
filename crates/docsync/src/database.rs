@@ -5,7 +5,7 @@
 //! databases/<db>/schema.json
 //!   {"id", "name", "columns": {"<col>": {"name", "type", "position",
 //!                                        "options"?, "colors"?, "database"?}},
-//!    "agent"?: "<agent-id>"}
+//!    "project"?: "<project-id>"}
 //! pages/<row>/meta.json
 //!   {"id", "name", "properties": {"<col>": value},
 //!    "row": {"database": "<db>", "position"?, "positions"?: {"<view>": n},
@@ -251,7 +251,7 @@ pub struct Schema {
     pub name: String,
     /// In display order.
     pub columns: Vec<Column>,
-    /// The agent whose own table this is (`"agent"` in schema.json), if
+    /// The agent whose own table this is (`"project"` in schema.json), if
     /// any: its data, shown on its page rather than in the page tree.
     pub agent: Option<String>,
 }
@@ -273,7 +273,7 @@ impl Schema {
             id: id.to_string(),
             name: value["name"].as_str().unwrap_or_default().to_string(),
             columns,
-            agent: value["agent"].as_str().map(String::from),
+            agent: crate::skills::project_of(value).map(String::from),
         }
     }
 

@@ -342,7 +342,7 @@ fn an_agent_comes_back_with_its_skills_and_its_own_databases() {
     assert_eq!(
         item.folders,
         [
-            format!("agents/{agent}"),
+            format!("projects/{agent}"),
             format!("pages/{weekly}"),
             format!("pages/{examples}"),
             format!("databases/{db}"),

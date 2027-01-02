@@ -343,11 +343,11 @@ mod tests {
         let text = instructions(&OnDevice {
             access: more,
             home: "/work".into(),
-            scripts: Some("/Workspace/agents/abc/scripts".into()),
+            scripts: Some("/Workspace/projects/abc/scripts".into()),
             secrets: Vec::new(),
         });
         assert!(
-            text.contains("goes in /Workspace/agents/abc/scripts, which is part of the workspace"),
+            text.contains("goes in /Workspace/projects/abc/scripts, which is part of the workspace"),
             "{text}"
         );
         assert!(

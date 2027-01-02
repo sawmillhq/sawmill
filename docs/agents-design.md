@@ -16,8 +16,10 @@ Since 2027-01-02 the window calls that bundle a **project** (#534,
 a kind of work with its skills, notes and settings, and its chats and
 tasks under it. Its **agent** is the AI together with the project's
 skills: who a chat in it is with, and who gets the handle when mentions
-come. This document still says agent for both, as the files do
-(`agents/<id>/`), until the stored format follows (#536).
+come. The files say project since workspace format 7 (#536):
+`projects/<id>/project.json`, and `"project"` in a skill's page and a
+table's schema. This document still says agent for both in most places,
+as the code's own names do until they follow.
 
 ## The idea
 
@@ -164,8 +166,8 @@ run records yet. Its skills are pages that name it (`crates/docsync/src/skills.r
 [Skills](#skills)).
 
 ```text
-agents/<agent-id>/
-  agent.json                     manifest: name, description, icon, ...
+projects/<project-id>/
+  project.json                   manifest: name, description, icon, ...
   notes.md                       feedback, read at the start of every run
   runs/<run-id>.json             what each run did, one file per run
   inbox/<item-id>.json           what it has for a person, one file per
@@ -173,8 +175,8 @@ agents/<agent-id>/
   views/<view-id>/               its views (views-design.md)
   scripts/  assets/              the agent's own; an uploaded icon goes in
                                  assets/
-databases/<db-id>/schema.json    its own tables: "agent": "<agent-id>"
-.docsync/agents/<agent-id>/      this device's own, never synced
+databases/<db-id>/schema.json    its own tables: "project": "<project-id>"
+.docsync/projects/<project-id>/  this device's own, never synced
 ```
 
 - **An agent's id is random,** like a page's, so renaming it edits one
@@ -187,7 +189,7 @@ databases/<db-id>/schema.json    its own tables: "agent": "<agent-id>"
   sketch kept them in the agent's folder with rows as JSON files there,
   the row format from before rows were pages.
 - **Device-only state** (caches, a run's raw output, temp files, downloaded
-  mail) goes in `.docsync/agents/<agent-id>/`, which never syncs. Data that
+  mail) goes in `.docsync/projects/<project-id>/`, which never syncs. Data that
   can be fetched again, such as the inbox, is kept there, so no table needs
   a sync setting.
 - **No new workspace format.** The folder is new, and an older version
@@ -258,13 +260,13 @@ What the parts are for:
 |---|---|
 | `name`, `description` | Who the agent is, with a picture in `assets/` |
 | `harness` | Which harness runs it: `claude-code` or `codex` |
-| skills | One job each, with an id and a title, shown as a button: pages whose `meta.json` has `"agent"` set to its id, as its tables are databases that do; not listed in the manifest ([Skills](#skills)) |
+| skills | One job each, with an id and a title, shown as a button: pages whose `meta.json` has `"project"` set to its id, as its tables are databases that do; not listed in the manifest ([Skills](#skills)) |
 | notes | `notes.md`, in plain Markdown: what holds for all its work, the feedback people gave, and links to the ordinary pages it must follow. A handbook page on refunds is then documentation for people and an instruction for the agent at once ([Notes](#notes)) |
 | runs | A record of each run, written by the device it ran on ([Runs and the Inbox](#runs-and-the-inbox)) |
 | inbox | Its Inbox items: what it has for a person, as a report it keeps up to date ([Inbox items](#inbox-items)) |
 | `secrets` | The keys, tokens and passwords its scripts need, by variable and name ([Secrets](#secrets)). Their values live in the keychain, never here |
 | `connections` | External services and the scopes the agent may use. MCP servers are the likely mechanism. Credentials live in the keychain, never here |
-| tables | Its data: databases whose `schema.json` has `"agent"` set to its id, not listed in the manifest |
+| tables | Its data: databases whose `schema.json` has `"project"` set to its id, not listed in the manifest |
 | `actions` | Anything with side effects, with whether it asks first (`asks_first`, true until a person allows it, [Asks first](#asks-first)) |
 | `changes` | Whether the agent's changes to the workspace apply themselves (`apply`) or wait for a person (`review`). Comes with drafts ([Drafts](#drafts)) |
 | `keep_finished` | How long finished items are kept: run records and the finished rows of its queue tables. `7d`, `30d`, `90d`, `1y` or `always` ([Keeping the data small](#keeping-the-data-small)) |
@@ -324,7 +326,7 @@ every file the workspace ever had. Deleting helps the first, never the second.
   folder's whole listing again with each change in it.
 - **How it's built** (2026-12-17, #437). A select column's `finished`
   choices say which rows are finished, and only in an agent's own table
-  (`"agent"` in its schema.json): an agent gives them through the column
+  (`"project"` in its schema.json): an agent gives them through the column
   tools, which makes the table its own. A person sees and changes them
   in a select column's menu in that table ("Finished when", #439); the
   window never makes a table an agent's. Past the Keep time the app clears
@@ -378,7 +380,7 @@ today is under [Built so far](#built-so-far-skills-as-pages).
 
 ```text
 pages/<page-id>/page.md      the steps, as any page's text
-pages/<page-id>/meta.json    {"name": "Check the hook", "agent": "<agent-id>", ...}
+pages/<page-id>/meta.json    {"name": "Check the hook", "project": "<project-id>", ...}
 pages/<other-id>/            a page under it: "parent": "<page-id>"
 ```
 
@@ -794,7 +796,7 @@ a page, and the sidebar marks the work that finished
 ([decisions.md](decisions.md)). It belongs to the agent. The agent
 writes it as a short report, and keeps it up to date in later runs.
 
-- **A file of its own,** `agents/<agent-id>/inbox/<item-id>.json`, beside
+- **A file of its own,** `projects/<project-id>/inbox/<item-id>.json`, beside
   the runs' records. A run's record is the log of one run and lists the
   items it touched; an item lives on across runs.
 - **Data, not code.** A report is a title, the context, a list of blocks
@@ -1180,7 +1182,7 @@ place like any page. It can link to the pages the agent must follow (a
 handbook page on refunds), with `[[` as in a page; so can a skill's
 instructions. The agent is told to read a linked page when it applies. The
 other way works too: `[[` in a page offers the workspace's agents (a link to
-their notes, `agents/<id>/notes.md`) and skills (their page), which
+their notes, `projects/<id>/notes.md`) and skills (their page), which
 open the agent's page or the skill. Renaming a page, an agent or a skill
 (in the app or by an agent) changes the links that still read its old name,
 in pages, notes and skills alike; a link reworded by hand keeps its text
@@ -1319,7 +1321,7 @@ agents in a repo:
 | `skills` | Changing itself when asked, what goes in the notes and what in a skill, what makes a good skill, pages beside a skill, following the pages they link to | Every agent always; a new agent's chat when needed |
 | `inbox` | Reporting to a person: one thing per item, at most one decision, the recommended option, keeping an item up to date | Every agent, always |
 | `making-agents` | Making a new agent with the person | A new agent's chat, always |
-| `scripts` | Code in the workspace: in `agents/<id>/scripts/<name>/`, what stays on the device, what the device has before a new dependency, no secrets or device paths in code, pages only through the tools, run it before it's done, described in the skill that uses it | Every agent and a new agent's chat, when needed |
+| `scripts` | Code in the workspace: in `projects/<id>/scripts/<name>/`, what stays on the device, what the device has before a new dependency, no secrets or device paths in code, pages only through the tools, run it before it's done, described in the skill that uses it | Every agent and a new agent's chat, when needed |
 | `tidy` | Looking over its own notes, skills, pages and scripts and proposing what to change, one item each; changes only what the person agrees to | Every agent, when needed |
 
 "Always" is in the prompt; "when needed" is listed there with what it's
@@ -1492,7 +1494,7 @@ work as they are. What assumes notes:
 - **What gets committed** (partly done): the engine stages through
   `stage()` (`engine/mod.rs`), which writes ignore rules to the
   repository's own `.git/info/exclude` (never synced) before `git add`.
-  In an agent's scripts (`agents/<agent>/scripts/`, `docsync::scripts`)
+  In an agent's scripts (`projects/<id>/scripts/`, `docsync::scripts`)
   it ignores the runtime folders (`node_modules/`, `.venv/`, `target/`,
   build output and caches) and holds back a file over 1 MB or one that
   looks like a secret (a key, a token, a `.env`); one committed before
@@ -1502,7 +1504,7 @@ work as they are. What assumes notes:
 - **The file watcher syncs on every change.** An `npm install` would cause a
   storm of syncs. The watcher should use the same ignore rules as commits.
 - **Agents are entities** (done on 2026-11-30): `layout::dir_entity` knows
-  `agents/` as well as `pages/` and `databases/`, so an agent deleted on
+  `projects/` as well as `pages/` and `databases/`, so an agent deleted on
   one device and edited on another comes back whole, not as a single stray
   file.
 - **Drafts.** Creating a working copy on a hidden branch, applying it

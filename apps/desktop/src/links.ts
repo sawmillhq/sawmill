@@ -17,8 +17,8 @@ export type LinkedText = { page: string } | { agent: string };
  */
 export function hrefTo(to: LinkedText, from: LinkedText): string {
   if ("page" in to && "page" in from) return `../${to.page}/page.md`;
-  const folder = "page" in from ? ["pages", from.page] : ["agents", from.agent];
-  const file = "page" in to ? ["pages", to.page, "page.md"] : ["agents", to.agent, "notes.md"];
+  const folder = "page" in from ? ["pages", from.page] : ["projects", from.agent];
+  const file = "page" in to ? ["pages", to.page, "page.md"] : ["projects", to.agent, "notes.md"];
   return "../".repeat(folder.length) + file.join("/");
 }
 
@@ -31,8 +31,9 @@ type LinkTarget =
 /**
  * Where a link goes. A link to another page is a relative path containing
  * its id (as `../<id>/page.md` from page.md, which is what other Markdown
- * tools and AI agents write), an agent's skill too; one to an agent goes
- * through `agents/<id>`. An address without a scheme, such as
+ * tools and AI agents write), a project's skill too; one to a project
+ * goes through `projects/<id>`, or `agents/<id>` as a chat from before
+ * they were projects wrote it. An address without a scheme, such as
  * "example.com", gets https://.
  */
 export function linkTarget(href: string, pages: PageSummary[], agents: AgentSummary[] = []): LinkTarget {
@@ -46,7 +47,7 @@ export function linkTarget(href: string, pages: PageSummary[], agents: AgentSumm
     }
   }
   const segments = link.split(/[?#]/)[0].split("/");
-  const at = segments.indexOf("agents");
+  const at = segments.findIndex((s) => s === "projects" || s === "agents");
   const agent = at >= 0 ? agents.find((a) => a.id === segments[at + 1]) : undefined;
   if (agent) return { kind: "agent", agent: agent.id };
   const ids = new Set(pages.map((p) => p.id));

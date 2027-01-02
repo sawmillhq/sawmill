@@ -47,7 +47,7 @@ fn an_agents_code_syncs_and_what_stays_on_the_device_does() {
     fs::write(stats.join("export.csv"), vec![b'x'; MAX_SCRIPT_FILE as usize + 1]).unwrap();
     pass_on(&a, &b);
 
-    let top = format!("agents/{agent}/scripts/stats");
+    let top = format!("projects/{agent}/scripts/stats");
     let on_b = b.files();
     assert_eq!(
         on_b.get(&format!("{top}/main.py")).map(Vec::as_slice),

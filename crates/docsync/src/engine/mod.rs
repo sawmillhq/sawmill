@@ -45,7 +45,11 @@ pub const OTHER_CHANGES_LABEL: &str = "Changed elsewhere";
 /// - 6: a task has a checklist and names its project (see
 ///   [`crate::tasks`]), where it had steps, each a person's or an agent's
 ///   ([`crate::Workspace::turn_steps_into_checklists`]).
-pub const WORKSPACE_FORMAT: u32 = 6;
+/// - 7: what was an agent is a project: `projects/<id>/project.json`,
+///   and a skill's page and a project's table name it in `project`, where
+///   they were `agents/<id>/agent.json` and `agent`
+///   ([`crate::Workspace::move_agents_to_projects`]).
+pub const WORKSPACE_FORMAT: u32 = 7;
 
 /// How a workspace's first commit names its id: a line of its message.
 const ROOT_ID_PREFIX: &str = "Workspace ";
@@ -338,7 +342,9 @@ impl SyncEngine {
         let workspace = Workspace::new(&self.root);
         // Also after the format is raised: a device still on the old format
         // may have added rows in the old layout before it saw the new one.
-        let mut changed = workspace.move_rows_into_pages()? > 0;
+        // The projects first: everything after looks for one where it is now.
+        let mut changed = workspace.move_agents_to_projects()? > 0;
+        changed |= workspace.move_rows_into_pages()? > 0;
         changed |= workspace.rename_title_fields()? > 0;
         changed |= workspace.give_databases_titles()? > 0;
         changed |= workspace.move_skills_into_pages()? > 0;
@@ -492,8 +498,11 @@ impl SyncEngine {
             .find(|item| item.key == key)
             .ok_or_else(|| Error::InvalidState("it's no longer in the Trash".into()))?;
         trash::restore(&*self.git, &self.root, &item)?;
-        // A skill deleted before skills were pages comes back as one.
-        Workspace::new(&self.root).move_skills_into_pages()?;
+        // What was deleted in an older format comes back in this one: an
+        // agent as a project, a skill from before skills were pages as one.
+        let workspace = Workspace::new(&self.root);
+        workspace.move_agents_to_projects()?;
+        workspace.move_skills_into_pages()?;
         Ok(item)
     }
 

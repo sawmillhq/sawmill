@@ -47,10 +47,10 @@ test.each([
   [page, { page: "p1a2b3" }, "../q9z8y7/page.md"],
   [page, notes, "../../pages/q9z8y7/page.md"],
   [page, skill, "../q9z8y7/page.md"],
-  [notes, { page: "p1a2b3" }, "../../agents/mail/notes.md"],
+  [notes, { page: "p1a2b3" }, "../../projects/mail/notes.md"],
   [skill, { page: "p1a2b3" }, "../triage/page.md"],
   [skill, notes, "../../pages/triage/page.md"],
-  [notes, skill, "../../agents/mail/notes.md"],
+  [notes, skill, "../../projects/mail/notes.md"],
   [page, under, "../q9z8y7/page.md"],
   [skill, under, "../triage/page.md"],
   [under, skill, "../tone/page.md"],
@@ -61,6 +61,8 @@ test.each([
 });
 
 test("a link to an agent the workspace doesn't have does nothing", () => {
-  expect(linkTarget("../../agents/gone/notes.md", pages, agents)).toEqual({ kind: "none" });
-  expect(linkTarget("../../agents/mail/skills/gone/SKILL.md", pages, agents)).toEqual({ kind: "agent", agent: "mail" });
+  expect(linkTarget("../../projects/gone/notes.md", pages, agents)).toEqual({ kind: "none" });
+  expect(linkTarget("../../projects/mail/assets/gone.png", pages, agents)).toEqual({ kind: "agent", agent: "mail" });
+  // As a chat wrote it before they were projects.
+  expect(linkTarget("../../agents/mail/notes.md", pages, agents)).toEqual({ kind: "agent", agent: "mail" });
 });

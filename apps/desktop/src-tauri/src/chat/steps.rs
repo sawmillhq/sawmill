@@ -144,7 +144,7 @@ fn shown_path(path: &str, device: Option<&OnDevice>, home: Option<&Path>) -> Str
                 return slashed(inside);
             }
         }
-        // Its code in the workspace (`agents/<id>/scripts/`).
+        // Its code in the workspace (`projects/<id>/scripts/`).
         if let Some(scripts) = &device.scripts {
             let real = fs::canonicalize(scripts).unwrap_or_else(|_| scripts.clone());
             for scripts in [scripts, &real] {
@@ -631,7 +631,7 @@ mod tests {
         let device = OnDevice {
             access: device::Access::default().with_folder("/Users/ada/Videos".into()),
             home: "/work".into(),
-            scripts: Some("/workspace/agents/coach/scripts".into()),
+            scripts: Some("/workspace/projects/coach/scripts".into()),
             secrets: Vec::new(),
         };
         let shown =
@@ -640,7 +640,7 @@ mod tests {
         assert_eq!(
             shown(
                 "Write",
-                json!({ "file_path": "/workspace/agents/coach/scripts/cut.py" })
+                json!({ "file_path": "/workspace/projects/coach/scripts/cut.py" })
             ),
             "scripts/cut.py"
         );

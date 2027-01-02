@@ -56,7 +56,7 @@ export function AgentIcon({
   size: number;
 }) {
   if (!icon) return <Bot size={size} aria-hidden />;
-  return <Icon icon={icon} size={size} image={fileUrl(workspace, `agents/${agent}/${icon}`)} />;
+  return <Icon icon={icon} size={size} image={fileUrl(workspace, `projects/${agent}/${icon}`)} />;
 }
 
 /** `image`: where an uploaded image (`assets/<file>`) loads from. */

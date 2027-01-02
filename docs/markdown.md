@@ -39,7 +39,7 @@ written by another tool moves into `meta.json` when the page is opened;
 anything left (front matter that isn't a YAML mapping) is kept unchanged at
 the top. A page always ends in exactly one newline.
 
-A page whose `meta.json` has `agent` is that agent's skill: its body is
+A page whose `meta.json` has `project` is a skill of that project's agent: its body is
 the skill's steps, written like any page, and the pages under it are
 ordinary pages the steps link to. Before workspace format 4 a skill was
 `agents/<agent-id>/skills/<skill-id>/SKILL.md`; opening the workspace

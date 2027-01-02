@@ -1,6 +1,6 @@
 //! Images and other attachments in a page's `assets/` folder, the
-//! workspace's own (`assets/` beside `pages/`, for its icon) and an agent's
-//! (`agents/<id>/assets/`, for its icon), and people's pictures
+//! workspace's own (`assets/` beside `pages/`, for its icon) and a project's
+//! (`projects/<id>/assets/`, for its icon), and people's pictures
 //! (`people/<id>/picture.jpg`): saving the
 //! ones pasted, dropped or uploaded, removing a page's ones it no longer
 //! links to, saving a copy elsewhere (Download), and
@@ -170,7 +170,7 @@ fn read(app: &AppHandle, workspace: &Path, path: &str) -> Option<Vec<u8>> {
 }
 
 /// The file at `rel` in the workspace, if it's in `pages/`, the
-/// workspace's own `assets/` or an agent's `agents/<id>/assets/`, or is a
+/// workspace's own `assets/` or a project's `projects/<id>/assets/`, or is a
 /// person's picture, and nothing outside them.
 fn asset_file(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
@@ -183,7 +183,7 @@ fn asset_file(root: &Path, rel: &str) -> Option<PathBuf> {
             top.into()
         }
         [top, agent, assets, _, ..]
-            if *top == docsync::layout::AGENTS_DIR && *assets == docsync::layout::PAGE_ASSETS =>
+            if *top == docsync::layout::PROJECTS_DIR && *assets == docsync::layout::PAGE_ASSETS =>
         {
             [top, agent, assets].iter().collect()
         }
@@ -246,12 +246,12 @@ mod tests {
         assert!(asset_file(dir.path(), "../secret.txt").is_none());
         assert!(asset_file(dir.path(), "/etc/hosts").is_none());
 
-        let agent = dir.path().join("agents/a1");
+        let agent = dir.path().join("projects/a1");
         std::fs::create_dir_all(agent.join("assets")).unwrap();
         std::fs::write(agent.join("assets/icon.png"), b"x").unwrap();
-        std::fs::write(agent.join("agent.json"), b"{}").unwrap();
-        assert!(asset_file(dir.path(), "agents/a1/assets/icon.png").is_some());
-        assert!(asset_file(dir.path(), "agents/a1/agent.json").is_none());
+        std::fs::write(agent.join("project.json"), b"{}").unwrap();
+        assert!(asset_file(dir.path(), "projects/a1/assets/icon.png").is_some());
+        assert!(asset_file(dir.path(), "projects/a1/project.json").is_none());
 
         let person = dir.path().join("people/p1");
         std::fs::create_dir_all(&person).unwrap();
@@ -260,6 +260,6 @@ mod tests {
         assert!(asset_file(dir.path(), "people/p1/picture.jpg").is_some());
         assert!(asset_file(dir.path(), "people/p1/favorites.json").is_none());
         assert!(asset_file(dir.path(), "people/../secret.txt").is_none());
-        assert!(asset_file(dir.path(), "agents/a1/assets").is_none());
+        assert!(asset_file(dir.path(), "projects/a1/assets").is_none());
     }
 }

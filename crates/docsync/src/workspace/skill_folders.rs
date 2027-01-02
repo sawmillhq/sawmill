@@ -1,10 +1,11 @@
 //! Moving skills out of their agents' folders into pages (workspace format
-//! 4, `docs/agents-design.md`, "Moving what exists"):
+//! 4, `docs/agents-design.md`, "Moving what exists"). The folders are the
+//! projects' by then ([`Workspace::move_agents_to_projects`] comes first):
 //!
 //! ```text
-//! agents/<agent>/skills/<skill>/SKILL.md          → pages/<id>/, "agent": "<agent>"
-//! agents/<agent>/skills/<skill>/reference/tone.md → pages/<id>/, a page under it
-//! agents/<agent>/skills/<skill>/template.txt      → pages/<skill's id>/assets/template.txt
+//! projects/<id>/skills/<skill>/SKILL.md          → pages/<id>/, "project": "<id>"
+//! projects/<id>/skills/<skill>/reference/tone.md → pages/<id>/, a page under it
+//! projects/<id>/skills/<skill>/template.txt      → pages/<skill's id>/assets/template.txt
 //! ```
 //!
 //! The new pages' ids are worked out from the agent's id, the skill's and
@@ -22,12 +23,12 @@ use serde_json::{Map, Value, json};
 
 use super::{PAGE_NAME, Workspace, list_ids};
 use crate::Result;
-use crate::agent::{AGENT_MANIFEST, AGENT_NOTES, AGENT_SKILLS, SKILL_FILE};
+use crate::agent::{AGENT_NOTES, AGENT_SKILLS, PROJECT_MANIFEST, SKILL_FILE};
 use crate::error::IoContext;
 use crate::front_matter;
-use crate::layout::{self, AGENTS_DIR, PAGE_BODY, PAGE_META, PAGES_DIR};
+use crate::layout::{self, LEGACY_AGENTS_DIR, PAGE_BODY, PAGE_META, PAGES_DIR, PROJECTS_DIR};
 use crate::links::rewrite_addresses;
-use crate::skills::PAGE_AGENT;
+use crate::skills::PAGE_PROJECT;
 
 /// What an old skill's file becomes.
 #[derive(Debug, Clone)]
@@ -176,7 +177,7 @@ impl Workspace {
             let skills_dir = self.agent_dir(&agent)?.join(AGENT_SKILLS);
             for skill in list_ids(&skills_dir, Some(SKILL_FILE))? {
                 let dir = skills_dir.join(&skill);
-                let base = format!("{AGENTS_DIR}/{agent}/{AGENT_SKILLS}/{skill}");
+                let base = format!("{PROJECTS_DIR}/{agent}/{AGENT_SKILLS}/{skill}");
                 let path = dir.join(SKILL_FILE);
                 let markdown = fs::read_to_string(&path).at(&path)?;
                 let (title, steps) = legacy_skill(&skill, &markdown);
@@ -189,7 +190,7 @@ impl Workspace {
                 pages.push(NewPage {
                     id: id.clone(),
                     from: format!("{base}/{SKILL_FILE}"),
-                    meta: json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_AGENT: agent }),
+                    meta: json!({ "id": id, PAGE_NAME: title, "parent": null, PAGE_PROJECT: agent }),
                     body: steps,
                 });
 
@@ -234,11 +235,14 @@ impl Workspace {
         let target = |folder: &str, link: &str| -> Option<String> {
             let path = resolve(folder, link)?;
             let to = moved.get(&path).or_else(|| {
-                // Written from elsewhere ("agents/…" from a page's folder,
-                // say): from its agent on.
-                let at = path.split('/').position(|p| p == AGENTS_DIR)?;
-                let from_agents: Vec<&str> = path.split('/').skip(at).collect();
-                moved.get(&from_agents.join("/"))
+                // Written from elsewhere ("projects/…" from a page's folder,
+                // say, or "agents/…" as it was): from its project on.
+                let at = path
+                    .split('/')
+                    .position(|p| p == PROJECTS_DIR || p == LEGACY_AGENTS_DIR)?;
+                let mut from_projects: Vec<&str> = path.split('/').skip(at).collect();
+                from_projects[0] = PROJECTS_DIR;
+                moved.get(&from_projects.join("/"))
             })?;
             Some(match to {
                 Moved::Page(id) => format!("{PAGES_DIR}/{id}/{PAGE_BODY}"),
@@ -263,7 +267,7 @@ impl Workspace {
         }
         for agent in self.list_agents()? {
             let notes = self.read_notes(&agent)?;
-            let folder = format!("{AGENTS_DIR}/{agent}");
+            let folder = format!("{PROJECTS_DIR}/{agent}");
             let rewritten =
                 rewrite_addresses(&notes, |link| Some(relative(&folder, &target(&folder, link)?)));
             if let Some(notes) = rewritten {
@@ -320,7 +324,7 @@ impl Workspace {
     /// In `agent`'s manifest, a `schedule` entry's `skill` that names an
     /// old skill by its folder names its page.
     fn rename_scheduled_skills(&self, agent: &str, ids: &HashMap<String, String>) -> Result<()> {
-        let path = self.agent_dir(agent)?.join(AGENT_MANIFEST);
+        let path = self.agent_dir(agent)?.join(PROJECT_MANIFEST);
         let Ok(manifest) = self.read_json(&path) else {
             return Ok(());
         };

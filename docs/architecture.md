@@ -54,7 +54,7 @@ classDiagram
         views: table, board
     }
     class Agent {
-        agents/id/agent.json
+        projects/id/project.json
         secrets named, keep_finished
         notes.md
     }
@@ -63,7 +63,7 @@ classDiagram
         pages under it
     }
     class InboxItem {
-        agents/id/inbox/item.json
+        projects/id/inbox/item.json
         blocks, decision, answer
     }
     class Task {
@@ -71,7 +71,7 @@ classDiagram
         project, checklist by id
     }
     class RunRecord {
-        agents/id/runs/run.json
+        projects/id/runs/run.json
         not written yet
     }
     class Person {
@@ -113,13 +113,13 @@ classDiagram
 | Database | `databases/<id>/schema.json` (columns by id) | `docsync::database`, `databases.rs` |
 | Row | a page whose `meta.json` has `row`; like any page, it can hold pages | `page_properties.rs`, `tree.rs`, `RowPages.tsx` |
 | Database page and its views | a page whose `meta.json` has `database` | `docsync::database_page`, `database_pages.rs` |
-| Agent, notes | `agents/<id>/` | `docsync::agent`, `agents.rs` |
-| An agent's secrets | their names in `agent.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `agents/secrets.rs`, `SecretSettings.tsx` |
+| Agent, notes | `projects/<id>/` | `docsync::agent`, `agents.rs` |
+| An agent's secrets | their names in `project.json` (`secrets`), their values in the keychain of each device | `docsync::secrets`, `agents/secrets.rs`, `SecretSettings.tsx` |
 | Keep time | `keep_finished` in `workspace.json`: what the agents finished (runs, closed Inbox items, finished rows, done tasks) is cleared after it, and so are this device's done chats | `docsync::keep`, `chat/done.rs`, `worker.rs` |
 | Skill | a page whose `meta.json` has `agent`, with the pages under it | `docsync::skills`, `agents.rs` |
 | Task | a page whose `meta.json` has `task`: the project it stays in, its checklist (items keyed by id) and whether someone said it's done; chats and Inbox items name it, and a chat can join one of its project later | `docsync::tasks`, `tasks.rs`, `chat/join.rs`, `taskActions.ts`, `activity.ts` |
-| Inbox item, with its conversation | `agents/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
-| Run record | `agents/<id>/runs/<run>.json` (format only) | `docsync::agent` |
+| Inbox item, with its conversation | `projects/<id>/inbox/<item>.json` | `docsync::inbox`, `inbox.rs` |
+| Run record | `projects/<id>/runs/<run>.json` (format only) | `docsync::agent` |
 | Person | `people/<id>/` (profile, picture, favorites), and the author and `Person-Id` of each commit; the device's person in `settings.json` | `docsync::people`, `docsync::Person`, `person.rs`, `people.rs`, `People.tsx` |
 | Device | the committer of each commit, `.docsync/app.json` | `SyncConfig::device_id`, `session/device.rs` |
 | Trash | read from the history (leaving out what a Keep time cleared), `trash.json` for "forgotten"; deleted chats in `.docsync/chats-trash/` | `docsync::trash`, `trash.rs`, `chat/trash.rs` |
@@ -347,12 +347,12 @@ then asks its agent through the same `chat::ask`.
 | Pages, databases, agents, Inbox items, favorites, `trash.json` | the workspace's files | yes, through git | the window (through commands), the MCP server, other programs |
 | History, who wrote what | `.git` (author = person or agent, committer = device) | yes | `SyncEngine` |
 | Remote, device id for folder remotes | `.docsync/app.json` | no | `session/device.rs`, `session/remote.rs` |
-| Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/agents/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
+| Chats (and deleted ones), AI run output, an agent's work folder and device rights | `.docsync/chats/`, `.docsync/chats-trash/`, `.docsync/ai-runs/`, `.docsync/projects/<id>/` | no | `chat.rs`, `ai`, `agents/device.rs` |
 | Workspaces on this device, device name, the person the device belongs to (and the name, colour and picture their new profiles start with), connected AI and its models, Sawyer's rights | `settings.json` in the app's config folder | no | `workspaces.rs`, `ai/models.rs` |
 | The windows: which workspace each shows, where it was, its zoom | `windows.json` in the config folder | no | `windows.rs` |
 | Install id | `install-id` in the config folder | no | `session/device.rs` |
 | GitHub tokens | the keychain (`dev-sign-in.json` in debug builds) | no | `github/` |
-| Agents' secrets: their values (which ones an agent needs is in its `agent.json`) | the keychain (`dev-secrets.json` in debug builds) | no | `agents/secrets.rs` |
+| Agents' secrets: their values (which ones an agent needs is in its `project.json`) | the keychain (`dev-secrets.json` in debug builds) | no | `agents/secrets.rs` |
 | Theme, fonts, panel widths, open tabs | the window's local storage (`devicePref.ts`) | no | the window |
 | Open workspaces, workers, answers in the making | memory (`AppState`, `AiState`) | no | the backend |
 

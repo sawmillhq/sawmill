@@ -3,15 +3,15 @@
 //! ```text
 //! workspace.json                      workspace settings: {"format", "id", "name", "kept_in", "icon", "keep_finished"}
 //! assets/...                          the workspace's own files (an uploaded icon)
-//! pages/<page-id>/meta.json           name, parent, folder, properties (+ their types), display, database, row, agent
+//! pages/<page-id>/meta.json           name, parent, folder, properties (+ their types), display, database, row, project
 //! pages/<page-id>/page.md             page body
 //! pages/<page-id>/assets/...          attachments
-//! databases/<db-id>/schema.json       name, columns, and the agent it belongs to
+//! databases/<db-id>/schema.json       name, columns, and the project it belongs to
 //! folders/<folder-id>/folder.json     a folder of pages: {"id", "name", "icon"?, "position"} (see [`crate::folders`])
-//! agents/<agent-id>/agent.json        an agent's manifest (see [`crate::agent`])
-//! agents/<agent-id>/notes.md          feedback, read at the start of every run
-//! agents/<agent-id>/runs/<run-id>.json
-//! agents/<agent-id>/inbox/<item-id>.json    what it has for a person (see [`crate::inbox`])
+//! projects/<id>/project.json          a project's manifest (see [`crate::agent`])
+//! projects/<id>/notes.md              feedback, read at the start of every run
+//! projects/<id>/runs/<run-id>.json
+//! projects/<id>/inbox/<item-id>.json  what its agent has for a person (see [`crate::inbox`])
 //! people/<person-id>/profile.json     a person's name, colour and email (see [`crate::people`])
 //! people/<person-id>/picture.jpg      their picture, small
 //! people/<person-id>/favorites.json   their favorite pages: {"pages": {"<page-id>": <added, ms>}}
@@ -24,7 +24,7 @@
 //!
 //! Paths are derived from stable random ids, never from titles, so renaming
 //! or moving a page only edits a JSON field. Each page, database, folder and
-//! agent is an *entity*: a directory that is created, deleted and restored as a
+//! project is an *entity*: a directory that is created, deleted and restored as a
 //! whole.
 
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
@@ -42,7 +42,12 @@ pub fn is_id(id: &str) -> bool {
 
 pub const PAGES_DIR: &str = "pages";
 pub const DATABASES_DIR: &str = "databases";
-pub const AGENTS_DIR: &str = "agents";
+/// A project's folder: its manifest, notes, runs, Inbox items, scripts
+/// (see [`crate::agent`]).
+pub const PROJECTS_DIR: &str = "projects";
+/// Where projects were while they were called agents (before workspace
+/// format 7). See [`crate::Workspace::move_agents_to_projects`].
+pub const LEGACY_AGENTS_DIR: &str = "agents";
 /// The folders the pages are grouped in (see [`crate::folders`]).
 pub const FOLDERS_DIR: &str = "folders";
 pub const FOLDER_FILE: &str = "folder.json";
@@ -109,13 +114,13 @@ pub fn file_kind(path: &str) -> FileKind {
     }
 }
 
-/// The page, database, folder or agent directory a path belongs to, if any.
+/// The page, database, folder or project directory a path belongs to, if any.
 pub fn dir_entity(path: &str) -> Option<&str> {
     let mut parts = path.splitn(3, '/');
     let top = parts.next()?;
     let id = parts.next()?;
     parts.next()?; // must be a file inside the entity directory
-    if [PAGES_DIR, DATABASES_DIR, FOLDERS_DIR, AGENTS_DIR].contains(&top) && !id.is_empty() {
+    if [PAGES_DIR, DATABASES_DIR, FOLDERS_DIR, PROJECTS_DIR].contains(&top) && !id.is_empty() {
         Some(&path[..top.len() + 1 + id.len()])
     } else {
         None
@@ -230,7 +235,8 @@ mod tests {
         assert_eq!(dir_entity("pages/abc/assets/x.png"), Some("pages/abc"));
         assert_eq!(dir_entity("databases/d1/schema.json"), Some("databases/d1"));
         assert_eq!(dir_entity("folders/f1/folder.json"), Some("folders/f1"));
-        assert_eq!(dir_entity("agents/e1/skills/triage/SKILL.md"), Some("agents/e1"));
+        assert_eq!(dir_entity("projects/e1/scripts/triage.py"), Some("projects/e1"));
+        assert_eq!(dir_entity("agents/e1/agent.json"), None);
         assert_eq!(dir_entity("pages/abc"), None);
         assert_eq!(dir_entity("workspace.json"), None);
         assert_eq!(dir_entity("other/abc/x"), None);
