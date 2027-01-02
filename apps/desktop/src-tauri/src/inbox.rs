@@ -89,7 +89,7 @@ pub fn open_items(ws: &Workspace, agent: &str) -> Option<String> {
         return None;
     }
     let mut text = String::from(
-        "Your items in the Inbox now, which the person hasn't answered or marked done. Report \
+        "Your items in the Inbox now, which the person hasn't answered, skipped or marked done. Report \
          under an item's name to change it:",
     );
     for item in items {
@@ -100,6 +100,35 @@ pub fn open_items(ws: &Workspace, agent: &str) -> Option<String> {
         ));
     }
     Some(text)
+}
+
+/// What the agent is told of the items that were skipped since it was last
+/// told, with those items' ids, for [`told_skipped`] once it got through.
+/// `None` when there are none.
+pub fn skipped(ws: &Workspace, agent: &str) -> Option<(String, Vec<String>)> {
+    let items = ws.skipped_untold(agent).unwrap_or_default();
+    if items.is_empty() {
+        return None;
+    }
+    let mut text = String::from(
+        "The person skipped these items of yours in the Inbox: they won't deal with them, and \
+         gave no answer. Don't do what the items proposed, and don't ask again unless something \
+         changes. If you keep track of them somewhere, such as a draft's row, settle them there \
+         so they don't come up again:",
+    );
+    for item in &items {
+        text.push_str(&format!("\n- “{}” (name “{}”)", item.title, item.name));
+    }
+    Some((text, items.into_iter().map(|item| item.id).collect()))
+}
+
+/// The agent got what [`skipped`] says of `items`: it isn't told again.
+pub fn told_skipped(ws: &Workspace, agent: &str, items: &[String]) {
+    for id in items {
+        if let Err(e) = ws.told_skipped(agent, id) {
+            devlog::warn("app", format!("Inbox: couldn't keep that {id} was told: {e}"));
+        }
+    }
 }
 
 /// What an item says, as its agent is told it.
@@ -141,6 +170,32 @@ pub async fn inbox_done(
             done(&Workspace::new(engine.root()), &agent, &id)?;
             devlog::debug("app", format!("Inbox: marked {id} of agent {agent} done"));
             Ok(())
+        })
+        .await
+}
+
+/// A person skips item `id` of `agent`, as it was when last updated at
+/// `seen`. Whether it was: not when its agent changed it since, which the
+/// person hasn't seen, or when it's out of the Inbox already.
+pub fn skip(ws: &Workspace, agent: &str, id: &str, seen: i64) -> CmdResult<bool> {
+    projects::read(ws, agent).ok_or("This project isn't in the workspace any more.")?;
+    ws.skip_item(agent, id, seen, now_secs())
+        .map_err(|_| "This item isn't in the Inbox any more.".into())
+}
+
+#[tauri::command]
+pub async fn inbox_skip(
+    state: State<'_, AppState>,
+    workspace: PathBuf,
+    agent: String,
+    id: String,
+    seen: i64,
+) -> CmdResult<bool> {
+    state
+        .change(&workspace, "inbox_skip", move |engine| {
+            let skipped = skip(&Workspace::new(engine.root()), &agent, &id, seen)?;
+            devlog::debug("app", format!("Inbox: skipped {id} of agent {agent}: {skipped}"));
+            Ok(skipped)
         })
         .await
 }

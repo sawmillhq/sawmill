@@ -211,6 +211,38 @@ fn an_agent_reports_to_the_inbox_and_keeps_its_item_right() {
 }
 
 #[test]
+fn a_skipped_item_is_only_reported_again_with_what_is_new() {
+    let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Email", "").unwrap()));
+    let For::Agent(email) = agent.server.tools.who().clone() else {
+        unreachable!()
+    };
+    let mut report = json!({ "name": "anna", "title": "Reply to Anna", "needs": "Sending asks first" });
+    let id = agent.ask("report", report.clone())["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let ws = agent.ws();
+    let seen = ws.read_item(&email, &id).unwrap().updated;
+    assert!(ws.skip_item(&email, &id, seen, seen).unwrap());
+    let listed = agent.ask("list_reports", json!({ "closed": true }));
+    assert_eq!(
+        (&listed[0]["skipped"], &listed[0]["closed_by"]),
+        (&json!(true), &json!("the person"))
+    );
+
+    let refused = agent.call("report", report.clone()).unwrap_err();
+    assert!(refused.contains("skipped your item “anna”"), "{refused}");
+    report["changed"] = json!("She wrote again");
+    let again = agent.ask("report", report.clone());
+    assert_eq!(again["did"], "made");
+    assert_ne!(again["id"], json!(id));
+    // Open again, it's brought up to date as any other.
+    report["changed"] = json!(null);
+    report["title"] = json!("Reply to Anna de Vries");
+    assert_eq!(agent.ask("report", report)["did"], "updated");
+}
+
+#[test]
 fn an_agent_lists_its_items_open_and_closed() {
     let mut agent = Agent::working_for(|ws| For::Agent(ws.create_project("Email", "").unwrap()));
     let For::Agent(email) = agent.server.tools.who().clone() else {

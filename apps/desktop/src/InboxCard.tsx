@@ -25,6 +25,7 @@ export function Card({
   onOpen,
   onPick,
   onAnswer,
+  onSkip,
   onDone,
   onOpenLink,
   task,
@@ -40,6 +41,7 @@ export function Card({
   onOpen: () => void;
   onPick: (pick: Chosen) => void;
   onAnswer: (pick: Chosen) => void;
+  onSkip: () => void;
   onDone: () => void;
   onOpenLink: (href: string) => void;
 }) {
@@ -69,9 +71,12 @@ export function Card({
         </button>
         {/* Nothing to answer: done once the person has done what it needs. */}
         {!decision && (
-          <button className="button small" title="Take it out of the Inbox, on all your devices (D)" onClick={onDone}>
-            <Check size={14} aria-hidden /> Done
-          </button>
+          <div className="inbox-card-out">
+            <SkipButton small onSkip={onSkip} />
+            <button className="button small" title="Take it out of the Inbox, on all your devices (D)" onClick={onDone}>
+              <Check size={14} aria-hidden /> Done
+            </button>
+          </div>
         )}
       </div>
       <div className="inbox-card-body">
@@ -96,6 +101,7 @@ export function Card({
             to={name}
             onPick={onPick}
             onAnswer={onAnswer}
+            onSkip={onSkip}
           />
         )}
       </div>
@@ -127,6 +133,19 @@ function Folded({ children }: { children: ReactNode }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** Takes an item out of the Inbox without dealing with it: on every item, beside what answers it. */
+export function SkipButton({ small, onSkip }: { small?: boolean; onSkip: () => void }) {
+  return (
+    <button
+      className={"button" + (small ? " small" : "")}
+      title="Take it out of the Inbox without an answer. Its agent is told the next time it runs (S)"
+      onClick={onSkip}
+    >
+      Skip
+    </button>
   );
 }
 
@@ -165,6 +184,7 @@ export function BlockView({ block: raw, onOpenLink }: { block: unknown; onOpenLi
  * with a box to answer in their own words. "Send" sends it. One option
  * alone is a button, something to agree to, and a click answers; what's
  * typed in the box goes in its place. The answer goes to the agent `to`.
+ * "Skip" is there for no answer at all.
  * As a `card` it's part of the item's card in the list.
  */
 export function DecisionView({
@@ -174,6 +194,7 @@ export function DecisionView({
   card,
   onPick,
   onAnswer,
+  onSkip,
 }: {
   decision: Decision;
   chosen: Chosen;
@@ -181,6 +202,7 @@ export function DecisionView({
   card?: boolean;
   onPick: (pick: Chosen) => void;
   onAnswer: (pick: Chosen) => void;
+  onSkip: () => void;
 }) {
   const name = useId();
   const { options, multiple } = decision;
@@ -287,6 +309,7 @@ export function DecisionView({
             {options[0].detail && <span className="muted">{options[0].detail}</span>}
           </>
         )}
+        <SkipButton small={choice || typed} onSkip={onSkip} />
       </div>
       {/* Said once, in the item: a list of cards doesn't repeat it. */}
       {!card && <p className="muted small">Your answer goes to {to}, which carries on from it.</p>}

@@ -292,6 +292,51 @@ fn an_agents_open_items_go_with_the_question_not_its_instructions() {
 }
 
 #[test]
+fn an_agent_is_told_once_what_was_skipped_when_its_answer_gets_through() {
+    let dir = workspace();
+    let root = dir.path();
+    let ws = Workspace::new(root);
+    let coach = ws.create_project("Script coach", "").unwrap();
+    let report = docsync::inbox::Report {
+        name: "hook".into(),
+        title: "Which hook?".into(),
+        ..Default::default()
+    };
+    let item = ws.report(&coach, &report, 100).unwrap().id;
+    assert!(inbox::skip(&ws, &coach, &item, 100).unwrap());
+    let prompt = |provider: &Scripted, agent: Option<&str>| {
+        ask(
+            provider,
+            root,
+            if agent.is_some() { "100" } else { "200" },
+            agent,
+            None,
+            None,
+            "Hi".into(),
+            With::Page(None),
+            None,
+            &Stop::default(),
+            &mut |_| {},
+        )
+        .unwrap();
+        provider.asked.lock().unwrap().last().unwrap().0.clone()
+    };
+    let told = "“Which hook?” (name “hook”)";
+    // Not Sawyer, whose item it isn't.
+    assert!(!prompt(&Scripted::default(), None).contains(told));
+    // A run that failed didn't tell it.
+    let failing = Scripted {
+        result: Some(Err("No connection".into())),
+        ..Scripted::default()
+    };
+    assert!(prompt(&failing, Some(&coach)).contains(told));
+    let works = Scripted::default();
+    let asked = prompt(&works, Some(&coach));
+    assert!(asked.contains(told) && asked.ends_with("Hi"), "{asked}");
+    assert!(!prompt(&works, Some(&coach)).contains("skipped"));
+}
+
+#[test]
 fn a_chat_started_about_an_item_keeps_it_and_its_agent_is_told_which() {
     let dir = workspace();
     let root = dir.path();

@@ -57,6 +57,8 @@ let fileCalls: unknown[] = [];
 let displays: unknown[][] = [];
 /** Each workspace's Inbox items. */
 let inbox: Record<string, unknown[]> = {};
+/** The items skipped, each as it was last updated. */
+let skips: unknown[] = [];
 /** The windows open, and what each shows. */
 let windows: { label: string; workspace: string | null }[] = [];
 /** The text of the pages that have another than "Some notes.", by id. */
@@ -75,6 +77,7 @@ beforeEach(() => {
   displays = [];
   windows = [{ label: "main", workspace: null }];
   inbox = {};
+  skips = [];
   bodies = {};
   WORKSPACES[WORKSPACE].pages = [page("notes", "Notes"), page("triage", "Triage", "mail")];
   WORKSPACES[HOME].pages = [page("garden", "Garden")];
@@ -168,6 +171,9 @@ beforeEach(() => {
           return [{ question: "Where are my notes?", asked: 1, answer: "In [Notes](../notes/page.md).", steps: [] }];
         case "inbox_list":
           return inbox[workspace] ?? [];
+        case "inbox_skip":
+          skips.push([id, (args as { seen: number }).seen]);
+          return true;
         case "backlinks":
         case "ai_providers":
           return [];
@@ -272,6 +278,29 @@ it("goes back and forward between the places the main pane showed, each in its m
   await showing("page", "Library");
   await click(button("Forward"));
   await showing("project", "Work");
+});
+
+it("holds a skipped item for a moment, to take back, and then closes it without asking its agent", async () => {
+  const item = (id: string, updated: number) => ({ id, agent: "mail", title: id, summary: "", needs: "A yes or no", about: [], blocks: [], decision: null, changed: null, made: updated, updated });
+  inbox[WORKSPACE] = [item("one", 1), item("two", 2)];
+  await start();
+  // Its label carries the Inbox's count.
+  await click(document.querySelector<HTMLButtonElement>(".mode-switch button[aria-label^='Work']"));
+  await click(document.querySelector<HTMLButtonElement>("button[title='What your agents have for you']"));
+  await showing("inbox", "Work");
+  const listed = () => [...document.querySelectorAll(".inbox-row-title")].map((title) => title.textContent);
+  const press = (label: string) => click([...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label) ?? null);
+  await press("Skip");
+  expect(listed()).toEqual(["two"]);
+  await press("Undo");
+  expect(listed()).toEqual(["one", "two"]);
+  expect(skips).toEqual([]);
+
+  // The next one skipped sends the one before it right away.
+  await press("Skip");
+  await press("Skip");
+  expect(listed()).toEqual([]);
+  expect(skips).toEqual([["one", 1]]);
 });
 
 it("names no workspace on a project's page or by the question: the window shows one", async () => {

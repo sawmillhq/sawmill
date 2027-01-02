@@ -206,6 +206,9 @@ test("the keyboard moves between cards, chooses, sends, opens and marks done", (
   expect(on("2", b, { [pickKey(b)]: { options: ["X", "Y"] } })).toEqual({ kind: "pick", item: b, pick: { options: ["X"] } });
   expect(on("1", c)).toBeNull();
 
+  // S skips any of them.
+  for (const one of [a, d]) expect(on("s", one)).toEqual({ kind: "skip", item: one });
+
   // Enter sends what's chosen: the recommendation, the person's choice, or the one thing to agree to.
   expect(on("enter", a)).toMatchObject({ kind: "send", answers: [{ id: "a", options: ["B"], said: "Which? B" }] });
   expect(on("enter", a, { [pickKey(a)]: { options: ["C"] } })).toMatchObject({ kind: "send", answers: [{ options: ["C"] }] });

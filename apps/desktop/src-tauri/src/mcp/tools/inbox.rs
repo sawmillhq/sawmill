@@ -63,7 +63,8 @@ pub fn definitions(who: &For) -> Vec<Value> {
                             under a name you choose: a report under the name of an item that is \
                             still open changes that item, so it shows how things stand now. Once \
                             the person has answered an item or marked it done, its name makes a \
-                            new one.",
+                            new one. One they skipped they don't want to deal with: its name \
+                            makes a new one only when something is new since, said in “changed”.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -110,10 +111,12 @@ pub fn definitions(who: &For) -> Vec<Value> {
                                         to change or to send as it is. A single \
                                         option is something to agree to (“Agreed”, “Send it”). \
                                         They can always answer in their own words instead, \
-                                        under “Other”, which the app adds: never make an \
-                                        option for that yourself.",
+                                        under “Other”, or skip the item, which you're told at \
+                                        your next run. The app adds both: never make an option \
+                                        for either (“Skip”, “Not now”). A no you have to act on \
+                                        (“Decline politely”) is an option.",
                     },
-                    "changed": line("When you change an item: what is different from before, in a line, such as “4 new since 8:00”."),
+                    "changed": line("When you change an item: what is different from before, in a line, such as “4 new since 8:00”. Needed to ask again about one the person skipped: what is new since."),
                 },
                 "required": ["name", "title"],
             },
@@ -127,7 +130,7 @@ pub fn definitions(who: &For) -> Vec<Value> {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "closed": { "type": "boolean", "description": "Also the items that left the Inbox: answered, marked done or withdrawn." },
+                    "closed": { "type": "boolean", "description": "Also the items that left the Inbox: answered, skipped, marked done or withdrawn." },
                 },
             },
         }),
@@ -314,11 +317,18 @@ impl Tools {
                     .into(),
             );
         }
+        let changed = line(args, "changed")?;
+        if changed.is_none() && ws.was_skipped(&agent, name).map_err(text)? {
+            return Err(format!(
+                "The person skipped your item “{name}”: they don't want to deal with it. Leave it, \
+                 unless something is new since: then say what in “changed”."
+            ));
+        }
         let mut report = Report {
             name: name.to_string(),
             summary: line(args, "summary")?.unwrap_or_default(),
             needs,
-            changed: line(args, "changed")?,
+            changed,
             about,
             blocks,
             decision,
@@ -387,6 +397,9 @@ impl Tools {
                 if let Some(closed) = item.closed.as_ref().filter(|_| !item.is_open()) {
                     entry["closed"] = utc(closed.at).into();
                     entry["closed_by"] = if closed.by_agent { "you" } else { "the person" }.into();
+                    if closed.skipped {
+                        entry["skipped"] = true.into();
+                    }
                     if let Some(why) = &closed.why {
                         entry["why"] = why.as_str().into();
                     }

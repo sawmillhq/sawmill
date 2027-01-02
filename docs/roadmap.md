@@ -315,8 +315,8 @@ checklist is the to-do items in the task's page since #551.
       task with one chat, whose page is saved on the first write
       ([tasks-design.md](tasks-design.md#every-chat-is-a-task),
       [decisions.md](decisions.md#2027-01-02-every-chat-is-a-task-and-a-task-shows-its-chats-and-its-page)).
-- [ ] **Skip and Snooze on every Inbox item.** (#559, #560) Before
-      the rest of #557 or beside it
+- [ ] **Skip and Snooze on every Inbox item.** (#559, #560) Skip
+      is built; Snooze is left
       ([agents-design.md](agents-design.md#skip-and-snooze),
       [decisions.md](decisions.md#2027-01-02-skip-and-snooze-on-every-inbox-item-and-no-view-of-an-item-opened)).
 - [ ] **Inbox items in their task.** (#561, #562) After the layout of

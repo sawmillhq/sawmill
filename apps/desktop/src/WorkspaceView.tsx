@@ -23,7 +23,7 @@ import { DoneView } from "./DoneView.tsx";
 import { DevPanel, useDevPanel } from "./DevPanel.tsx";
 import { favoritePages } from "./favorites.ts";
 import type { Place } from "./history.ts";
-import { type ItemRef, chatOf, lastUpdatedFirst, needsYou, sameItem } from "./inbox.ts";
+import { type ItemRef, chatOf, lastUpdatedFirst, needsYou, sameItem, skipOf } from "./inbox.ts";
 import { useInboxAnswers } from "./inboxAnswers.ts";
 import { InboxView } from "./InboxView.tsx";
 import { useNewTabMenu } from "./NewTabMenu.tsx";
@@ -168,7 +168,7 @@ export function WorkspaceView({
   const side = useSidePage(mode, selectedPage);
   // A project's files beside its page, in developer mode; a page in the side pane lies over them.
   const files = useFilesPane(chatMain ? null : openProject, !!side.shown);
-  const { doneItem, held, heldAnswers } = useInboxAnswers(here, shownChats, setShownItems, reloadHere, setError);
+  const { doneItem, held, heldItems } = useInboxAnswers(here, shownChats, setShownItems, reloadHere, setError);
   const dev = useDevPanel();
   const devSlide = useSlide<HTMLElement>(dev.open);
   // Who is reading: in a conflict block, their own versions say "You".
@@ -339,9 +339,9 @@ export function WorkspaceView({
   useEffect(() => {
     if (listed && !selected) onShown();
   }, [listed, selected, onShown]);
-  // The workspace's Inbox items that need the person, without those whose answer is on its way.
+  // The workspace's Inbox items that need the person, without those just answered or skipped.
   const shownInbox = lastUpdatedFirst(shownItems).filter(
-    (item) => needsYou(item) && !heldAnswers.some((answer) => sameItem(answer, item)),
+    (item) => needsYou(item) && !heldItems.some((held) => sameItem(held, item)),
   );
   // Each open workspace's, for the switch; the app's icon counts them all.
   const inboxCounts = Object.fromEntries(
@@ -582,7 +582,7 @@ export function WorkspaceView({
           </button>
         </div>
       )}
-      <SendingNote held={heldAnswers} onUndo={() => held.undo()} />
+      <SendingNote held={heldItems} onUndo={() => held.undo()} />
     </>
   );
 
@@ -691,7 +691,8 @@ export function WorkspaceView({
                   onOpen={openItem}
                   onDone={(item) => void doneItem(item)}
                   onAnswer={(given) => held.hold(given)}
-                  onUndo={heldAnswers.length ? () => held.undo() : undefined}
+                  onSkip={(item) => held.hold([skipOf(item)])}
+                  onUndo={heldItems.length ? () => held.undo() : undefined}
                   chatOf={itemChat}
                   onOpenChat={(item, chat) => void fillChat(false, { agent: item.agent, chat })}
                   onBeforeAsk={flush}
