@@ -292,12 +292,21 @@ Decided on 2026-12-14 ([tasks-design.md](tasks-design.md),
 [decisions.md](decisions.md#2026-12-14-a-task-is-a-page-with-steps)). In
 this order, each useful without the next. The first is next in step 5,
 for the email agent that is in daily use. Since 2027-01-02 (#535) a task
-has a checklist in place of steps, and stays in one project.
+has a checklist in place of steps, and stays in one project. The
+checklist moves into the task's page with #551.
 
 - [x] **Tasks around what exists** (#380, #384); clearing scheduled tasks is #382.
 - [x] **Steps** (#383, #448, #452): an agent plans them, a person adds and changes them. A checklist since #535.
+- [ ] **The checklist in the page.** (#551) A task's page is written by
+      the person and the agent and opens beside its conversation; its
+      checklist is the page's to-do items, and progress is counted from
+      them. The checklist of its own goes, with `plan` and `tick`, and
+      the email agent writes each round's log in its task
+      ([tasks-design.md](tasks-design.md#the-page),
+      [decisions.md](decisions.md#2027-01-02-a-tasks-checklist-is-in-its-page)).
 - [ ] **A task a person makes.** (#449) "New task" in Work, in a project,
-      its title and text to write, and its message box.
+      its title and text to write, and its message box. After #551,
+      which makes a task's page writable.
 - **"You check" and steps that start by themselves** (#450) went with
   the steps: a checklist item starts nothing.
 - [x] **The Inbox by task** (#387, #388); grouping is a choice in the Inbox.

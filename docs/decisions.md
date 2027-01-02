@@ -10,6 +10,40 @@ choices behind it.
 
 Add an entry when the plan changes: what was decided, why, and what moved.
 
+## 2027-01-02: A task's checklist is in its page
+
+The checklist a task got that morning (#535, below) was a second one
+beside the editor's to-do lists, and a weaker one: one level, 30 items,
+with its own storage, its own UI and two tools for the agent. A task
+with more to it had nowhere to put it, while every task is a page
+already, whose text the window kept read-only behind "Notes".
+
+Decided (#551, [tasks-design.md](tasks-design.md#the-page)):
+
+- **A task's page is the task,** written by the person and the agent,
+  with anything a page holds. It opens beside the task's conversation.
+- **Its checklist is the page's to-do items.** The checklist of its own
+  goes, with `plan`, `tick` and its storage; a workspace's checklists
+  move into their pages when it's opened.
+- **Progress is counted from the to-do items, not set.** The first idea
+  was a percentage that the agent or a person sets. It would be stale
+  after the next tick, and is often a guess, so it was left out; it can
+  still come for work whose parts aren't to-dos.
+- **A task is still never done by its ticks.**
+- **What a round did is written in its task.** The email agent's log
+  moves from a table in Library to each round's task. It is only looked
+  at per round, so it may go when the task is cleared. A log that has to
+  outlive its tasks belongs in a page or a table of the project.
+
+What it costs: who ticked an item and when is no longer kept with the
+task, and ticks on neighbouring lines from two devices can conflict,
+where items merged by id.
+
+The order: the page written by both and beside the conversation, then
+the count, then the checklists moved and the old one removed, then the
+email agent's skill. "A task a person makes" (#449) comes after and is
+smaller for it: a page with a title and text to write.
+
 ## 2027-01-02: Projects, and a task stays in one
 
 Looking at work by agent and "Done" (#314, PR #533): the top level of
