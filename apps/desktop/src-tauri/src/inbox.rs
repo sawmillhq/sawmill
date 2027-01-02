@@ -19,7 +19,7 @@ use crate::ai::{self, AiState, Provider, Stop, Use};
 use crate::chat::{self, Progress, Turn, With};
 use crate::commands::{self, AppState, CmdResult};
 use crate::util::now_secs;
-use crate::{agents, devlog};
+use crate::{devlog, projects};
 
 /// An open item, as the Inbox lists and shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -124,7 +124,7 @@ pub async fn inbox_list(state: State<'_, AppState>, workspace: PathBuf) -> CmdRe
 /// A person marks item `id` of `agent` done: it leaves the Inbox, here and
 /// on their other devices.
 pub fn done(ws: &Workspace, agent: &str, id: &str) -> CmdResult<()> {
-    agents::read(ws, agent).ok_or("This project isn't in the workspace any more.")?;
+    projects::read(ws, agent).ok_or("This project isn't in the workspace any more.")?;
     ws.close_item(agent, id, now_secs())
         .map_err(|_| "This item isn't in the Inbox any more.".into())
 }
@@ -170,7 +170,7 @@ pub fn answer(
     options: &[String],
     other: Option<&str>,
 ) -> CmdResult<String> {
-    agents::read(ws, agent).ok_or("This project isn't in the workspace any more.")?;
+    projects::read(ws, agent).ok_or("This project isn't in the workspace any more.")?;
     let item = ws
         .read_item(agent, id)
         .ok()

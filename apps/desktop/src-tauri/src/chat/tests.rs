@@ -371,7 +371,7 @@ fn a_chat_with_an_agent_stays_with_it() {
     ask_in("200", None).unwrap();
     let asked = provider.asked.lock().unwrap();
     let instructions = asked.iter().map(|a| a.3.as_str()).collect::<Vec<_>>();
-    assert_eq!(instructions[0], agents::instructions(&ws, &coach).unwrap());
+    assert_eq!(instructions[0], projects::instructions(&ws, &coach).unwrap());
     assert_eq!(instructions[1], instructions[0]);
     assert_eq!(instructions[2], *ai::INSTRUCTIONS);
     let listed = list(root);
@@ -395,13 +395,13 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
     let dir = workspace();
     let root = dir.path();
     let ws = Workspace::new(root);
-    // What create_agent would have made.
+    // What create_project would have made.
     let coach = ws.create_project("Script coach", "").unwrap();
     let made = |failed: bool| Scripted {
         events: vec![
             Event::Tool {
                 id: "t1".into(),
-                name: "create_agent".into(),
+                name: "create_project".into(),
                 input: json!({"name": "Script coach"}),
             },
             Event::ToolDone {
@@ -431,9 +431,9 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
 
     // Until it's made, the chat is for making one.
     let refused = made(true);
-    ask_in(&refused, "100", Some(NEW_AGENT));
-    assert_eq!(refused.asked.lock().unwrap()[0].3, *agents::MAKING);
-    assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(NEW_AGENT));
+    ask_in(&refused, "100", Some(NEW_PROJECT));
+    assert_eq!(refused.asked.lock().unwrap()[0].3, *projects::MAKING);
+    assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(NEW_PROJECT));
 
     let provider = made(false);
     let turn = ask_in(&provider, "100", None);
@@ -441,7 +441,7 @@ fn a_new_agent_chat_goes_on_with_the_agent_it_made() {
     assert_eq!(Chat::load(root, "100").agent.as_deref(), Some(coach.as_str()));
     ask_in(&provider, "100", None);
     let asked = provider.asked.lock().unwrap();
-    assert_eq!(asked[1].3, agents::instructions(&ws, &coach).unwrap());
+    assert_eq!(asked[1].3, projects::instructions(&ws, &coach).unwrap());
 }
 
 #[test]
@@ -452,7 +452,7 @@ fn sawyer_is_told_what_it_has_on_this_device() {
     // Talking to Sawyer, and making an agent with it.
     for (chat, agent, starts) in [
         ("100", None, ai::INSTRUCTIONS.as_str()),
-        ("200", Some(NEW_AGENT), agents::MAKING.as_str()),
+        ("200", Some(NEW_PROJECT), projects::MAKING.as_str()),
     ] {
         ask(
             &provider,
@@ -661,7 +661,7 @@ fn a_made_agent_gets_the_folders_it_was_made_from() {
             ),
             call(
                 "t3",
-                "create_agent",
+                "create_project",
                 json!({ "name": "Email" }),
                 json!({ "id": coach }),
             ),
@@ -680,7 +680,7 @@ fn a_made_agent_gets_the_folders_it_was_made_from() {
         &provider,
         root,
         "100",
-        Some(NEW_AGENT),
+        Some(NEW_PROJECT),
         None,
         Some(sawyer),
         "Make an email agent".into(),
@@ -690,7 +690,7 @@ fn a_made_agent_gets_the_folders_it_was_made_from() {
         &mut |_| {},
     )
     .unwrap();
-    let folders: Vec<PathBuf> = agents::device::read(&ws, &coach)
+    let folders: Vec<PathBuf> = projects::device::read(&ws, &coach)
         .folders
         .into_iter()
         .map(|folder| folder.path)

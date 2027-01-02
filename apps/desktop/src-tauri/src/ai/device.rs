@@ -4,7 +4,7 @@
 //! those either asks the person first, in the conversation, or doesn't.
 //! What a provider gets is an [`OnDevice`]; what the person set is an
 //! [`Access`], kept on this device only: an agent's beside it
-//! (`agents/device.rs`), Sawyer's in the app's settings (below). Folders
+//! (`projects/device.rs`), Sawyer's in the app's settings (below). Folders
 //! are paths on one device, and trusting the AI with the shell is that
 //! device's decision.
 
@@ -14,9 +14,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::agents::secrets::Secret;
 use crate::commands::{self, CmdResult};
 use crate::devlog;
+use crate::projects::secrets::Secret;
 
 /// Whether the AI may use something, and whether it asks first.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,7 +62,7 @@ pub struct OnDevice {
     pub home: PathBuf,
     pub scripts: Option<PathBuf>,
     /// An agent's secrets on this device, by the variable its scripts
-    /// read each from (`agents::secrets`). They go into the
+    /// read each from (`projects::secrets`). They go into the
     /// environment of its commands, so only when it may use commands.
     pub secrets: Vec<(String, Secret)>,
 }

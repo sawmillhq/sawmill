@@ -4,7 +4,7 @@
 // pane, read only (FileView.tsx), and the breadcrumbs at the top lead
 // back; its bar saves a copy or shows it in Finder. It can fill the window
 // beside the sidebar, over the agent's page, and go back beside it. The backend
-// lists the folder and reads a file (src-tauri/src/agents/files.rs), both
+// lists the folder and reads a file (src-tauri/src/projects/files.rs), both
 // again when files change on disk.
 import { type ReactNode, useEffect, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";

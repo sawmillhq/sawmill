@@ -27,7 +27,7 @@ beforeEach(() => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   saved = [];
   mockIPC((cmd, args) => {
-    if (cmd === "agent_set_schedule") saved.push(args as Record<string, unknown>);
+    if (cmd === "project_set_schedule") saved.push(args as Record<string, unknown>);
     return null;
   });
 });

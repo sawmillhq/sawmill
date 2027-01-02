@@ -24,8 +24,8 @@ fn only_an_agent_can_change_itself() {
     let mut anyone = Agent::new();
     let names = tool_names(&mut anyone);
     let own = [
-        "create_agent",
-        "update_agent",
+        "create_project",
+        "update_project",
         "make_skill",
         "read_skill",
         "add_secret",
@@ -51,11 +51,11 @@ fn only_an_agent_can_change_itself() {
 
 #[test]
 fn a_new_agent_is_made_then_changed() {
-    let mut agent = Agent::working_for(|_| For::NewAgent);
+    let mut agent = Agent::working_for(|_| For::NewProject);
     let names = tool_names(&mut agent);
     let own = [
-        "create_agent",
-        "update_agent",
+        "create_project",
+        "update_project",
         "make_skill",
         "read_skill",
         "add_secret",
@@ -72,7 +72,7 @@ fn a_new_agent_is_made_then_changed() {
     ] {
         assert_eq!(
             agent.call(tool, arguments).unwrap_err(),
-            "Make the agent first, with create_agent."
+            "Make the project first, with create_project."
         );
     }
 
@@ -81,7 +81,7 @@ fn a_new_agent_is_made_then_changed() {
     assert_eq!(read["instructions"], crate::ai::skills::SKILLS.instructions());
 
     let made = agent.ask(
-        "create_agent",
+        "create_project",
         json!({ "name": " Script coach ", "description": "Helps write video scripts." }),
     );
     let id = made["id"].as_str().unwrap().to_string();
@@ -94,10 +94,10 @@ fn a_new_agent_is_made_then_changed() {
     // Once only, and then the tool isn't listed any more.
     assert!(
         agent
-            .call("create_agent", json!({ "name": "Another", "description": "" }))
+            .call("create_project", json!({ "name": "Another", "description": "" }))
             .is_err()
     );
-    assert!(!tool_names(&mut agent).contains(&"create_agent".to_string()));
+    assert!(!tool_names(&mut agent).contains(&"create_project".to_string()));
     assert_eq!(ws.list_projects().unwrap(), std::slice::from_ref(&id));
 
     let made = agent.ask("make_skill", skill)["id"].as_str().unwrap().to_string();
@@ -141,10 +141,10 @@ fn a_new_agent_is_made_then_changed() {
             .contains("read_page")
     );
 
-    agent.ask("update_agent", json!({ "description": "Coaches scripts." }));
+    agent.ask("update_project", json!({ "description": "Coaches scripts." }));
     assert_eq!(ws.read_project(&id).unwrap().description, "Coaches scripts.");
-    assert!(agent.call("update_agent", json!({ "name": " " })).is_err());
-    assert!(agent.call("update_agent", json!({})).is_err());
+    assert!(agent.call("update_project", json!({ "name": " " })).is_err());
+    assert!(agent.call("update_project", json!({})).is_err());
     assert_eq!(ws.read_project(&id).unwrap().name, "Script coach");
 
     agent.ask("update_notes", json!({ "add": "Keep it short." }));
@@ -162,11 +162,11 @@ fn a_new_agent_is_made_then_changed() {
     // Each change committed whole, in the agent's own name once it's made.
     let by = "Script coach <script-coach@agents.invalid> |";
     let history = agent.history();
-    assert!(history[0].starts_with(by) && history[0].ends_with("| Change agent notes"));
+    assert!(history[0].starts_with(by) && history[0].ends_with("| Change project notes"));
     assert!(
         history
             .iter()
-            .any(|line| line.ends_with("| Create agent “Script coach”"))
+            .any(|line| line.ends_with("| Create project “Script coach”"))
     );
     assert!(
         history
@@ -182,13 +182,13 @@ fn an_agent_changes_only_itself() {
         other = Some(ws.create_project("Email", "").unwrap());
         For::Agent(ws.create_project("Script coach", "").unwrap())
     });
-    assert!(!tool_names(&mut agent).contains(&"create_agent".to_string()));
+    assert!(!tool_names(&mut agent).contains(&"create_project".to_string()));
     assert!(
         agent
-            .call("create_agent", json!({ "name": "Another", "description": "" }))
+            .call("create_project", json!({ "name": "Another", "description": "" }))
             .is_err()
     );
-    agent.ask("update_agent", json!({ "name": "Coach" }));
+    agent.ask("update_project", json!({ "name": "Coach" }));
     agent.ask("update_notes", json!({ "add": "Be kind." }));
     let ws = agent.ws();
     let other = other.unwrap();

@@ -689,9 +689,9 @@ fn an_agent_of_the_workspace_commits_as_itself_with_its_id() {
 
 #[test]
 fn a_new_agent_commits_as_itself_once_it_is_made() {
-    let mut agent = Agent::working_for(|_| For::NewAgent);
+    let mut agent = Agent::working_for(|_| For::NewProject);
     let made = agent.ask(
-        "create_agent",
+        "create_project",
         json!({ "name": "Scout", "description": "Looks around" }),
     );
     agent.ask("create_page", json!({ "title": "Notes", "text": "Hi.\n" }));
@@ -701,7 +701,7 @@ fn a_new_agent_commits_as_itself_once_it_is_made() {
         "{history:?}"
     );
     assert!(
-        history[1].starts_with("Claude Code <claude-code@agents.invalid> | Create agent"),
+        history[1].starts_with("Claude Code <claude-code@agents.invalid> | Create project"),
         "{history:?}"
     );
     assert!(made["id"].is_string());
@@ -771,7 +771,7 @@ fn started_with_a_folder_and_an_agent() {
         parse(&["mcp", "/w", "--agent", "new"]),
         Some(super::Requested {
             workspace: Some("/w".into()),
-            who: For::NewAgent,
+            who: For::NewProject,
             task: None,
         })
     );

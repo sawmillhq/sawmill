@@ -98,7 +98,7 @@ async function showChat(startWith: Parameters<typeof ChatPanel>[0]["startWith"],
   asked = [];
   mockIPC((cmd, args) => {
     if (cmd === "chat_list") return { chats: [], ai: "Claude Code" };
-    if (cmd === "agent_list") return [agent];
+    if (cmd === "project_list") return [agent];
     if (cmd === "read_page") return { body: "" };
     if (cmd === "chat_ask") {
       asked.push(args as Record<string, unknown>);

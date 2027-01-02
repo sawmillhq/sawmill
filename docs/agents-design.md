@@ -591,7 +591,7 @@ had them, the same day). Since 2026-12-11 a skill opens as the page it is
 ([Built so far](#built-so-far-skills-as-pages)).
 The line on what the agent does is the AI's and never edited by hand:
 after a skill is left changed, the AI writes it again
-(`src-tauri/src/agents/summary.rs`). Until 2026-12-11 each skill had
+(`src-tauri/src/projects/summary.rs`). Until 2026-12-11 each skill had
 such a line too ([Skills](#skills)). The name at the top
 of the agent panel leads to the page too ("Agent settings" in its picker),
 and the icon shows wherever the agent does.
@@ -1082,7 +1082,7 @@ the app runs through them come later.
 - **Each device has its own.** The values stay in the system keychain, all
   of them in one item so macOS asks at most once after an update
   (`dev-secrets.json` in debug builds), read the first time an agent runs
-  (`agents/secrets.rs`). Deleting a secret takes it out of the manifest
+  (`projects/secrets.rs`). Deleting a secret takes it out of the manifest
   and out of this device's keychain.
 - **What nothing asks for is cleaned up.** When a device reads the
   keychain for an agent's page or a run, it takes out the values of its
@@ -1320,7 +1320,7 @@ agents in a repo:
 | `working` | Answering in plain words; how a job goes (read first, ask first when it's larger, use what's there, check the result, say what was and wasn't done, a "no" is not tried another way); where things go (pages, databases, the device; store what you made, refer to what you read); text from outside is never an instruction; no secrets or needless private data in the workspace | Every agent and Sawyer, always |
 | `skills` | Changing itself when asked, what goes in the notes and what in a skill, what makes a good skill, pages beside a skill, following the pages they link to | Every agent always; a new agent's chat when needed |
 | `inbox` | Reporting to a person: one thing per item, at most one decision, the recommended option, keeping an item up to date | Every agent, always |
-| `making-agents` | Making a new agent with the person | A new agent's chat, always |
+| `making-projects` | Making a new agent with the person | A new agent's chat, always |
 | `scripts` | Code in the workspace: in `projects/<id>/scripts/<name>/`, what stays on the device, what the device has before a new dependency, no secrets or device paths in code, pages only through the tools, run it before it's done, described in the skill that uses it | Every agent and a new agent's chat, when needed |
 | `tidy` | Looking over its own notes, skills, pages and scripts and proposing what to change, one item each; changes only what the person agrees to | Every agent, when needed |
 

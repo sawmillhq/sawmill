@@ -91,7 +91,7 @@ pub struct Request {
     /// `mcp.rs`). Without them it can only answer.
     pub tools: bool,
     /// With the tools: the agent asked, which may change itself too, by
-    /// id, or [`crate::mcp::NEW_AGENT`] for one still to be made.
+    /// id, or [`crate::mcp::NEW_PROJECT`] for one still to be made.
     pub agent: Option<String>,
     /// The workspace it works in.
     pub workspace: PathBuf,

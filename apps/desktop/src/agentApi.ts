@@ -1,4 +1,4 @@
-// The commands for a workspace's agents and its part of the Inbox (src-tauri/src/agents.rs, inbox.rs), and what they read and write.
+// The commands for a workspace's agents and its part of the Inbox (src-tauri/src/projects.rs, inbox.rs), and what they read and write.
 import { Channel } from "@tauri-apps/api/core";
 import type { ChatProgress, ChatTurn } from "./chatTypes.ts";
 import type { AddAsset, Call, TextWrite } from "./api.ts";
@@ -19,7 +19,7 @@ export interface DeviceAccess {
   folders: DeviceFolder[];
 }
 
-/** A secret an agent needs, named in its manifest; its value is only in each device's keychain (src-tauri/src/agents/secrets.rs). */
+/** A secret an agent needs, named in its manifest; its value is only in each device's keychain (src-tauri/src/projects/secrets.rs). */
 export interface AgentSecret {
   /** The environment variable its scripts read it from, such as MONEYBIRD_TOKEN. */
   env: string;
@@ -41,7 +41,7 @@ export interface AgentSummary {
   schedules: Schedule[];
 }
 
-/** When a skill starts by itself, and the one device that starts it (src-tauri/src/agents/schedule.rs). */
+/** When a skill starts by itself, and the one device that starts it (src-tauri/src/projects/schedule.rs). */
 export interface Schedule {
   /** The skill, by its page's id. */
   skill: string;
@@ -89,7 +89,7 @@ export interface AgentDetails extends AgentSummary {
   notes: string;
 }
 
-/** A file or folder in an agent's folder, for developer mode's Files tab (src-tauri/src/agents/files.rs). */
+/** A file or folder in an agent's folder, for developer mode's Files tab (src-tauri/src/projects/files.rs). */
 export interface AgentFileEntry {
   /** From the agent's folder, with `/` between the parts. Folders come before what's in them. */
   path: string;
@@ -103,50 +103,50 @@ export interface AgentFileEntry {
 /** A file of an agent's folder, as the Files tab shows it. */
 export type AgentFileContent = { kind: "text"; text: string } | { kind: "binary" } | { kind: "tooLarge"; size: number };
 
-/** The workspace's agents (src-tauri/src/agents.rs). */
+/** The workspace's agents (src-tauri/src/projects.rs). */
 export function agentApi(call: Call, addAsset: AddAsset) {
   return {
     /** Every agent, by name, for the sidebar and the chat's picker. */
-    list: () => call<AgentSummary[]>("agent_list"),
+    list: () => call<AgentSummary[]>("project_list"),
     /** One agent, for its page. */
-    read: (id: string) => call<AgentDetails>("agent_read", { id }),
+    read: (id: string) => call<AgentDetails>("project_read", { id }),
     /** Change its name or its icon (null removes it) by hand. The line on what it does is the AI's. */
-    set: (id: string, field: "name" | "icon", value: string | null) => call<void>("agent_set", { id, field, value }),
+    set: (id: string, field: "name" | "icon", value: string | null) => call<void>("project_set", { id, field, value }),
     /** Make a skill: an untitled page that names it, to be titled on its page; returns its id. */
-    newSkill: (id: string) => call<string>("agent_new_skill", { id }),
+    newSkill: (id: string) => call<string>("project_new_skill", { id }),
     /** Move it to the Trash, with its skills, notes, runs, Inbox items and own databases. */
-    remove: (id: string) => call<void>("agent_delete", { id }),
+    remove: (id: string) => call<void>("project_delete", { id }),
     /** Save its notes edited from `base`. */
-    writeNotes: (id: string, base: string, body: string) => call<TextWrite>("agent_write_notes", { id, base, body }),
+    writeNotes: (id: string, base: string, body: string) => call<TextWrite>("project_write_notes", { id, base, body }),
     /** Have the AI write the line on what the agent does again, after its skill `skill` (or a page under it) was changed by hand. */
-    summarize: (id: string, skill: string) => call<void>("agent_summarize", { id, skill }),
+    summarize: (id: string, skill: string) => call<void>("project_summarize", { id, skill }),
     /** What's in its folder, for developer mode. */
-    files: (id: string) => call<AgentFileEntry[]>("agent_files", { id }),
+    files: (id: string) => call<AgentFileEntry[]>("project_files", { id }),
     /** One file of its folder, by its path there. */
-    file: (id: string, path: string) => call<AgentFileContent>("agent_file", { id, path }),
+    file: (id: string, path: string) => call<AgentFileContent>("project_file", { id, path }),
     /** Save a copy of one file of its folder at `dest`, chosen in the save dialog. */
-    saveFile: (id: string, path: string, dest: string) => call<void>("agent_file_save", { id, path, dest }),
+    saveFile: (id: string, path: string, dest: string) => call<void>("project_file_save", { id, path, dest }),
     /** Show one file of its folder in Finder (or the system's file manager). */
-    revealFile: (id: string, path: string) => call<void>("agent_file_reveal", { id, path }),
-    /** What it may use on this device besides the pages (src-tauri/src/agents/device.rs). */
-    device: (id: string) => call<DeviceAccess>("agent_device", { id }),
+    revealFile: (id: string, path: string) => call<void>("project_file_reveal", { id, path }),
+    /** What it may use on this device besides the pages (src-tauri/src/projects/device.rs). */
+    device: (id: string) => call<DeviceAccess>("project_device", { id }),
     /** Set what it may use on this device; returns it as kept. */
-    setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("agent_set_device", { id, access }),
+    setDevice: (id: string, access: DeviceAccess) => call<DeviceAccess>("project_set_device", { id, access }),
     /** The secrets it needs, and whether each is set on this device. */
-    secrets: (id: string) => call<AgentSecret[]>("agent_secrets", { id }),
+    secrets: (id: string) => call<AgentSecret[]>("project_secrets", { id }),
     /** It needs the secret `env` from now on, called `name`; as its own add_secret tool. */
-    addSecret: (id: string, env: string, name: string) => call<void>("agent_add_secret", { id, env, name }),
+    addSecret: (id: string, env: string, name: string) => call<void>("project_add_secret", { id, env, name }),
     /** Keep `secret` as its `env` in this device's keychain, in place of what was there; it never comes back to the window. */
-    setSecret: (id: string, env: string, secret: string) => call<void>("agent_set_secret", { id, env, secret }),
+    setSecret: (id: string, env: string, secret: string) => call<void>("project_set_secret", { id, env, secret }),
     /** It no longer needs `env`: out of its manifest, and out of this device's keychain. */
-    removeSecret: (id: string, env: string) => call<void>("agent_remove_secret", { id, env }),
+    removeSecret: (id: string, env: string) => call<void>("project_remove_secret", { id, env }),
     /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { agent: id }),
     /** When its skill `skill` starts by itself, and what it's told then; no days: never. A new schedule runs on this device. */
     setSchedule: (id: string, skill: string, days: string[], times: string[], prompt = "") =>
-      call<void>("agent_set_schedule", { id, skill, days, times, prompt }),
+      call<void>("project_set_schedule", { id, skill, days, times, prompt }),
     /** Run the schedule of its skill `skill` on this device from now on. */
-    takeSchedule: (id: string, skill: string) => call<void>("agent_take_schedule", { id, skill }),
+    takeSchedule: (id: string, skill: string) => call<void>("project_take_schedule", { id, skill }),
   };
 }
 

@@ -2,7 +2,7 @@
 // passwords its scripts need, which the agent asks for itself (its
 // add_secret tool) or the person adds here, and whether each is set on this
 // device. The value is typed here in plain sight, as it's pasted, and goes
-// to this device's keychain (src-tauri/src/agents/secrets.rs); it never
+// to this device's keychain (src-tauri/src/projects/secrets.rs); it never
 // comes back to the window, and never syncs: each device has its own.
 import { useCallback, useEffect, useState } from "react";
 import { type AgentSecret, failed } from "./api.ts";

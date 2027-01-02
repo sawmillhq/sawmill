@@ -41,7 +41,7 @@ wins.
   finishes.
 - After merging, clean up **before** settling or organizing the thread.
 - **Tauri commands live in their feature's module** (`pages.rs`,
-  `folders.rs`, `databases.rs`, `agents.rs`, `inbox.rs`, `trash.rs`,
+  `folders.rs`, `databases.rs`, `projects.rs`, `inbox.rs`, `trash.rs`,
   `ai.rs`), beside the logic they call. `src-tauri/src/commands/` is the
   older place: a file there moves into its feature's module the next time
   it's changed, never as a move on its own.
@@ -596,7 +596,7 @@ For the `architecture` skill:
   first one in Sawmill Dev's list. To make one (with an agent in it)
   without the app, run a throwaway test in `crates/docsync/tests/` that
   calls `SyncEngine::init` on a scratchpad folder with
-  `LibGit::new()`, then `create_agent` and `commit_local`, and prints
+  `LibGit::new()`, then `create_project` and `commit_local`, and prints
   the agent's id (`-- --nocapture`); delete the test after.
 - An agent only gets its instructions (`agents::instructions`) from the
   app. With the real client by hand, pass what you're trying with
@@ -679,8 +679,8 @@ For the `architecture` skill:
 - The whole window mounts the same way, to walk through the panes and
   the two modes: `<App />` with `<Dialogs />`, `mockWindows("main")`, and
   `mockIPC(handler, { shouldMockEvents: true })` answering
-  `open_workspaces`, `list_pages`, `list_folders`, `read_page`, `agent_list`,
-  `agent_read`, `inbox_list`, `chat_list`, `chat_read` and
+  `open_workspaces`, `list_pages`, `list_folders`, `read_page`, `project_list`,
+  `project_read`, `inbox_list`, `chat_list`, `chat_read` and
   `ai_providers`, with null for the rest.
 - What the main pane holds is one `Place` (`main` in `useMainPlace`,
   mainPlace.ts), and the conversation filling it is where the conversation

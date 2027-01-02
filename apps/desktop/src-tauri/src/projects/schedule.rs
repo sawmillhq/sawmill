@@ -1,4 +1,4 @@
-//! Setting an agent's schedules from a skill's page (`docsync::schedule`).
+//! Setting a project's schedules from a skill's page (`docsync::schedule`).
 //! The window starts a skill at its times on the device the schedule names
 //! (`schedules.ts`); here a schedule is set, removed or taken over.
 
@@ -47,12 +47,12 @@ pub struct Device {
     pub name: String,
 }
 
-/// Check that `skill` is one of agent `id`'s, both from the window.
+/// Check that `skill` is one of project `id`'s, both from the window.
 fn check_skill(ws: &Workspace, id: &str, skill: &str) -> CmdResult<()> {
     super::read(ws, id).ok_or("This project isn't in the workspace any more.")?;
     match ws.list_skills(id).map_err(text)?.iter().any(|s| s.id == skill) {
         true => Ok(()),
-        false => Err("This skill isn't the agent's any more.".into()),
+        false => Err("This skill isn't the project's any more.".into()),
     }
 }
 
@@ -63,7 +63,7 @@ pub struct When<'a> {
     pub prompt: &'a str,
 }
 
-/// Give skill `skill` of agent `id` its days, times and prompt, or no
+/// Give skill `skill` of project `id` its days, times and prompt, or no
 /// schedule with none. A new schedule is this device's; a changed one stays
 /// on the device it was on.
 pub fn set(ws: &Workspace, id: &str, skill: &str, when: Option<When>, here: &Device) -> CmdResult<()> {
@@ -84,7 +84,7 @@ pub fn set(ws: &Workspace, id: &str, skill: &str, when: Option<When>, here: &Dev
     ws.set_schedule(id, skill, Some(&schedule)).map_err(text)
 }
 
-/// Run the schedule of skill `skill` of agent `id` on this device from now
+/// Run the schedule of skill `skill` of project `id` on this device from now
 /// on; also how this device writes its new name after a rename.
 pub fn take(ws: &Workspace, id: &str, skill: &str, here: &Device) -> CmdResult<()> {
     check_skill(ws, id, skill)?;
@@ -108,10 +108,10 @@ fn here(engine: &docsync::SyncEngine) -> Device {
     }
 }
 
-/// Set when skill `skill` of agent `id` starts by itself: on `days` at
+/// Set when skill `skill` of project `id` starts by itself: on `days` at
 /// `times`, telling it `prompt` too, or never with no days.
 #[tauri::command]
-pub async fn agent_set_schedule(
+pub async fn project_set_schedule(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
@@ -121,33 +121,33 @@ pub async fn agent_set_schedule(
     prompt: String,
 ) -> CmdResult<()> {
     state
-        .change(&workspace, "agent_set_schedule", move |engine| {
+        .change(&workspace, "project_set_schedule", move |engine| {
             let when = (!days.is_empty()).then_some(When {
                 days: &days,
                 times: &times,
                 prompt: &prompt,
             });
             set(&Workspace::new(engine.root()), &id, &skill, when, &here(engine))?;
-            devlog::debug("app", format!("Agent {id}: set the schedule of skill {skill}"));
+            devlog::debug("app", format!("Project {id}: set the schedule of skill {skill}"));
             Ok(())
         })
         .await
 }
 
-/// Run the schedule of skill `skill` of agent `id` on this device instead.
+/// Run the schedule of skill `skill` of project `id` on this device instead.
 #[tauri::command]
-pub async fn agent_take_schedule(
+pub async fn project_take_schedule(
     state: State<'_, AppState>,
     workspace: PathBuf,
     id: String,
     skill: String,
 ) -> CmdResult<()> {
     state
-        .change(&workspace, "agent_take_schedule", move |engine| {
+        .change(&workspace, "project_take_schedule", move |engine| {
             take(&Workspace::new(engine.root()), &id, &skill, &here(engine))?;
             devlog::info(
                 "app",
-                format!("Agent {id}: skill {skill} runs on this device now"),
+                format!("Project {id}: skill {skill} runs on this device now"),
             );
             Ok(())
         })
@@ -211,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_agents_own_skills_get_a_schedule() {
+    fn only_a_projects_own_skills_get_a_schedule() {
         let dir = tempfile::tempdir().unwrap();
         let ws = Workspace::new(dir.path());
         let id = ws.create_project("Email", "").unwrap();

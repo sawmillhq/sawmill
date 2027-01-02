@@ -17,19 +17,19 @@ use crate::commands::{CmdResult, text};
 pub enum For {
     Anyone,
     Agent(String),
-    NewAgent,
+    NewProject,
 }
 
 /// How `sawmill mcp <folder> --agent <id>` names an agent still to be made.
 /// An agent's id is twelve letters and digits, so never this.
-pub const NEW_AGENT: &str = "new";
+pub const NEW_PROJECT: &str = "new";
 
 impl For {
     /// From the `--agent` argument.
     pub fn from_arg(agent: Option<&str>) -> Self {
         match agent {
             None => Self::Anyone,
-            Some(NEW_AGENT) => Self::NewAgent,
+            Some(NEW_PROJECT) => Self::NewProject,
             Some(id) => Self::Agent(id.to_string()),
         }
     }
@@ -41,16 +41,16 @@ pub fn definitions(who: &For) -> Vec<Value> {
     if *who == For::Anyone {
         return tools;
     }
-    if *who == For::NewAgent {
+    if *who == For::NewProject {
         tools.push(json!({
-            "name": "create_agent",
-            "description": "Make the new agent, once you know what it should do. Then give it its \
+            "name": "create_project",
+            "description": "Make the new project, once you know what its agent should do. Then give it its \
                             skills with make_skill. Can be done once.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "name": { "type": "string", "description": "A short name, such as “Script coach”." },
-                    "description": { "type": "string", "description": "One line on what it does." },
+                    "description": { "type": "string", "description": "One line on what its agent does." },
                 },
                 "required": ["name", "description"],
             },
@@ -58,8 +58,8 @@ pub fn definitions(who: &For) -> Vec<Value> {
     }
     tools.extend([
         json!({
-            "name": "update_agent",
-            "description": "Change the agent's name, the line on what it does, or both.",
+            "name": "update_project",
+            "description": "Change the project's name, the line on what its agent does, or both.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -137,9 +137,9 @@ impl Tools {
             return None;
         }
         Some(match name {
-            "create_agent" if self.who == For::NewAgent => self.create_agent(args),
-            "create_agent" => Err("The agent is made already: change it with update_agent.".into()),
-            "update_agent" => self.update_agent(args),
+            "create_project" if self.who == For::NewProject => self.create_project(args),
+            "create_project" => Err("The project is made already: change it with update_project.".into()),
+            "update_project" => self.update_project(args),
             "make_skill" => self.make_skill(args),
             "read_skill" => self.read_skill(args),
             "update_notes" => self.update_notes(args),
@@ -152,17 +152,17 @@ impl Tools {
     pub(super) fn agent(&self) -> CmdResult<String> {
         match &self.who {
             For::Agent(id) => Ok(id.clone()),
-            _ => Err("Make the agent first, with create_agent.".into()),
+            _ => Err("Make the project first, with create_project.".into()),
         }
     }
 
-    fn create_agent(&mut self, args: &Value) -> CmdResult<Value> {
+    fn create_project(&mut self, args: &Value) -> CmdResult<Value> {
         let name = required(args, "name")?.trim();
         if name.is_empty() {
-            return Err("Give the agent a name.".into());
+            return Err("Give the project a name.".into());
         }
         let description = required(args, "description")?.trim();
-        let id = self.edit(&format!("Create agent “{name}”"), |edit| {
+        let id = self.edit(&format!("Create project “{name}”"), |edit| {
             edit.workspace().create_project(name, description).map_err(text)
         })?;
         self.who = For::Agent(id.clone());
@@ -171,7 +171,7 @@ impl Tools {
         Ok(json!({ "id": id }))
     }
 
-    fn update_agent(&mut self, args: &Value) -> CmdResult<Value> {
+    fn update_project(&mut self, args: &Value) -> CmdResult<Value> {
         let agent = self.agent()?;
         let name = optional(args, "name").map(str::trim);
         let description = optional(args, "description").map(str::trim);
@@ -181,7 +181,7 @@ impl Tools {
         if name.is_none() && description.is_none() {
             return Err("Give a new “name”, “description” or both.".into());
         }
-        self.edit("Change agent", |edit| {
+        self.edit("Change project", |edit| {
             let ws = edit.workspace();
             for (key, value) in [("name", name), ("description", description)] {
                 if let Some(value) = value {
@@ -243,7 +243,7 @@ impl Tools {
         if add.is_some() == whole.is_some() {
             return Err("Give one of “add” or “text”.".into());
         }
-        self.edit("Change agent notes", |edit| {
+        self.edit("Change project notes", |edit| {
             let ws = edit.workspace();
             match add {
                 Some(note) => ws.add_note(&agent, note),
