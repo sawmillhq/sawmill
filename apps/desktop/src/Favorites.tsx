@@ -1,5 +1,5 @@
 // "Favorites" at the top of each mode's list: the pages this person added to
-// them from a page's menu, Work's being the agents' skills and the pages
+// them from a page's menu, Work's being the projects' skills and the pages
 // under them (favoritesOf). It folds away as a folder does, and isn't there
 // while there are none. Each row has its page's menu (pageRows.tsx), which
 // also takes it off the list, and a skill can be started from its row.
@@ -18,8 +18,8 @@ interface FavoritesProps {
   /** The open page. */
   selected: string | null;
   onSelect: (page: string) => void;
-  /** Start a skill of `agent`; without it, no row offers to. */
-  onRun?: (agent: string, skill: PageSummary) => void;
+  /** Start a skill of `project`; without it, no row offers to. */
+  onRun?: (project: string, skill: PageSummary) => void;
 }
 
 export function Favorites({ mode, favorites, selected, onSelect, onRun }: FavoritesProps) {
@@ -43,7 +43,7 @@ export function Favorites({ mode, favorites, selected, onSelect, onRun }: Favori
       </div>
       {expanded && (
         <ul className="tree-level">
-          {favorites.map(({ page, hasPages, agent }) => {
+          {favorites.map(({ page, hasPages, project }) => {
             const on = selected === page.id;
             const key = page.id;
             const icon = <TreeIcon page={page} hasPages={hasPages} />;
@@ -66,7 +66,7 @@ export function Favorites({ mode, favorites, selected, onSelect, onRun }: Favori
                       {icon}
                       <span className={"tree-title" + (page.title ? "" : " untitled")}>
                         {title}
-                        {agent && <span className="tree-detail"> · {agent}</span>}
+                        {project && <span className="tree-detail"> · {project}</span>}
                       </span>
                     </button>
                   )}

@@ -12,15 +12,15 @@ const ENTRIES = [
   file("scripts/README.md"),
   folder("views"),
   file("views/board.html"),
-  file("agent.json"),
+  file("project.json"),
 ];
 const paths = (entries: ProjectFileEntry[]) => entries.map((e) => e.path);
 
 test("shows what's in the open folders only", () => {
-  expect(paths(visibleEntries(ENTRIES, new Set(), ""))).toEqual(["scripts", "views", "agent.json"]);
-  expect(paths(visibleEntries(ENTRIES, new Set(["scripts"]), ""))).toEqual(["scripts", "scripts/fetch", "scripts/README.md", "views", "agent.json"]);
+  expect(paths(visibleEntries(ENTRIES, new Set(), ""))).toEqual(["scripts", "views", "project.json"]);
+  expect(paths(visibleEntries(ENTRIES, new Set(["scripts"]), ""))).toEqual(["scripts", "scripts/fetch", "scripts/README.md", "views", "project.json"]);
   // A folder open inside a closed one stays hidden with it.
-  expect(paths(visibleEntries(ENTRIES, new Set(["scripts/fetch"]), ""))).toEqual(["scripts", "views", "agent.json"]);
+  expect(paths(visibleEntries(ENTRIES, new Set(["scripts/fetch"]), ""))).toEqual(["scripts", "views", "project.json"]);
   expect(paths(visibleEntries(ENTRIES, new Set(openableFolders(ENTRIES)), ""))).toEqual(paths(ENTRIES));
   expect(openableFolders(ENTRIES)).toEqual(["scripts", "scripts/fetch", "views"]);
 });

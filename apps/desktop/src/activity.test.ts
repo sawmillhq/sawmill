@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { type ActivityRow, type Who, activity, joinable, seeing, talkedToLast, taskChat, ticked } from "./activity.ts";
 import type { ChatSummary, InboxItem, TaskSummary } from "./api.ts";
-import { type Answering, NEW_AGENT, asked } from "./chat.ts";
+import { type Answering, NEW_PROJECT, asked } from "./chat.ts";
 
 const chat = (id: string, asked: number, agent: string | null = null, answered?: number): ChatSummary => ({
   id,
@@ -52,8 +52,8 @@ test("a new chat is with who was talked to last, when they're still there, or Sa
   const noMail = (who: Who) => who.agent !== "mail";
   expect(talkedToLast(rows, noMail)).toEqual({ agent: null });
   expect(talkedToLast([], everyone)).toBeNull();
-  // One still making its agent is with nobody yet.
-  expect(talkedToLast([row("1", 100, NEW_AGENT)], everyone)).toBeNull();
+  // One still making its project is with nobody yet.
+  expect(talkedToLast([row("1", 100, NEW_PROJECT)], everyone)).toBeNull();
 });
 
 test("a conversation that finished since it was last seen is marked until it's seen, and stays where it is", () => {

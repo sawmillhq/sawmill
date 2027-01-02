@@ -2,7 +2,7 @@
 // the workspace's tasks and conversations of none that are done, whoever
 // they were with, the one done last first, with a search in their titles
 // (allWork.ts). One opens as it does from the sidebar; what's found inside
-// a task opens there. Saying more in one brings it back to its agent, and
+// a task opens there. Saying more in one brings it back under its project, and
 // so does "Reopen"; a conversation of no task can be deleted.
 import { CircleCheck, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -28,7 +28,7 @@ export function DoneView({
   projects: ProjectSummary[];
   onOpenTask: (task: TaskSummary) => void;
   onOpenChat: (chat: ActivityRow) => void;
-  /** Back to its agent: a conversation of no task, or a task someone marked done. */
+  /** Back under its project: a conversation of no task, or a task someone marked done. */
   onReopen: (entry: WorkEntry) => void;
   onDelete: (chat: ActivityRow) => void;
 }) {

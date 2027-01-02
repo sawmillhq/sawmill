@@ -440,7 +440,7 @@ function ItemView({
         {one && <LayoutSwitch layout="one" onPick={onLayout} />}
       </div>
       <p className="inbox-item-from">
-        <ProjectIcon icon={from.agent?.icon ?? null} agent={item.agent} workspace={workspace} size={16} />
+        <ProjectIcon icon={from.agent?.icon ?? null} project={item.agent} workspace={workspace} size={16} />
         <span>{from.name}</span>
       </p>
       <header className="page-header">

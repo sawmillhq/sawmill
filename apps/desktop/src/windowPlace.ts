@@ -1,5 +1,5 @@
 // Where this person left the window, kept on this device in the window's
-// local storage: the page (or agent's page) that was open last in each workspace, which
+// local storage: the page (or project's page) that was open last in each workspace, which
 // workspace that was in, and which folders' pages were hidden. Not part of any
 // workspace: it never syncs.
 
@@ -29,7 +29,7 @@ export function keepLastPage(workspace: string, page: string) {
 
 const PROJECT_KEY = (workspace: string) => `sawmill.lastProject.${workspace}`;
 
-/** The agent whose page was open last in the workspace at this path, in place of a page. */
+/** The project whose page was open last in the workspace at this path, in place of a page. */
 export function readLastProject(workspace: string): string | null {
   try {
     return localStorage.getItem(PROJECT_KEY(workspace));
@@ -38,10 +38,10 @@ export function readLastProject(workspace: string): string | null {
   }
 }
 
-/** null: a page was open last, not an agent's. */
-export function keepLastProject(workspace: string, agent: string | null) {
+/** null: a page was open last, not a project's. */
+export function keepLastProject(workspace: string, project: string | null) {
   try {
-    if (agent) localStorage.setItem(PROJECT_KEY(workspace), agent);
+    if (project) localStorage.setItem(PROJECT_KEY(workspace), project);
     else localStorage.removeItem(PROJECT_KEY(workspace));
   } catch {
     // Not kept: the app starts on the last page next time.
@@ -71,7 +71,7 @@ function keepLastWorkspace(workspace: string) {
 // Named from when it held whole spaces (as workspaces were called), each one below the other in the sidebar.
 const COLLAPSED_KEY = "sawmill.collapsedSpaces";
 
-/** Where it's kept whose work is folded away in Work's sidebar: agents by id. */
+/** Where it's kept whose work is folded away in Work's sidebar: projects by id. */
 const FOLDED_PROJECTS_KEY = "sawmill.foldedProjects";
 
 /** What's folded away in the sidebar, by id, as kept under `key`. */
@@ -108,15 +108,15 @@ function useCollapsed(key: string) {
 /** The folders whose pages are hidden, by id. */
 export const useCollapsedFolders = () => useCollapsed(COLLAPSED_KEY);
 
-/** Whose work is folded away in Work's sidebar: agents by id. */
+/** Whose work is folded away in Work's sidebar: projects by id. */
 export const useFoldedProjects = () => useCollapsed(FOLDED_PROJECTS_KEY);
 
 /**
  * Start where the app was left (`start`: what its selected tab showed,
- * tabs.ts), once `workspace`'s pages and agents are listed, if it's still
+ * tabs.ts), once `workspace`'s pages and projects are listed, if it's still
  * there. Without one (from before there were tabs), on the page that was
- * open last in `workspace`, if it's still there, or the agent's page, once the
- * agents are listed; neither when the conversation filled the window: it
+ * open last in `workspace`, if it's still there, or the project's page, once the
+ * projects are listed; neither when the conversation filled the window: it
  * starts there then, nor when something was opened meanwhile. True once
  * the workspace's page list has arrived, and with it the page that was open
  * last.
@@ -162,27 +162,27 @@ export function useStartPlace(
 
 /**
  * Notes where the window is in `workspace` as it changes: the page
- * open (`selected`) and the agent's page open (`agent`).
+ * open (`selected`) and the project's page open (`project`).
  */
-export function useKeepPlace(selected: string | null, agent: string | null, workspace: string) {
+export function useKeepPlace(selected: string | null, project: string | null, workspace: string) {
   useEffect(() => {
     if (!selected) return;
     keepLastPage(workspace, selected);
     keepLastProject(workspace, null);
   }, [selected]);
   useEffect(() => {
-    if (agent) keepLastProject(workspace, agent);
-  }, [agent]);
+    if (project) keepLastProject(workspace, project);
+  }, [project]);
   useEffect(() => keepLastWorkspace(workspace), [workspace]);
 }
 
 /**
- * Closes the open page (`selected`) or agent's page (`agent`) once it's
+ * Closes the open page (`selected`) or project's page (`project`) once it's
  * gone from the workspace's lists: deleted here or by a sync.
  */
 export function useCloseGone(
   selected: string | null,
-  agent: string | null,
+  project: string | null,
   lists: { pages: PageSummary[] | undefined; projects: ProjectSummary[] | undefined },
   close: () => void,
 ) {
@@ -191,6 +191,6 @@ export function useCloseGone(
     if (selected && pages?.length && !pages.some((p) => p.id === selected)) close();
   }, [pages, selected]);
   useEffect(() => {
-    if (agent && projects && !projects.some((a) => a.id === agent)) close();
-  }, [projects, agent]);
+    if (project && projects && !projects.some((a) => a.id === project)) close();
+  }, [projects, project]);
 }

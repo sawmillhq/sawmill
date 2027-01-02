@@ -1,6 +1,6 @@
 // Opening something from the sidebar in a new tab (tabs.ts): a ⌘-click on
 // its row, or "Open in new tab" in the menu a right-click on it shows: a
-// page's or an agent's own (pageRows.tsx), or for a row without one this.
+// page's or a project's own (pageRows.tsx), or for a row without one this.
 // The rows themselves don't change: a ⌘-click marks the next opening as one
 // for a new tab, and the menu opens the row with that mark set.
 import { type MouseEvent, type PointerEvent, useCallback, useLayoutEffect, useRef, useState } from "react";

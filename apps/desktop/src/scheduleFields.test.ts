@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A schedule's days, times and prompt: set in the schedule menu, on a
-// skill's page and with the skill on its agent's page, and saved as they
+// skill's page and with the skill on its project's page, and saved as they
 // change.
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { act, createElement } from "react";
@@ -20,7 +20,7 @@ const scheduled: Schedule = {
   deviceName: "Mac",
   prompt: "",
 };
-const agent = (schedules: Schedule[]): ProjectSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
+const project = (schedules: Schedule[]): ProjectSummary => ({ id: "mail", name: "Mail", description: "", icon: null, schedules });
 let root: Root;
 let saved: Record<string, unknown>[];
 beforeEach(() => {
@@ -57,7 +57,7 @@ function openMenu(schedules: Schedule[]) {
   const noop = () => {};
   act(() =>
     root.render(
-      createElement(SkillSchedule, { workspace: WORKSPACE, here: "mac", agent: agent(schedules), skill: "triage", onChanged: noop, onError: noop }),
+      createElement(SkillSchedule, { workspace: WORKSPACE, here: "mac", project: project(schedules), skill: "triage", onChanged: noop, onError: noop }),
     ),
   );
   act(() => document.querySelector<HTMLButtonElement>(".skill-schedule-value")!.click());

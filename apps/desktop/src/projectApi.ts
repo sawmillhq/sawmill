@@ -1,4 +1,4 @@
-// The commands for a workspace's agents and its part of the Inbox (src-tauri/src/projects.rs, inbox.rs), and what they read and write.
+// The commands for a workspace's projects and its part of the Inbox (src-tauri/src/projects.rs, inbox.rs), and what they read and write.
 import { Channel } from "@tauri-apps/api/core";
 import type { ChatProgress, ChatTurn } from "./chatTypes.ts";
 import type { AddAsset, Call, TextWrite } from "./api.ts";
@@ -19,7 +19,7 @@ export interface DeviceAccess {
   folders: DeviceFolder[];
 }
 
-/** A secret an agent needs, named in its manifest; its value is only in each device's keychain (src-tauri/src/projects/secrets.rs). */
+/** A secret a project's scripts need, named in its manifest; its value is only in each device's keychain (src-tauri/src/projects/secrets.rs). */
 export interface ProjectSecret {
   /** The environment variable its scripts read it from, such as MONEYBIRD_TOKEN. */
   env: string;
@@ -29,13 +29,13 @@ export interface ProjectSecret {
   set: boolean;
 }
 
-/** An agent of a workspace, as the sidebar and the agent panel's picker show it. */
+/** A project of a workspace, as the sidebar and the chat's picker show it. */
 export interface ProjectSummary {
   id: string;
   name: string;
   /** One line on what it does. */
   description: string;
-  /** An emoji, `fluent:<name>`, or `assets/<file>` in the agent's folder. */
+  /** An emoji, `fluent:<name>`, or `assets/<file>` in the project's folder. */
   icon: string | null;
   /** When its skills start by themselves (schedules.ts). */
   schedules: Schedule[];
@@ -83,15 +83,15 @@ export interface InboxItem {
 
 
 
-/** An agent as its page shows it. Its skills are pages (`PageSummary.agent`). */
+/** A project as its page shows it. Its skills are pages (`PageSummary.project`). */
 export interface ProjectDetails extends ProjectSummary {
   /** What people told it about its work, as Markdown. */
   notes: string;
 }
 
-/** A file or folder in an agent's folder, for developer mode's Files tab (src-tauri/src/projects/files.rs). */
+/** A file or folder in a project's folder, for developer mode's Files tab (src-tauri/src/projects/files.rs). */
 export interface ProjectFileEntry {
-  /** From the agent's folder, with `/` between the parts. Folders come before what's in them. */
+  /** From the project's folder, with `/` between the parts. Folders come before what's in them. */
   path: string;
   folder: boolean;
   /** Installed packages or build output: listed, not looked in. */
@@ -100,15 +100,15 @@ export interface ProjectFileEntry {
   size: number;
 }
 
-/** A file of an agent's folder, as the Files tab shows it. */
+/** A file of a project's folder, as the Files tab shows it. */
 export type ProjectFileContent = { kind: "text"; text: string } | { kind: "binary" } | { kind: "tooLarge"; size: number };
 
-/** The workspace's agents (src-tauri/src/projects.rs). */
+/** The workspace's projects (src-tauri/src/projects.rs). */
 export function projectApi(call: Call, addAsset: AddAsset) {
   return {
-    /** Every agent, by name, for the sidebar and the chat's picker. */
+    /** Every project, by name, for the sidebar and the chat's picker. */
     list: () => call<ProjectSummary[]>("project_list"),
-    /** One agent, for its page. */
+    /** One project, for its page. */
     read: (id: string) => call<ProjectDetails>("project_read", { id }),
     /** Change its name or its icon (null removes it) by hand. The line on what it does is the AI's. */
     set: (id: string, field: "name" | "icon", value: string | null) => call<void>("project_set", { id, field, value }),
@@ -118,7 +118,7 @@ export function projectApi(call: Call, addAsset: AddAsset) {
     remove: (id: string) => call<void>("project_delete", { id }),
     /** Save its notes edited from `base`. */
     writeNotes: (id: string, base: string, body: string) => call<TextWrite>("project_write_notes", { id, base, body }),
-    /** Have the AI write the line on what the agent does again, after its skill `skill` (or a page under it) was changed by hand. */
+    /** Have the AI write the line on what its agent does again, after its skill `skill` (or a page under it) was changed by hand. */
     summarize: (id: string, skill: string) => call<void>("project_summarize", { id, skill }),
     /** What's in its folder, for developer mode. */
     files: (id: string) => call<ProjectFileEntry[]>("project_files", { id }),
@@ -140,7 +140,7 @@ export function projectApi(call: Call, addAsset: AddAsset) {
     setSecret: (id: string, env: string, secret: string) => call<void>("project_set_secret", { id, env, secret }),
     /** It no longer needs `env`: out of its manifest, and out of this device's keychain. */
     removeSecret: (id: string, env: string) => call<void>("project_remove_secret", { id, env }),
-    /** Save an uploaded icon in the agent's `assets/`; returns `assets/<file>`. */
+    /** Save an uploaded icon in the project's `assets/`; returns `assets/<file>`. */
     addAsset: (id: string, file: File) => addAsset(file, { project: id }),
     /** When its skill `skill` starts by itself, and what it's told then; no days: never. A new schedule runs on this device. */
     setSchedule: (id: string, skill: string, days: string[], times: string[], prompt = "") =>

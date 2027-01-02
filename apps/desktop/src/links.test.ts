@@ -4,7 +4,7 @@ import { hrefTo, linkTarget } from "./links.ts";
 const pages = [
   { id: "p1a2b3", title: "Plans", parent: null, kind: "page" as const, database: null, position: null, icon: null },
   { id: "q9z8y7", title: "Launch", parent: null, kind: "page" as const, database: null, position: null, icon: null },
-  // An agent's skill and a page under it: pages too.
+  // A project's skill and a page under it: pages too.
   { id: "triage", title: "Triage", parent: null, kind: "skill" as const, project: "mail", database: null, position: null, icon: null },
   { id: "tone", title: "Tone", parent: "triage", kind: "page" as const, project: "mail", database: null, position: null, icon: null },
 ];

@@ -1,5 +1,5 @@
-// The side pane of an agent's files, in developer mode (FilesPane.tsx):
-// which agent's files show, and what the tree shows of them. The folder
+// The side pane of a project's files, in developer mode (FilesPane.tsx):
+// which project's files show, and what the tree shows of them. The folder
 // comes from the backend in order, each folder before what's in it
 // (src-tauri/src/projects/files.rs).
 import { useRef, useState } from "react";
@@ -9,24 +9,24 @@ import { useSlide } from "./slide.ts";
 
 
 /**
- * The files pane beside an agent's page (`agent`: the one the main pane
- * shows, if any). It shows only beside the agent it was opened for, in
+ * The files pane beside a project's page (`project`: the one the main pane
+ * shows, if any). It shows only beside the project it was opened for, in
  * developer mode, and not while a page lies in the side pane (`covered`).
  */
-export function useFilesPane(agent: string | null, covered: boolean) {
+export function useFilesPane(project: string | null, covered: boolean) {
   const developer = developerMode.use() === "on";
   const [opened, setOpened] = useState<string | null>(null);
-  const shown = developer && !covered && opened !== null && opened === agent ? opened : null;
+  const shown = developer && !covered && opened !== null && opened === project ? opened : null;
   const slide = useSlide<HTMLElement>(!!shown);
   const last = useRef(shown);
   if (shown) last.current = shown;
   return {
     shown,
     /** The one in the pane: that one too while it slides out. */
-    agent: shown ?? (slide.closing ? last.current : null),
+    project: shown ?? (slide.closing ? last.current : null),
     slide,
-    /** Open it for the agent the main pane shows, or put it away if it's open. */
-    toggle: () => setOpened(shown ? null : agent),
+    /** Open it for the project the main pane shows, or put it away if it's open. */
+    toggle: () => setOpened(shown ? null : project),
     close: () => setOpened(null),
   };
 }

@@ -1,5 +1,5 @@
 // A column's menu: rename it, change its type, edit a select's choices (and,
-// in an agent's own table, which of them finish a row) or say which database
+// in a project's own table, which of them finish a row) or say which database
 // a relation links to, and delete it, with room for more
 // items (sorting and moving, in the table). The table's column headers and a
 // row's properties use it; on a row's page a column is called a property. A
@@ -24,7 +24,7 @@ export function ColumnMenu({
   column: Column;
   /** "column" or "property", for the labels. */
   what: string;
-  /** Whether a select column's choices can finish a row: the table is an agent's own. */
+  /** Whether a select column's choices can finish a row: the table is a project's own. */
   finishing?: boolean;
   onChange: (change: ColumnChange) => void;
   onClose: () => void;
@@ -241,7 +241,7 @@ function Choices({
 }
 
 /**
- * Which of a select column's choices finish a row, in an agent's own table:
+ * Which of a select column's choices finish a row, in a project's own table:
  * rows with one are cleared after the workspace's Keep time (docsync's keep.rs).
  */
 function FinishedChoices({ column, onChange }: { column: Column; onChange: (finished: string[]) => void }) {

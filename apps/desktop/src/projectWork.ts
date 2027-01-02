@@ -1,14 +1,14 @@
 // Work's sidebar, apart from how it looks (ProjectWork.tsx): the work that
 // isn't done, under who it's with, and how much of it each lists
 // (product-design.md, "The sidebar"; tasks-design.md, "Work is listed by
-// agent"). What's done is under "Done" (DoneView.tsx).
+// project"). What's done is under "Done" (DoneView.tsx).
 import type { ActivityRow } from "./activity.ts";
 import type { WorkEntry } from "./allWork.ts";
 import type { ProjectSummary } from "./api.ts";
 
 /**
- * Whose list `entry` is in, of `agents`: a conversation's agent, and a
- * task's project, which it never leaves. Null: Sawyer's, also a
+ * Whose list `entry` is in, of `projects`: that of a conversation's agent,
+ * and a task's own, which it never leaves. Null: Sawyer's, also a
  * conversation that makes a new project, and what was in one that's gone.
  */
 export function entryProject(entry: WorkEntry, projects: ProjectSummary[]): string | null {
@@ -38,17 +38,17 @@ export function workByProject(entries: WorkEntry[], projects: ProjectSummary[]):
     .filter((entry) => !entry.done)
     .sort((a, b) => RANK[entryState(a)] - RANK[entryState(b)] || b.at - a.at);
   for (const entry of open) {
-    const agent = entryProject(entry, projects);
-    by.set(agent, [...(by.get(agent) ?? []), entry]);
+    const project = entryProject(entry, projects);
+    by.set(project, [...(by.get(project) ?? []), entry]);
   }
   return by;
 }
 
-/** As much of an agent's work that doesn't move as its list shows; the rest is under "Show more". */
+/** As much of a project's work that doesn't move as its list shows; the rest is under "Show more". */
 export const QUIET_LISTED = 6;
 
 /**
- * What an agent's list shows of its `entries`, in their order: everything
+ * What a project's list shows of its `entries`, in their order: everything
  * that waits, is stuck or at work, and the newest `quiet` of the rest,
  * whether seen or not, so looking at one never takes it from the list.
  * `more`: what's left out.

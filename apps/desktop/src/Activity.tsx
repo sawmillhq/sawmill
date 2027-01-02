@@ -14,7 +14,7 @@ export function WhoIcon({ projects, who, size }: { projects: ProjectSummary[]; w
   const workspace = useContext(WorkspaceContext);
   const agent = agentOf(projects, who);
   return agent && workspace ? (
-    <ProjectIcon icon={agent.icon} agent={agent.id} workspace={workspace} size={size} />
+    <ProjectIcon icon={agent.icon} project={agent.id} workspace={workspace} size={size} />
   ) : (
     <Sparkles className="who-sawyer" size={size} />
   );
@@ -41,7 +41,7 @@ export function StateSign({ state }: { state: ActivityRow["state"] }) {
   return null;
 }
 
-/** The signs of `states` together, on what stands for all of them: an agent whose work is folded away, "Show more". */
+/** The signs of `states` together, on what stands for all of them: a project whose work is folded away, "Show more". */
 export function StateSigns({ states }: { states: ActivityRow["state"][] }) {
   return (
     <span className="activity-signs">

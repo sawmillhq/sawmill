@@ -54,7 +54,7 @@ interface PageViewProps {
   /** The page was read (or couldn't be). */
   onLoaded?: () => void;
   onDeleted: () => void;
-  /** Left after it was changed here: a skill's agent gets its line written again. */
+  /** Left after it was changed here: a skill's project gets its line written again. */
   onLeftChanged?: () => void;
   /** A skill: the line the AI wrote on what its agent does, shown under the title. */
   about?: string;

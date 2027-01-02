@@ -48,7 +48,7 @@ export function WindowDialogs({
   searched: SearchWorkspace;
   devPanel: boolean;
   onSearch: (action: SearchAction) => void;
-  /** Something came back from the Trash: a chat, or a page or agent. */
+  /** Something came back from the Trash: a chat, or a page or project. */
   onRestored: (chat: boolean) => void;
   onWorkspaceChange: (w: WorkspaceInfo) => void;
   onWorkspacesChange: Parameters<typeof Settings>[0]["onWorkspacesChange"];

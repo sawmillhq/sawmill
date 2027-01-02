@@ -48,7 +48,7 @@ function label(place: Place | null, { workspace, pages, projects, chats, tasks }
       const project = projects.find((p) => p.id === place.project);
       return {
         title: project?.name ?? "Project",
-        icon: project && <ProjectIcon icon={project.icon} agent={project.id} workspace={workspace} size={ICON} />,
+        icon: project && <ProjectIcon icon={project.icon} project={project.id} workspace={workspace} size={ICON} />,
       };
     }
     case "inbox":

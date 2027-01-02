@@ -1,4 +1,4 @@
-// Which picture a file or folder gets in an agent's files (FilesPane.tsx):
+// Which picture a file or folder gets in a project's files (FilesPane.tsx):
 // the colour icons of vscode-icons (MIT, https://github.com/vscode-icons/vscode-icons),
 // by Iconify's names. fileIcons.vite.ts reads this list too, and puts only
 // these pictures in the app (`virtual:file-icons`).

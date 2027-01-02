@@ -1,9 +1,9 @@
-// Icons for pages, workspaces and agents: an emoji, one of the Fluent UI
+// Icons for pages, workspaces and projects: an emoji, one of the Fluent UI
 // icons or an uploaded image, kept as `icon` in the page's meta.json, the
-// workspace's workspace.json or the agent's agent.json. A page's is shown in
+// workspace's workspace.json or the project's project.json. A page's is shown in
 // the sidebar, the breadcrumb, search and above its title, where it's
 // picked; a workspace's in place of its letter, and picked in Settings or
-// its menu; an agent's in the sidebar, the chat's picker and on its page,
+// its menu; a project's in the sidebar, the chat's picker and on its page,
 // where it's picked. A callout's icon in a page is picked here too, without
 // the upload (it's kept in the Markdown, as its type).
 import {
@@ -43,20 +43,20 @@ export function WorkspaceIcon({ icon, workspace, size }: { icon: string; workspa
   return <Icon icon={icon} size={size} image={fileUrl(workspace, icon)} />;
 }
 
-/** The icon of agent `agent` of the workspace in folder `workspace`, or a robot when it has none. */
+/** The icon of project `project` of the workspace in folder `workspace`, or a robot when it has none. */
 export function ProjectIcon({
   icon,
-  agent,
+  project,
   workspace,
   size,
 }: {
   icon: string | null;
-  agent: string;
+  project: string;
   workspace: string;
   size: number;
 }) {
   if (!icon) return <Bot size={size} aria-hidden />;
-  return <Icon icon={icon} size={size} image={fileUrl(workspace, `projects/${agent}/${icon}`)} />;
+  return <Icon icon={icon} size={size} image={fileUrl(workspace, `projects/${project}/${icon}`)} />;
 }
 
 /** `image`: where an uploaded image (`assets/<file>`) loads from. */

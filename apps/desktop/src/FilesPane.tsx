@@ -1,9 +1,9 @@
-// An agent's files in the side pane, in developer mode (product-design.md,
+// A project's files in the side pane, in developer mode (product-design.md,
 // "Developer mode"), opened from its page. It starts as the tree of the
-// agent's folder, with a search and "Expand all"; a file opens in the same
+// project's folder, with a search and "Expand all"; a file opens in the same
 // pane, read only (FileView.tsx), and the breadcrumbs at the top lead
 // back; its bar saves a copy or shows it in Finder. It can fill the window
-// beside the sidebar, over the agent's page, and go back beside it. The backend
+// beside the sidebar, over the project's page, and go back beside it. The backend
 // lists the folder and reads a file (src-tauri/src/projects/files.rs), both
 // again when files change on disk.
 import { type ReactNode, useEffect, useState } from "react";
@@ -51,7 +51,7 @@ function usePictures(): boolean {
 const FileIcon = ({ name }: { name: string }) => <Picture icon={fileIcon(name)} />;
 
 export function FilesPane({
-  agent,
+  project,
   name,
   slide,
   width,
@@ -60,8 +60,8 @@ export function FilesPane({
   onError,
   onClose,
 }: {
-  agent: string;
-  /** The agent's name, where the breadcrumbs start. */
+  project: string;
+  /** The project's name, where the breadcrumbs start. */
   name: string;
   slide: Slide<HTMLElement>;
   /** The width asked for, the side page's; the window can make it narrower. */
@@ -80,22 +80,22 @@ export function FilesPane({
   const [content, setContent] = useState<ProjectFileContent | null>(null);
   const [wide, setWide] = useState(false);
   useEffect(() => {
-    projects.files(agent).then(setEntries, (e) => onError(failed("list the project's files", e)));
-  }, [projects, agent, diskVersion, onError]);
+    projects.files(project).then(setEntries, (e) => onError(failed("list the project's files", e)));
+  }, [projects, project, diskVersion, onError]);
   // The open file is gone after a change on disk: back to the tree.
   const shownFile = file && entries?.some((entry) => entry.path === file && !entry.folder) ? file : null;
   useEffect(() => {
     setContent(null);
     if (!shownFile) return;
     let current = true;
-    projects.file(agent, shownFile).then(
+    projects.file(project, shownFile).then(
       (read) => current && setContent(read),
       (e) => current && onError(failed(`read ${shownFile}`, e)),
     );
     return () => {
       current = false;
     };
-  }, [projects, agent, shownFile, diskVersion, onError]);
+  }, [projects, project, shownFile, diskVersion, onError]);
   useEscCloses(true, onClose);
 
   /** Back to the tree, with `folder` and the folders it's in open. */
@@ -107,12 +107,12 @@ export function FilesPane({
   const saveCopy = async (path: string) => {
     try {
       const dest = await save({ title: "Save a copy", defaultPath: nameOf(path) });
-      if (dest) await projects.saveFile(agent, path, dest);
+      if (dest) await projects.saveFile(project, path, dest);
     } catch (e) {
       onError(failed(`save a copy of ${nameOf(path)}`, e));
     }
   };
-  const reveal = (path: string) => projects.revealFile(agent, path).catch((e) => onError(failed(`show ${nameOf(path)}`, e)));
+  const reveal = (path: string) => projects.revealFile(project, path).catch((e) => onError(failed(`show ${nameOf(path)}`, e)));
 
   return (
     <aside

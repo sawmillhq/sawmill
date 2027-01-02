@@ -7,11 +7,11 @@ import { log } from "./devlog.ts";
 import { ask } from "./Dialogs.tsx";
 import { taskTitle } from "./schedules.ts";
 
-/** Start `skill` of `agent` as a task of its own, by the person: `then` gets the task its conversation works on. */
-export function startSkill(workspace: string, agent: string, skill: PageSummary, then: (task: string) => void, setError: (message: string) => void) {
-  log("info", "agents", `Running skill ${skill.id} of agent ${agent}`);
+/** Start `skill` of `project` as a task of its own, by the person: `then` gets the task its conversation works on. */
+export function startSkill(workspace: string, project: string, skill: PageSummary, then: (task: string) => void, setError: (message: string) => void) {
+  log("info", "agents", `Running skill ${skill.id} of project ${project}`);
   workspaceApi(workspace)
-    .tasks.start(agent, skill.id, taskTitle(skill.title), false)
+    .tasks.start(project, skill.id, taskTitle(skill.title), false)
     .then(then, (e) => setError(failed("start the skill", e)));
 }
 
