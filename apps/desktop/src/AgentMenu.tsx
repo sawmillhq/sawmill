@@ -38,7 +38,7 @@ export function AgentMenu({
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
-  const name = agent.name || "Untitled agent";
+  const name = agent.name || "Untitled project";
   const act = (action: () => void) => () => {
     setOpen(false);
     action();
@@ -64,7 +64,7 @@ export function AgentMenu({
     >
       {() => (
         <>
-          <div className="db-menu-title">Agent</div>
+          <div className="db-menu-title">Project</div>
           {actions.openInNewTab && <MenuItem icon={<AppWindow size={14} />} label="Open in new tab" first onClick={act(actions.openInNewTab)} />}
           <MenuItem icon={<Pencil size={14} />} label="Rename" first={!actions.openInNewTab} onClick={act(actions.rename)} />
           <MenuItem icon={<SquarePen size={14} />} label={`New chat with ${name}`} onClick={act(actions.chat)} />

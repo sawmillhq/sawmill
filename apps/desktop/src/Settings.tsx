@@ -519,7 +519,7 @@ function About({ onShowShortcuts }: { onShowShortcuts: () => void }) {
       </Row>
       <Row
         label="Developer mode"
-        hint={`An agent's files on its page, and the developer panel (${keysLabel(SHORTCUTS.toggleDevPanel.keys)}): a live log of what the app does, to copy into a bug report, and the workspace's databases.`}
+        hint={`A project's files on its page, and the developer panel (${keysLabel(SHORTCUTS.toggleDevPanel.keys)}): a live log of what the app does, to copy into a bug report, and the workspace's databases.`}
       >
         <Switch label="Developer mode" checked={developer} onChange={(on) => developerMode.set(on ? "on" : "off")} />
       </Row>

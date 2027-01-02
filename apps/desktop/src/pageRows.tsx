@@ -186,7 +186,7 @@ export function RowTitleInput({ rows, page, agent }: { rows: RowMenus } & (
   return (
     <NameInput
       name={page ? page.title : agent.name}
-      label={page ? "Page title" : "Agent name"}
+      label={page ? "Page title" : "Project name"}
       className="tree-rename"
       onDone={(name) => {
         rows.setRenaming(null);

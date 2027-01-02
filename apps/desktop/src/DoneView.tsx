@@ -51,7 +51,7 @@ export function DoneView({
           <CircleCheck size={20} />
         </span>
         <h2>Nothing done yet</h2>
-        <p>A task or a chat that you or its agent marks as done moves here from its agent's list.</p>
+        <p>A task or a chat that you or its agent marks as done moves here from its project's list.</p>
       </div>
     );
   }

@@ -418,7 +418,7 @@ pub(crate) fn ask(
         None => with_device(&ai::INSTRUCTIONS).into(),
         Some(NEW_AGENT) => with_device(&agents::MAKING).into(),
         Some(agent) => agents::instructions(&ws, agent)
-            .ok_or("This agent isn't in the workspace any more.")?
+            .ok_or("This project isn't in the workspace any more.")?
             .into(),
     };
     let mut turn = Turn {

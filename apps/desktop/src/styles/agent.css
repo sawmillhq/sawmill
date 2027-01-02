@@ -2,7 +2,7 @@
 
 /*
  * The chats with Sawyer and the agents are Work's top level (AgentWork.tsx): their icons line
- * up with the Inbox's and the section headers', and so does "New agent".
+ * up with the Inbox's and the section headers', and so does "New project".
  */
 .agents .tree-row,
 .agents .tree-new {

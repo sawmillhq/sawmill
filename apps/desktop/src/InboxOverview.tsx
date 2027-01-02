@@ -65,7 +65,7 @@ export function InboxOverview({
             </li>
           ))}
         </ul>
-        {more > 0 && <p className="muted small inbox-more-tasks">And {more} more, under their agents.</p>}
+        {more > 0 && <p className="muted small inbox-more-tasks">And {more} more, under their projects.</p>}
       </section>
     );
   return (

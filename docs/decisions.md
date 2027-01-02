@@ -41,6 +41,28 @@ The order: PR #533 gets Sawyer's chats on top and the clearing. Then the
 name (#534) and the task (#535), each with its questions settled first;
 then snooze.
 
+Settled later that day:
+
+- **"Project" is the word.** Claude and ChatGPT use it for the same
+  shape: a place with its own instructions, its chats under it, and
+  loose chats outside any project.
+- **A project has an agent:** the AI together with the project's skills.
+  It has a handle, which comes with mentions, and it is who a chat in
+  the project is with and who "did" what the project's work shows. So
+  the window says project for the place (its page, "New project", the
+  menus) and keeps agent for the doer ("its agent marked it done").
+- **A task has a checklist, not steps** (#535). Its items have no order.
+  An item is ticked by the AI, by the person, or by both, and a tick can
+  be taken back. "Milestones" was the word for a morning; "checklist"
+  keeps a task from sounding like a project.
+- **The stored format follows the names** (#536): `agents/<id>/` and the
+  keys that say `agent` for a project. The app has one user, so a
+  workspace is converted when it's opened and the old format isn't kept
+  alive beside the new.
+
+The order now: the words (#534), then the task (#535) and the stored
+format (#536), each designed in the notes first; then snooze.
+
 ## 2027-01-01: An agent's page has two tabs, and finished work is kept for one time
 
 With its skills on it (#526), an agent's page was long: skills, what it

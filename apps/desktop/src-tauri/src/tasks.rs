@@ -93,7 +93,7 @@ impl From<Task> for TaskSummary {
 pub fn start(ws: &Workspace, agent: &str, skill: &str, title: &str, by: &By) -> CmdResult<OnTask> {
     let found = ws
         .read_skill(agent, skill)
-        .map_err(|_| "This skill isn't its agent's any more.")?;
+        .map_err(|_| "This skill isn't its project's any more.")?;
     let step = NewStep {
         title: found.title,
         agent: Some(agent.to_string()),
@@ -206,13 +206,13 @@ pub fn check_who(ws: &Workspace, agent: Option<&str>, skill: Option<&str>) -> Cm
     match (agent, skill) {
         (None, _) => Ok(()),
         (Some(agent), _) if !ws.list_agents().unwrap_or_default().iter().any(|id| id == agent) => {
-            Err("This agent isn't in the workspace any more.".into())
+            Err("This project isn't in the workspace any more.".into())
         }
         (Some(_), None) => Ok(()),
         (Some(agent), Some(skill)) => ws
             .read_skill(agent, skill)
             .map(drop)
-            .map_err(|_| "This skill isn't its agent's any more.".into()),
+            .map_err(|_| "This skill isn't its project's any more.".into()),
     }
 }
 

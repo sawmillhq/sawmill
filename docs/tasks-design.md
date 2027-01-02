@@ -47,10 +47,12 @@ Decided on 2026-12-14:
   task's chat. Since 2027-01-01 (#314) the rows are under their agent,
   and what is done is under "Done"
   ([Work is listed by agent](#work-is-listed-by-agent)).
-- **A task stays in one project, with its chats and a checklist of
-  milestones** (2027-01-02, #535; not built yet). A project is what an
-  agent was (#534). No step will be another agent's, so what this note
-  says of tasks that pass between agents holds only until then
+- **A task stays in one project, with its chats and a checklist**
+  (2027-01-02, #535; not built yet). A project is what an agent was
+  (#534). The checklist replaces the steps: its items have no order, an
+  item is ticked by the AI, the person or both, and a tick can be taken
+  back. No item is another agent's, so what this note says of steps and
+  of tasks that pass between agents holds only until then
   ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
 - **A person's step isn't an Inbox item.** "Your turn: Record" shows on
   the task and on its row in the sidebar. The Inbox stays for what's
@@ -199,7 +201,7 @@ a row went away because someone opened it.
 |     Show 3 more        |
 | o Video editor         |
 |     Ep. 42           ~ |
-| + New agent            |
+| + New project          |
 |                        |
 | Done                 1 |
 | Trash                  |

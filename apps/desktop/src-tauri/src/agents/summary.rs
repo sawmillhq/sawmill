@@ -60,7 +60,7 @@ fn summarize(
 ) -> CmdResult<()> {
     let name = super::read(ws, agent)
         .map(|a| super::name(&a))
-        .ok_or("This agent isn't in the workspace any more.")?;
+        .ok_or("This project isn't in the workspace any more.")?;
     let changed = ws.read_skill(agent, skill).map_err(text)?;
     let skills = ws.list_skills(agent).map_err(text)?;
     let request = Request {

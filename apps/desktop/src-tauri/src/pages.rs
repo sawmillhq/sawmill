@@ -366,7 +366,7 @@ pub async fn move_page(
                 (Some(agent), false) => tree::Owner::Agent(agent),
                 (None, true) => tree::Owner::Library,
                 (None, false) => tree::Owner::Same,
-                (Some(_), true) => return Err("A page goes to an agent or to Library, not both.".into()),
+                (Some(_), true) => return Err("A page goes to a project or to Library, not both.".into()),
             };
             tree::move_page(
                 &Workspace::new(engine.root()),

@@ -57,7 +57,7 @@ export function Backlinks({ to, diskVersion, linkable, onOpenLink }: BacklinksPr
     const agent = linkable.agents.find((a) => a.id === from.agent);
     if (!agent) return [];
     const icon = <AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={15} />;
-    return [{ ...link, kind: "agent", title: agent.name || "Untitled agent", untitled: !agent.name, detail: "Notes", icon }];
+    return [{ ...link, kind: "agent", title: agent.name || "Untitled project", untitled: !agent.name, detail: "Notes", icon }];
   });
   if (shown.length === 0) return null;
   return (

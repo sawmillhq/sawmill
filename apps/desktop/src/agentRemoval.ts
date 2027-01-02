@@ -35,10 +35,10 @@ export function agentRemoval(
   // agent shows in its place (the Inbox when there's none).
   return () =>
     void (async () => {
-      const name = agents.find((a) => a.id === agent)?.name || "Untitled agent";
+      const name = agents.find((a) => a.id === agent)?.name || "Untitled project";
       const confirmed = await ask(
         `Move “${name}” to the Trash, with its skills, notes and its own databases? It can be restored from there.`,
-        { title: "Delete agent", okLabel: "Move to Trash", danger: true },
+        { title: "Delete project", okLabel: "Move to Trash", danger: true },
       );
       if (!confirmed) return;
       if (open) {
@@ -51,7 +51,7 @@ export function agentRemoval(
         void reload();
       } catch (e) {
         if (open) void selectAgent(agent);
-        setError(failed("move the agent to the Trash", e));
+        setError(failed("move the project to the Trash", e));
       }
     })();
 }
@@ -71,7 +71,7 @@ export function agentActions(
     rename: (id, name) =>
       void workspaceApi(workspace)
         .agents.set(id, "name", name)
-        .catch((e) => setError(failed("rename the agent", e)))
+        .catch((e) => setError(failed("rename the project", e)))
         // An agent's page, if one is open, shows the new name too.
         .then(() => (open ? agentChanged() : void reload())),
     chat,

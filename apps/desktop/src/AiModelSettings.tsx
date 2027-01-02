@@ -16,7 +16,7 @@ const TASKS: { task: "chat" | "writing" | "small"; label: string; hint: string }
   {
     task: "small",
     label: "Small tasks",
-    hint: "Naming chats and describing agents. A small, fast model is enough.",
+    hint: "Naming chats and describing projects. A small, fast model is enough.",
   },
 ];
 

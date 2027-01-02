@@ -189,7 +189,7 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
 
   const sawyers = under(null);
   return (
-    <section className="agents" aria-label={`Chats with ${ASSISTANT}, and the agents with their work`}>
+    <section className="agents" aria-label={`Chats with ${ASSISTANT}, and the projects with their work`}>
       {/* Of no agent: no row over them, and "New chat" above the Inbox starts one. */}
       {sawyers.entries.length > 0 && workList(`Chats with ${ASSISTANT}`, sawyers, true)}
       <ul className="tree-level">
@@ -236,9 +236,9 @@ export function AgentWork({ workspace, agents, pages, work, openAgent, openWork,
           );
         })}
       </ul>
-      <button className="tree-new" title="New agent" onClick={onNew}>
+      <button className="tree-new" title="New project" onClick={onNew}>
         <Plus size={14} aria-hidden />
-        <span>New agent</span>
+        <span>New project</span>
       </button>
     </section>
   );

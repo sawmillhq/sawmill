@@ -131,7 +131,7 @@ function ModeSwitch({ mode, inboxCount, onMode }: { mode: Mode; inboxCount: numb
         "work",
         <ListChecks size={14} aria-hidden />,
         "Work",
-        "The Inbox, your conversations and your agents",
+        "The Inbox, your conversations and your projects",
         mode === "work" ? 0 : inboxCount,
       )}
       {segment("library", <Library size={14} aria-hidden />, "Library", "The workspace's pages")}
@@ -223,7 +223,7 @@ export function Sidebar(props: SidebarProps) {
                   </span>
                 )}
               </button>
-              <nav className="tree" aria-label="Favorites, and agents with their work">
+              <nav className="tree" aria-label="Favorites, and projects with their work">
                 <Favorites
                   mode="work"
                   favorites={favoritesOf(props.favorites, "work")}

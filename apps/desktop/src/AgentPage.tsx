@@ -74,7 +74,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
   const agents = useWorkspace().agents;
   const [agent, setAgent] = useState<AgentDetails | null>(null);
   useEffect(() => {
-    agents.read(id).then(setAgent, (e) => onError(failed("read the agent", e)));
+    agents.read(id).then(setAgent, (e) => onError(failed("read the project", e)));
   }, [agents, id, diskVersion, onError]);
   // The notes as first read: the editor loads them once, and takes later versions as they come.
   const [initialNotes, setInitialNotes] = useState<string | null>(null);
@@ -107,7 +107,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
       onChanged();
     } catch (e) {
       setAgent(before);
-      onError(failed(field === "name" ? "rename the agent" : "change the agent's picture", e));
+      onError(failed(field === "name" ? "rename the project" : "change the project's picture", e));
     }
   };
 
@@ -176,7 +176,7 @@ export function AgentPage({ id, workspace, diskVersion, summary, skills, onChat,
 
         <h2>Notes</h2>
         <p className="agent-page-about">What {agent.name} reads before everything it does: how you like things done.</p>
-        {gone && <div className="banner banner-warn">This agent was removed meanwhile. Your latest edits weren't saved.</div>}
+        {gone && <div className="banner banner-warn">This project was removed meanwhile. Your latest edits weren't saved.</div>}
         <NotesEditor
           agent={id}
           initial={initialNotes}

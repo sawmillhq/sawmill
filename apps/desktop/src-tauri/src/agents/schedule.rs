@@ -49,7 +49,7 @@ pub struct Device {
 
 /// Check that `skill` is one of agent `id`'s, both from the window.
 fn check_skill(ws: &Workspace, id: &str, skill: &str) -> CmdResult<()> {
-    super::read(ws, id).ok_or("This agent isn't in the workspace any more.")?;
+    super::read(ws, id).ok_or("This project isn't in the workspace any more.")?;
     match ws.list_skills(id).map_err(text)?.iter().any(|s| s.id == skill) {
         true => Ok(()),
         false => Err("This skill isn't the agent's any more.".into()),

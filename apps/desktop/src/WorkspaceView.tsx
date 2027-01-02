@@ -768,7 +768,7 @@ export function WorkspaceView({
           <FilesPane
             key={files.agent}
             agent={files.agent}
-            name={shownAgents.find((a) => a.id === files.agent)?.name ?? "Agent"}
+            name={shownAgents.find((a) => a.id === files.agent)?.name ?? "Project"}
             slide={files.slide}
             width={sidePageWidth.width}
             onResize={sidePageWidth.setWidth}

@@ -258,10 +258,15 @@ follows in this order, each useful without the next.
       Sawyer's chats are on top, as chats of no agent, and the Keep time
       clears done chats
       ([decisions.md](decisions.md#2027-01-02-projects-and-a-task-stays-in-one)).
-- [ ] **Call the top level "projects".** (#534) A project is what an
-      agent was; the words people see change, not a workspace's files.
+- [x] **Call the top level "projects".** (#534, PR #537) A project is what an
+      agent was, and its agent is the AI with its skills. The words
+      people see change here; a workspace's files follow in #536.
 - [ ] **A task stays in one project.** (#535) Its chats and a checklist
-      of milestones; no more steps by other agents.
+      in place of steps: no order, ticked by the AI, the person or both,
+      and a tick can be taken back. No more steps by other agents.
+- [ ] **Store projects as projects.** (#536) `agents/<id>/` and the keys
+      that say `agent` for a project follow the new names; a workspace
+      made before is converted when it's opened.
 - [ ] **Snooze.** Put a piece of work away until a time; it comes back
       then, or sooner when it needs you.
 - [ ] **Move a chat to a project.** Later, if it's missed.

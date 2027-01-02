@@ -273,7 +273,7 @@ In Work:
 |     Triage    ! | line promises more than   | Hook                |
 | o Script coach  | the video shows...        | Most developers     |
 |     Ep. 42    ~ |                           | have never...       |
-| + New agent     | [Check the hook]          |                     |
+| + New project   | [Check the hook]          |                     |
 |                 | [Tighten the intro]       |                     |
 |                 |                           |                     |
 | Done            | About: Ep. 42             |                     |
@@ -456,10 +456,15 @@ In Work:
   the switch.
 - **The agents, each with its work under it** (2027-01-01, #314): the
   top level of Work's list, without a header, as projects are in T3 Code.
+  The window calls them projects since 2027-01-02 (#534): "New project",
+  a project's page and its menu. "Agent" stays for who does a project's
+  work, the AI with the project's skills
+  ([agents-design.md](agents-design.md)); these notes still say agent
+  for both until the stored format follows (#536).
   The conversations with Sawyer are first, as rows of their own with no
   row over them (2027-01-02): they are of no agent, as threads of no
   project are in T3 Code. Then the workspace's agents by name, then "New
-  agent". Under each agent is its work that isn't done, one row for a task or
+  project". Under each agent is its work that isn't done, one row for a task or
   a conversation of none: what waits for a person first, then what is at
   work, then the rest, the newest first, six of them and "Show more". A
   green tick and a bold title say an answer wasn't seen yet; looking at

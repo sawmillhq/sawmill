@@ -243,10 +243,10 @@ export function agentOf(agents: AgentSummary[], who: Who): AgentSummary | undefi
   return who.agent ? agents.find((a) => a.id === who.agent) : undefined;
 }
 
-/** "Sawyer", an agent's name, or "New agent" for a chat still making one. */
+/** "Sawyer", an agent's name, or "New project" for a chat still making one. */
 export function whoName(agents: AgentSummary[], who: Who): string {
   if (!who.agent) return ASSISTANT;
-  if (who.agent === NEW_AGENT) return "New agent";
+  if (who.agent === NEW_AGENT) return "New project";
   return agentOf(agents, who)?.name ?? "An agent";
 }
 

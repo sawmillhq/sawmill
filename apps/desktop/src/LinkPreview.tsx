@@ -61,7 +61,7 @@ function PagePreview({ page, linkable }: { page: PageSummary; linkable: Linkable
 function AgentCard({ agent }: { agent: AgentSummary }) {
   const api = useWorkspace();
   return (
-    <Card icon={<AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={18} />} title={agent.name} where="Agent">
+    <Card icon={<AgentIcon icon={agent.icon} agent={agent.id} workspace={api.workspace} size={18} />} title={agent.name} where="Project">
       {agent.description && <span className="link-preview-text">{agent.description}</span>}
     </Card>
   );

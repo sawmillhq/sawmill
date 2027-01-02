@@ -80,7 +80,7 @@ export function FilesPane({
   const [content, setContent] = useState<AgentFileContent | null>(null);
   const [wide, setWide] = useState(false);
   useEffect(() => {
-    agents.files(agent).then(setEntries, (e) => onError(failed("list the agent's files", e)));
+    agents.files(agent).then(setEntries, (e) => onError(failed("list the project's files", e)));
   }, [agents, agent, diskVersion, onError]);
   // The open file is gone after a change on disk: back to the tree.
   const shownFile = file && entries?.some((entry) => entry.path === file && !entry.folder) ? file : null;
@@ -240,7 +240,7 @@ function Tree({
         </button>
       </div>
       {rows.length === 0 ? (
-        <p className="muted files-empty">{searching ? "No file has that in its name." : "The agent's folder is empty."}</p>
+        <p className="muted files-empty">{searching ? "No file has that in its name." : "The project's folder is empty."}</p>
       ) : (
         <ul className="files-list" aria-label="Files">
           {rows.map((entry) => {
